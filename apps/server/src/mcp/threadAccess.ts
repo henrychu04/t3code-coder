@@ -5,7 +5,6 @@ import type {
 import {
   CommandId,
   type EnvironmentId,
-  isRuntimeModeAbove,
   OrchestratorMcpFailure,
   type ProjectId,
   type ProviderInstanceId,
@@ -225,9 +224,9 @@ export const assertFullAccess = (context: Caller, message: string) =>
  * thread may run in here, full access or an administrator's ceiling below it.
  */
 export const assertBroadestAccess = (context: Caller, what: string) => {
-  const broadest = context.scope.runtimeModeCeiling ?? "full-access";
-  return !isRuntimeModeAbove(broadest, context.limits.runtimeMode) &&
-    context.limits.interactionMode === "default"
+  // Coder: no managed policy (#27197), so the broadest mode is always full access.
+  const broadest = "full-access";
+  return context.limits.runtimeMode === broadest && context.limits.interactionMode === "default"
     ? Effect.void
     : Effect.fail(
         new OrchestratorMcpFailure({

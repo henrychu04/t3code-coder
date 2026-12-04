@@ -5992,7 +5992,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // A parked steer is delivered later by the server, without the caller's limit, into a turn
   // whose modes are not recorded yet. Only a caller allowed any turn may park or rewrite one.
   const limitForbidsParkedSteer = Effect.gen(function* () {
-    const limit = narrowToCeiling(yield* DispatchModeLimit, runtimeModeCeiling);
+    // Coder: no managed policy, so no runtime-mode ceiling narrows the limit (#27197).
+    const limit = yield* DispatchModeLimit;
     return (
       limit !== undefined &&
       exceededDispatchModeLimit(limit, {

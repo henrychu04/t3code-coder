@@ -1,4 +1,3 @@
-import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthFilesystemReadScope,
@@ -12,7 +11,6 @@ import { msg } from "gt-react";
 import { m } from "./i18n/messages";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { filesystemEnvironment } from "./state/filesystem";
-import { environmentPresentations } from "./state/presentation";
 import { readEnvironmentScope } from "./state/session";
 
 export interface WorktreeLayoutApprovalRequest {
@@ -101,12 +99,7 @@ export async function ensureWorktreeLayoutApproved(input: {
   if (read._tag !== "Success") return { status: "proceed" };
   const commands = read.value.commands.filter((command) => !command.approved);
   if (commands.length === 0) return { status: "proceed" };
-  // An approval would change nothing; the server's refusal names the policy.
-  const policy = appAtomRegistry
-    .get(environmentPresentations.serverConfigsAtom)
-    .get(environmentId)?.managedPolicy;
-  if (managedCapabilityDenial(policy, "worktreeLayoutCommands", m) !== undefined)
-    return { status: "proceed" };
+  // Coder: no managed policy (#27197) turns layout commands off, so nothing skips the approval.
   if (!readEnvironmentScope(environmentId, AuthTerminalOperateScope)) {
     return {
       status: "blocked",
