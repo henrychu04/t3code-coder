@@ -5,7 +5,6 @@ import * as Option from "effect/Option";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import {
   IssueTrackerKind,
-  type IssueTrackerProjectBinding,
   SourceControlProviderKind,
   type OrchestrationProjectShell,
   type ProjectId,
@@ -13,12 +12,9 @@ import {
 import {
   IssueTrackerError,
   type IssueTrackerApi,
-  type StandaloneIssueTrackerApi,
   type TrackerIssueDetail,
 } from "@t3tools/source-control-core/server/IssueTracker";
 
-import { PersistenceSqlError } from "../persistence/Errors.ts";
-import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
 import { normalizeGitRemoteUrl } from "@t3tools/shared/git";
 
 import * as ProjectService from "../project/ProjectService.ts";
@@ -27,47 +23,6 @@ import * as IssueService from "./IssueService.ts";
 import * as IssueTrackerRegistry from "./IssueTrackerRegistry.ts";
 
 const GITHUB = IssueTrackerKind.make("github");
-const LINEAR = IssueTrackerKind.make("linear");
-
-/** A standalone tracker shaped like Linear: its own host, team keys for scopes, `ENG-1` keys. */
-function fakeStandaloneTracker(
-  overrides: Partial<IssueTrackerApi> = {},
-): StandaloneIssueTrackerApi {
-  return {
-    ...fakeTracker({
-      getViewer: () => Effect.succeed("usr_julius"),
-      getIssue: (input) =>
-        Effect.succeed({
-          ...issue(input.key),
-          url: `https://linear.app/acme/issue/${input.key}/canonical-title`,
-          displayKey: input.key,
-          viewer: "usr_julius",
-        }),
-      ...overrides,
-    }),
-    kind: LINEAR,
-    standalone: {
-      tracker: LINEAR,
-      displayName: "Linear",
-      host: "linear.app",
-      scopeNoun: "team",
-      credential: { label: "Personal API key", helpUrl: null },
-    },
-    parseIssueUrl: (url) => {
-      const links = new Map([
-        ["https://linear.app/acme/issue/ENG-1/old-title", "acme"],
-        ["https://linear.app/acme/issue/ENG-1/issue-title", "acme"],
-        ["https://linear.app/acme/issue/ENG-1/canonical-title", "acme"],
-        ["https://linear.app/other-workspace/issue/ENG-1/old-title", "other-workspace"],
-      ]);
-      const workspace = links.get(url.href);
-      return workspace === undefined
-        ? null
-        : { host: "linear.app", workspace, scope: "ENG", key: "ENG-1" };
-    },
-    probeCredential: () => Effect.succeed({ account: "julius", scopes: [] }),
-  };
-}
 
 function project(input: {
   readonly id: string;
@@ -155,27 +110,12 @@ function fakeTracker(overrides: Partial<IssueTrackerApi> = {}): IssueTrackerApi 
 function makeService(input: {
   readonly projects: ReadonlyArray<OrchestrationProjectShell>;
   readonly trackers: ReadonlyArray<IssueTrackerApi>;
-  readonly bindings?: Record<string, IssueTrackerProjectBinding>;
-  readonly bindingsFailure?: PersistenceSqlError;
 }) {
   return IssueService.IssueService.pipe(
     Effect.provide(
       IssueService.layer.pipe(
         Layer.provide(
           Layer.mergeAll(
-            Layer.mock(IssueTrackerBindings.IssueTrackerBindingsRepository)({
-              list:
-                input.bindingsFailure !== undefined
-                  ? Effect.fail(input.bindingsFailure)
-                  : Effect.succeed(
-                      new Map(
-                        Object.entries(input.bindings ?? {}).map(([id, binding]) => [
-                          id as ProjectId,
-                          binding,
-                        ]),
-                      ),
-                    ),
-            }),
             Layer.succeed(
               IssueTrackerRegistry.IssueTrackerRegistry,
               IssueTrackerRegistry.fromTrackers(input.trackers),
@@ -198,29 +138,8 @@ function makeService(input: {
 }
 
 describe("IssueService", () => {
-  it.effect("places a project where its host keeps its issues", () =>
-    Effect.gen(function* () {
-      const azure = IssueTrackerKind.make("azure-devops");
-      const service = yield* makeService({
-        projects: [
-          project({
-            id: "p",
-            provider: "azure-devops",
-            host: "dev.azure.com",
-            repository: "acme/Web App/_git/web",
-          }),
-        ],
-        trackers: [fakeTracker({ kind: azure })],
-      });
-      expect(yield* service.projectScope("p" as ProjectId)).toEqual({
-        projectId: "p",
-        tracker: "azure-devops",
-        host: "dev.azure.com",
-        scope: "acme/Web App",
-      });
-    }),
-  );
-
+  // Coder: upstream's "places a project where its host keeps its issues" reads Azure DevOps
+  // scopes, which only the uncarried Azure definition knows.
   it.effect("reads another repository on the same host but refuses to write to it", () =>
     Effect.gen(function* () {
       const writes: string[] = [];
@@ -251,38 +170,17 @@ describe("IssueService", () => {
       });
       expect(writes).toEqual(["acme/web#1"]);
 
-      // A link's port picks the server: the project bound with it, not a default-port namesake.
-      const ported = yield* makeService({
+      // Coder: upstream's Forgejo port and GitHub Enterprise cases become a self-hosted GitLab,
+      // whose hostname does not name it; its project vouches for it.
+      const selfHosted = yield* makeService({
         projects: [
-          project({ id: "plain", repository: "acme/web", provider: "forgejo", host: "gitea.test" }),
-          project({
-            id: "ported",
-            repository: "acme/web",
-            provider: "forgejo",
-            host: "gitea.test:8443",
-          }),
+          project({ id: "gl", repository: "acme/web", provider: "gitlab", host: "code.acme.test" }),
         ],
-        trackers: [fakeTracker({ kind: IssueTrackerKind.make("forgejo") })],
-      });
-      expect(yield* ported.resolveUrl("https://gitea.test:8443/acme/web/issues/3")).toMatchObject({
-        projectId: "ported",
-        host: "gitea.test:8443",
-        key: "3",
-        writable: true,
-      });
-      expect(yield* ported.resolveUrl("https://gitea.test/acme/web/issues/3")).toMatchObject({
-        projectId: "plain",
-        host: "gitea.test",
-      });
-
-      // A GitHub Enterprise Server's hostname need not say "github"; its project vouches for it.
-      const enterprise = yield* makeService({
-        projects: [project({ id: "ghes", repository: "acme/web", host: "code.acme.test" })],
-        trackers: [fakeTracker()],
+        trackers: [fakeTracker({ kind: IssueTrackerKind.make("gitlab") })],
       });
       expect(
-        yield* enterprise.resolveUrl("https://code.acme.test/acme/web/issues/7"),
-      ).toMatchObject({ projectId: "ghes", host: "code.acme.test", key: "7", writable: true });
+        yield* selfHosted.resolveUrl("https://code.acme.test/acme/web/-/issues/7"),
+      ).toMatchObject({ projectId: "gl", host: "code.acme.test", key: "7", writable: true });
 
       // Another host is not reachable through this project's credentials at all.
       const elsewhere = yield* Effect.flip(service.detail({ ...own, host: "ghe.example.test" }));
@@ -470,136 +368,5 @@ describe("IssueService", () => {
   );
 });
 
-describe("IssueService with a standalone tracker", () => {
-  it.effect("rejects a URL from another workspace with the same team and issue key", () =>
-    Effect.gen(function* () {
-      const service = yield* makeService({
-        projects: [project({ id: "web" })],
-        trackers: [fakeStandaloneTracker()],
-        bindings: { web: { tracker: LINEAR, scope: "ENG" } },
-      });
-      expect(
-        yield* service.resolveUrl("https://linear.app/acme/issue/ENG-1/old-title"),
-      ).toMatchObject({ key: "ENG-1", writable: true });
-      const refused = yield* service
-        .resolveUrl("https://linear.app/other-workspace/issue/ENG-1/old-title")
-        .pipe(Effect.result);
-      expect(refused).toMatchObject({
-        _tag: "Failure",
-        failure: {
-          _tag: "IssueOperationError",
-          operation: "resolveUrl",
-          reason: "not-found",
-          detail: "This issue URL does not belong to the connected workspace.",
-        },
-      });
-    }),
-  );
-
-  it.effect("lists a bound project's standalone scope beside its git host and serves both", () =>
-    Effect.gen(function* () {
-      const listed: string[] = [];
-      const record = (tracker: IssueTrackerKind): Partial<IssueTrackerApi> => ({
-        listIssues: (input) =>
-          Effect.sync(() => {
-            listed.push(`${tracker} ${input.host} ${input.scope}`);
-            return { items: [issue(tracker === LINEAR ? "ENG-1" : "1")], nextCursor: null };
-          }),
-      });
-      const projects = [project({ id: "web", repository: "acme/web" }), project({ id: "notes" })];
-      const trackers = [fakeTracker(record(GITHUB)), fakeStandaloneTracker(record(LINEAR))];
-      const bound = yield* makeService({
-        projects,
-        trackers,
-        bindings: { ["web" as ProjectId]: { tracker: LINEAR, scope: "ENG" } },
-      });
-
-      const result = yield* bound.list({ state: "open" });
-      expect(listed.sort()).toEqual(["github github.com acme/web", "linear linear.app ENG"]);
-      expect(result.entries.map((entry) => [entry.tracker, entry.scope, entry.key]).sort()).toEqual(
-        [
-          ["github", "acme/web", "1"],
-          ["linear", "ENG", "ENG-1"],
-        ],
-      );
-      expect(result.trackers.map((tracker) => [tracker.tracker, tracker.host]).sort()).toEqual([
-        ["github", "github.com"],
-        ["linear", "linear.app"],
-      ]);
-      expect(result.scopes).toContainEqual({
-        projectId: "web",
-        tracker: "linear",
-        host: "linear.app",
-        scope: "ENG",
-      });
-      // A reference picks the project's tracker by kind; both are the project's own, so writable.
-      const linearRef = {
-        projectId: "web" as ProjectId,
-        tracker: LINEAR,
-        scope: "ENG",
-        key: "ENG-1",
-      };
-      expect(yield* bound.detail(linearRef)).toMatchObject({ host: "linear.app", writable: true });
-      expect(
-        yield* bound.detail({
-          projectId: "web" as ProjectId,
-          tracker: GITHUB,
-          scope: "acme/web",
-          key: "1",
-        }),
-      ).toMatchObject({ host: "github.com", writable: true });
-
-      const resolved = yield* bound
-        .resolveUrl("https://linear.app/acme/issue/ENG-1/issue-title", "web" as ProjectId)
-        .pipe(Effect.result);
-      expect(resolved).toMatchObject({
-        _tag: "Success",
-        success: {
-          projectId: "web",
-          tracker: LINEAR,
-          host: "linear.app",
-          scope: "ENG",
-          key: "ENG-1",
-          writable: true,
-        },
-      });
-
-      // Unbound, the standalone scope is gone and its references are unsupported.
-      listed.length = 0;
-      const unbound = yield* makeService({ projects, trackers });
-      const after = yield* unbound.list({ state: "open" });
-      expect(listed).toEqual(["github github.com acme/web"]);
-      expect(after.trackers.map((tracker) => tracker.tracker)).toEqual(["github"]);
-      const refused = yield* Effect.flip(unbound.detail(linearRef));
-      expect(refused).toMatchObject({
-        _tag: "IssueUnavailableError",
-        reason: "tracker-unsupported",
-      });
-
-      // A project with no remote at all can still be bound, and then has only the standalone one.
-      const standaloneOnly = yield* makeService({
-        projects,
-        trackers,
-        bindings: { ["notes" as ProjectId]: { tracker: LINEAR, scope: "OPS" } },
-      });
-      const notes = yield* standaloneOnly.list({ state: "open", projectId: "notes" as ProjectId });
-      expect(notes.entries.map((entry) => [entry.projectId, entry.scope])).toEqual([
-        ["notes", "OPS"],
-      ]);
-
-      // Bindings that cannot be read fail the listing; they are not taken for "none bound".
-      const unreadable = yield* makeService({
-        projects,
-        trackers,
-        bindingsFailure: new PersistenceSqlError({
-          operation: "IssueTrackerBindingsRepository.list",
-          detail: "disk I/O error",
-        }),
-      });
-      expect(yield* Effect.flip(unreadable.list({ state: "open" }))).toMatchObject({
-        _tag: "IssueOperationError",
-        operation: "listProjects",
-      });
-    }),
-  );
-});
+// Coder: upstream's "IssueService with a standalone tracker" tests are not carried; Linear and
+// project bindings (#19274) are cut.

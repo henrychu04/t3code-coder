@@ -78,13 +78,13 @@ function providerWithModels(
 ): ReturnType<typeof buildCheckedAcpRegistrySnapshot> {
   return buildCheckedAcpRegistrySnapshot({
     ...identity,
-    settings: decodeSettings({ agentId: "test-agent" }),
+    settings: decodeSettings({}),
     checkedAt: "2026-08-13T10:00:00.000Z",
     inspection: {
       status: "ready",
       agentId: "test-agent",
       version: "1.0.0",
-      distribution: "npx",
+      distribution: "local",
     },
     probe: {
       probe: {
@@ -109,7 +109,6 @@ describe("acpRegistrySnapshotReadiness", () => {
     const snapshot = buildCheckedAcpRegistrySnapshot({
       ...identity,
       settings: decodeSettings({
-        agentId: "test-agent",
         customModels: [
           toCustomModelSetting({
             slug: "gateway/my-model",
@@ -119,7 +118,7 @@ describe("acpRegistrySnapshotReadiness", () => {
         ],
       }),
       checkedAt: "2026-08-13T10:00:00.000Z",
-      inspection: { status: "ready", agentId: "test-agent", version: "1.0.0", distribution: "npx" },
+      inspection: { status: "ready", agentId: "test-agent", version: "1.0.0", distribution: "local" },
     });
     const model = snapshot.models.find((entry) => entry.slug === "gateway/my-model");
     expect(model?.name).toBe("My model");
@@ -138,7 +137,7 @@ describe("acpRegistrySnapshotReadiness", () => {
     });
     const snapshot = buildCheckedAcpRegistrySnapshot({
       ...identity,
-      settings: decodeSettings({ source: "local", commandPath: "example" }),
+      settings: decodeSettings({ commandPath: "example" }),
       checkedAt: "2026-08-13T10:00:00.000Z",
       inspection: { status: "ready", agentId: "example", version: null, distribution: "local" },
       probe: { probe, slashCommands: [], skills: [] },
@@ -153,7 +152,7 @@ describe("acpRegistrySnapshotReadiness", () => {
     expect(
       buildCheckedAcpRegistrySnapshot({
         ...identity,
-        settings: decodeSettings({ source: "local", commandPath: "example" }),
+        settings: decodeSettings({ commandPath: "example" }),
         checkedAt: "2026-08-13T10:00:00.000Z",
         inspection: { status: "ready", agentId: "example", version: null, distribution: "local" },
         probe: { probe: withoutVersion, slashCommands: [], skills: [] },
@@ -912,7 +911,7 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
         displayName: identity.displayName,
         enabled: true,
         environment: [],
-        config: decodeSettings({ agentId: "test-agent" }),
+        config: decodeSettings({}),
       }).pipe(
         Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
           ...catalogWithInspection({ status: "unconfigured" }),
@@ -921,7 +920,8 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
       );
       expect(yield* instance.snapshot.getSnapshot).toMatchObject({
         installed: false,
-        message: "Checking ACP Registry agent readiness...",
+        // Coder: the fork names Kilo Code in its readiness message.
+        message: "Checking Kilo Code readiness...",
       });
     }),
   );
@@ -1002,14 +1002,16 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
       const agentPath = path.join(directory, "agent.mjs");
       const modelsPath = path.join(directory, "models.json");
       yield* fileSystem.writeFileString(agentPath, fakeAgentSource);
-      yield* fileSystem.writeFileString(modelsPath, JSON.stringify(["model-a"]));
+      // Coder: two models, so the probe takes no model-advertisement grace under the package's
+      // 5-second test timeout (upstream runs its tests with a 60-second one).
+      yield* fileSystem.writeFileString(modelsPath, JSON.stringify(["model-a", "model-b"]));
 
       const instance = yield* AcpRegistryDriver.create({
         instanceId: identity.instanceId,
         displayName: identity.displayName,
         enabled: true,
         environment: [],
-        config: decodeSettings({ source: "local", commandPath: "agent" }),
+        config: decodeSettings({ commandPath: "agent" }),
       }).pipe(
         Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
           ...catalogWithInspection({

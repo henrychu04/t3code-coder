@@ -212,24 +212,8 @@ it("queues a steer for a provider that cannot steer either way", () => {
   );
 });
 
-// Coder: upstream's Grok follow-up steering test (#27014) is not carried; Grok is a cut provider.
-
-// regression: #37326 a steered Grok follow-up waits for the turn to end instead of interjecting
-it("steers a Grok follow-up into its running turn without restarting it", () => {
-  const grok = makeGrokAcpAdapterFlavor(
-    { makeRuntime: () => Effect.never } as unknown as Parameters<
-      typeof makeGrokAcpAdapterFlavor
-    >[0],
-    "/home/ada",
-  ).capabilities;
-  const mode = CommandPolicy.resolveMessageDispatchIntent(
-    dispatchProjection(grok),
-    { type: "start_immediately" },
-    "steer",
-  );
-  assert.strictEqual(mode.type, "steer_active");
-  assert.isTrue(grok.turns.supportsActiveSteering);
-});
+// Coder: upstream's Grok follow-up steering tests (#27014, #37326) are not carried; Grok is a cut
+// provider.
 
 it.each(["/compact", " /LOGOUT "])("queues a steer sent while %s runs", (text) => {
   const projection = dispatchProjection(baseCapabilities);

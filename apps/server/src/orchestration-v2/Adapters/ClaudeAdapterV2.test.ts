@@ -11,6 +11,7 @@ import type {
   SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import type * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
+import * as ClaudeAgentSdk from "../../provider/Drivers/ClaudeAgentSdk.ts";
 import type {
   AskUserQuestionInput,
   TaskCreateInput,
@@ -48,7 +49,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -750,8 +751,9 @@ describe("ClaudeAdapterV2 SDK warnings", () => {
       { permissionMode: "default", allowedTools: [ClaudeAdapterV2.CLAUDE_T3_MCP_TOOL_WILDCARD] },
       { permissionMode: "bypassPermissions", allowDangerouslySkipPermissions: true },
     ] satisfies ReadonlyArray<ClaudeSdk.Options>) {
+      // Coder: the CLI transport's `query`, as the runner opens it; the SDK stays type-only.
       const query = ClaudeAdapterV2.withoutClaudeCanUseToolShadowedWarning(() =>
-        ClaudeSdk.query({
+        ClaudeAgentSdk.query({
           prompt: "",
           options: {
             ...options,

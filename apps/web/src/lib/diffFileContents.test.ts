@@ -121,18 +121,18 @@ describe("createPullRequestDiffFileContentsLoader", () => {
     },
   ])("requests the exact whitespace-edged paths of $name", async ({ patch, oldPath, newPath }) => {
     const requested: Array<{ oldPath: string; newPath: string }> = [];
-    const loader = createGitDiffFileContentsLoader(
+    // Coder: the merge-request loader requests the same paths the Git loader does upstream.
+    loaderId += 1;
+    const loader = createPullRequestDiffFileContentsLoader(
       async ({ input }) => {
         requested.push({ oldPath: input.oldPath, newPath: input.newPath });
         return AsyncResult.success({ oldContents: "a\nb\n", newContents: "a\nB\n" });
       },
       {
         environmentId: EnvironmentId.make("environment-diff-contents-test"),
-        cwd: "/repo",
-        sourceKind: "working-tree",
-        baseRef: null,
-        headRef: null,
-        cacheKey: "diff-hash",
+        reference: {} as PullRequestRef,
+        commit: null,
+        cacheKey: `diff-hash-${loaderId}`,
       },
     );
 

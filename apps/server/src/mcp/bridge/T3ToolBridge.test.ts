@@ -41,6 +41,8 @@ import * as VcsStatusBroadcaster from "../../vcs/VcsStatusBroadcaster.ts";
 import { v2PullRequestThread } from "../../orchestration-v2/testkit/pullRequestFixtures.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
+import * as IssueService from "../../issue/IssueService.ts";
+import * as ThreadIssueService from "../../orchestration-v2/ThreadIssueService.ts";
 import * as PullRequestReviewGuideService from "../../pullRequest/PullRequestReviewGuideService.ts";
 import * as McpSessionRegistry from "../McpSessionRegistry.ts";
 import * as T3ToolBridge from "./T3ToolBridge.ts";
@@ -148,6 +150,9 @@ const harness = (options: {
       Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
       // The watch service (#33389) captures it; the link tests here never read it.
       Layer.mock(PullRequestService.PullRequestService)({}),
+      // The issue tools (#19270) capture these; the cases here call none.
+      Layer.mock(IssueService.IssueService)({}),
+      Layer.mock(ThreadIssueService.ThreadIssueService)({}),
       Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({}),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
       Layer.mock(GitVcsDriver.GitVcsDriver)({}),

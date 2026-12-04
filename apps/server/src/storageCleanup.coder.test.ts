@@ -20,6 +20,8 @@ import {
 } from "@t3tools/contracts";
 import * as Config from "./config.ts";
 import * as Workflow from "./git/GitManager.ts";
+import * as GitWorkflowService from "./git/GitWorkflowService.ts";
+import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
@@ -66,6 +68,9 @@ function fixtures(snapshot: Snapshot = emptySnapshot) {
     Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
       isLive: () => Effect.succeed(false),
     }),
+    // Upstream's cleanup reads these for worktree checks; the cases here run none.
+    Layer.mock(GitWorkflowService.GitWorkflowService)({}),
+    Layer.mock(ThreadManagement.ThreadManagementService)({}),
     Layer.mock(Workflow.GitManager)({
       invalidateStatus: () => Effect.void,
     }),

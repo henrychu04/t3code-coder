@@ -49,21 +49,10 @@ it("blocks steering for explicit compaction, and for automatic compaction unless
 });
 
 it("treats only the commands the composer runs itself as local", () => {
-  const none = {
-    holdsOnlyText: true,
-    sideChat: false,
-    usageLimits: false,
-    codexFeedback: false,
-    freshSession: false,
-  };
-  const all = {
-    ...none,
-    sideChat: true,
-    usageLimits: true,
-    codexFeedback: true,
-    freshSession: true,
-  };
-  for (const text of ["/btw why?", "/usage-limits", "/feedback slow", "/clear"]) {
+  const none = { holdsOnlyText: true, sideChat: false, freshSession: false };
+  const all = { ...none, sideChat: true, freshSession: true };
+  // Coder: no `/usage-limits` or Codex `/feedback` commands.
+  for (const text of ["/btw why?", "/clear"]) {
     expect(composerRunsDraftLocally({ ...all, text })).toBe(true);
     expect(composerRunsDraftLocally({ ...none, text })).toBe(false);
   }

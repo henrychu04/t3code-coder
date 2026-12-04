@@ -163,7 +163,9 @@ it.each([
   );
 });
 
-it.each(["same", "other-environment"] as const)(
+// Coder: a thread from another machine is dropped (no linked machines, #26201), so only the
+// same-machine case runs.
+it.each(["same"] as ("same" | "other-environment")[])(
   "preserves thread identity across repeated pastes: %s",
   async (variant) => {
     const otherEnvironment = variant === "other-environment";
@@ -188,7 +190,6 @@ it.each(["same", "other-environment"] as const)(
       <Harness
         input={{
           environmentId,
-          linkedEnvironments: new Map([[otherEnvironmentId, "Other machine"]]),
           activeThread: undefined,
           activeThreadId: null,
           composerDraftTarget: target,
@@ -198,7 +199,6 @@ it.each(["same", "other-environment"] as const)(
           questionAttachmentTarget: null,
           pendingUserInputs: [],
           composerContextRecords: new Map([[first.contextId, { kind: "thread", record: first }]]),
-          composerImages: [],
           composerFilesRef: { current: [] },
           pendingThreadImportsRef: { current: new Map() },
           promptRef: { current: "" },
