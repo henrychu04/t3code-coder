@@ -47,6 +47,8 @@ import * as HtmlToolkitHandlers from "../toolkits/html/handlers.ts";
 import { HtmlRenderToolkit } from "../toolkits/html/tools.ts";
 import * as MessageToolkitHandlers from "../toolkits/message/handlers.ts";
 import { MessageToolkit } from "../toolkits/message/tools.ts";
+import * as WorkflowToolkitHandlers from "../toolkits/workflow/handlers.ts";
+import { WorkflowToolkit } from "../toolkits/workflow/tools.ts";
 import * as HtmlRender from "../../htmlRender/HtmlRender.ts";
 import * as WorktreeMcpService from "../WorktreeMcpService.ts";
 import {
@@ -68,6 +70,7 @@ const BridgedToolkit = Toolkit.merge(
   IssuesToolkit,
   HtmlRenderToolkit,
   MessageToolkit,
+  WorkflowToolkit,
 );
 
 /** Handlers as upstream's MCP server registers them. */
@@ -91,6 +94,7 @@ const BridgedHandlersLive = Layer.mergeAll(
     Layer.provide(HtmlRender.layer),
   ),
   McpToolAccess.HandlersLayer.layer(MessageToolkitHandlers.layer),
+  McpToolAccess.HandlersLayer.layer(WorkflowToolkitHandlers.layer),
 );
 
 const INLINE_BUDGET_MS = 8_000;

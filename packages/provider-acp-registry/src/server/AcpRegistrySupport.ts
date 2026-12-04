@@ -7,6 +7,7 @@ import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
 import * as Schema from "effect/Schema";
 
@@ -69,6 +70,7 @@ export class AcpRegistryCatalog extends Context.Service<
 
 export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(function* () {
   const platform = yield* HostProcess.Platform;
+  const path = yield* Path.Path;
   const hostEnvironment = yield* HostProcess.Environment;
   const executableResolver = yield* SpawnExecutableResolution;
   const resolveExecutable = Effect.fn("AcpRegistryCatalog.resolveExecutable")(function* (
@@ -123,9 +125,20 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
         });
       }
       yield* validateLocalExecutable(command);
+      const root = path.parse(command).root;
+      // Resolve only the base so symlink/.. segments keep filesystem semantics.
+      const absoluteCommand = path.isAbsolute(command)
+        ? command
+        : `${path.resolve(root)}${path.sep}${command.slice(root.length)}`;
       return {
         distribution: "local",
-        spawn: { command, args: settings.commandArgs, cwd, env, shell: false },
+        spawn: {
+          command: absoluteCommand,
+          args: settings.commandArgs,
+          cwd,
+          env,
+          shell: false,
+        },
       } satisfies ResolvedAcpRegistryAgent;
     },
   );

@@ -19,6 +19,7 @@ import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost } from "../components/CustomSnoozeDialog";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
+import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
@@ -82,6 +83,7 @@ function RootRouteView() {
       <AnchoredToastProvider>
         <ReopenClosedViewShortcut />
         <ConfirmDialogHost />
+        <WorktreeLayoutApprovalDialogHost />
         <CustomSnoozeDialogHost />
         <ProjectCloneToastCoordinator />
         <EventRouter />

@@ -407,6 +407,7 @@ export function startThreadNotifications(
       });
     }
     if (hasNotificationSound(nextMode)) {
+      // Coder: no Electron app, so audio unlocks on the first gesture (#41518 is desktop-only).
       document.addEventListener("pointerdown", unlockNotificationAudio);
       document.addEventListener("keydown", unlockNotificationAudio);
       stops.push(() => {

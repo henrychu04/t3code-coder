@@ -102,8 +102,14 @@ export function findThemeBackground(
   return null;
 }
 
-export const readPublishedThemes = Effect.fn(function* (themesDir: string) {
+export const readPublishedThemes = Effect.fn(function* (
+  themesDir: string,
+  /** Runs when the directory or a file it listed is gone, as when an ancestor moves mid-read. */
+  onPathMissing: Effect.Effect<void> = Effect.void,
+) {
   const fs = yield* FileSystem.FileSystem;
+  // Coder: a missing directory still reports itself, so the replacement watcher looks again.
+  let directoryMissing = false;
   const expectedDirectory = yield* Effect.sync(() => {
     try {
       if (!NodeFS.lstatSync(themesDir).isDirectory()) return null;
@@ -112,14 +118,18 @@ export const readPublishedThemes = Effect.fn(function* (themesDir: string) {
         NodePath.basename(themesDir),
       );
       return NodeFS.realpathSync(themesDir) === expected ? expected : null;
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") directoryMissing = true;
       return null;
     }
   });
-  if (expectedDirectory === null) return [];
-  const entries = yield* fs
-    .readDirectory(themesDir)
-    .pipe(Effect.orElseSucceed((): Array<string> => []));
+  if (expectedDirectory === null) {
+    if (directoryMissing) yield* onPathMissing;
+    return [];
+  }
+  const entries = yield* Effect.catch(fs.readDirectory(themesDir), (error) =>
+    Effect.as(error.reason._tag === "NotFound" ? onPathMissing : Effect.void, []),
+  );
 
   const themes: Array<EnvironmentTheme> = [];
   const entryNames = new Set(entries);
@@ -185,6 +195,7 @@ const make = Effect.gen(function* () {
   // Sequence numbers let subscribers drop queued events older than their initial snapshot.
   const changes = yield* PubSub.sliding<PublishedThemes>(1);
   const published = yield* Ref.make<PublishedThemes>({ seq: 0, themes: [] });
+  const pathMissing = yield* Ref.make(false);
   // Serialize read/compare/publish so slow older reads cannot publish with newer sequence numbers.
   const refreshSemaphore = yield* Semaphore.make(1);
   const watcherScope = yield* Scope.make("sequential");
@@ -192,9 +203,10 @@ const make = Effect.gen(function* () {
 
   const refresh = refreshSemaphore.withPermits(1)(
     Effect.gen(function* () {
-      const themes = yield* readPublishedThemes(environmentThemesDir).pipe(
-        Effect.provideService(FileSystem.FileSystem, fs),
-      );
+      const themes = yield* readPublishedThemes(
+        environmentThemesDir,
+        Ref.set(pathMissing, true),
+      ).pipe(Effect.provideService(FileSystem.FileSystem, fs));
       // Compare the whole value so new fields cannot silently miss republishes.
       const [changed, next] = yield* Ref.modify(
         published,
@@ -242,7 +254,11 @@ const make = Effect.gen(function* () {
 
   // Coder: a symlinked theme directory is not watched (see "Workspace themes").
   const watchEvents = watchable
-    ? watchDirectoryPath(environmentThemesDir, watchDirectory(environmentThemesDir)).pipe(
+    ? watchDirectoryPath(
+        environmentThemesDir,
+        watchDirectory(environmentThemesDir),
+        Ref.getAndSet(pathMissing, false),
+      ).pipe(
         // A save emits several events, and fs.watch can fire before content is flushed.
         Stream.debounce(Duration.millis(100)),
       )

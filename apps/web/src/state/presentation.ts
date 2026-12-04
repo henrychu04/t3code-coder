@@ -25,6 +25,18 @@ const EMPTY_ENVIRONMENT_PRESENTATION_ATOM = Atom.make<EnvironmentPresentation | 
   Atom.withLabel("web-environment-presentation:empty"),
 );
 
+/** The catalog has loaded without a usable connection to the environment (as `enabledEnvironmentIds` counts them). */
+export const environmentUnreachableAtom = Atom.family((environmentId: EnvironmentId | null) =>
+  Atom.make((get) => {
+    if (environmentId === null) return false;
+    const catalog = get(environmentCatalog.catalogValueAtom);
+    if (!catalog.isReady) return false;
+    // Coder: every workspace is a remote entry that is always enabled; there is no primary
+    // environment to wait for, so only a missing entry is unreachable.
+    return !catalog.entries.has(environmentId);
+  }),
+);
+
 export function useEnvironmentPresentation(environmentId: EnvironmentId | null) {
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const presentation = useAtomValue(
