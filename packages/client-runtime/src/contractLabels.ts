@@ -1,0 +1,108 @@
+/**
+ * Translatable copies of the English labels in `@t3tools/contracts` helpers. Same ids, same
+ * English; apps call these instead of the contracts helpers so the text follows the UI language.
+ */
+import {
+  type ProjectCloneSnapshot,
+  type ProjectCloneStage,
+  type WorktreeSetupStageId,
+  worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
+} from "@t3tools/contracts";
+import type { IdleCompactionMode } from "@t3tools/contracts/settings";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
+
+// Contracts decides each stage's English label; this table only makes that text translatable.
+const WORKTREE_SETUP_STAGE_LABELS: Readonly<Record<string, string>> = {
+  "Fetch base branch": msg("Fetch base branch"),
+  "Check out files": msg("Check out files"),
+  "Init submodules": msg("Init submodules"),
+  "Run setup script": msg("Run setup script"),
+  "Start agent": msg("Start agent"),
+};
+
+/** @public */
+export function worktreeSetupStageLabel(
+  id: WorktreeSetupStageId,
+  resolve: MFunctionType = mFallback,
+): string {
+  const english = contractsWorktreeSetupStageLabel(id);
+  return resolve(WORKTREE_SETUP_STAGE_LABELS[english] ?? english);
+}
+
+const PROJECT_CLONE_STAGE_LABELS: Record<ProjectCloneStage, string> = {
+  connecting: msg("Connecting", { $context: "git clone stage" }),
+  counting: msg("Counting objects"),
+  receiving: msg("Receiving objects"),
+  resolving: msg("Resolving deltas"),
+  checkout: msg("Checking out files"),
+};
+
+/** @public */
+export function projectCloneStageLabel(
+  stage: ProjectCloneStage,
+  resolve: MFunctionType = mFallback,
+): string {
+  return resolve(PROJECT_CLONE_STAGE_LABELS[stage]);
+}
+
+/** @public */
+export function projectCloneProgressSummary(
+  snapshot: Pick<ProjectCloneSnapshot, "stage" | "percent" | "detail" | "stalled">,
+  resolve: MFunctionType = mFallback,
+): string {
+  const parts = [projectCloneStageLabel(snapshot.stage, resolve)];
+  if (snapshot.percent !== null) parts.push(`${snapshot.percent}%`);
+  // The detail carries git's last transfer speed, which a stall makes a lie.
+  if (snapshot.stalled) parts.push(resolve(msg("Stalled", { $context: "git clone progress" })));
+  else if (snapshot.detail) parts.push(snapshot.detail);
+  return parts.join(" · ");
+}
+
+// Coder: no managed policy (#27197), so no managed updates, runtime-mode ceiling, or capability
+// denial labels.
+const IDLE_COMPACTION_MODE_LABELS: Record<IdleCompactionMode | "default", string> = {
+  default: msg("Use default"),
+  onReturn: msg("When you return"),
+  beforeCacheExpires: msg("Before the cache expires (beta)"),
+  off: msg("Never", { $context: "idle compaction mode" }),
+};
+
+/** @public Labels for `IDLE_COMPACTION_MODES` values, plus the per-instance "default". */
+export function idleCompactionModeLabel(
+  mode: IdleCompactionMode | "default",
+  resolve: MFunctionType = mFallback,
+): string {
+  return resolve(IDLE_COMPACTION_MODE_LABELS[mode]);
+}
+
+// Coder: no browser cookie import, so no browser import failure messages.
+
+// The server's source-control discovery hints, in the same English; commands and URLs stay as is.
+// Coder: only Git, Jujutsu, and GitLab, the hosts the fork carries.
+const INSTALL_HINTS = [
+  msg("Install Git from {url} or with your package manager.", {
+    url: "https://git-scm.com/downloads",
+  }),
+  msg("Install Jujutsu with {command} or from {url}.", {
+    command: "`brew install jj`",
+    url: "https://github.com/jj-vcs/jj",
+  }),
+  msg(
+    "Install the GitLab command-line tool ({cli}) from {url} or your package manager (for example {command}).",
+    {
+      cli: "`glab`",
+      url: "https://gitlab.com/gitlab-org/cli",
+      command: "`brew install glab`",
+    },
+  ),
+];
+
+/** @public A source-control `installHint`, translated when it is one of the server's fixed hints. */
+export function sourceControlInstallHintText(
+  hint: string,
+  resolve: MFunctionType = mFallback,
+): string {
+  const known = INSTALL_HINTS.find((entry) => mFallback(entry) === hint);
+  return known === undefined ? hint : resolve(known);
+}

@@ -1,3 +1,5 @@
+import { msg } from "gt-i18n";
+import { translatableDetail } from "../errors/translatable.ts";
 import {
   CLIENT_CAPABILITIES_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
@@ -19,10 +21,16 @@ export function orchestrationProtocolCompatibilityError(
   // Coder: no server self-update, so an older helper is never marked `serverUpdateRequired`.
   return new ConnectionBlockedError({
     reason: "unsupported",
-    detail:
+    ...translatableDetail(
       serverProtocolVersion > ORCHESTRATION_PROTOCOL_VERSION
-        ? `This client is not supported by this server. Update your app or use a compatible release to connect to ${descriptor.label}.`
-        : `This client requires a newer server. Update T3 Coder on ${descriptor.label} to connect.`,
+        ? msg(
+            "This client is not supported by this server. Update your app or use a compatible release to connect to {host}.",
+            { host: descriptor.label },
+          )
+        : msg("This client requires a newer server. Update T3 Coder on {host} to connect.", {
+            host: descriptor.label,
+          }),
+    ),
   });
 }
 

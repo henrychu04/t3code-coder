@@ -1,5 +1,6 @@
 // Upstream's RightPanelSurfaceContent. Coder: there are no browser or device surfaces, and pull
 // request copy names GitLab merge requests. See docs/internals/coder-only.md.
+import { useGT } from "gt-react";
 import type {
   EnvironmentId,
   IssueTrackerKind,
@@ -69,6 +70,7 @@ export function RightPanelSurfaceContent(props: {
   readonly sideChatParentPanel: SideChatParentPanel;
 }) {
   const { surface, threadRef, visible, onCloseSurface } = props;
+  const gt = useGT();
   if (surface === null) return null;
   switch (surface.kind) {
     // Coder: there is no in-app browser or device preview.
@@ -102,8 +104,8 @@ export function RightPanelSurfaceContent(props: {
       if (!pullRequest.supported) {
         return (
           <PullRequestsUnavailableState
-            title="Merge requests unavailable"
-            error="Update this Coder workspace's T3 server to browse GitLab merge requests."
+            title={gt("Merge requests unavailable")}
+            error={gt("Update this Coder workspace's T3 server to browse GitLab merge requests.")}
           />
         );
       }
@@ -155,8 +157,8 @@ export function RightPanelSurfaceContent(props: {
       if (!props.issuesSupported) {
         return (
           <PullRequestsUnavailableState
-            title="Issues unavailable"
-            error="Update this environment's T3 Coder server to browse issues."
+            title={gt("Issues unavailable")}
+            error={gt("Update this environment's T3 Coder server to browse issues.")}
           />
         );
       }

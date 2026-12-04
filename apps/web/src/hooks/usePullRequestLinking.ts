@@ -14,6 +14,9 @@ import {
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
+import { msg } from "gt-react";
+
+import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentServerConfigsAtom } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
@@ -57,7 +60,7 @@ export function usePullRequestLinking(environmentId: EnvironmentId | null | unde
       (linked && !canLink(url))
     )
       // Coder: merge request wording.
-      throw new Error("The merge request is not available in this environment.");
+      throw new Error(m(msg("The merge request is not available in this environment.")));
     const mutation = planThreadPullRequestMutation({
       capabilities: appAtomRegistry.get(environmentServerConfigsAtom).get(threadRef.environmentId)
         ?.environment.capabilities,
@@ -66,12 +69,12 @@ export function usePullRequestLinking(environmentId: EnvironmentId | null | unde
       linked,
     });
     if (mutation === null)
-      throw new Error("This environment does not support linking this merge request.");
+      throw new Error(m(msg("This environment does not support linking this merge request.")));
     const result = await (mutation.type === "thread.pull-request.link"
       ? link({ environmentId: threadRef.environmentId, input: mutation.input })
       : unlink({ environmentId: threadRef.environmentId, input: mutation.input }));
     if (result._tag === "Failure") {
-      if (isAtomCommandInterrupted(result)) throw new Error("Link update interrupted.");
+      if (isAtomCommandInterrupted(result)) throw new Error(m(msg("Link update interrupted.")));
       throw squashAtomCommandFailure(result);
     }
   };

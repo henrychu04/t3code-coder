@@ -1,5 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useCallback } from "react";
+import { msg } from "gt-react";
+import { m } from "~/i18n/messages";
 
 import { readLocalApi } from "~/localApi";
 
@@ -20,7 +22,7 @@ export function useOpenLink(_threadRef: ScopedThreadRef | null | undefined): (
 ) => Promise<void> {
   return useCallback(async (url) => {
     const api = readLocalApi();
-    if (!api) throw new Error("Link opening is unavailable.");
+    if (!api) throw new Error(m(msg("Link opening is unavailable.")));
     await api.shell.openExternal(url);
   }, []);
 }

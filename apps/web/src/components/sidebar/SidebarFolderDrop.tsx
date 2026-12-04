@@ -1,4 +1,5 @@
 import { FolderPlusIcon } from "lucide-react";
+import { useGT } from "gt-react";
 import { useState, type DragEvent, type ReactNode } from "react";
 
 import { splitTransferredFiles } from "../chat/workspaceFileDrop";
@@ -20,6 +21,7 @@ function isFileDrag(event: DragEvent) {
  * so a dropped folder always takes upstream's browser branch: a toast pointing at Add project.
  */
 export function SidebarFolderDrop(props: { children: ReactNode }) {
+  const gt = useGT();
   const [isActive, setIsActive] = useState(false);
   const setActive = (active: boolean) => setFileDragActive(setIsActive, active);
 
@@ -27,9 +29,10 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
     toastManager.add(
       stackedThreadToast({
         type: "info",
-        title: "Folders on this computer can't be added",
-        description:
+        title: gt("Folders on this computer can't be added"),
+        description: gt(
           "Projects live in a Coder workspace. Use Add project to choose a folder there.",
+        ),
       }),
     );
   };
@@ -67,8 +70,8 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
           toastManager.add(
             stackedThreadToast({
               type: "info",
-              title: "Files attach to threads",
-              description: "Drop files on a thread to attach them.",
+              title: gt("Files attach to threads"),
+              description: gt("Drop files on a thread to attach them."),
             }),
           );
         }

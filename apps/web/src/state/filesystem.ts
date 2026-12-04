@@ -1,13 +1,22 @@
 import { createFilesystemEnvironmentAtoms } from "@t3tools/client-runtime/state/filesystem";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { msg } from "gt-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { m, type MessageResolver } from "../i18n/messages";
 
 export const filesystemEnvironment = createFilesystemEnvironmentAtoms(connectionAtomRuntime);
 
 // Coder: the workspace owner always holds the filesystem read scope (see `useEnvironmentScope`).
-export function useFilesystemReadAccess(environmentId: EnvironmentId | null) {
+export function useFilesystemReadAccess(
+  environmentId: EnvironmentId | null,
+  resolve: MessageResolver = m,
+) {
   return environmentId === null
-    ? { canReadFiles: false, isPending: false, error: "This environment is not connected." }
+    ? {
+        canReadFiles: false,
+        isPending: false,
+        error: resolve(msg("This environment is not connected.")),
+      }
     : { canReadFiles: true, isPending: false, error: null };
 }
