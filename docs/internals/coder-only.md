@@ -1100,7 +1100,7 @@ checks that every name here still exists and that every modified upstream file i
 ### Migrations
 
 - `persistence/Migrations.ts` is upstream's registry with the same IDs; the auth migrations (20–22,
-  31, 32, 41) and 070–071 keep their IDs and create nothing. `CoderMigrationHistory.ts` finishes the
+  31, 32, 41, and T3 Connect's device approval 090–091, #36419) and 070–071 keep their IDs and create nothing. `CoderMigrationHistory.ts` finishes the
   fork's old renumbered registry (IDs 41–58 with the `CoderLegacy/` migrations 050 and 055) and
   rewrites the history to upstream's IDs before upstream's migrator runs, reconciling a V2 preview
   ledger first. `migrationEntries` stays exported for those tests; `Migrations.test.ts` omits
