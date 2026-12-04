@@ -746,6 +746,9 @@ class ClaudeCliQuery implements Query {
       }
     });
     this.process.stdout.once("error", (cause) => this.fail(cause));
+    // A write after the CLI exits fails with EPIPE; without a listener the stream's error event
+    // would be uncaught and end the helper. Every later write is refused once this fails.
+    this.process.stdin.on("error", (cause) => this.fail(cause));
   }
 
   private handleWireMessage(message: unknown): void {
