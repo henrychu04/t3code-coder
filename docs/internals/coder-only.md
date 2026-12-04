@@ -23,7 +23,8 @@ credentials. Browser UI preferences
 such as theme and panel size may use browser storage; as on main, `uiStateStore` keeps sidebar
 project expansion, order, and scope, thread visit times, changed-file folder expansion, and the
 last merge method there, and session storage holds main's one-reload guard for stale split chunks
-(`lib/chunkReloadGuard.ts`). As on main, composer drafts and prompt stashes keep their text,
+(`lib/chunkReloadGuard.ts`). As on main, `worktreeRepositoryChoiceStore.ts` keeps each multi-repo
+project's chosen workspace repositories and base branch (#35925). As on main, composer drafts and prompt stashes keep their text,
 images, and upload ids in browser storage, and IndexedDB caches each
 environment's shell, settled thread snapshots, server config, and full branch lists so a reload
 renders before the workspace answers; the workspace remains the source of truth. Open Files tabs and
@@ -886,6 +887,10 @@ checks that every name here still exists and that every modified upstream file i
 - `pullRequestEditing.ts` has no `canEditPullRequestMaintainerEdits`, and keeps
   `maintainerEditsChoiceInForce` unexported; GitHub maintainer edits (#25588) have no web control.
 - `GitManager.ts`: merge request wording in its ref fetch and uncommitted-changes errors.
+- GitHub emoji shortcodes (#39315) are carried as upstream's, which turns them on only for GitHub
+  changes (upstream keeps GitLab comments literal), so they never run here;
+  `pullRequestMarkdown.logic.test.ts` drops the GitHub case. Cutting them would add seams to three
+  carried files for no visible change.
 - Too-large files (#37007, #37898) load their diff on demand as upstream's do. A withheld file's
   section in `GitLabPullRequestCli.ts` larger than `DIFF_MAX_OUTPUT_BYTES` is refused as too
   large, since it reaches the browser in one RPC frame (`CODER_RPC_FRAME_MAX_BYTES`).
@@ -1691,8 +1696,8 @@ them, the file is named here.
   - MCP server sign-in (#39921: OAuth for an agent's MCP servers, AGENTS.md boundaries 3 and 5): no
     `mcpApps/McpSignIn.ts`, `McpSignInAction.tsx`, or `provider.mcpSignIn.*` RPCs; Claude and Codex
     adapters, `runtimeLayer.ts`, `ws.ts`, `TimelineWorkEntryRow.tsx`, client-runtime
-    `threadCommands.ts`, contracts `orchestrationV2.ts`, `provider.ts`, `providerSetup.ts`, and
-    `rpc.ts`, and provider-core `ProviderAdapter.ts`.
+    `threadCommands.ts`, contracts `clientRpcPermissions.ts`, `orchestrationV2.ts`, `provider.ts`,
+    `providerSetup.ts`, and `rpc.ts`, and provider-core `ProviderAdapter.ts`.
   - Agents' CI log and re-run tools (#26752) and stack merge (#38973), GitHub-only: pull request
     `handlers.ts` and `tools.ts`, `PullRequestService.ts`, source-control-core
     `PullRequestProvider.ts`, client-runtime `t3ToolSummary.ts`, shared `t3McpToolPresentation.ts`,

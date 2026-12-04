@@ -1520,13 +1520,13 @@ export function summarizeT3ToolCalls(
       label = done
         ? resolve(
             msg(
-              "{count, plural, one {Read {count} pull request} other {Read {count} pull requests}}",
+              "{count, plural, one {Read {count} merge request} other {Read {count} merge requests}}",
               { count },
             ),
           )
         : resolve(
             msg(
-              "{count, plural, one {Tried to read {count} pull request} other {Tried to read {count} pull requests}}",
+              "{count, plural, one {Tried to read {count} merge request} other {Tried to read {count} merge requests}}",
               { count },
             ),
           );
@@ -1537,13 +1537,13 @@ export function summarizeT3ToolCalls(
       label = done
         ? resolve(
             msg(
-              "{count, plural, one {Listed pull requests {count} time} other {Listed pull requests {count} times}}",
+              "{count, plural, one {Listed merge requests {count} time} other {Listed merge requests {count} times}}",
               { count },
             ),
           )
         : resolve(
             msg(
-              "{count, plural, one {Tried to list pull requests {count} time} other {Tried to list pull requests {count} times}}",
+              "{count, plural, one {Tried to list merge requests {count} time} other {Tried to list merge requests {count} times}}",
               { count },
             ),
           );
@@ -1556,27 +1556,27 @@ export function summarizeT3ToolCalls(
       label = !done
         ? resolve(
             msg(
-              "{count, plural, one {Tried to open {count} pull request} other {Tried to open {count} pull requests}}",
+              "{count, plural, one {Tried to open {count} merge request} other {Tried to open {count} merge requests}}",
               { count: selected.length },
             ),
           )
         : opened === 0
           ? resolve(
               msg(
-                "{count, plural, one {Found {count} open pull request} other {Found {count} open pull requests}}",
+                "{count, plural, one {Found {count} open merge request} other {Found {count} open merge requests}}",
                 { count: existing },
               ),
             )
           : existing === 0
             ? resolve(
                 msg(
-                  "{count, plural, one {Opened {count} pull request} other {Opened {count} pull requests}}",
+                  "{count, plural, one {Opened {count} merge request} other {Opened {count} merge requests}}",
                   { count: opened },
                 ),
               )
             : resolve(
                 msg(
-                  "{opened, plural, one {Opened {opened} pull request, found {existing} open} other {Opened {opened} pull requests, found {existing} open}}",
+                  "{opened, plural, one {Opened {opened} merge request, found {existing} open} other {Opened {opened} merge requests, found {existing} open}}",
                   { opened, existing },
                 ),
               );
@@ -1587,13 +1587,13 @@ export function summarizeT3ToolCalls(
       label = done
         ? resolve(
             msg(
-              "{count, plural, one {Updated {count} pull request} other {Updated {count} pull requests}}",
+              "{count, plural, one {Updated {count} merge request} other {Updated {count} merge requests}}",
               { count },
             ),
           )
         : resolve(
             msg(
-              "{count, plural, one {Tried to update {count} pull request} other {Tried to update {count} pull requests}}",
+              "{count, plural, one {Tried to update {count} merge request} other {Tried to update {count} merge requests}}",
               { count },
             ),
           );
@@ -1604,13 +1604,13 @@ export function summarizeT3ToolCalls(
       label = done
         ? resolve(
             msg(
-              "{count, plural, one {Responded on pull requests {count} time} other {Responded on pull requests {count} times}}",
+              "{count, plural, one {Responded on merge requests {count} time} other {Responded on merge requests {count} times}}",
               { count },
             ),
           )
         : resolve(
             msg(
-              "{count, plural, one {Tried to respond on pull requests {count} time} other {Tried to respond on pull requests {count} times}}",
+              "{count, plural, one {Tried to respond on merge requests {count} time} other {Tried to respond on merge requests {count} times}}",
               { count },
             ),
           );
@@ -1627,27 +1627,27 @@ export function summarizeT3ToolCalls(
       label = !done
         ? resolve(
             msg(
-              "{count, plural, one {Tried to merge {count} pull request} other {Tried to merge {count} pull requests}}",
+              "{count, plural, one {Tried to merge {count} merge request} other {Tried to merge {count} merge requests}}",
               { count: selected.length },
             ),
           )
         : merged === 0
           ? resolve(
               msg(
-                "{count, plural, one {Queued {count} pull request to merge} other {Queued {count} pull requests to merge}}",
+                "{count, plural, one {Queued {count} merge request to merge} other {Queued {count} merge requests to merge}}",
                 { count: queued },
               ),
             )
           : queued === 0
             ? resolve(
                 msg(
-                  "{count, plural, one {Merged {count} pull request} other {Merged {count} pull requests}}",
+                  "{count, plural, one {Merged {count} merge request} other {Merged {count} merge requests}}",
                   { count: merged },
                 ),
               )
             : resolve(
                 msg(
-                  "{merged, plural, one {Merged {merged} pull request, queued {queued}} other {Merged {merged} pull requests, queued {queued}}}",
+                  "{merged, plural, one {Merged {merged} merge request, queued {queued}} other {Merged {merged} merge requests, queued {queued}}}",
                   { merged, queued },
                 ),
               );
@@ -1658,13 +1658,13 @@ export function summarizeT3ToolCalls(
       label = done
         ? resolve(
             msg(
-              "{count, plural, one {Reviewed {count} pull request} other {Reviewed {count} pull requests}}",
+              "{count, plural, one {Reviewed {count} merge request} other {Reviewed {count} merge requests}}",
               { count },
             ),
           )
         : resolve(
             msg(
-              "{count, plural, one {Tried to review {count} pull request} other {Tried to review {count} pull requests}}",
+              "{count, plural, one {Tried to review {count} merge request} other {Tried to review {count} merge requests}}",
               { count },
             ),
           );

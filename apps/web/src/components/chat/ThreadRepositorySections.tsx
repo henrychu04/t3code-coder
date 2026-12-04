@@ -123,7 +123,8 @@ const RepositorySection = memo(function RepositorySection(props: {
             <span className="ml-auto flex shrink-0 items-baseline gap-2 ps-2 font-mono tabular-nums">
               {summary.pullRequest ? (
                 <span className="font-sans font-normal text-muted-foreground">
-                  #{summary.pullRequest.number}
+                  {/* Coder: GitLab references merge requests as `!123`. */}!
+                  {summary.pullRequest.number}
                 </span>
               ) : null}
               {summary.changedFiles > 0 ? (
