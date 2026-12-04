@@ -1014,49 +1014,51 @@ const isRunning = (pid: number): boolean => {
 };
 
 // Coder: also skipped on macOS, where upstream's own copy fails too (#36501); workspaces are Linux.
-effectIt.live.skipIf(
+const SKIP_JOB_GROUP_STOP =
   HostProcess.Platform.defaultValue() === "win32" ||
-    HostProcess.Platform.defaultValue() === "darwin",
-)("stops an agent's server through its job's group, and only a listed server", () =>
-  Effect.gen(function* () {
-    const scanner = yield* PortScanner.PortDiscovery;
-    yield* Effect.acquireRelease(Effect.sync(scanner.trackAgent), (release) =>
-      Effect.sync(release),
-    );
-    const job = yield* agentServer();
-    const stops: Array<readonly [string, boolean]> = [];
-    yield* scanner.watchAgentCommandStops({
-      variable: AGENT_COMMAND_ENV,
-      onStop: (command) => Effect.sync(() => stops.push([command, isRunning(job.pid)])),
-      onStopAbandoned: () => Effect.die("the signal reached the job"),
-    });
+  HostProcess.Platform.defaultValue() === "darwin";
+effectIt.live.skipIf(SKIP_JOB_GROUP_STOP)(
+  "stops an agent's server through its job's group, and only a listed server",
+  () =>
+    Effect.gen(function* () {
+      const scanner = yield* PortScanner.PortDiscovery;
+      yield* Effect.acquireRelease(Effect.sync(scanner.trackAgent), (release) =>
+        Effect.sync(release),
+      );
+      const job = yield* agentServer();
+      const stops: Array<readonly [string, boolean]> = [];
+      yield* scanner.watchAgentCommandStops({
+        variable: AGENT_COMMAND_ENV,
+        onStop: (command) => Effect.sync(() => stops.push([command, isRunning(job.pid)])),
+        onStopAbandoned: () => Effect.die("the signal reached the job"),
+      });
 
-    expect(yield* scanner.scan()).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          pid: job.pid,
-          port: job.port,
-          agent: { threadId: "thread-live" },
-        }),
-      ]),
-    );
+      expect(yield* scanner.scan()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            pid: job.pid,
+            port: job.port,
+            agent: { threadId: "thread-live" },
+          }),
+        ]),
+      );
 
-    const unlisted = yield* Effect.flip(scanner.stopServer({ pid: process.pid, port: job.port }));
-    expect(unlisted.reason).toBe("not-found");
-    expect(stops).toEqual([]);
+      const unlisted = yield* Effect.flip(scanner.stopServer({ pid: process.pid, port: job.port }));
+      expect(unlisted.reason).toBe("not-found");
+      expect(stops).toEqual([]);
 
-    yield* scanner.stopServer({ pid: job.pid, port: job.port });
-    expect(stops).toEqual([["command-live", true]]);
-    // The shell waits on its job, so it exits once the job has.
-    yield* Effect.promise(() => job.exited);
-    expect(isRunning(job.pid)).toBe(false);
-  }).pipe(
-    Effect.scoped,
-    Effect.provide(
-      PortScanner.layer.pipe(
-        Layer.provide(ProcessRunner.layer),
-        Layer.provide(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer)),
+      yield* scanner.stopServer({ pid: job.pid, port: job.port });
+      expect(stops).toEqual([["command-live", true]]);
+      // The shell waits on its job, so it exits once the job has.
+      yield* Effect.promise(() => job.exited);
+      expect(isRunning(job.pid)).toBe(false);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        PortScanner.layer.pipe(
+          Layer.provide(ProcessRunner.layer),
+          Layer.provide(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer)),
+        ),
       ),
     ),
-  ),
 );

@@ -185,25 +185,23 @@ const completeInitialConfig = Effect.fn("TestRpcSessionFactory.completeInitialCo
 
 describe("RpcSessionFactory", () => {
   it.effect("uses one config subscription for initial sync", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { factory, sockets } = yield* makeFactory();
-        const session = yield* factory.connect(PREPARED);
-        const readyFiber = yield* Effect.forkChild(session.ready);
-        const socket = yield* awaitSocket(sockets);
-        socket.open();
-        yield* completeInitialConfig(socket);
-        yield* Fiber.join(readyFiber);
+    Effect.gen(function* () {
+      const { factory, sockets } = yield* makeFactory();
+      const session = yield* factory.connect(PREPARED);
+      const readyFiber = yield* Effect.forkChild(session.ready);
+      const socket = yield* awaitSocket(sockets);
+      socket.open();
+      yield* completeInitialConfig(socket);
+      yield* Fiber.join(readyFiber);
 
-        expect(yield* session.initialConfig).toEqual(SERVER_CONFIG);
-        expect(
-          socket.sent
-            .map((message) => decodeJson(message))
-            .filter(isRpcRequest)
-            .map((request) => request.tag),
-        ).toEqual([WS_METHODS.subscribeServerConfig]);
-      }),
-    ),
+      expect(yield* session.initialConfig).toEqual(SERVER_CONFIG);
+      expect(
+        socket.sent
+          .map((message) => decodeJson(message))
+          .filter(isRpcRequest)
+          .map((request) => request.tag),
+      ).toEqual([WS_METHODS.subscribeServerConfig]);
+    }),
   );
 
   it.effect("ends a stream at once when its socket closes", () =>
@@ -239,150 +237,144 @@ describe("RpcSessionFactory", () => {
   );
 
   it.effect("replays current config and broadcasts updates to every subscriber", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { factory, sockets } = yield* makeFactory();
-        const session = yield* factory.connect(PREPARED);
-        const readyFiber = yield* Effect.forkChild(session.ready);
-        const socket = yield* awaitSocket(sockets);
-        socket.open();
-        yield* completeInitialConfig(socket);
-        yield* Fiber.join(readyFiber);
+    Effect.gen(function* () {
+      const { factory, sockets } = yield* makeFactory();
+      const session = yield* factory.connect(PREPARED);
+      const readyFiber = yield* Effect.forkChild(session.ready);
+      const socket = yield* awaitSocket(sockets);
+      socket.open();
+      yield* completeInitialConfig(socket);
+      yield* Fiber.join(readyFiber);
 
-        const collectTwo = session
-          .subscribeServerConfig({ environmentThemes: true })
-          .pipe(Stream.take(2), Stream.runCollect);
-        const firstSubscriber = yield* Effect.forkChild(collectTwo);
-        const secondSubscriber = yield* Effect.forkChild(collectTwo);
-        yield* Effect.yieldNow;
+      const collectTwo = session
+        .subscribeServerConfig({ environmentThemes: true })
+        .pipe(Stream.take(2), Stream.runCollect);
+      const firstSubscriber = yield* Effect.forkChild(collectTwo);
+      const secondSubscriber = yield* Effect.forkChild(collectTwo);
+      yield* Effect.yieldNow;
 
-        const shortcut = {
-          key: "k",
-          metaKey: false,
-          ctrlKey: false,
-          shiftKey: false,
-          altKey: false,
-          modKey: true,
-        };
-        const request = yield* awaitRequest(socket);
-        socket.serverMessage(
-          encodeJson({
-            _tag: "Chunk",
-            requestId: request.id,
-            values: [
-              {
-                version: 1,
-                type: "keybindingsUpdated",
-                payload: {
-                  keybindings: [{ command: "terminal.toggle", shortcut }],
-                  issues: [],
-                },
+      const shortcut = {
+        key: "k",
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        modKey: true,
+      };
+      const request = yield* awaitRequest(socket);
+      socket.serverMessage(
+        encodeJson({
+          _tag: "Chunk",
+          requestId: request.id,
+          values: [
+            {
+              version: 1,
+              type: "keybindingsUpdated",
+              payload: {
+                keybindings: [{ command: "terminal.toggle", shortcut }],
+                issues: [],
               },
-            ],
-          }),
-        );
+            },
+          ],
+        }),
+      );
 
-        const firstEvents = Array.from(yield* Fiber.join(firstSubscriber));
-        const secondEvents = Array.from(yield* Fiber.join(secondSubscriber));
-        expect(firstEvents.map((event) => event.type)).toEqual(["snapshot", "keybindingsUpdated"]);
-        expect(secondEvents).toEqual(firstEvents);
-        expect(socket.sent.map((message) => decodeJson(message)).filter(isRpcRequest)).toHaveLength(
-          1,
-        );
+      const firstEvents = Array.from(yield* Fiber.join(firstSubscriber));
+      const secondEvents = Array.from(yield* Fiber.join(secondSubscriber));
+      expect(firstEvents.map((event) => event.type)).toEqual(["snapshot", "keybindingsUpdated"]);
+      expect(secondEvents).toEqual(firstEvents);
+      expect(socket.sent.map((message) => decodeJson(message)).filter(isRpcRequest)).toHaveLength(
+        1,
+      );
 
-        const replay = yield* session
-          .subscribeServerConfig({ environmentThemes: true })
-          .pipe(Stream.runHead);
-        expect(replay).toMatchObject({
-          _tag: "Some",
-          value: {
-            type: "snapshot",
-            config: { keybindings: [{ command: "terminal.toggle", shortcut }] },
-          },
-        });
-      }),
-    ),
+      const replay = yield* session
+        .subscribeServerConfig({ environmentThemes: true })
+        .pipe(Stream.runHead);
+      expect(replay).toMatchObject({
+        _tag: "Some",
+        value: {
+          type: "snapshot",
+          config: { keybindings: [{ command: "terminal.toggle", shortcut }] },
+        },
+      });
+    }),
   );
   it.effect("rejects a server config for a different environment", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { factory, sockets } = yield* makeFactory();
-        const session = yield* factory.connect(PREPARED);
-        const readyFiber = yield* Effect.forkChild(Effect.flip(session.ready));
-        const configFiber = yield* session
-          .subscribeServerConfig({ environmentThemes: true })
-          .pipe(Stream.runHead, Effect.flip, Effect.forkChild);
-        const socket = yield* awaitSocket(sockets);
-        socket.open();
-        yield* completeInitialConfig(socket, {
-          ...ENCODED_SERVER_CONFIG,
-          environment: {
-            ...ENCODED_SERVER_CONFIG.environment,
-            environmentId: "environment-2",
-          },
-        });
+    Effect.gen(function* () {
+      const { factory, sockets } = yield* makeFactory();
+      const session = yield* factory.connect(PREPARED);
+      const readyFiber = yield* Effect.forkChild(Effect.flip(session.ready));
+      const configFiber = yield* session
+        .subscribeServerConfig({ environmentThemes: true })
+        .pipe(Stream.runHead, Effect.flip, Effect.forkChild);
+      const socket = yield* awaitSocket(sockets);
+      socket.open();
+      yield* completeInitialConfig(socket, {
+        ...ENCODED_SERVER_CONFIG,
+        environment: {
+          ...ENCODED_SERVER_CONFIG.environment,
+          environmentId: "environment-2",
+        },
+      });
 
-        const error = yield* Fiber.join(readyFiber);
-        expect(error).toMatchObject({
-          reason: "configuration",
-          message: "Connected environment environment-2 does not match environment-1.",
-        });
-        expect((yield* Fiber.join(configFiber))._tag).toBe("RpcClientError");
-      }),
-    ),
+      const error = yield* Fiber.join(readyFiber);
+      expect(error).toMatchObject({
+        reason: "configuration",
+        message: "Connected environment environment-2 does not match environment-1.",
+      });
+      expect((yield* Fiber.join(configFiber))._tag).toBe("RpcClientError");
+    }),
   );
   it.effect("replays themes separately from the config snapshot to later consumers", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { factory, sockets } = yield* makeFactory();
-        const session = yield* factory.connect(PREPARED);
-        const readyFiber = yield* Effect.forkChild(session.ready);
-        const socket = yield* awaitSocket(sockets);
-        socket.open();
-        yield* completeInitialConfig(socket, {
-          ...ENCODED_SERVER_CONFIG,
-          environment: {
-            ...ENCODED_SERVER_CONFIG.environment,
-            capabilities: {
-              ...ENCODED_SERVER_CONFIG.environment.capabilities,
-              environmentThemes: true,
-            },
+    Effect.gen(function* () {
+      const { factory, sockets } = yield* makeFactory();
+      const session = yield* factory.connect(PREPARED);
+      const readyFiber = yield* Effect.forkChild(session.ready);
+      const socket = yield* awaitSocket(sockets);
+      socket.open();
+      yield* completeInitialConfig(socket, {
+        ...ENCODED_SERVER_CONFIG,
+        environment: {
+          ...ENCODED_SERVER_CONFIG.environment,
+          capabilities: {
+            ...ENCODED_SERVER_CONFIG.environment.capabilities,
+            environmentThemes: true,
           },
-        });
-        yield* Fiber.join(readyFiber);
-        const eventsFiber = yield* session
-          .subscribeServerConfig({ environmentThemes: true })
-          .pipe(Stream.take(2), Stream.runCollect, Effect.forkChild);
-        yield* Effect.yieldNow;
-        const request = yield* awaitRequest(socket);
-        const themes = [
-          { id: "night", name: "Night", appearance: "dark", canvas: "#111111", accent: "#ff8800" },
-        ];
-        socket.serverMessage(
-          encodeJson({
-            _tag: "Chunk",
-            requestId: request.id,
-            values: [{ version: 1, type: "environmentThemesUpdated", payload: { themes } }],
-          }),
-        );
-        const first = yield* Fiber.join(eventsFiber);
-        expect(first.map((event) => event.type)).toEqual(["snapshot", "environmentThemesUpdated"]);
-        const replay = yield* session
-          .subscribeServerConfig({ environmentThemes: true })
-          .pipe(Stream.take(2), Stream.runCollect);
-        expect(replay.map((event) => event.type)).toEqual(["snapshot", "environmentThemesUpdated"]);
-        if (replay[0]?.type === "snapshot")
-          expect(replay[0].config.environmentThemes).toBeUndefined();
-        expect(replay[1]).toEqual({
-          version: 1,
-          type: "environmentThemesUpdated",
-          payload: { themes },
-        });
-        expect(socket.sent.map((message) => decodeJson(message)).filter(isRpcRequest)).toHaveLength(
-          1,
-        );
-      }),
-    ),
+        },
+      });
+      yield* Fiber.join(readyFiber);
+      const eventsFiber = yield* session
+        .subscribeServerConfig({ environmentThemes: true })
+        .pipe(Stream.take(2), Stream.runCollect, Effect.forkChild);
+      yield* Effect.yieldNow;
+      const request = yield* awaitRequest(socket);
+      const themes = [
+        { id: "night", name: "Night", appearance: "dark", canvas: "#111111", accent: "#ff8800" },
+      ];
+      socket.serverMessage(
+        encodeJson({
+          _tag: "Chunk",
+          requestId: request.id,
+          values: [{ version: 1, type: "environmentThemesUpdated", payload: { themes } }],
+        }),
+      );
+      const first = yield* Fiber.join(eventsFiber);
+      expect(first.map((event) => event.type)).toEqual(["snapshot", "environmentThemesUpdated"]);
+      const replay = yield* session
+        .subscribeServerConfig({ environmentThemes: true })
+        .pipe(Stream.take(2), Stream.runCollect);
+      expect(replay.map((event) => event.type)).toEqual(["snapshot", "environmentThemesUpdated"]);
+      if (replay[0]?.type === "snapshot")
+        expect(replay[0].config.environmentThemes).toBeUndefined();
+      expect(replay[1]).toEqual({
+        version: 1,
+        type: "environmentThemesUpdated",
+        payload: { themes },
+      });
+      expect(socket.sent.map((message) => decodeJson(message)).filter(isRpcRequest)).toHaveLength(
+        1,
+      );
+    }),
   );
   // Coder: the direct case only; there is no relay connection target.
   it.effect("counts every inbound frame, including ones that answer no request", () =>
