@@ -33,6 +33,7 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
+  createEnvironmentQueryAtomFamily,
   type QueryAnswerHandler,
 } from "./runtime.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -1206,9 +1207,8 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       },
     }),
     // Coder loads the diff over the helper's stdio RPC; there is no environment HTTP endpoint.
-    diff: createEnvironmentRpcQueryAtomFamily(runtime, {
+    diff: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:pull-requests:diff",
-      tag: WS_METHODS.pullRequestsDiff,
       staleTimeMs: 60_000,
       // A guide tied to a commit must not reuse another push's cached pages.
       execute: ({

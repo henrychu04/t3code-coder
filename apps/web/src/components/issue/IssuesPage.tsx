@@ -123,7 +123,8 @@ const SORT_OPTIONS = [
 
 const PAGE_SIZE = 50;
 const EMPTY_SET: ReadonlySet<string> = new Set();
-const EMPTY_RECORD = {} as const;
+// Coder: the right panel takes no preview-session placeholders or browser and device tabs;
+// browser preview and devices are cut.
 const EMPTY_MAP = new Map<string, string>();
 
 function getShortcutContext() {
@@ -680,8 +681,6 @@ export function IssuesPage() {
             environmentId={panelEnvironmentId}
             activeSurfaceId={renderedSurface.id}
             pendingSurfaceIds={EMPTY_SET}
-            previewSessions={EMPTY_RECORD}
-            desktopByTabId={EMPTY_RECORD}
             terminalLabelsById={EMPTY_MAP}
             onActivate={(surface) => {
               useRightPanelStore.getState().activateSurface(rightPanelRef, surface.id);
@@ -709,21 +708,16 @@ export function IssuesPage() {
               useRightPanelStore.getState().moveSurface(rightPanelRef, surfaceId, toIndex)
             }
             onCopyFilePath={() => undefined}
-            onAddBrowser={() => undefined}
-            onAddBrowserInProfile={() => undefined}
             onAddTerminal={() => undefined}
             onAddDiff={() => undefined}
             onAddFiles={() => undefined}
             onAddPullRequest={() => undefined}
             onAddPullRequests={() => undefined}
-            onAddDevice={() => undefined}
-            browserAvailable={false}
             terminalAvailable={false}
             diffAvailable={false}
             filesAvailable={false}
             pullRequestAvailable={false}
             pullRequestsAvailable={false}
-            deviceAvailable={false}
           >
             {renderedSurface.kind === "issue" ? (
               <IssueDetailPanel

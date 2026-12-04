@@ -55,11 +55,12 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
-  type ContextMenuSource,
   ProjectId,
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
+// Coder: the menu source type lives in the browser-only local API.
+import type { ContextMenuSource } from "../localApiTypes";
 import {
   resolveListedAncestorThreadRef,
   type OlderSettledScope,

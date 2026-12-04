@@ -513,7 +513,8 @@ export function useComposerSend(input: ComposerSendInput) {
     }
     if (queuedRunEdit.isEditing) {
       // A queued message stays in its thread, so saving `/side` would send it to main.
-      if (!directAnnotation && parseSideChatCommand(promptAtSend)) {
+      // Coder: no preview annotation sends, so no direct annotation to exempt.
+      if (parseSideChatCommand(promptAtSend)) {
         toastManager.add(
           stackedThreadToast({
             type: "warning",

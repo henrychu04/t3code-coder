@@ -4,7 +4,8 @@ import type { EnvironmentId } from "@t3tools/contracts";
 
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { assetEnvironment } from "./state/assets";
-import { themeEnvironmentIdAtom } from "./state/primaryEnvironment";
+// Coder: themes follow the active workspace; there is no desktop host environment (#26324).
+import { primaryEnvironmentIdAtom as themeEnvironmentIdAtom } from "./state/primaryEnvironment";
 import { themeServerEnvironmentThemesAtom } from "./state/server";
 import { environmentSession } from "./state/session";
 import { getCustomThemes } from "./themePalette";

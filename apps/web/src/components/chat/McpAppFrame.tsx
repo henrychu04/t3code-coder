@@ -36,7 +36,9 @@ import { useTurnItemDetail } from "~/state/queries";
 import { mcpAppEnvironment } from "~/state/mcpApps";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { observeResize } from "~/lib/observeResize";
-import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
+// Coder: there is no desktop window-controls overlay (upstream's `lib/windowControlsOverlay.ts`),
+// so no native titlebar strip covers the page.
+const useNativeTitlebarHeight = () => 0;
 
 const commandFailure = (result: {
   readonly cause: Parameters<typeof squashAtomCommandFailure>[0]["cause"];

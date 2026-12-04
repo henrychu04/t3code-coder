@@ -11,7 +11,6 @@ import {
   useState,
 } from "react";
 import { cn } from "~/lib/utils";
-import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
 import { Button, type ButtonVariant } from "~/components/ui/button";
 import {
   DIALOG_BACKDROP_CLASS,
@@ -21,6 +20,10 @@ import {
   DIALOG_POPUP_CLASS,
 } from "~/components/ui/dialog-styles";
 import { ScrollArea } from "~/components/ui/scroll-area";
+
+// Coder: there is no desktop window-controls overlay (upstream's `lib/windowControlsOverlay.ts`),
+// so no native titlebar strip covers the page.
+const useNativeTitlebarHeight = () => 0;
 
 const ControlledOpenContext = createContext<boolean | undefined>(undefined);
 

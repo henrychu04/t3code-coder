@@ -46,6 +46,7 @@ import { useRenderedAppearance } from "../hooks/useTheme";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
   buildFileDiffEntries,
+  buildFileDiffIdentityKey,
   getDiffLineStat,
   getRenderablePatch,
   resolveDiffThemeName,
