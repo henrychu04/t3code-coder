@@ -2,12 +2,27 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 
-import { executeAtomCommand } from "../state/runtime.ts";
+import {
+  type AtomCommandOptions,
+  reportAtomCommandResult,
+  settleAsyncResult,
+} from "../state/runtime.ts";
 import {
   reportErrorCause,
   reportErrorDiagnostic,
   setErrorDiagnosticReporter,
 } from "./diagnostics.ts";
+
+// Settles and reports a command outcome the way the runtime does at its edge (#38912 moved
+// commands onto Effect, so `runAtomCommand` takes a command rather than an exit).
+async function executeAtomCommand<A, E>(
+  execute: () => Promise<Exit.Exit<A, E>>,
+  options: AtomCommandOptions = {},
+) {
+  const result = await settleAsyncResult(execute);
+  reportAtomCommandResult(result, options, console);
+  return result;
+}
 
 let restore = () => {};
 afterEach(() => {

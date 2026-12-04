@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CoderWorkspaceResourceUsage, EnvironmentId } from "@t3tools/contracts";
-import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
+import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 import {
   ActivityIcon,
@@ -160,9 +160,13 @@ export function CoderWorkspaceLatency({
     let cancelled = false;
     let timer: number | undefined;
     const refresh = async (): Promise<void> => {
-      const result = await resourceUsageCommand
-        .run(appAtomRegistry, { environmentId, input: {} })
-        .catch(() => null);
+      // Commands run as Effects since #38912; this one starts outside Effect and reports nothing.
+      const result = await runAtomCommand(
+        appAtomRegistry,
+        resourceUsageCommand,
+        { environmentId, input: {} },
+        { reportFailure: false, reportDefect: false },
+      ).catch(() => null);
       if (!cancelled) {
         if (result !== null && AsyncResult.isSuccess(result)) {
           setResourceUsage(result.value);

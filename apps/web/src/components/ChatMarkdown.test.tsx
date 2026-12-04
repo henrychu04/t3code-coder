@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { getSyntaxHighlighterPromise } from "../lib/syntaxHighlighting";
 import { SourceControlIconArtwork } from "./SourceControlIconArtwork";
 import { Button } from "./ui/button";
-import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskList";
+import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
 
 vi.mock("../hooks/useFileMetadata", () => ({ useFileMetadata: () => null }));
 // Markdown reads only the config fields atom; every other atom reads as empty.
@@ -47,6 +47,8 @@ vi.mock("./ui/tooltip", async () => {
       return children === undefined ? render : cloneElement(render, undefined, children);
     },
     TooltipPopup: () => null,
+    // The shared tooltip (#27866) tracks scrolling; these renders never scroll.
+    useTooltipScrollTracker: () => undefined,
   };
 });
 vi.mock("../assets/assetUrls", () => ({
@@ -129,29 +131,8 @@ describe("ChatMarkdown bare anchor placeholders", () => {
     },
   );
 
-  it("preserves a paired anchor after comment-looking raw text", () => {
-    const document = new DOMParser().parseFromString(
-      renderToStaticMarkup(
-        <ChatMarkdown cwd="/tmp/project" text="See <a>label<script><!-- </script> --></a>" />,
-      ),
-      "text/html",
-    );
-    expect(document.querySelector("p")?.textContent).toBe("See label -->");
-  });
-
-  it.each(["<!-- </a> -->", '<div title="</a>">more</div>', '<script>"</a>"</script>'])(
-    "ignores apparent closing anchors inside %s",
-    (html) => {
-      const document = new DOMParser().parseFromString(
-        renderToStaticMarkup(
-          <ChatMarkdown cwd="/tmp/project" text={`Before <A>.\n\n${html}\n\nAfter.`} />,
-        ),
-        "text/html",
-      );
-      expect(document.querySelector("p")?.textContent).toBe("Before <A>.");
-      expect(document.querySelectorAll("a")).toHaveLength(0);
-    },
-  );
+  // Coder: the remark pipeline's raw-HTML anchor cases went with it (#27866); the Words renderer
+  // reads raw HTML differently, and upstream dropped these cases too.
 
   it("preserves paired HTML anchors, details, markdown links, and inline code", () => {
     const text =
@@ -771,9 +752,8 @@ describe("ChatMarkdown file option chips", () => {
     );
     const nestedLinkText = nestedLinkHtml.replace(/<[^>]+>/g, "");
 
-    expect(malformedHtml).toContain(
-      "<li>Bad :codex-file-citation{purpose=&quot;output&quot;}</li>",
-    );
+    // Coder: the Words renderer (#27866) serializes static text quotes unescaped.
+    expect(malformedHtml).toContain('<li>Bad :codex-file-citation{purpose="output"}</li>');
     expect(nestedLinkText).toContain(
       "Bad :codex-file-citation{path=&quot;/tmp/project/report.xlsx&quot;}",
     );
