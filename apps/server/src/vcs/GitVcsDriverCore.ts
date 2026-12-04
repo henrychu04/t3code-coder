@@ -966,21 +966,7 @@ const collectOutput = Effect.fnUntraced(function* (
   appendTruncationMarker: boolean,
   onLine: ((line: string) => Effect.Effect<void, never>) | undefined,
   keepLineCallbacksAfterTruncation = false,
-): Effect.fn.Return<
-  { readonly text: string; readonly truncated: boolean; readonly invalidUtf8: boolean },
-  GitCommandError
-> {
-  // Coder: preserve invalid UTF-8 detection for strict review blob expansion.
-  const utf8Validator = new TextDecoder("utf-8", { fatal: true });
-  let invalidUtf8 = false;
-  const validateUtf8 = (chunk?: Uint8Array) => {
-    if (invalidUtf8) return;
-    try {
-      utf8Validator.decode(chunk, { stream: chunk !== undefined });
-    } catch {
-      invalidUtf8 = true;
-    }
-  };
+): Effect.fn.Return<{ readonly text: string; readonly truncated: boolean }, GitCommandError> {
   const lineDecoder = keepLineCallbacksAfterTruncation && onLine ? new TextDecoder() : null;
   const lineStreamDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
   const chunks: Array<Uint8Array> = [];
@@ -1036,7 +1022,6 @@ const collectOutput = Effect.fnUntraced(function* (
     bytes += chunkToDecode.byteLength;
     truncated = appendTruncationMarker && nextBytes > maxOutputBytes;
 
-    validateUtf8(chunkToDecode);
     chunks.push(chunkToDecode);
     if (onLine) {
       lineBuffer += lineDecoder
@@ -1057,7 +1042,6 @@ const collectOutput = Effect.fnUntraced(function* (
     }),
   );
 
-  if (!truncated) validateUtf8();
   if (onLine) {
     if (!truncated && !lineDecoder) lineBuffer += lineStreamDecoder.decode();
     if (lineDecoder) lineBuffer += lineDecoder.decode();
@@ -1066,7 +1050,6 @@ const collectOutput = Effect.fnUntraced(function* (
   return {
     text: decodeGitText(Buffer.concat(chunks), truncated),
     truncated,
-    invalidUtf8,
   };
 });
 
@@ -1226,8 +1209,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           stderr: stderr.text,
           stdoutTruncated: stdout.truncated,
           stderrTruncated: stderr.truncated,
-          // Coder: full review expansion rejects malformed UTF-8.
-          stdoutInvalidUtf8: stdout.invalidUtf8,
         } satisfies GitVcsDriver.ExecuteGitResult;
       });
 
@@ -5156,7 +5137,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         maxBytes: MAX_REVIEW_DIFF_FILE_BYTES,
       });
     }
-    if (result.stdoutInvalidUtf8 || result.stdout.includes("\0")) {
+    if (result.stdout.includes("\0")) {
       return yield* reviewDiffFileError(input, `Cannot expand binary file '${relativePath}'.`);
     }
     return result.stdout;
@@ -5228,12 +5209,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     if (bytes.includes(0)) {
       return yield* fileError("fs.readFile", `Cannot expand binary file '${input.newPath}'.`);
     }
-    // Coder: reject invalid UTF-8 instead of replacing bytes in review contents.
-    const contents = yield* Effect.try({
-      try: () => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes),
-      catch: (cause) =>
-        fileError("fs.readFile", `Cannot expand binary file '${input.newPath}'.`, cause),
-    });
+    const contents = decodeGitText(bytes);
     if (!contents.includes("$Id:")) return contents;
     const collapsed = contents.replace(GIT_IDENT_KEYWORD, () => "$Id$");
     if (collapsed === contents) return contents;

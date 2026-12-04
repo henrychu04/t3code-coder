@@ -78,8 +78,6 @@ export interface ExecuteGitResult {
   readonly stderr: string;
   readonly stdoutTruncated: boolean;
   readonly stderrTruncated: boolean;
-  // Coder: review expansion rejects malformed UTF-8 from Git blobs.
-  readonly stdoutInvalidUtf8?: boolean;
 }
 
 export class GitNothingToCommitError extends Schema.TaggedError<GitNothingToCommitError>()(
