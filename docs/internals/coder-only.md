@@ -605,10 +605,9 @@ checks that every name here still exists and that every modified upstream file i
   and takes the bridge text as `t3ToolBridgeSections` (one context entry per section, under
   `CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES`); `CodexDeveloperInstructions.ts` and
   `ClaudeAdapterV2.ts` describe the bridge command, and Claude pre-approves it as a Bash prefix
-  (read-only tools in a read-only sandbox). `CodexAdapterV2` does not rewrite failures through
-  `CodexManagedErrors`, so a usage-limit failure's reset time is `codexUsageLimitResetAt` alone
-  (#25341's sharing-cap case is managed Codex), and a usage limit without a reset always waits for
-  the account read (#27791's sharing-cap exemption is managed Codex too).
+  (read-only tools in a read-only sandbox). `CodexAdapterV2` rewrites failures through upstream's
+  `withCodexManagedFailure`, but the reduced `CodexManagedErrors` table has no sharing caps, so
+  `usageLimit` is never set (#25341's and #27791's sharing-cap paths stay inert).
 - `PastedImageAttachments.ts` is the only provider image reader: `localImage` paths for Codex,
   base64 for Claude; Read-tool image views are limited to PNG, JPEG, and WebP; Codex branch-name and
   title generation read images through it.
@@ -739,7 +738,7 @@ checks that every name here still exists and that every modified upstream file i
   exit code or signal (#39299). `provider/Drivers/ClaudeExecutable.ts` is a reduced upstream file
   with only #41086's `claudeProgramReader` and `claudeProgramWasReplaced`, and
   `provider/CodexManagedErrors.ts` a reduced one that classifies only `invalid_encrypted_content`
-  for #36643's recovery (`CodexAdapterV2` still rewrites no failure). `ThreadMessageIntake.ts`
+  for #36643's message rewrite and recovery. `ThreadMessageIntake.ts`
   declares #39027's sign-out error locally (`auth/RpcAuthorization.ts` is cut) and `ws.ts` passes
   `managesProviders: true` (no scopes). `CodexAdapterV2.ts` gives the user's own stdio MCP servers
   `T3CODE_THREAD_ID` (#39414) and still adds no T3 server. `environmentTheme.ts` runs upstream's
@@ -1292,7 +1291,10 @@ checks that every name here still exists and that every modified upstream file i
   (#31337) builds settings without the cut managed policy layer; `serverSettings.test.ts`,
   `DatabaseStorage.test.ts`, `PullRequestService.test.ts`, `SourceControlRepositoryService.test.ts`,
   `presentation.test.ts`, `pullRequests.test.ts`, `threadShell.test.ts`, and `ws.test.ts` omit cases
-  for cut surfaces; `shell-sync.test.ts`'s cold-start cases (#35071) rotate no bearer credential;
+  for cut surfaces; `SourceControlRepositoryService.test.ts` is the fork's own harness and also lacks
+  upstream's clone-progress cases (including #39963's Git LFS progress), whose source is carried;
+  `serverSettings.test.ts`'s legacy-field fallback case drops #35871's cut `agentFeedback`;
+  `shell-sync.test.ts`'s cold-start cases (#35071) rotate no bearer credential;
   `threads-sync.test.ts` and `threads-atoms.test.ts` fake history pages over the
   helper RPC; `pullRequestsRouteSearch.test.ts` runs under happy-dom;
   `linkCreatedPullRequest.test.ts` and `openPullRequestLink`'s browser test use GitLab URLs (no
