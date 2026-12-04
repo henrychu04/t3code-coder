@@ -721,6 +721,11 @@ checks that every name here still exists and that every modified upstream file i
 - `htmlRenderFromBridgeCommand` (shared `toolOutput.ts`) recognizes a completed
   `t3.mjs html_render` bridge command; `WireProjection` keeps only that compact reference.
 - Pages are kept like other attachments; deleting a thread does not delete them.
+- `send_to_user` (#36384) is a bridged tool too: `T3ToolBridge.ts` registers upstream's
+  `MessageToolkit`, bridge sessions also get `CLAUDE_SEND_TO_USER_INSTRUCTIONS`, shared
+  `toolOutput.ts`'s `sentMessageFromBridgeCommand` and `sentMessageFromTurnItem` recognize a
+  completed `t3.mjs send_to_user` command, `WireProjection` keeps only its `sentMessage`, and
+  `session-logic.ts` renders it as upstream renders the tool item.
 
 ### Contracts
 

@@ -277,6 +277,52 @@ export function htmlRenderFromTurnItem(item: {
   return htmlRenderFromToolItem({ toolName: item.toolName, output: item.output });
 }
 
+// Coder: a `send_to_user` call over the T3 tool bridge is a shell command, like `html_render`.
+const BRIDGE_SEND_TO_USER_COMMAND =
+  /(?:^|[\s'"])[^\s'"]*\/t3-tools-[A-Za-z0-9]+\/t3\.mjs['"]?\s+send_to_user(?=\s|$)/u;
+
+/** Coder: the text a completed bridge `send_to_user` command showed the user, if any. */
+export function sentMessageFromBridgeCommand(item: {
+  readonly input?: string | undefined;
+  readonly output?: string | undefined;
+  readonly exitCode?: number | undefined;
+}): string | undefined {
+  if (item.exitCode !== undefined && item.exitCode !== 0) return undefined;
+  if (item.input === undefined || !BRIDGE_SEND_TO_USER_COMMAND.test(item.input)) return undefined;
+  const output = item.output?.trim();
+  if (!output || output.length > MAX_PARSED_BYTES) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(output);
+    if (typeof parsed !== "object" || parsed === null || !("sentMessage" in parsed)) return undefined;
+    const sentMessage = parsed.sentMessage;
+    return typeof sentMessage === "string" &&
+      sentMessage.trim() !== "" &&
+      sentMessage.length <= SEND_TO_USER_MAX_LENGTH
+      ? sentMessage
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The text a turn item showed the user: upstream's tool item, or Coder's bridge command. */
+export function sentMessageFromTurnItem(item: {
+  readonly type: string;
+  readonly toolName?: string | null | undefined;
+  readonly input?: unknown;
+  readonly output?: unknown;
+  readonly exitCode?: number | undefined;
+}): string | undefined {
+  if (item.type === "command_execution") {
+    return sentMessageFromBridgeCommand({
+      ...(typeof item.input === "string" ? { input: item.input } : {}),
+      ...(typeof item.output === "string" ? { output: item.output } : {}),
+      ...(item.exitCode === undefined ? {} : { exitCode: item.exitCode }),
+    });
+  }
+  return sentMessageFromToolItem({ toolName: item.toolName, output: item.output });
+}
+
 /** Accept app references only when server and tool match the item, so tools cannot impersonate another app source. */
 export function mcpAppFromToolItem(item: {
   readonly toolName: string | null | undefined;

@@ -22,6 +22,7 @@ import {
   toolOutputImages,
   toolOutputIndicatesFailure,
   htmlRenderFromBridgeCommand,
+  sentMessageFromBridgeCommand,
 } from "@t3tools/shared/toolOutput";
 
 // A checkpoint over vendored or generated trees can list 15k+ files; the card needs a prefix.
@@ -177,14 +178,18 @@ export function projectTurnItemForWire(item: OrchestrationV2TurnItem): Orchestra
       // Coder: an `html_render` call over the T3 tool bridge is a shell command. Keep only its
       // compact page reference, as the dynamic-tool output keeps upstream's, so the page shows.
       const htmlRender = htmlRenderFromBridgeCommand(item);
+      // Coder: a bridged `send_to_user` keeps its message, as upstream's tool output does.
+      const sentMessage = htmlRender === undefined ? sentMessageFromBridgeCommand(item) : undefined;
       return {
         ...projected,
         ...(failed ? { outputIndicatesFailure: true } : {}),
         ...(htmlRender !== undefined
           ? { output: JSON.stringify({ htmlRender }) }
-          : output?.trim()
-            ? { outputOmitted: true }
-            : {}),
+          : sentMessage !== undefined
+            ? { output: JSON.stringify({ sentMessage }) }
+            : output?.trim()
+              ? { outputOmitted: true }
+              : {}),
       };
     }
     case "file_change": {

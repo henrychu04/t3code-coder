@@ -28,7 +28,7 @@ import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
   htmlRenderFromTurnItem,
   mcpAppFromToolItem,
-  sentMessageFromToolItem,
+  sentMessageFromTurnItem,
 } from "@t3tools/shared/toolOutput";
 import {
   contextCompactionLabel,
@@ -665,9 +665,11 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       continue;
     }
 
+    // Coder: also messages sent through the T3 tool bridge's shell command.
     const sentMessage =
-      item.type === "dynamic_tool" && item.status === "completed"
-        ? sentMessageFromToolItem(item)
+      (item.type === "dynamic_tool" || item.type === "command_execution") &&
+      item.status === "completed"
+        ? sentMessageFromTurnItem(item)
         : undefined;
     if (sentMessage !== undefined) {
       entries.push({
