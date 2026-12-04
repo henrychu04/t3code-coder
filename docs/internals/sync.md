@@ -526,6 +526,9 @@ minutes, under the limit). Known results:
   harness's own 60-second wait (`OrchestratorScenario.ts`'s `SCENARIO_WAIT_DEADLINE_MS`) ran out in
   every parallel run of abac6837e9. Upstream runs every server file one at a time
   (`fileParallelism: false`); that passes too but takes about 15 minutes instead of 4.
+  `VcsStatusBroadcaster.test.ts` runs in the same tail: its HEAD-watch tests wait on a real file
+  rename, and on macOS the parallel pass saturates `fseventsd`, so the event never arrived in
+  two full runs of 724f5c6bec (each time the file passed alone).
   Rerun failed files alone: `pnpm exec vp test run --project browser <files>` from `apps/web`.
   Failures that repeat across runs are real.
 - On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s
