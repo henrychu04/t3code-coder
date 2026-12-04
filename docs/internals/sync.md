@@ -568,7 +568,8 @@ minutes, under the limit). Known results:
   rename, and on macOS the parallel pass saturates `fseventsd`, so the event never arrived in
   two full runs of 724f5c6bec (each time the file passed alone). `environmentTheme.test.ts` and
   `serverSettings.test.ts` joined the tail in 83119ae8bd for the same reason: #39598's directory
-  replacement tests timed out in both parallel runs and passed alone.
+  replacement tests timed out in both parallel runs and passed alone, and the tail now runs its
+  files one at a time (`--no-file-parallelism`).
   Rerun failed files alone: `pnpm exec vp test run --project browser <files>` from `apps/web`.
   Failures that repeat across runs are real.
 - On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s

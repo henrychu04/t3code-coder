@@ -1344,6 +1344,8 @@ checks that every name here still exists and that every modified upstream file i
   hint for a remote task (no linked-thread read); the fork-only `RightPanelTabs.test.tsx` expects
   "Linked items" (#38282) and `workspaceNetwork.connection.test.ts` mocks `runAtomCommand`
   (#38912); shared `orchestrationV2PendingBackgroundWork.test.ts`'s new watch case expects `!4`.
+  `VcsStatusBroadcaster.test.ts`'s Coder ref-status and auto-pull mocks stub upstream's
+  `readLocalStatusRefSnapshot`.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,

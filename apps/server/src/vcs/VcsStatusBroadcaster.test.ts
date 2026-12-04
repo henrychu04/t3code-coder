@@ -2526,6 +2526,7 @@ describe("Coder ref status stream", () => {
             localRefStatus: () => Effect.succeed({ isRepo: local.isRepo, refName: local.refName }),
             localStatus: () => Effect.sync(() => local),
             currentBranch: () => Effect.sync(() => local.refName),
+            readLocalStatusRefSnapshot: () => Effect.succeed("refs"),
             readRefSnapshot: () => Effect.succeed("refs"),
             invalidateRemoteStatus: () => Effect.void,
             remoteStatus: () => Effect.sync(() => remote),
@@ -2662,6 +2663,7 @@ describe("Coder auto-pull policy", () => {
             localStatus: () =>
               Effect.succeed({ ...baseLocalStatus, isDefaultRef: true, refName: "main" }),
             currentBranch: () => Effect.succeed("main"),
+            readLocalStatusRefSnapshot: () => Effect.succeed("refs"),
             readRefSnapshot: () => Effect.succeed("refs"),
             invalidateRemoteStatus: () => Effect.void,
             remoteStatus: () => Effect.sync(() => ({ ...baseRemoteStatus, behindCount })),
