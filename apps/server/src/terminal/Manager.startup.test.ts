@@ -102,12 +102,13 @@ it.layer(services, { excludeTestServices: true })("terminal startup deadlines", 
   it.effect.each([
     { name: "reports a timeout when no shell resolves", stalled: "lookup", fallback: false },
     { name: "starts a fallback shell after a lookup stalls", stalled: "lookup", fallback: true },
-    {
-      name: "keeps the original PATH when the managed scan stalls",
-      stalled: "scan",
-      fallback: true,
-    },
-  ] as const)("$name", ({ stalled, fallback }) =>
+    // Coder: no ACP Registry managed binaries join the terminal PATH, so there is no scan to stall;
+    // the body keeps upstream's scan branches.
+  ] as ReadonlyArray<{
+    readonly name: string;
+    readonly stalled: "lookup" | "scan";
+    readonly fallback: boolean;
+  }>)("$name", ({ stalled, fallback }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;

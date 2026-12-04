@@ -12,6 +12,7 @@ import * as WorkflowForge from "./WorkflowForge.ts";
 import type { ReferenceInput } from "./WorkflowStore.ts";
 
 const projectId = ProjectId.make("project-1");
+// Coder: GitLab is the only registered host, so the addresses below are GitLab's.
 const forge = WorkflowForge.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
@@ -24,7 +25,7 @@ const forge = WorkflowForge.layer.pipe(
             repository: "Me/App",
             number: 7,
             title: "Minutes wrap at the hour",
-            url: "https://github.com/Me/App/pull/7",
+            url: "https://gitlab.com/Me/App/-/merge_requests/7",
             state: "merged",
           } as never),
       }),
@@ -44,8 +45,8 @@ it.effect("what a step does through the forge is kept against it, one key per th
     });
     const issue = {
       projectId,
-      tracker: IssueTrackerKind.make("github"),
-      host: "github.com",
+      tracker: IssueTrackerKind.make("gitlab"),
+      host: "gitlab.com",
       scope: "me/app",
       key: "3",
     };
@@ -53,10 +54,10 @@ it.effect("what a step does through the forge is kept against it, one key per th
       Effect.all([
         // By its address, then as a listing names it: the same pull request either way.
         pullRequests.act(
-          { project: "/home/me/app", url: "https://github.com/Me/App/pull/7" },
+          { project: "/home/me/app", url: "https://gitlab.com/Me/App/-/merge_requests/7" },
           "merge",
         ),
-        pullRequests.read({ projectId, host: "github.com", repository: "me/app", number: 7 }),
+        pullRequests.read({ projectId, host: "gitlab.com", repository: "me/app", number: 7 }),
         issues.comment(issue, "Looking at it."),
       ]),
       inStep,
@@ -69,16 +70,16 @@ it.effect("what a step does through the forge is kept against it, one key per th
         { kind: "pullRequest", key: noted[1]!.key, title: "", state: undefined },
         {
           kind: "pullRequest",
-          key: '["github.com","me/app",7]',
+          key: '["gitlab.com","me/app",7]',
           title: "Minutes wrap at the hour",
           state: "merged",
         },
-        { kind: "issue", key: '["github","github.com","me/app","3"]', title: "", state: undefined },
+        { kind: "issue", key: '["gitlab","gitlab.com","me/app","3"]', title: "", state: undefined },
       ],
     );
     assert.deepStrictEqual(noted[1]!.address, {
       projectId,
-      host: "github.com",
+      host: "gitlab.com",
       repository: "me/app",
       number: 7,
     });
@@ -94,11 +95,11 @@ it.effect("a step can name its project by a Windows folder", () =>
     });
     for (const project of ["C:\\Users\\me\\app", "C:/Users/me/app"]) {
       yield* Effect.provideContext(
-        pullRequests.act({ project, url: "https://github.com/Me/App/pull/7" }, "merge"),
+        pullRequests.act({ project, url: "https://gitlab.com/Me/App/-/merge_requests/7" }, "merge"),
         inStep,
       );
     }
-    const address = { projectId, host: "github.com", repository: "me/app", number: 7 };
+    const address = { projectId, host: "gitlab.com", repository: "me/app", number: 7 };
     assert.deepStrictEqual(
       noted.map((reference) => reference.address),
       [address, address],

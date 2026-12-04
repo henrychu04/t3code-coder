@@ -101,9 +101,11 @@ describe("RepositoryIdentityResolver", () => {
       const second = yield* resolver.resolve("/workspace/project/src");
 
       expect(second).toEqual(first);
+      // The remote list and the configured URLs (#41364) are read once each.
       expect(calls).toEqual([
         ["-C", "/workspace/project/src", "rev-parse", "--show-toplevel"],
         ["-C", "/workspace/project", "remote", "-v"],
+        ["-C", "/workspace/project", "config", "--get-regexp", "^remote\\..*\\.url$"],
       ]);
     }),
   );
@@ -413,7 +415,7 @@ describe("RepositoryIdentityResolver", () => {
 
         expect(identity?.canonicalKey).toBe("gitlab.example.com/acme/smoke");
         expect(identity?.rootPath).toBe(gitDir);
-        expect(calls.at(-1)).toEqual(["-C", gitDir, "--git-dir=.", "remote", "-v"]);
+        expect(calls).toContainEqual(["-C", gitDir, "--git-dir=.", "remote", "-v"]);
       }),
   );
 

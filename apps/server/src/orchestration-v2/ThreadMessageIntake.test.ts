@@ -156,10 +156,8 @@ it.effect("leaves an async answer's text alone so its files travel as message at
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
     const id = ChatAttachmentId.make(createPendingAttachmentId()!);
-    NodeFS.writeFileSync(
-      NodePath.join(config.attachmentsDir, `${id}.png`),
-      new Uint8Array([1, 2, 3]),
-    );
+    // Coder: claims check the PNG signature, so the image starts with one.
+    NodeFS.writeFileSync(NodePath.join(config.attachmentsDir, `${id}.png`), png(1, 2, 3));
     const threadId = ThreadId.make("thread-async-answer");
     const requestId = RuntimeRequestId.make("request-async");
     const captured: OrchestrationV2ServerCommand[] = [];
@@ -170,7 +168,7 @@ it.effect("leaves an async answer's text alone so its files travel as message at
       requestId,
       answers: { q: "" },
       attachmentsByQuestionId: {
-        q: [{ type: "image", id, name: "screen.png", mimeType: "image/png", sizeBytes: 3 }],
+        q: [{ type: "image", id, name: "screen.png", mimeType: "image/png", sizeBytes: 11 }],
       },
     }).pipe(
       Effect.provide(

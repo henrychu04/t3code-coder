@@ -950,9 +950,8 @@ checks that every name here still exists and that every modified upstream file i
 - `vcs/GitVcsDriverCore.ts` has no Git metrics or span events; adds `moveWorktree` (renames a
   thread's worktree folder with its branch, under the 5-minute worktree remove deadline) and
   `refStatusLocal` (never refreshes the real index); review file expansion allows up to
-  `MAX_REVIEW_DIFF_FILE_BYTES` and fails with `ReviewDiffFileTooLargeError`, rejecting malformed
-  UTF-8 (other Git output takes #42735's `decodeGitText`); checkpoint commits use the "T3 Coder"
-  identity.
+  `MAX_REVIEW_DIFF_FILE_BYTES` and fails with `ReviewDiffFileTooLargeError` (its contents decode
+  as upstream's, GBK/GB18030 included, #42735); checkpoint commits use the "T3 Coder" identity.
 - `vcs/VcsProcess.ts` records no Git command metrics.
 - `git/GitWorkflowService.ts` adds `moveWorktree` and `localRefStatus` pass-throughs.
 - `vcs/VcsStatusBroadcaster.ts` adds `streamRefStatus` for `subscribeVcsRefStatus` and resolves
@@ -1792,8 +1791,9 @@ them, the file is named here.
     and mobile:audit (#40102): `ProviderOrchestrationAdapterInfrastructure.ts`, `package.json`, and
     `pnpm-workspace.yaml`.
   - MCP events for outside agents (#40774): no `milestones/MilestoneEvents.ts`,
-    `McpInvocationContext.hiddenFromThreads`, or `patches/effect@4.1.5.patch`; the milestone hub
-    it adds is carried (see Providers and orchestration).
+    `McpInvocationContext.hiddenFromThreads`, or MCP Events extension in
+    `patches/effect@4.1.5.patch`, which carries only #41379's SqlClient transaction fix (since
+    30a7aae9a3); the milestone hub it adds is carried (see Providers and orchestration).
   - Reading a linked environment's threads through this one (#39406's relay, and #39515's linked
     thread page): no `PeerThreadRelay.ts`, `linkThreadHttp.ts`, `eventStreamResponse.ts`, web
     `LinkedThreadPane.tsx`, `LinkedThreadPage.tsx`, `ReadOnlyThreadTimeline.tsx`,

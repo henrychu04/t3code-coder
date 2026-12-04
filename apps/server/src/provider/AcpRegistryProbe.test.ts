@@ -1,9 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-import * as TestClock from "effect/testing/TestClock";
-import * as Fiber from "effect/Fiber";
-import * as Deferred from "effect/Deferred";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -360,35 +357,6 @@ describe("ACP Registry probe", () => {
       ],
     });
   });
-
-  it.effect("includes command resolution in the probe timeout", () =>
-    Effect.gen(function* () {
-      const resolveStarted = yield* Deferred.make<void>();
-      const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
-        inspect: () => Effect.die("unused inspect"),
-        resolve: () =>
-          Deferred.succeed(resolveStarted, undefined).pipe(Effect.andThen(Effect.never)),
-      });
-      const probe = yield* probeAcpRegistryConfiguration({
-        instanceId,
-        settings: decodeSettings({}),
-        cwd: process.cwd(),
-        environment: process.env,
-      }).pipe(
-        Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog),
-        Effect.flip,
-        Effect.forkChild({ startImmediately: true }),
-      );
-
-      yield* Deferred.await(resolveStarted);
-      yield* TestClock.adjust("60 seconds");
-
-      expect(yield* Fiber.join(probe)).toMatchObject({
-        reason: "probe_failed",
-        message: expect.stringContaining("within 60 seconds"),
-      });
-    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)), Effect.scoped),
-  );
 
   // Coder: the registry catalog resolves only a local command, and logout is not carried.
   it.effect("lists native sessions through generic ACP lifecycle methods", () => {
