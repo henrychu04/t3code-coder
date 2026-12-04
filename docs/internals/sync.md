@@ -236,7 +236,7 @@ mobile's `microphonePriority.ts` into `packages/shared`) arrives as an added fil
 
 - Auth and pairing (`apps/server/src/auth`, web `components/auth`, client-runtime `authorization`).
 - Preview and browser (`apps/server/src/preview` except `PortScanner.ts`, web `browser` except
-  `useOpenLink.ts`, `components/preview`).
+  `useOpenLink.ts` and `webUrl.ts`, `components/preview`).
 - Device (`apps/server/src/device`, web `components/device`, client-runtime `device`).
 - HTTP routes (`http.ts` route files other than the server's signed asset route in
   `apps/server/src/http.ts`, and the uncarried `assets/` modules).
@@ -494,8 +494,8 @@ foreground command limit, so run it in the background and read its log. Known re
   Failures that repeat across runs are real.
 - On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s
   `pstack` and `PSTACK`, c0b67b7631) fail on the default case-insensitive volume; skip them there
-  with a `Coder:` note. `VcsStatusBroadcaster.test.ts`'s index.lock retry case is skipped on macOS
-  too: macOS reports one rename as two `HEAD` watch events, so it counts one extra status read.
+  with a `Coder:` note. (`VcsStatusBroadcaster.test.ts`'s index.lock retry case no longer needs a
+  macOS skip: since abac6837e9 it drives a fake watch queue.)
 - Fork-adapted unit tests that match rendered HTML as strings (`ChatMarkdown.test.tsx`) fail when
   upstream adds an attribute its browser tests never assert (ed3f965e07: #22777's `dir`). Add
   the attribute to the expected string.

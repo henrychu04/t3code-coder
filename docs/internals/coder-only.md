@@ -558,7 +558,12 @@ checks that every name here still exists and that every modified upstream file i
   response and rejects every other method. Options the CLI cannot honour fail
   (`SUPPORTED_QUERY_OPTIONS`); `mcpServers` becomes `--mcp-config` and in-process (`sdk`) servers
   are rejected; `executableArgs` go before the CLI's arguments; `spawnClaudeCodeProcess` starts the
-  CLI as the SDK does (its stderr is not read). Launch args reach the CLI except the stream-json
+  CLI as the SDK does (its stderr is not read). It also provides `getSessionMessages`, which native
+  resume (#36526) reads in `ClaudeAdapterV2.ts` in place of upstream's history worker, from the
+  session transcript the way `getSubagentMessages` reads a subagent's (`CLAUDE_CONFIG_DIR` of the
+  helper process, no session stores). `provider/ClaudeCodeModelRoutes.ts` (#24695, Claude on
+  Bedrock) reads the user, project, and local settings files for its model settings key instead of
+  the SDK's `resolveSettings`. Launch args reach the CLI except the stream-json
   transport flags.
 - No `forkSession`: `ClaudeAdapterV2.forkThread` stores the source session and boundary as
   `claudeFork` metadata, and the fork's first query runs
@@ -660,7 +665,9 @@ checks that every name here still exists and that every modified upstream file i
   `models`, `ProviderRegistry.ts`, client-runtime `resolveProvidersForCwd`), Cursor's declined steering (#28980: `ProviderAdapterSteerDeclinedError`,
   `steerFollowUpOfRunId`), and Copilot's ACP `unsetOptionDefaults` and `resendCurrentValue`
   (#35199). OpenCode's post-update hook (#34606) is cut: provider-core `driver.ts` has no
-  `afterUpdate` and `ProviderRegistry.ts` runs none. HTTP MCP servers
+  `afterUpdate` and `ProviderRegistry.ts` runs none. Antigravity's native-goal flavor hook (#35409:
+  `supportsNativeGoals`, `readCapabilities`, and the `drainEvents` before capability negotiation)
+  is cut from `adapter.ts`; the orchestrator's generic native-goal checks are upstream's. HTTP MCP servers
   (#26968) are cut: the adapter's flavors have no `mcpOverHttp` (only Copilot's uncarried flavor set
   it) and `AcpSessionRuntime.ts` takes no `httpMcpServers`.
   `scripts/acp-mock-agent.ts` keeps `T3_ACP_COMMAND_ADVERTISEMENT_DELAY_MS` for the adapter test.
@@ -786,8 +793,7 @@ checks that every name here still exists and that every modified upstream file i
   (`server/GitLabMediaFetch.ts`) reads with `glab api` in the minted `cwd` (no `--hostname`),
   buffering at most `GITLAB_MEDIA_MAX_BYTES`. The package also exports `server/GitLabCli`, which
   `ws.projects.test.ts` stubs.
-- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream `main` 2482b03a01): merge
-  requests between projects post to the source project with a numeric `target_project_id`; merge
+- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream `main` abac6837e9): merge
   request URLs reach `glab` as `--repo <url> … -- <iid>`. `glab auth status` lines with a token
   label or `glpat-` token are never surfaced; clones accept only GitLab URLs without credentials,
   query, or fragment and pass `--` before the URL; diff output is capped (`DIFF_MAX_OUTPUT_BYTES`)
@@ -901,7 +907,7 @@ checks that every name here still exists and that every modified upstream file i
 - `localApiTypes.ts` keeps the context-menu and confirm-dialog types upstream takes from
   `contracts/ipc.ts`, so `confirmDialog.ts`, `externalLinkContextMenu.ts`, and
   `pullRequestLinkContextMenu.ts` import them from there (with upstream's `detail` and
-  `initialFocus`, #24945 and #18187); `localApi.ts` opens only HTTP(S) links. `threadNotifications.ts` always badges the favicon; `ThreadNotificationCoordinator.tsx` focuses
+  `initialFocus`, #24945 and #18187); `localApi.ts` opens every link in a new browser tab (no desktop bridge), after upstream's `isWebUrl` check. `threadNotifications.ts` always badges the favicon; `ThreadNotificationCoordinator.tsx` focuses
   the tab without the desktop reveal; `vite-env.d.ts` declares no desktop bridge or hosted, relay,
   or desktop env vars.
 - client-runtime `errors/diagnostics.ts` is the `[t3-error]` DevTools reporting (see
@@ -956,9 +962,9 @@ checks that every name here still exists and that every modified upstream file i
 
 ### Web chat, composer, and files
 
-- `browser/useOpenLink.ts` is the only carried file of web's cut `browser/`: upstream's link opener
-  without the in-app browser preview, sending every link to the system browser through the
-  HTTP(S)-only `shell.openExternal`.
+- `browser/useOpenLink.ts` and `browser/webUrl.ts` (#36392) are the only carried files of web's cut
+  `browser/`: upstream's link opener without the in-app browser preview, sending every link to the
+  system browser through `shell.openExternal`, which opens only what `isWebUrl` accepts.
 - `ChatView.tsx`: no browser or device panels, mini-player, automatic machine placement,
   self-update or version-skew banners, usage-limit panel, feedback upload, `OpenInPicker`, or
   favicon store; `state/projects.ts`'s last-used-project fallback (6f8c7433d0) waits for no primary
@@ -1202,6 +1208,16 @@ checks that every name here still exists and that every modified upstream file i
   place of upstream's primary target; `ChatView.logic.test.ts` drops preview annotations,
   `useThreadActions.permissions.test.ts` the mini-player state, `mediaContent.test.ts` the desktop
   media read, and `settingsSearch.test.ts` the browser search row.
+  From abac6837e9: `CommandPolicy.test.ts` drops Grok's follow-up steering test (#27014);
+  `PullRequestService.test.ts` keeps the single-host check-cache test (#31146's Azure cases are
+  cut); provider-acp-registry's `driver.test.ts` runs #35458's learned-models test on a local Kilo
+  Code command; shared `serverSettings.test.ts` checks #35489's object-key guard without voice;
+  client-runtime `pullRequests.test.ts`'s linked-thread refresh test (#35865) reads its config
+  from the harness's `serverGetConfig`; `AgentSessionImporter.test.ts` builds the importer without
+  the managed-policy settings layer; `useShownThreadRouteTarget.browser` and
+  `ThreadRelationshipsControl.remote-parent.browser` reach `/new` by `href` (no Usage page or
+  prompt-link route); `DraftHeroHeadline.browser.test.tsx` (#29846) is not carried, since it needs
+  upstream's cut fake environment harness; `pendingUserInput.test.ts` has no preview annotation.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,
@@ -1261,7 +1277,8 @@ them, the file is named here.
   follow the active workspace (`primaryEnvironmentIdAtom`) and `appInit.tsx` starts no host
   lookup. T3 Connect agent sign-in approval (#33600, #33632, #33645) is cut: contracts `auth.ts`
   and `environment.ts` (`mcpHostedApproval`), web `routeTree.gen.ts` and `__root.tsx`, server
-  `peer/PeerLinks.ts`, and client-runtime's `package.json` keep their form from before it. Middle-click
+  `peer/PeerLinks.ts`, and client-runtime's `package.json` keep their form from before it. T3
+  Connect device approval (#36419) is cut too; its migrations 090–091 create nothing. Middle-click
   terminal paste (`terminal/ghostty/surface.ts`, #26172) pastes as the web build does, with no
   desktop bridge to report GTK's primary-paste setting.
 - **Auth, pairing, and relay.** No HTTP/WebSocket listener, session scopes, pairing, DPoP, relay,
@@ -1298,7 +1315,9 @@ them, the file is named here.
   `snapshot.ts` in their form from before it, except `managedProvider.ts` keeps its guard that a
   probe without usage does not erase a report published during the probe, #34030's streamed usage-scan cache leaves shared
   `atomicWrite.ts` taking only a string, and #34243's zero-credit test (`codexUsageLimits.test.ts`)
-  is not carried. #34106's Fable reset options reach only the contracts and provider-core
+  is not carried. #36238's hub reset fallback is cut from `ProviderEventIngestor.ts` and its test
+  (no `UsageLimitResetFallback`); its endpoint auth metadata, `windowLimitsModel`, and the
+  orchestrator's usage-limit queue hold are upstream's. #34106's Fable reset options reach only the contracts and provider-core
   `driver.ts`'s `consumeResetCredit` signature, which no driver implements: `ClaudeDriver.ts` and
   `ws.ts` redeem no resets.
 - **Server self-update and CLI.** No npm release check (`cloud/npmRelease.ts`), "Update
@@ -1374,7 +1393,8 @@ them, the file is named here.
   `settingsSecrets.ts`, `serverSettings.ts`), and the hydration watcher's secret reload when a
   provider changes (#31226's `ProviderInstanceRegistryHydration.ts` part) are not carried; the
   contract fields stay. #31226's parking of unreadable instances in `ProviderInstanceRegistry.ts`
-  is carried.
+  is carried. #31723's check before saving a reference (`server.checkSecretSource`, the
+  `secretSourceCheck` capability, `secrets/SecretCheck.ts`) is not carried.
 - **Voice input** (#30623, #30624, #30625, #31059, #31769, #31778, #31799, #32035, #32045,
   #32142, #32197, #33133, #33140). Work workspaces cannot download the speech models, and the audio transport
   would add a second laptop-to-workspace upload. Not carried: server `speech/`, web `speech/`, the
@@ -1451,6 +1471,14 @@ them, the file is named here.
   carried. #34245's deferred tool exposure for Copilot over HTTP MCP is cut too: no
   `mcp/McpToolExposure.ts` or `toolSearch` toolkit, and provider-core `mcpSession.ts` has no
   `MCP_TOOL_EXPOSURE_HEADER`.
+- **Keep awake** (#34128). A sleep inhibitor in a Linux workspace cannot keep the laptop awake: no
+  `background/KeepAwake.ts`, `keepAwakeWhileAgentsWork` setting, Settings row, or search item.
+- **Agent theme tools** (#35247). Theme CSS is carried (`themeCss.ts`, `ThemeCssEditor.tsx`, the
+  `css` theme field); `t3_theme_read` and `t3_theme_set`, `environmentTheme.ts`'s `read` and
+  `apply`, shared `themeCss.ts`'s `THEME_GUIDE`, and their tool presentations are not. The
+  `defaultAppearance` settings and `ClientServerSettingsPatch` stay in contracts.
+- **WSL paths** (#26030). Windows drive paths are not translated through `wslpath`:
+  `AssetAccess.ts` and `WorkspaceFileSystem.ts` keep their form from before it.
 - **Welcome page** (#33209). The first-run wizard was already cut, so the page that replaces it is
   too: no `onboarding/WelcomePage.tsx`, `welcomePage.logic.ts`, `welcomeState.ts`, `/welcome`
   route, or `docs/user/welcome-page.md`, and settings search has no `welcome-page` item

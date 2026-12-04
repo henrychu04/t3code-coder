@@ -1,4 +1,3 @@
-import { THEME_COLOR_ROLES } from "./themePalettes.ts";
 
 const FETCHES_BY_STRING = /image-set\(|\bsrc\(/i;
 // Only CSS whitespace may come first. \s also matches U+00A0, which makes the address relative.
@@ -70,24 +69,4 @@ export const THEME_CSS_HOOKS = [
   { selector: '[data-slot="scroll-area-thumb"]', styles: "overlay scrollbar thumb" },
 ] as const;
 
-/** What an agent needs to restyle the app. `t3_theme_read` returns it. */
-export const THEME_GUIDE = [
-  "Themes restyle T3 Code on web and desktop. Mobile does not use them.",
-  "",
-  "Colors: `canvas` and `accent` (hex) derive a full palette. `colors` overrides single roles, and `variants.light` or `variants.dark` does that for the other appearance. Prefer colors over CSS.",
-  `Roles: ${THEME_COLOR_ROLES.join(", ")}.`,
-  "",
-  "CSS: `css` applies after the app's styles. Use `.dark` or `:root:not(.dark)` for one appearance.",
-  "It cannot load files: no @import, no image-set(), and url() only with data: or #id.",
-  "A background image must be embedded as a data: address. `css` holds 20,000 characters, so keep the image near 10 KB.",
-  "The app's own rules can be more specific. If a rule has no effect, add !important.",
-  "It cannot reach the terminal text, the file tree, or diff internals. Use color roles for those.",
-  "Native scrollbars take `::-webkit-scrollbar` and `::-webkit-scrollbar-thumb`.",
-  "Icons are `svg.lucide`. stroke-width, stroke-linecap, and stroke-linejoin restyle them.",
-  "",
-  "Stable selectors (other class names change between releases, so do not use them):",
-  ...THEME_CSS_HOOKS.map((hook) => `- ${hook.selector}: ${hook.styles}`),
-  "",
-  "You cannot see the result. Make small changes, then ask the user how it looks.",
-  "To undo, set a built-in theme: t3-chat, grove, ocean, ember, or iris.",
-].join("\n");
+// Coder: no THEME_GUIDE; the agent theme tools (`t3_theme_read`, `t3_theme_set`) are not carried.
