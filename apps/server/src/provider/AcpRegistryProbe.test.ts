@@ -551,13 +551,9 @@ await import(pathToFileURL(agentPath).href);
         const directory = yield* fs.makeTempDirectoryScoped({ prefix: "acp-title-" });
         const requestLogPath = NodePath.join(directory, "requests.ndjson");
         let failResolution = false;
+        // Coder: the catalog serves only a local command (no registry search or installs).
         const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
-          search: () => Effect.die("unused search"),
-          prepare: () => Effect.die("unused prepare"),
-          refreshIndex: () => Effect.succeed(false),
-          invalidateIndex: () => Effect.void,
           inspect: () => Effect.die("unused inspect"),
-          uninstallManagedBinary: () => Effect.die("unused uninstall"),
           resolve: () =>
             failResolution
               ? Effect.fail(
@@ -584,7 +580,7 @@ await import(pathToFileURL(agentPath).href);
         });
         const textGeneration = yield* makeAcpRegistryTextGeneration({
           instanceId,
-          settings: decodeSettings({ agentId: "mock-agent", customModels }),
+          settings: decodeSettings({ commandPath: "mock-agent", customModels }),
           environment: process.env,
         }).pipe(Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog));
 

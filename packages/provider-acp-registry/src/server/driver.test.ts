@@ -1257,16 +1257,16 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
       displayName: identity.displayName,
       enabled: true,
       environment: [],
-      config: decodeSettings({ agentId: "test-agent" }),
+      config: decodeSettings({ commandPath: "test-agent" }),
     }).pipe(
       Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
         ...catalogWithInspection({
           status: "ready",
           agentId: "test-agent",
           version,
-          distribution: "npx",
+          distribution: "local",
         }),
-        resolve: () => Effect.succeed({ distribution: "npx" as const, spawn }),
+        resolve: () => Effect.succeed({ distribution: "local" as const, spawn }),
       }),
     );
   const effortLevels = (snapshot: ServerProvider) =>
@@ -1448,102 +1448,8 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
     }),
   );
 
-  it.effect(
-    "refreshes stale registry indexes in the background for installed and uninstalled agents",
-    () =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "acp-driver-upd-" });
-        const agentPath = path.join(directory, "agent.mjs");
-        const modelsPath = path.join(directory, "models.json");
-        yield* fileSystem.writeFileString(agentPath, fakeAgentSource);
-        yield* fileSystem.writeFileString(modelsPath, JSON.stringify(["model-v1", "other-model"]));
-
-        let inspection: AcpRegistrySupport.AcpRegistryInspection = {
-          status: "unsupported",
-          agentId: "test-agent",
-          version: "1.0.0",
-        };
-        let invalidations = 0;
-        let refreshes = 0;
-
-        const instance = yield* AcpRegistryDriver.create({
-          instanceId: ProviderInstanceId.make("acpRegistry_refresh_index"),
-          displayName: identity.displayName,
-          enabled: true,
-          environment: [],
-          config: decodeSettings({ agentId: "test-agent" }),
-        }).pipe(
-          Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
-            ...catalogWithInspection(inspection),
-            inspect: () => Effect.sync(() => inspection),
-            invalidateIndex: () =>
-              Effect.sync(() => {
-                invalidations += 1;
-              }),
-            refreshIndex: () =>
-              Effect.sync(() => {
-                refreshes += 1;
-                if (inspection.status === "unsupported") {
-                  inspection = {
-                    status: "ready",
-                    agentId: "test-agent",
-                    version: "1.0.0",
-                    distribution: "npx",
-                    launchIdentity: "v1",
-                  };
-                  return true;
-                }
-                if (
-                  invalidations > 0 &&
-                  inspection.status === "ready" &&
-                  inspection.version === "1.0.0"
-                ) {
-                  inspection = {
-                    status: "ready",
-                    agentId: "test-agent",
-                    version: "2.0.0",
-                    distribution: "npx",
-                    launchIdentity: "v2",
-                  };
-                  return true;
-                }
-                return false;
-              }),
-            resolve: () =>
-              Effect.succeed({
-                distribution: "npx" as const,
-                spawn: { command: process.execPath, args: [agentPath, modelsPath] },
-              }),
-          }),
-        );
-
-        const waitForVersion = (version: string) =>
-          instance.snapshot.streamChanges.pipe(
-            Stream.filter(
-              (snapshot) =>
-                snapshot.installed &&
-                snapshot.version === version &&
-                snapshot.models.some((model) => model.slug === `model-v${version[0]}`),
-            ),
-            Stream.runHead,
-            Effect.forkScoped({ startImmediately: true }),
-          );
-
-        const recovered = yield* waitForVersion("1.0.0");
-        yield* instance.snapshot.refresh;
-        expect(Option.isSome(yield* Fiber.join(recovered))).toBe(true);
-        expect(refreshes).toBeGreaterThanOrEqual(1);
-
-        yield* fileSystem.writeFileString(modelsPath, JSON.stringify(["model-v2", "other-model"]));
-        const upgraded = yield* waitForVersion("2.0.0");
-        yield* instance.invalidateCaches ?? Effect.void;
-        expect(invalidations).toBe(1);
-        yield* instance.snapshot.refresh;
-        expect(Option.isSome(yield* Fiber.join(upgraded))).toBe(true);
-      }),
-  );
+  // Coder: upstream's background registry-index refresh case (#42456) is not carried; Kilo Code
+  // runs from its local command, with no registry index.
 
   it.effect(
     "supersedes stale live session models on a fresh probe while letting newer live sessions win",
@@ -1571,14 +1477,14 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
           displayName: identity.displayName,
           enabled: true,
           environment: [],
-          config: decodeSettings({ agentId: "test-agent" }),
+          config: decodeSettings({ commandPath: "test-agent" }),
         }).pipe(
           Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
             ...catalogWithInspection({
               status: "ready",
               agentId: "test-agent",
               version: "1.0.0",
-              distribution: "npx",
+              distribution: "local",
             }),
             resolve: () =>
               Effect.gen(function* () {
@@ -1588,7 +1494,7 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
                   yield* Deferred.await(gate.release);
                 }
                 return {
-                  distribution: "npx" as const,
+                  distribution: "local" as const,
                   spawn: { command: process.execPath, args: [agentPath, modelsPath] },
                 };
               }),

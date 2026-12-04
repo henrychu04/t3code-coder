@@ -926,10 +926,7 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
         const enrichment = enrichProviderCached(targetSnapshot, publishEnriched);
         const publishEnrichment = (
           Option.isSome(runtimeCoordinator)
-            ? runtimeCoordinator.value.runBackgroundProbe(
-                `local:${instanceId}`,
-                enrichment,
-              )
+            ? runtimeCoordinator.value.runBackgroundProbe(`local:${instanceId}`, enrichment)
             : enrichment.pipe(Effect.asSome)
         ).pipe(
           Effect.flatMap(
@@ -1036,17 +1033,16 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
       accentColor,
       enabled,
       snapshot,
-      invalidateCaches: liveSnapshotSemaphore
-        .withPermit(
-          (Option.isSome(runtimeCoordinator)
-            ? runtimeCoordinator.value.clearLiveConfiguration(instanceId)
-            : Effect.void
-          ).pipe(
-            Effect.andThen(clearLearnedModels),
-            Effect.andThen(Ref.set(lastAcceptedCatalog, null)),
-            Effect.andThen(invalidateEnrichmentCache),
-          ),
+      invalidateCaches: liveSnapshotSemaphore.withPermit(
+        (Option.isSome(runtimeCoordinator)
+          ? runtimeCoordinator.value.clearLiveConfiguration(instanceId)
+          : Effect.void
+        ).pipe(
+          Effect.andThen(clearLearnedModels),
+          Effect.andThen(Ref.set(lastAcceptedCatalog, null)),
+          Effect.andThen(invalidateEnrichmentCache),
         ),
+      ),
       orchestrationAdapter,
       textGeneration: yield* makeAcpRegistryTextGeneration({
         instanceId,

@@ -70,12 +70,10 @@ export const makeAcpRegistryLearnedModelOptionsStore = Effect.fn(
     input.cacheDir,
     `acp-model-options-${yield* hash(input.instanceId)}.json`,
   );
+  // Coder: Kilo Code runs only from its local command, which alone binds the saved options.
   const binding = yield* hash({
-    source: input.settings.source,
-    agentId: input.settings.agentId,
     commandPath: input.settings.commandPath,
     commandArgs: input.settings.commandArgs,
-    distribution: input.settings.distribution,
   });
   const saved = yield* fs.readFileString(filePath).pipe(
     Effect.flatMap(decodeStored),

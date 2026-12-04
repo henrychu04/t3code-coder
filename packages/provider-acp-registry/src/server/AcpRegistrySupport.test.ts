@@ -1,5 +1,4 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodePath from "@effect/platform-node/NodePath";
 import { describe, expect, it } from "@effect/vitest";
 import { ProviderDriverKind, resolveProviderInstanceEnabled } from "@t3tools/contracts";
 import { AcpRegistrySettings } from "../settings.ts";
@@ -125,7 +124,7 @@ describe("AcpRegistryCatalog", () => {
         `${(yield* Path.Path).relative(process.cwd(), cacheDir)}/link/../dsh wrapper`,
       ]) {
         const throughSymlink = yield* resolver.resolve(
-          decodeAcpRegistrySettings({ source: "local", commandPath: command }),
+          decodeAcpRegistrySettings({ commandPath: command }),
           "/workspace",
         );
         expect((yield* Path.Path).isAbsolute(throughSymlink.spawn.command)).toBe(true);
