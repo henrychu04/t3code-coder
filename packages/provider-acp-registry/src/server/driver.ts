@@ -408,10 +408,8 @@ export function buildCheckedAcpRegistrySnapshot(
   return baseSnapshot({
     ...input,
     installed: readiness.installed,
-    version:
-      input.settings.source === "local"
-        ? (input.probe?.probe.agentVersion ?? readiness.version)
-        : readiness.version,
+    // Coder: Kilo Code is always a local command, so the version it reports wins.
+    version: input.probe?.probe.agentVersion ?? readiness.version,
     // Failed discovery is a warning: an installed agent may still run real turns.
     status: probeFailed ? "warning" : readiness.status,
     auth: input.probe
@@ -679,12 +677,8 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
       const cached = cacheState.entry;
       if (
         cached !== null &&
-        isAcpRegistryCacheValid(
-          cached,
-          baseSnapshot.version,
-          effectiveConfig.source === "local",
-          now,
-        )
+        // Coder: Kilo Code is always a local command.
+        isAcpRegistryCacheValid(cached, baseSnapshot.version, true, now)
       ) {
         return {
           provider: { ...cached.provider, checkedAt: baseSnapshot.checkedAt },
@@ -692,7 +686,7 @@ export const AcpRegistryDriver: ProviderDriver<AcpRegistrySettings, AcpRegistryD
         };
       }
       const enriched = yield* enrichProvider;
-      if (effectiveConfig.source === "local" && enriched.status === "ready") {
+      if (enriched.status === "ready") {
         yield* Ref.set(reportedLocalVersion, enriched.version);
       }
       if (enriched.status === "ready") {

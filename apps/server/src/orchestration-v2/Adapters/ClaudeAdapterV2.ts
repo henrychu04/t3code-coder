@@ -44,6 +44,7 @@ import type {
   EffortLevel,
   ForkSessionOptions,
   ForkSessionResult,
+  HookCallback,
   McpServerStatus as ClaudeMcpServerStatus,
   Options as ClaudeQueryOptions,
   PermissionMode,
