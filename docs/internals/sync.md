@@ -584,7 +584,9 @@ minutes, under the limit). Known results:
   files one at a time (`--no-file-parallelism`). `watchDirectoryReplacements.test.ts` joined it in 30a7aae9a3
   (#41325's probe rebuild case times out now and then, in upstream's checkout too), and its
   backoff case returns early on macOS: it passes only under TMPDIR's `/var` symlink, which
-  `darwinTempDir.setup.ts` resolves.
+  `darwinTempDir.setup.ts` resolves. `workflows/WorkflowRuntime.test.ts` joined it too: its
+  definition-verification case checks several workflow files (about 12 s for the file alone) and
+  ran past 120 s in two parallel runs of 30a7aae9a3.
   Rerun failed files alone: `pnpm exec vp test run --project browser <files>` from `apps/web`.
   Failures that repeat across runs are real.
 - On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s
