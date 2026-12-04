@@ -70,7 +70,13 @@ export class AcpRegistryCatalog extends Context.Service<
 export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(function* () {
   const platform = yield* HostProcess.Platform;
   const hostEnvironment = yield* HostProcess.Environment;
-  const resolveExecutable = yield* SpawnExecutableResolution;
+  const executableResolver = yield* SpawnExecutableResolution;
+  const resolveExecutable = Effect.fn("AcpRegistryCatalog.resolveExecutable")(function* (
+    command: string,
+    environment: NodeJS.ProcessEnv,
+  ) {
+    return yield* Effect.promise(async () => executableResolver(command, platform, environment));
+  });
 
   const validateLocalExecutable = (command: string) =>
     platform === "win32" && /\.(?:cmd|bat)$/iu.test(command)
@@ -87,7 +93,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
     function* (settings, environment) {
       const command = settings.commandPath.trim();
       if (!command) return { status: "unconfigured" } as const;
-      const executable = resolveExecutable(command, platform, environment ?? hostEnvironment);
+      const executable = yield* resolveExecutable(command, environment ?? hostEnvironment);
       if (executable !== undefined) yield* validateLocalExecutable(executable);
       return executable === undefined
         ? ({
@@ -109,7 +115,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
         });
       }
       const env = environment ?? hostEnvironment;
-      const command = resolveExecutable(executable, platform, env);
+      const command = yield* resolveExecutable(executable, env);
       if (command === undefined) {
         return yield* new AcpRegistryError({
           reason: "runner_unavailable",

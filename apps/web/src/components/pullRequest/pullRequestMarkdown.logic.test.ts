@@ -1,43 +1,46 @@
-import { changeRequestReferenceAutolinker } from "@t3tools/client-runtime/pull-request-markdown";
-import remarkParse from "remark-parse";
-import { unified } from "unified";
+import type { Element, Root } from "hast";
 import { describe, expect, it } from "vite-plus/test";
 
-import { pullRequestCommentPreview, remarkPullRequestAutolinks } from "./pullRequestMarkdown.logic";
-
-type Node = {
-  type: string;
-  value?: string;
-  url?: string;
-  data?: { hProperties?: Record<string, unknown> };
-  children?: Node[];
-};
+import { wordsHast } from "~/markdown/wordsHast";
+import {
+  pullRequestCommentPreview,
+  pullRequestMarkdownExtensions,
+} from "./pullRequestMarkdown.logic";
 
 // Coder: GitLab is the only host, so the autolinks follow GitLab's grammar (upstream's
 // `referenceAutolinks.test.ts` covers qualified references such as `team!42`).
 function links(markdown: string) {
-  const autolinks = changeRequestReferenceAutolinker({
+  const extensions = pullRequestMarkdownExtensions({
     provider: "gitlab",
     url: "https://gitlab.example/group/project/-/merge_requests/8",
-  })!;
-  const tree = unified().use(remarkParse).parse(markdown) as Node;
-  remarkPullRequestAutolinks({ autolinks })(tree as never);
-  const found: Array<[string | undefined, string | undefined, unknown]> = [];
-  const visit = (node: Node) => {
-    if (node.type === "link") {
-      found.push([
-        node.children?.[0]?.value,
-        node.url,
-        node.data?.hProperties?.["dataPullRequestAutolink"],
-      ]);
+  });
+  const tree = wordsHast(markdown, {
+    math: false,
+    breaks: false,
+    escapeHtml: false,
+    insights: false,
+    extensions,
+  });
+  const found: Array<[string, unknown, unknown]> = [];
+  const visit = (node: Root | Element) => {
+    for (const child of node.children) {
+      if (child.type !== "element") continue;
+      if (child.tagName === "a") {
+        const label = child.children[0];
+        found.push([
+          label?.type === "text" ? label.value : "",
+          child.properties.href,
+          child.properties.dataPullRequestAutolink,
+        ]);
+      }
+      visit(child);
     }
-    node.children?.forEach(visit);
   };
   visit(tree);
   return found;
 }
 
-describe("remarkPullRequestAutolinks", () => {
+describe("pullRequestMarkdownExtensions", () => {
   it("links the host's references in prose and leaves links and code alone", () => {
     const commit = "0123456789abcdef0123456789abcdef01234567";
     expect(links(`See !42, #17, and **${commit}**. [!13](https://example.com) \`#14\``)).toEqual([
@@ -47,6 +50,8 @@ describe("remarkPullRequestAutolinks", () => {
       ["!13", "https://example.com", undefined],
     ]);
   });
+  // Coder: upstream's GitHub emoji shortcode case is not carried; only GitLab's definition is
+  // registered, so a GitHub pull request URL yields no extensions.
 });
 
 describe("pullRequestCommentPreview", () => {
@@ -72,7 +77,9 @@ describe("pullRequestCommentPreview", () => {
       "Review :codex-file-citation{purpose='output'} safely.",
     ],
     [":codex-followup[Prepare **print** version]", ":codex-followup[Prepare **print** version]"],
-  ])("extracts readable text from %s", (body, expected) => {
-    expect(pullRequestCommentPreview(body)).toBe(expected);
+    ["Approved :thumbsup: `:warning:`", "Approved 👍 :warning:"],
+    ["Approved :thumbsup:", "Approved :thumbsup:", "gitlab"],
+  ])("extracts readable text from %s", (body, expected, provider = "github") => {
+    expect(pullRequestCommentPreview(body, provider)).toBe(expected);
   });
 });

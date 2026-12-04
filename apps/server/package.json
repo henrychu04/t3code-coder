@@ -1,6 +1,6 @@
 {
   "name": "t3",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -23,6 +23,7 @@
     "diff": "8.0.3",
     "effect": "catalog:",
     "node-pty": "1.2.0-beta.15",
+    "proper-lockfile": "4.1.2",
     "saxes": "6.0.0",
     "stream-chain": "^4.2.5",
     "stream-json": "3.7.0",
@@ -38,6 +39,7 @@
     "@t3tools/shared": "workspace:*",
     "@t3tools/source-control-testing": "workspace:*",
     "@types/node": "catalog:",
+    "@types/proper-lockfile": "^4.1.4",
     "@types/yauzl": "^3.4.0",
     "effect-acp": "workspace:*",
     "effect-codex-app-server": "workspace:*",

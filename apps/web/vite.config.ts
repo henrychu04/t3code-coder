@@ -24,6 +24,7 @@ const unitTestProject = {
       "../../packages/shared/src/testing/providerEnv.ts",
       // Coder: GT's hooks render English in the fork's component unit tests.
       "./test/unitSetup.ts",
+      "../../packages/shared/src/testing/gitEnv.ts",
     ],
   },
 } satisfies TestProjectInlineConfiguration;
@@ -39,6 +40,9 @@ const browserTestProject = {
     include: [
       "vite-plus/test/browser",
       "@base-ui/react/autocomplete",
+      "@effect/vitest",
+      "@pierre/diffs/ssr",
+      "effect/testing",
       "saxes",
       "@betteroffice/docx/editor",
       "@betteroffice/docx/layout",

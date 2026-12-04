@@ -17,10 +17,10 @@ import {
 } from "@t3tools/shared/orchestrationV2DedupedBodies";
 import { MCP_APP_OUTPUT_KEY, readMcpAppReference } from "@t3tools/shared/mcpApp";
 import {
+  commandIndicatesFailure,
   compactDynamicToolOutput,
   omitToolOutputImageData,
   toolOutputImages,
-  toolOutputIndicatesFailure,
   htmlRenderFromBridgeCommand,
   sentMessageFromBridgeCommand,
 } from "@t3tools/shared/toolOutput";
@@ -169,12 +169,7 @@ export function projectTurnItemForWire(item: OrchestrationV2TurnItem): Orchestra
       const { output, ...projected } = item;
       // A successful search can print "ENOENT" or "exit code 2", so output text
       // decides only when the provider reported no exit code.
-      const failed =
-        item.exitCode === undefined
-          ? item.outputIndicatesFailure === true ||
-            (output !== undefined &&
-              toolOutputIndicatesFailure(output.slice(0, MAX_DETAIL_STRING_BYTES)))
-          : item.exitCode !== 0;
+      const failed = commandIndicatesFailure(item);
       // Coder: an `html_render` call over the T3 tool bridge is a shell command. Keep only its
       // compact page reference, as the dynamic-tool output keeps upstream's, so the page shows.
       const htmlRender = htmlRenderFromBridgeCommand(item);

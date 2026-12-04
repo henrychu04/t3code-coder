@@ -182,6 +182,42 @@ describe("IssueService", () => {
         yield* selfHosted.resolveUrl("https://code.acme.test/acme/web/-/issues/7"),
       ).toMatchObject({ projectId: "gl", host: "code.acme.test", key: "7", writable: true });
 
+      // Coder: no self-hosted Forgejo case; Forgejo is not carried.
+
+      // A fork lists its upstream's issues and its own, counted once, and may write to both.
+      const fork = project({ id: "fork", repository: "acme/web" });
+      const forked = yield* makeService({
+        projects: [
+          {
+            ...fork,
+            repositoryIdentity: {
+              ...fork.repositoryIdentity!,
+              origin: { canonicalKey: "github.com/me/web" },
+            },
+          },
+        ],
+        trackers: [
+          fakeTracker({
+            listIssues: (input) =>
+              Effect.succeed({ items: [issue(input.scope)], nextCursor: null }),
+            comment: (input) =>
+              Effect.sync(() => {
+                writes.push(`${input.scope}#${input.key}`);
+              }),
+          }),
+        ],
+      });
+      const listed = yield* forked.list({ state: "open" });
+      expect(listed.entries.map((entry) => entry.scope).sort()).toEqual(["acme/web", "me/web"]);
+      expect(listed.trackers).toEqual([expect.objectContaining({ projectCount: 1 })]);
+      yield* forked.comment({
+        ...own,
+        projectId: "fork" as ProjectId,
+        scope: "me/web",
+        body: "ok",
+      });
+      expect(writes).toEqual(["acme/web#1", "me/web#1"]);
+
       // Another host is not reachable through this project's credentials at all.
       const elsewhere = yield* Effect.flip(service.detail({ ...own, host: "ghe.example.test" }));
       expect(elsewhere).toMatchObject({
@@ -190,6 +226,8 @@ describe("IssueService", () => {
       });
     }),
   );
+
+  // Coder: no legacy Azure DevOps work item case; Azure DevOps is not carried.
 
   it.effect("sends writes as interactive requests and reads as background ones", () =>
     Effect.gen(function* () {
@@ -319,7 +357,7 @@ describe("IssueService", () => {
       expect(result.errors).toEqual([
         { projectId: "api", projectTitle: "api", message: "The issue tracker request failed." },
       ]);
-      expect(result.viewers).toEqual({ "github.com": "julius" });
+      expect(result.viewers).toEqual({});
       expect(result.trackers).toEqual([
         expect.objectContaining({ host: "github.com", projectCount: 4, configured: true }),
         expect.objectContaining({
@@ -332,7 +370,13 @@ describe("IssueService", () => {
       ]);
 
       // Narrowing to one host still names every tracker, so the client can switch between them.
-      const narrowed = yield* service.list({ state: "open", host: "github.com" });
+      // Narrowing by involvement reads the account it compares against.
+      const narrowed = yield* service.list({
+        state: "open",
+        host: "github.com",
+        involvement: "assigned",
+      });
+      expect(narrowed.viewers).toEqual({ "github.com": "julius" });
       expect(narrowed.entries.every((entry) => entry.host === "github.com")).toBe(true);
       expect(narrowed.trackers.map((tracker) => tracker.host)).toEqual([
         "github.com",

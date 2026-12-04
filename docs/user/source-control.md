@@ -40,6 +40,21 @@ rebases, the files Git brought in are left out. A file stays in the list when th
 committed it, or fixed a conflict in it. Use the branch comparison to review everything that changed
 against your base branch. Restore still returns the complete saved workspace.
 
+In a [project with several repositories](multi-repo-projects.md),
+a turn's changed files are grouped by repository, and the Diff pane shows every repository the
+turn changed. Use the repository picker next to the source picker to narrow the diff to one of
+them. Paths in the diff start at the thread's folder, so the same file name in two repositories
+stays apart. This works when the project folder itself is not a Git repository; the branch
+comparison and uncommitted changes read one repository at a time, chosen from the same picker.
+
+The thread details panel lists each repository the thread has changed, most recent first, with its
+branch and uncommitted changes. Expand one to commit, push, or open a merge request in that
+repository; a merge request opened there, or already open for its branch when a turn ends, is
+linked to the thread. **Other repositories...** adds any other repository of the project to the list
+until you reload. In a worktree thread of a project with several repositories it adds a worktree of
+that repository to the thread instead; see [Worktree threads](multi-repo-projects.md#worktree-threads).
+A worktree thread of a single repository does not offer it.
+
 You can comment on diff lines. Comments annotate the review and can be sent back to Claude as
 part of your next message, which makes "fix this spot" conversations precise.
 
@@ -106,14 +121,14 @@ instructions to commits and merge requests.
 ## Linked merge requests
 
 A thread can hold several GitLab merge requests. Use **Link merge request to thread** in the command
-palette or the **Linked merge requests** panel. Enter a merge-request URL or a number for the
+palette or the **Linked items** panel. Enter a merge-request URL or a number for the
 thread's own repository. A URL may name another repository on a GitLab host already identified by
 workspace project metadata. Creating a merge request from the thread's Git actions links it automatically.
 
 A sidebar MR badge shows the review number for one linked MR, a count for multiple unrelated MRs,
-or the layer count for a branch chain. Clicking a badge with more than one review opens the **Linked merge requests** panel.
+or the layer count for a branch chain. Clicking a badge with more than one review opens the **Linked items** panel.
 
-The **Linked merge requests** panel lists the linked reviews and groups related branches. Its row menu can
+The **Linked items** panel lists the linked reviews and groups related branches. Its row menu can
 unlink a review. The review header's **Link to thread** action links it to another active thread;
 the linked-thread count opens a search that includes archived threads. Sidebar and command-palette
 search also match linked review numbers, repositories, and titles.
@@ -139,9 +154,11 @@ linked-review panel state remain in browser memory while displayed.
 
 Agents can link their merge requests with the `link_pull_request` tool, and list or unlink them
 with `list_thread_pull_requests` and `unlink_pull_request`. An MR an agent creates with
-`glab mr create` is linked to the thread automatically. These tools change T3's
-associations; they do not create, close, merge, or rebase GitLab MRs. Plan mode allows listing
-only.
+`glab mr create` is linked to the thread automatically. Plan mode allows listing only.
+
+Agents can also read, open, update, reply on, and merge merge requests in the thread's repository
+through T3 Coder's own tools, which use the workspace's `glab` login as the Merge requests page
+does. An agent merges only the commit it last read: if someone pushed since, the merge is refused.
 
 No MCP setup is needed: Codex, Claude, Pi, and Kilo Code run T3 tools through a workspace command that T3 supplies
 to each provider session and removes when the session stops. URLs must identify a GitLab host
@@ -241,7 +258,8 @@ The Issues page lists the issues of every project whose remote is on GitLab, gro
 account. Issues are read and written with the workspace's `glab` login, as merge requests are. Open
 the page from the sidebar's utility row or with **Open issues** in the command palette. Filter by
 open or closed, by your involvement (assigned, opened by you, mentioning you), and by label and
-assignee, and sort the list; the search box asks GitLab itself. Press **Load more** at the end of a
+assignee, and sort the list. Under **Projects**, uncheck the projects you do not want to see; the
+list remembers them, and a project you add later shows. The search box asks GitLab itself. Press **Load more** at the end of a
 group to read further back. The **Views** menu saves and restores a search, filter, and sort setup,
 as it does for merge requests.
 
@@ -253,7 +271,8 @@ repository is shown read-only.
 
 An issue can be kept with a thread the way a merge request can: open it beside the thread (issue
 links in the conversation open there) and use **Link to this thread** in its header; **Unlink**
-undoes it. Linked issues are listed in the thread's details beside its merge requests. Agents link
-the issues they work on with the `link_issue` tool.
+undoes it. Click the issue badge in the thread sidebar to see its issues and merge requests in
+**Linked items**. Select an issue there to open it beside the thread. Agents link the issues they
+work on with the `link_issue` tool.
 
 T3 Coder lists only GitLab issues; other issue trackers, such as Linear or Jira, are not available.

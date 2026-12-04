@@ -32,7 +32,7 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { __setClientSettingsForTests } from "../hooks/useSettings";
 import { ToastProvider } from "../components/ui/toast";
 import { AppAtomRegistryProvider } from "../rpc/atomRegistry";
-import { useRightPanelStore } from "../rightPanelStore";
+import { ISSUES_PANEL_REF, useRightPanelStore } from "../rightPanelStore";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { useOpenChangeRequestLink } from "./openPullRequestLink";
 
@@ -53,14 +53,27 @@ const project = {
     },
   },
 };
-// Coder: GitLab commit URLs, since only GitLab's definition is registered.
+// Coder: GitLab commit and merge request URLs, since only GitLab's definition is registered.
 const commitUrl = `https://gitlab.com/Effect-TS/effect/-/commit/${"a".repeat(40)}?plain=1#diff-original`;
+const pullRequestUrl = "https://gitlab.com/Effect-TS/effect/-/merge_requests/86";
 
 function CommitLink({ url = commitUrl }: { url?: string }) {
   const open = useOpenChangeRequestLink(threadRef);
   return (
     <a href={url} onClick={(event) => open(event, url)}>
       Commit
+    </a>
+  );
+}
+
+function IssuesPagePullRequestLink() {
+  const open = useOpenChangeRequestLink(undefined, ISSUES_PANEL_REF);
+  return (
+    <a
+      href={pullRequestUrl}
+      onClick={(event) => open(event, pullRequestUrl, undefined, environmentId)}
+    >
+      Pull request
     </a>
   );
 }
@@ -154,4 +167,19 @@ it("opens an available commit in the closed Diff pane without the pane resetting
       [scopedThreadKey(threadRef)]: { kind: "commit", sha, baseRef: null },
     }),
   );
+});
+
+it("opens a pull request linked on the Issues page beside its issues", async () => {
+  setup();
+  await using screen = await render(
+    <AppAtomRegistryProvider>
+      <IssuesPagePullRequestLink />
+    </AppAtomRegistryProvider>,
+    { router: "/issues" },
+  );
+  await screen.getByRole("link", { name: "Pull request" }).click();
+  expect(
+    useRightPanelStore.getState().byThreadKey[scopedThreadKey(ISSUES_PANEL_REF)],
+  ).toMatchObject({ isOpen: true, surfaces: [{ kind: "pull-request", number: 86 }] });
+  expect(screen.router?.state.location.pathname).toBe("/issues");
 });

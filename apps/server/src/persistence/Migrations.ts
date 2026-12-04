@@ -91,15 +91,25 @@ import Migration0094 from "./Migrations/094_TurnItemMessageOrdinalIndex.ts";
 import Migration0095 from "./Migrations/095_TurnItemInlineWorkOutput.ts";
 import Migration0096 from "./Migrations/096_RepairStaleTitleRegeneration.ts";
 import Migration0098 from "./Migrations/098_ActiveShellIndexIndexes.ts";
+import Migration0099 from "./Migrations/099_BackgroundRecoveryIndexes.ts";
+import Migration0100 from "./Migrations/100_TurnStartReadIndexes.ts";
+import Migration0101 from "./Migrations/101_DelegatedTaskReadIndexes.ts";
+import Migration0102 from "./Migrations/102_ThreadItemCounts.ts";
+import Migration0104 from "./Migrations/104_ProjectionProjectsTrackedFolders.ts";
+import Migration0105 from "./Migrations/105_TaskFolders.ts";
+import Migration0106 from "./Migrations/106_WorktreePathKeyIndex.ts";
+import Migration0107 from "./Migrations/107_DeferredSlashCommandIndex.ts";
 
 // Coder: T3 Coder has no auth sessions or pairing. Upstream's auth migrations keep
 // their IDs so later upstream migrations stay aligned, but they create nothing.
 const omittedAuthMigration = Effect.void;
 // Coder: peer links are not carried; their migrations keep upstream's IDs and create nothing.
 const omittedPeerLinkMigration = Effect.void;
-// Coder: Linear's project bindings (#19274) are not carried; migration 097 keeps its ID and
-// creates nothing.
+// Coder: Linear's project bindings (#19274), their extra teams (#40023), and accounts (#39179)
+// are not carried; migrations 097, 103, and 109 keep their IDs and create nothing.
 const omittedIssueTrackerBindingsMigration = Effect.void;
+// Coder: agent feedback (#35871) is not carried; migration 108 keeps its ID and creates nothing.
+const omittedAgentFeedbackMigration = Effect.void;
 
 // Coder: exported for the fork's legacy-history migration tests.
 export const migrationEntries = [
@@ -202,6 +212,17 @@ export const migrationEntries = [
   [96, "RepairStaleTitleRegeneration", Migration0096],
   [97, "IssueTrackerBindings", omittedIssueTrackerBindingsMigration],
   [98, "ActiveShellIndexIndexes", Migration0098],
+  [99, "BackgroundRecoveryIndexes", Migration0099],
+  [100, "TurnStartReadIndexes", Migration0100],
+  [101, "DelegatedTaskReadIndexes", Migration0101],
+  [102, "ThreadItemCounts", Migration0102],
+  [103, "IssueTrackerAdditionalScopes", omittedIssueTrackerBindingsMigration],
+  [104, "ProjectionProjectsTrackedFolders", Migration0104],
+  [105, "TaskFolders", Migration0105],
+  [106, "WorktreePathKeyIndex", Migration0106],
+  [107, "DeferredSlashCommandIndex", Migration0107],
+  [108, "AgentFeedback", omittedAgentFeedbackMigration],
+  [109, "IssueTrackerAccounts", omittedIssueTrackerBindingsMigration],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

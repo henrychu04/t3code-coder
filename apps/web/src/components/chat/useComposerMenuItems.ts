@@ -225,6 +225,9 @@ export function useComposerMenuItems({
           ? matchComposerEnvironmentItems(
               {
                 environments: mentionableEnvironments,
+                // Coder: the machines are already the linked workspaces this browser reaches
+                // (`mentionableEnvironments`); none is offered through a link alone (#40191).
+                linkedEnvironments: new Map(),
                 environmentId,
                 query: composerTrigger.query,
               },
@@ -242,8 +245,10 @@ export function useComposerMenuItems({
           path: entry.path,
           pathKind: entry.kind,
           searchTarget: workspaceEntries.searchedTarget,
-          label: basenameOfPath(entry.path),
-          description: entry.path.slice(0, Math.max(0, entry.path.lastIndexOf("/"))),
+          label: basenameOfPath(entry.path).normalize("NFC"),
+          description: entry.path
+            .slice(0, Math.max(0, entry.path.lastIndexOf("/")))
+            .normalize("NFC"),
         })),
       ];
     }

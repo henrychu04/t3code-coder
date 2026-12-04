@@ -7,7 +7,7 @@ import "./index.css";
 import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
 import { whenLocaleReady } from "./i18n/runtime";
-import { reloadOnceForChunkLoadError } from "./lib/chunkReloadGuard";
+import { chunkLoadState } from "./lib/chunkReloadGuard";
 // Coder: the Coder deployment/workspace manager wraps the app, and handled failures are reported
 // to the browser console. There is no Electron shell, managed auth, or provider auth delivery.
 import { CoderBootstrap } from "./coder/CoderBootstrap";
@@ -19,21 +19,13 @@ if (import.meta.hot) import.meta.hot.dispose(disposeDiagnostics);
 
 const router = startAppServices();
 
-let reloadScheduled = false;
-window.addEventListener("vite:preloadError", (event) => {
-  if (reloadOnceForChunkLoadError()) {
-    reloadScheduled = true;
-    event.preventDefault();
-  }
-});
-
 export const startup = router
   .load()
   // Chained so settings have usually hydrated; English resolves without a chunk load.
   .then(whenLocaleReady)
   .then(() => {
     // Route chunk failures resolve router.load() and surface later through the error boundary.
-    if (reloadScheduled) return;
+    if (chunkLoadState.reloadScheduled) return;
     ReactDOM.createRoot(document.getElementById("root") as HTMLElement, {
       onCaughtError: (error) => reportErrorDiagnostic("react.caught", error),
       onUncaughtError: (error) => reportErrorDiagnostic("react.uncaught", error),
@@ -45,6 +37,6 @@ export const startup = router
     );
   })
   .catch((error: unknown) => {
-    if (reloadScheduled) return;
+    if (chunkLoadState.reloadScheduled) return;
     throw error;
   });

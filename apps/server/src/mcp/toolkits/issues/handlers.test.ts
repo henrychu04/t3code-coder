@@ -133,37 +133,42 @@ const detail: IssueDetail = {
   linkedPullRequests: [],
 };
 
+const projectLayer = Layer.mock(ProjectService.ProjectService)({
+  getShell: (id) => Effect.succeed(id === PROJECT_ID ? Option.some(project) : Option.none()),
+  listShells: () => Effect.succeed([project]),
+});
+
 const makeHarness = Effect.fn("makeIssuesToolkitHarness")(function* (
   issues: ReadonlyArray<ThreadIssueLink> = [],
+  issueLayer?: Layer.Layer<IssueService.IssueService>,
 ) {
   const links = yield* Ref.make<ReadonlyArray<ThreadIssueService.LinkThreadIssueInput>>([]);
   const layerDependencies = Layer.mergeAll(
-    Layer.mock(ProjectService.ProjectService)({
-      getShell: (id) => Effect.succeed(id === PROJECT_ID ? Option.some(project) : Option.none()),
-      listShells: () => Effect.succeed([project]),
-    }),
+    projectLayer,
     Layer.mock(Orchestrator.OrchestratorV2)({
       getThreadShell: (id) => Effect.succeed(id === THREAD_ID ? makeThread(issues) : null),
     }),
-    Layer.mock(IssueService.IssueService)({
-      detail: () => Effect.succeed(detail),
-      projectScope: (projectId) =>
-        Effect.succeed({
-          projectId,
-          tracker: GITHUB,
-          host: "github.com",
-          scope: "t3tools/t3code",
-        }),
-      resolveUrl: (url) =>
-        Effect.succeed({
-          projectId: PROJECT_ID,
-          tracker: GITHUB,
-          host: "github.com",
-          scope: "t3tools/t3code",
-          key: url.split("/").at(-1)!,
-          writable: true,
-        }),
-    }),
+    issueLayer ??
+      Layer.mock(IssueService.IssueService)({
+        detail: () => Effect.succeed(detail),
+        linkMetadata: () => Effect.succeed(detail),
+        projectScope: (projectId) =>
+          Effect.succeed({
+            projectId,
+            tracker: GITHUB,
+            host: "github.com",
+            scope: "t3tools/t3code",
+          }),
+        resolveUrl: (url) =>
+          Effect.succeed({
+            projectId: PROJECT_ID,
+            tracker: GITHUB,
+            host: "github.com",
+            scope: "t3tools/t3code",
+            key: url.split("/").at(-1)!,
+            writable: true,
+          }),
+      }),
     Layer.mock(ThreadIssueService.ThreadIssueService)({
       link: (input) =>
         Ref.update(links, (recorded) => [...recorded, input]).pipe(
@@ -198,6 +203,9 @@ const makeHarness = Effect.fn("makeIssuesToolkitHarness")(function* (
 });
 
 describe("issue toolkit handlers", () => {
+  // Coder: upstream's Linear cases (a standalone issue read by URL, #38854; filing in a bound
+  // Linear team, #40299) are not carried with the standalone trackers.
+
   it.effect("refuses a credential without the issues capability", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness();

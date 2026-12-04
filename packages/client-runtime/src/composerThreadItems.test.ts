@@ -53,6 +53,33 @@ it("ranks thread mentions like the palette and leaves out subagent threads", () 
   expect(items.map((item) => item.thread.threadId)).toEqual(["word", "newer-mid-word"]);
 });
 
+it("offers the composer thread's own used side chats, but not other threads' side chats", () => {
+  const sideChatOf = (parent: string) => ({
+    rootThreadId: ThreadId.make(parent),
+    parentThreadId: ThreadId.make(parent),
+    relationshipToParent: "fork" as const,
+    sideChat: true,
+  });
+  const latestUserMessageAt = "2026-10-22T00:00:00.000Z";
+  const items = matchComposerThreadItems({
+    shells: [
+      shell("mine", "Why is the build slow?", { lineage: sideChatOf("main"), latestUserMessageAt }),
+      shell("unused", "Slow side chat", { lineage: sideChatOf("main") }),
+      shell("theirs", "Why is the test slow?", {
+        lineage: sideChatOf("other"),
+        latestUserMessageAt,
+      }),
+    ],
+    environmentId,
+    excludeThreadId: ThreadId.make("main"),
+    query: "slow",
+    now: Date.parse("2026-10-23T00:00:00.000Z"),
+  });
+  expect(items.map(({ thread, description }) => ({ id: thread.threadId, description }))).toEqual([
+    { id: "mine", description: "Side chat" },
+  ]);
+});
+
 describe("matchComposerEnvironmentItems", () => {
   const environments = [
     { environmentId: EnvironmentId.make("env-here"), label: "Laptop", machine: "laptop" },
@@ -64,6 +91,7 @@ describe("matchComposerEnvironmentItems", () => {
     expect(
       matchComposerEnvironmentItems({
         environments,
+        linkedEnvironments: new Map(),
         environmentId: EnvironmentId.make("env-here"),
         query: "  vps ",
       }),
@@ -80,6 +108,7 @@ describe("matchComposerEnvironmentItems", () => {
     expect(
       matchComposerEnvironmentItems({
         environments,
+        linkedEnvironments: new Map(),
         environmentId: EnvironmentId.make("env-here"),
         query: "lap",
       }),
@@ -87,9 +116,41 @@ describe("matchComposerEnvironmentItems", () => {
     expect(
       matchComposerEnvironmentItems({
         environments,
+        linkedEnvironments: new Map(),
         environmentId: EnvironmentId.make("env-here"),
         query: "",
       }),
     ).toEqual([]);
+  });
+
+  it("offers machines the composer's environment links to that this client is not paired with", () => {
+    expect(
+      matchComposerEnvironmentItems({
+        environments: [],
+        linkedEnvironments: new Map([
+          [EnvironmentId.make("env-here"), "Laptop"],
+          [EnvironmentId.make("env-build"), "buildbox"],
+        ]),
+        environmentId: EnvironmentId.make("env-here"),
+        query: "build",
+      }),
+    ).toEqual([
+      {
+        id: "environment:env-build",
+        type: "environment",
+        environmentId: "env-build",
+        machine: "server",
+        label: "buildbox",
+        description: "Machine",
+      },
+    ]);
+    expect(
+      matchComposerEnvironmentItems({
+        environments,
+        linkedEnvironments: new Map([[EnvironmentId.make("env-vps"), "Hetzner VPS"]]),
+        environmentId: EnvironmentId.make("env-here"),
+        query: "vps",
+      }).map((item) => item.machine),
+    ).toEqual(["cloud"]);
   });
 });

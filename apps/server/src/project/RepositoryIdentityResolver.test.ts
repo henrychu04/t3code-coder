@@ -201,6 +201,54 @@ describe("RepositoryIdentityResolver", () => {
     }),
   );
 
+  // Coder: upstream's SSH host alias case on GitLab remotes (only GitLab is a known public host),
+  // on real temporary folders outside its `it.layer`.
+  it.effect("keys a remote behind an SSH host alias by the host ssh config resolves it to", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const aliasDir = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-repository-identity-ssh-alias-test-",
+      });
+      const plainDir = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-repository-identity-ssh-plain-test-",
+      });
+
+      yield* git(aliasDir, ["init"]);
+      yield* git(aliasDir, ["remote", "add", "origin", "git@gitlab.com-personal:owner/repo.git"]);
+      yield* git(plainDir, ["init"]);
+      yield* git(plainDir, ["remote", "add", "origin", "git@gitlab.com:owner/repo.git"]);
+
+      const runner = yield* ProcessRunner.ProcessRunner;
+      // Stands in for `Host gitlab.com-personal` / `HostName gitlab.com` in ~/.ssh/config.
+      const resolver = yield* make().pipe(
+        Effect.provideService(ProcessRunner.ProcessRunner, {
+          run: (input) =>
+            input.command === "ssh" && input.args.includes("-G")
+              ? Effect.succeed({
+                  stdout: input.args.some((arg) => arg.includes("gitlab.com-personal"))
+                    ? "user git\nhostname gitlab.com\nport 22\n"
+                    : `hostname ${input.args.at(-1) ?? ""}\nport 22\n`,
+                  stderr: "",
+                  code: ChildProcessSpawner.ExitCode(0),
+                  timedOut: false,
+                  stdoutTruncated: false,
+                  stderrTruncated: false,
+                  stdoutInvalidUtf8: false,
+                  stderrInvalidUtf8: false,
+                })
+              : runner.run(input),
+        }),
+      );
+
+      const aliasIdentity = yield* resolver.resolve(aliasDir);
+      const plainIdentity = yield* resolver.resolve(plainDir);
+
+      expect(plainIdentity?.canonicalKey).toBe("gitlab.com/owner/repo");
+      expect(aliasIdentity?.canonicalKey).toBe(plainIdentity?.canonicalKey);
+      expect(aliasIdentity?.locator.remoteUrl).toBe("git@gitlab.com-personal:owner/repo.git");
+    }).pipe(Effect.provide(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))),
+  );
+
   // Coder: upstream's partial-clone case on a GitLab remote, mocked like the tests above.
   it.effect("resolves the fetch remote of a partial clone", () =>
     Effect.gen(function* () {
@@ -272,7 +320,8 @@ describe("RepositoryIdentityResolver", () => {
         const process = ProcessRunner.ProcessRunner.of({
           run: (input) =>
             Effect.sync(() => {
-              calls.push(input.args);
+              // Coder: the SSH host alias lookup's `ssh -G` follows the Git reads; only Git counts.
+              if (input.command === "git") calls.push(input.args);
               const notARepository = { ...output(""), code: ChildProcessSpawner.ExitCode(128) };
               if (input.args.includes("--show-toplevel")) return notARepository;
               if (input.args.includes("--is-bare-repository")) {

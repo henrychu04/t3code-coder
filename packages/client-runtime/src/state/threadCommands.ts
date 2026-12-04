@@ -13,7 +13,6 @@ import {
   createAtomCommandScheduler,
   createEnvironmentCommand,
   environmentConnectionAtom,
-  mapAtomCommandResult,
 } from "./runtime.ts";
 import { waitForTitleRegenerationOutcome } from "./threadTitleRegeneration.ts";
 import {
@@ -422,24 +421,22 @@ export function createThreadEnvironmentAtoms<R, E>(
   );
   const regenerateTitle = {
     label: commands.armTitleRegeneration.label,
-    run: async (
+    run: (
       registry: AtomRegistry.AtomRegistry,
       target: { readonly environmentId: EnvironmentId; readonly input: { threadId: ThreadId } },
-    ) => {
-      const armed = await commands.armTitleRegeneration.run(registry, target);
-      const outcome =
-        armed._tag === "Success"
-          ? await waitForTitleRegenerationOutcome(
-              registry,
-              {
-                snapshot: snapshotAtom(target.environmentId),
-                disconnected: disconnectedAtom(target.environmentId),
-              },
-              { threadId: target.input.threadId, ...armed.value },
-            )
-          : null;
-      return mapAtomCommandResult(armed, () => outcome);
-    },
+    ) =>
+      commands.armTitleRegeneration.run(registry, target).pipe(
+        Effect.flatMap((armed) =>
+          waitForTitleRegenerationOutcome(
+            registry,
+            {
+              snapshot: snapshotAtom(target.environmentId),
+              disconnected: disconnectedAtom(target.environmentId),
+            },
+            { threadId: target.input.threadId, ...armed },
+          ),
+        ),
+      ),
   };
   return {
     ...commands,

@@ -88,10 +88,12 @@ Join modifiers and a key with `+`, such as `mod+shift+d` or `ctrl+l`.
 ## When conditions
 
 Available context keys are `terminalFocus`, `terminalOpen`, `rightPanelOpen`,
-`modelPickerOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `editableFocus`, `isWeb`,
-and `isDesktop`. In a thread, `rightPanelOpen` is true while its right panel is open; the default
+`modelPickerOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`,
+`editableFocus`, `isWeb`, and `isDesktop`. In a thread, `rightPanelOpen` is true while its right panel is open; the default
 `mod+t` uses it to open the panel's new-tab menu.
 `draftThreadRoute` is true on a draft thread, including a restored draft, until it is first sent.
+`composerEmpty` is true while the composer has no text, attachments, or context, and is not
+editing a queued message or answering a question.
 `editableFocus` is true while a text field, the composer, or another editor has
 the keyboard. `isWeb` is always true and `isDesktop` always false, because T3 Coder runs in a
 browser. Unknown keys evaluate to `false`.
@@ -144,6 +146,8 @@ an available shortcut such as `alt+w`.
 
 Many defaults include `!terminalFocus` so they do not intercept terminal input.
 Keep that condition when remapping them if you want the same behavior.
+`sidebar.toggle` never takes a Ctrl chord from a focused terminal, so tmux's `Ctrl+B`
+prefix reaches it. On macOS, `Cmd+B` still toggles the sidebar there.
 
 See [Keyboard focus](./keyboard-focus.md) for how focus moves between workspace areas (`F6`)
 and through the sidebar.
