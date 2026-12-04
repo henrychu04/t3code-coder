@@ -587,7 +587,9 @@ minutes, under the limit). Known results:
   backoff case returns early on macOS: it passes only under TMPDIR's `/var` symlink, which
   `darwinTempDir.setup.ts` resolves. `workflows/WorkflowRuntime.test.ts` joined it too: its
   definition-verification case checks several workflow files (about 12 s for the file alone) and
-  ran past 120 s in two parallel runs of 30a7aae9a3.
+  ran past 120 s in two parallel runs of 30a7aae9a3. `vcs/GitVcsDriverCore.test.ts` joined in the same stage: its
+  worktree index refresh case waits on a recursive `fs.watch` of `.git/worktrees`, and with
+  `fseventsd` saturated by the parallel pass the event never came (2–8 s alone).
   Rerun failed files alone: `pnpm exec vp test run --project browser <files>` from `apps/web`.
   Failures that repeat across runs are real.
 - On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s
