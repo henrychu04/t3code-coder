@@ -283,6 +283,8 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   const executedMigrations: Array<readonly [id: number, name: string]> = [...previewMigrations];
   for (const [index, [id, name]] of pending.entries()) {
     if (latestRecordedId > 0) {
+      // Coder: literal log messages; shared `databaseMigrationLog.ts` and the started line serve
+      // only the desktop's readiness wait (#35056), which is not carried.
       yield* Effect.log("Upgrading database").pipe(
         Effect.annotateLogs({
           migration: `${id}_${name}`,

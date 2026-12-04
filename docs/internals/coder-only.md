@@ -560,8 +560,9 @@ checks that every name here still exists and that every modified upstream file i
   are rejected; `executableArgs` go before the CLI's arguments; `spawnClaudeCodeProcess` starts the
   CLI as the SDK does (its stderr is not read). It also provides `getSessionMessages`, which native
   resume (#36526) reads in `ClaudeAdapterV2.ts` in place of upstream's history worker, from the
-  session transcript the way `getSubagentMessages` reads a subagent's (`CLAUDE_CONFIG_DIR` of the
-  helper process, no session stores). `provider/ClaudeCodeModelRoutes.ts` (#24695, Claude on
+  session transcript the way `getSubagentMessages` reads a subagent's (the session's
+  `CLAUDE_CONFIG_DIR`, which an instance's home path sets, else the helper's; the SDK's
+  main-conversation filter drops meta, sidechain, and team rows; no session stores). `provider/ClaudeCodeModelRoutes.ts` (#24695, Claude on
   Bedrock) reads the user, project, and local settings files for its model settings key instead of
   the SDK's `resolveSettings`. Launch args reach the CLI except the stream-json
   transport flags.
@@ -625,6 +626,8 @@ checks that every name here still exists and that every modified upstream file i
   (never given `T3_MCP_URL`).
 - Pi text generation (`provider-pi/src/server/textGeneration.ts`) loads the workspace's Pi
   extensions (no `--no-extensions`), since one may register the only reachable model providers.
+  For the same reason `status.ts` runs no extension-free model listing (#24110), so no Pi model
+  and not Pi itself is marked unusable for text generation; its timeout test is not carried.
 - `textGeneration/ClaudeTextGeneration.ts` drops plain-text stdout lines before the first JSON
   line, as `ClaudeCli.ts` does.
 - Kilo Code is upstream's ACP Registry driver (`@t3tools/provider-acp-registry`, kind
@@ -638,7 +641,8 @@ checks that every name here still exists and that every modified upstream file i
   probe declines URL elicitation; `driver.ts` keeps `acpRegistrySnapshotReadiness` exported for
   the fork's tests; `testing.ts` exports no Devin, Copilot, Mistral Vibe, or logout helpers;
   `AcpRegistryRuntimeCoordinator.ts` has no URL-auth consent; `adapter.ts` has no Devin, Copilot,
-  or Mistral Vibe flavor or native logging.
+  or Mistral Vibe flavor, no OpenCode (#25879) or OMP (#24012) question-choice flavor, and no
+  native logging.
 - Kilo Code native sessions: of upstream's ACP session management only the session list and import
   are carried (Settings → Providers → Kilo Code → **Native sessions**). provider-core's
   `acpSessionManagement` has only `listSessions`; `probe.ts`'s session manager offers no URL
@@ -732,7 +736,10 @@ checks that every name here still exists and that every modified upstream file i
   `MessageToolkit`, bridge sessions also get `CLAUDE_SEND_TO_USER_INSTRUCTIONS`, shared
   `toolOutput.ts`'s `sentMessageFromBridgeCommand` and `sentMessageFromTurnItem` recognize a
   completed `t3.mjs send_to_user` command, `WireProjection` keeps only its `sentMessage`, and
-  `session-logic.ts` renders it as upstream renders the tool item.
+  `session-logic.ts` renders it as upstream renders the tool item. `ProjectionStore.ts`'s
+  `inlineWorkOutput` matches only `dynamic_tool` items, so a bridged `send_to_user` (a
+  `command_execution`) can fold into a collapsed work group in a run of over 150 work items, as a
+  bridged `html_render` can.
 
 ### Contracts
 
@@ -745,6 +752,9 @@ checks that every name here still exists and that every modified upstream file i
   `subscribeDiscoveredLocalServers`), guest share creation, the peer-link RPCs,
   `orchestration.getNativeChildWork` (Antigravity's native child work, #28629), and
   the `sourceControl.signIn*`, `sourceControl.appAccess`, and `sourceControl.starred` RPCs.
+- Fields of cut surfaces dropped from contracts: `environment.ts`'s `secretSourceCheck`
+  capability (#31723) and `settings.ts`'s `keepAwakeWhileAgentsWork` (#34128) and
+  `requireConnectDeviceApproval` (#36419); each is listed under its cut surface.
 - `server.ts` (contracts) mirrors `ipc.ts`'s `DesktopUpdateChannelSchema` for
   `ServerSelfUpdateInput`, because `ipc.ts` is not carried.
 - `ServerConfig` omits auth, editors, remote open targets, and observability; the optional
@@ -994,8 +1004,8 @@ checks that every name here still exists and that every modified upstream file i
 - Preview annotations, element captures, and SnapShot frames are absent from the composer and
   timeline: `useComposerContextImport.ts` skips their records, `ComposerAttachmentStrip.tsx` and
   `TimelineUserMessageRow.tsx` show no SnapShot frames, `composerCommandKey.ts`,
-  `useComposerStash.ts`, `useQueuedRunEdit`, `ChatView.logic.ts`, and `chatViewSend.ts` carry no
-  annotations, and `questionAttachments.ts` has no SnapShot draft tracker.
+  `useComposerStash.ts`, `useQueuedRunEdit`, `ChatView.logic.ts`, `chatViewSend.ts`, and
+  `pendingUserInput.ts`'s `answerContextRecords` (#36357) carry no annotations, and `questionAttachments.ts` has no SnapShot draft tracker.
 - `work-log/presentation.ts` formats token counts inline (`@t3tools/shared/usageFormat` belongs to
   the usage dashboard); native app icons fall back to the tool glyph; client-runtime's
   `state/attachments.ts` keeps `isAssetAttachmentNotFoundFailure` private.
@@ -1048,7 +1058,8 @@ checks that every name here still exists and that every modified upstream file i
 
 - client-runtime's `state/runtime.ts` query atoms take no `persistence` option and
   `state/pullRequests.ts` passes none (upstream's offline query store is mobile-only); its query key
-  normalizer and `pullRequest/filesViewedStore.ts`'s scope key drop `expectedAccountId`.
+  normalizer, `pullRequest/filesViewedStore.ts`'s scope key, and web `state/pullRequests.ts`'s
+  `filesViewedAnswerKey` (#24151) drop `expectedAccountId`.
 - `hooks/useSettings.ts` runs `startModelPreferencesMigration` with the legacy lists from the
   workspace's `providerPreferencesByEnvironment` entry, falling back to the global lists
   (`legacyModelPreferences`).
@@ -1115,14 +1126,17 @@ checks that every name here still exists and that every modified upstream file i
   fork's old renumbered registry (IDs 41–58 with the `CoderLegacy/` migrations 050 and 055) and
   rewrites the history to upstream's IDs before upstream's migrator runs, reconciling a V2 preview
   ledger first. `migrationEntries` stays exported for those tests; `Migrations.test.ts` omits
-  #26288's file-name check. New migrations take upstream's next ID; never add a Coder-only ID.
+  #26288's file-name check. It logs literal messages without the started line, because shared
+  `databaseMigrationLog.ts` serves only the desktop's readiness wait (#35056). New migrations take
+  upstream's next ID; never add a Coder-only ID.
 
 ### Wording
 
 - User-facing text says "merge request", "MR", and `!123` wherever upstream says "pull request",
   "PR", or `#123`, and "T3 Coder" for "T3 Code": the web panels, composer, settings, toasts, and
   keybinding labels; the strings the web shows from client-runtime and shared; and the agent-facing
-  server text (`pullRequestWatch.ts`, `PullRequestWatchReactor.ts`,
+  server text (`pullRequestWatch.ts`, `PullRequestWatchReactor.ts`, `PullRequestWatchService.ts`
+  and `pullRequestTarget.ts` (#33389),
   `mcp/toolkits/pullRequests/tools.ts`, the orchestrator's unconfirmed-answer error, `GitManager`
   errors). Identifiers, wire names, and search haystacks keep upstream's spelling; the composer
   trigger stays `#`; `runtimeInstructions.ts` stays upstream's. GitLab's definition supplies "MR"
@@ -1325,8 +1339,8 @@ them, the file is named here.
   is not carried. #36238's hub reset fallback is cut from `ProviderEventIngestor.ts` and its test
   (no `UsageLimitResetFallback`); its endpoint auth metadata, `windowLimitsModel`, and the
   orchestrator's usage-limit queue hold are upstream's. #34146's OpenCode server usage limits are
-  cut with the OpenCode driver: contracts `providerUsageLimits.ts` (no `modelIds` or
-  `providerIds`) and provider-core `usageLimits.ts` keep their form from before it. #34106's Fable reset options reach only the contracts and provider-core
+  cut with the OpenCode driver; contracts `providerUsageLimits.ts`'s optional `modelIds` and
+  `providerIds` and provider-core `usageLimits.ts`'s comparison of them stay upstream's. #34106's Fable reset options reach only the contracts and provider-core
   `driver.ts`'s `consumeResetCredit` signature, which no driver implements: `ClaudeDriver.ts` and
   `ws.ts` redeem no resets.
 - **Server self-update and CLI.** No npm release check (`cloud/npmRelease.ts`), "Update
