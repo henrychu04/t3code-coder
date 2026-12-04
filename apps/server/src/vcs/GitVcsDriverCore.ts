@@ -60,7 +60,6 @@ import {
   parseRemoteNamesInGitOrder,
   parseRemoteRefWithRemoteNames,
 } from "../git/remoteRefs.ts";
-import { readProjectConfig } from "../project/configMetadata.ts";
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import * as ServerConfig from "../config.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
@@ -5014,16 +5013,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   );
 
   // Coder: the checkout's t3.json uses the bounded, symlink-checked metadata reader.
-  const readWorktreeProjectFile = (worktreePath: string) =>
-    Effect.sync(() => readProjectConfig(worktreePath)).pipe(
-      Effect.tap((result) =>
-        result.status === "invalid"
-          ? Effect.logWarning("t3.json is invalid; initializing submodules recursively")
-          : Effect.void,
-      ),
-      Effect.map((result) => result.file),
-    );
-
   // Coder: ref-only polling never refreshes or rewrites the user's real index.
   const refStatusLocal: GitVcsDriver.GitVcsDriver["Service"]["refStatusLocal"] = Effect.fn(
     "GitVcsDriver.refStatusLocal",
@@ -5400,8 +5389,24 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           options?.submodules ?? null,
           options?.submodules != null
             ? null
-            : // Coder: read only bounded, symlink-checked checkout metadata.
-              yield* readWorktreeProjectFile(worktreePath),
+            : // Read HEAD for the same reason: sparse patterns can leave t3.json out too.
+              yield* executeGit(
+                "GitVcsDriver.createWorktree.readProjectFile",
+                worktreePath,
+                ["show", `HEAD:${T3_PROJECT_FILE_NAME}`],
+                { allowNonZeroExit: true },
+              ).pipe(
+                Effect.flatMap((result) => {
+                  if (result.exitCode !== 0) return Effect.succeed(null);
+                  const file = parseT3ProjectFile(result.stdout);
+                  return file === null
+                    ? Effect.logWarning("t3.json is invalid; initializing submodules recursively", {
+                        worktreePath,
+                      }).pipe(Effect.as(null))
+                    : Effect.succeed(file);
+                }),
+                Effect.orElseSucceed(() => null),
+              ),
         );
     if (hasSubmodules && submoduleMode.value === "none" && progress?.onSubmodulesDisabled) {
       yield* progress.onSubmodulesDisabled({
