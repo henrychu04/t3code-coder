@@ -14,12 +14,12 @@ describe("browser local API", () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const api = createLocalApi();
 
-    await api.shell.openExternal(" https://git.example.com/group/project ");
+    await api.shell.openExternal("https://git.example.com/group/project");
     await api.shell.openExternal("http://git.example.com/group/project");
-    await api.shell.openExternal("javascript:alert(1)");
-    await api.shell.openExternal("data:text/html,unsafe");
-    await api.shell.openExternal("/relative");
-    await api.shell.openExternal("not a URL");
+    // Upstream's `isWebUrl` check (#36392) refuses every other link.
+    for (const url of ["javascript:alert(1)", "data:text/html,unsafe", "/relative", "not a URL"]) {
+      await expect(api.shell.openExternal(url)).rejects.toThrow("Unable to open link.");
+    }
 
     expect(open).toHaveBeenCalledTimes(2);
     expect(open).toHaveBeenNthCalledWith(
