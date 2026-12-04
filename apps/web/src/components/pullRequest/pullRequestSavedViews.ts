@@ -29,11 +29,11 @@ export const PULL_REQUEST_SAVED_VIEWS = {
     Schema.Struct({ ...SavedViewIdentity.fields, preferences: PullRequestListPreferencesSchema }),
   ),
   empty: [],
-  noun: "pull request",
-  shortNoun: "PR",
-  placeholder: "PRs Requesting My Review",
+  noun: "merge request",
+  shortNoun: "MR",
+  placeholder: "MRs Requesting My Review",
   suggestedName: (preferences) =>
-    preferences.involvement === "reviewing" ? "PRs Requesting My Review" : "",
+    preferences.involvement === "reviewing" ? "MRs Requesting My Review" : "",
   normalize: pullRequestListPreferences,
   matches: pullRequestViewMatches,
 } as const satisfies SavedViewsKind<

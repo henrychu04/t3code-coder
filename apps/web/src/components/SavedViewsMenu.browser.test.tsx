@@ -37,7 +37,7 @@ function setup() {
 async function openMenu(screen: Screen) {
   await act(() =>
     screen.container
-      .querySelector<HTMLButtonElement>('[aria-label="Saved pull request views"]')!
+      .querySelector<HTMLButtonElement>('[aria-label="Saved merge request views"]')!
       .click(),
   );
 }
@@ -77,17 +77,17 @@ describe("SavedViewsMenu", () => {
     await using first = await render(menu());
     await openMenu(first);
     await choose("Save current view…");
-    expect(document.querySelector("input")?.value).toBe("PRs Requesting My Review");
+    expect(document.querySelector("input")?.value).toBe("MRs Requesting My Review");
     await submit();
     expect(storedViews()).toEqual([
-      { id: expect.any(String), name: "PRs Requesting My Review", preferences: reviewing },
+      { id: expect.any(String), name: "MRs Requesting My Review", preferences: reviewing },
     ]);
 
     await first.unmount();
     const merged = { involvement: "all", state: "merged", checks: "failing" } as const;
     await using screen = await render(menu(merged));
     await openMenu(screen);
-    await choose("PRs Requesting My Review");
+    await choose("MRs Requesting My Review");
     expect(fixture.onApply).toHaveBeenCalledExactlyOnceWith(reviewing);
   });
 
