@@ -200,14 +200,16 @@ describe("Coder CLI transfers", () => {
             ],
           },
           "Test process",
-          200,
+          // Long enough for the child to install its SIGTERM handler on a loaded machine; a
+          // shorter timeout lets SIGTERM land first and end the child before any escalation.
+          1_000,
           50,
         ),
       ),
       /Test process timed out/u,
     );
 
-    strictEqual(Date.now() - startedAt >= 240, true);
+    strictEqual(Date.now() - startedAt >= 1_040, true);
   });
 
   it("cleans up the remote temporary paths when interrupted", async () => {
