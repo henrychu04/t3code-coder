@@ -101,6 +101,25 @@ describe("ClaudeCli", () => {
     assert.equal(args[args.indexOf("--settings") + 1], '{"autoCompactWindow":160000}');
   });
 
+  it("passes local plugins as plugin directory flags", () => {
+    const args = buildClaudeCliArgs({
+      pathToClaudeCodeExecutable: "claude",
+      plugins: [
+        { type: "local", path: "/workspace/plugins/one" },
+        { type: "local", path: "/workspace/plugins/two", skipMcpDiscovery: true },
+      ],
+    });
+
+    assert.deepEqual(
+      args.filter((arg, index) => args[index - 1] === "--plugin-dir"),
+      ["/workspace/plugins/one"],
+    );
+    assert.deepEqual(
+      args.filter((arg, index) => args[index - 1] === "--plugin-dir-no-mcp"),
+      ["/workspace/plugins/two"],
+    );
+  });
+
   it("streams prompts and responses through the workspace CLI stdio protocol", async () => {
     const temporaryDirectory = await NodeFS.mkdtemp(
       NodePath.join(NodeOS.tmpdir(), "t3-claude-cli-"),
