@@ -136,6 +136,9 @@ patchedDependencies:
   "@effect/platform-node-shared@4.1.5": patches/@effect__platform-node-shared@4.1.5.patch
   "@generaltranslation/format@0.1.9": patches/@generaltranslation__format@0.1.9.patch
   gt-i18n@1.0.40: patches/gt-i18n@1.0.40.patch
+  # Coder: only #41379's SqlClient transaction context fix; upstream's MCP Events extension
+  # (#40774, #41141) on effect/ai is cut.
+  effect@4.1.5: patches/effect@4.1.5.patch
 
 # Unmet peers fail resolution, so a pin outside a dependency's peer range is
 # caught when the lockfile changes instead of scrolling past as a warning.

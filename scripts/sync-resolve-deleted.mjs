@@ -676,7 +676,6 @@ const DELETED_PATHS = {
     "packages/shared/src/authScopeOptions.test.ts",
     "packages/shared/src/oauthCallback.ts",
     "packages/source-control-tanstack-source/",
-    "patches/effect@4.1.5.patch",
     "scripts/aur-release.test.ts",
     "scripts/mobile-audit.ts",
     "scripts/mobile-audit/",
