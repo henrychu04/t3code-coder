@@ -30,6 +30,8 @@ import * as OrchestratorToolkitHandlers from "../toolkits/orchestrator/handlers.
 import { OrchestratorToolkit } from "../toolkits/orchestrator/tools.ts";
 import * as PullRequestsToolkitHandlers from "../toolkits/pullRequests/handlers.ts";
 import { PullRequestsToolkit } from "../toolkits/pullRequests/tools.ts";
+import * as IssuesToolkitHandlers from "../toolkits/issues/handlers.ts";
+import { IssuesToolkit } from "../toolkits/issues/tools.ts";
 import * as PullRequestWatchService from "../../pullRequest/PullRequestWatchService.ts";
 import * as ThreadToolkitHandlers from "../toolkits/thread/handlers.ts";
 import { ThreadToolkit } from "../toolkits/thread/tools.ts";
@@ -63,6 +65,7 @@ const BridgedToolkit = Toolkit.merge(
   EnvironmentToolkit,
   WorktreeToolkit,
   PullRequestsToolkit,
+  IssuesToolkit,
   HtmlRenderToolkit,
   MessageToolkit,
 );
@@ -83,6 +86,7 @@ const BridgedHandlersLive = Layer.mergeAll(
   McpToolAccess.HandlersLayer.layer(PullRequestsToolkitHandlers.layer).pipe(
     Layer.provide(PullRequestWatchService.layer),
   ),
+  McpToolAccess.HandlersLayer.layer(IssuesToolkitHandlers.layer),
   McpToolAccess.HandlersLayer.layer(HtmlToolkitHandlers.layerRender).pipe(
     Layer.provide(HtmlRender.layer),
   ),
