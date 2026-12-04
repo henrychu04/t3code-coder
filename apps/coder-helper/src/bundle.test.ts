@@ -146,7 +146,8 @@ it("runs the bundled ESM helper under Node", async () => {
 
     helper.stdin.end();
     const [exitCode] = await exit;
-    strictEqual(exitCode, 130);
+    // Since effect 4.1.3 a stdio server that stops because stdin closed exits 0, not 130.
+    strictEqual(exitCode, 0);
   } finally {
     if (helper.exitCode === null && helper.signalCode === null) {
       helper.kill();
