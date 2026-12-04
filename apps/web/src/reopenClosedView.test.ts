@@ -28,6 +28,8 @@ const snapshot: PreviewSessionSnapshot = {
   canGoForward: false,
   viewport: { _tag: "freeform", width: 1200, height: 800 },
   profileId: "work",
+  zoomFactor: 1.5,
+  colorScheme: "dark",
   updatedAt: "2026-09-22T12:00:00.000Z",
 };
 

@@ -328,7 +328,7 @@ describe("AcpRegistryAdapterV2", () => {
           answer("session/set_mode", {}),
         ],
         storedModePick: "autoEdit",
-      }).pipe(Effect.provide(layerTest), Effect.scoped),
+      }).pipe(Effect.provide(layerTest)),
     );
 
     it.effect("switches a mode config option under its own id", () =>
@@ -343,7 +343,7 @@ describe("AcpRegistryAdapterV2", () => {
           answer("session/set_config_option", { configOptions: [permissionModeOption("auto")] }),
         ],
         storedModePick: "auto",
-      }).pipe(Effect.provide(layerTest), Effect.scoped),
+      }).pipe(Effect.provide(layerTest)),
     );
 
     const modelOption = (id: string, currentValue: string, grouped = false) => ({
@@ -473,7 +473,7 @@ describe("AcpRegistryAdapterV2", () => {
               { models: ["hermes", "auto", "default"], current: "hermes" },
             ],
           );
-        }).pipe(Effect.provide(layerTest), Effect.scoped),
+        }).pipe(Effect.provide(layerTest)),
     );
 
     // Coder: upstream's Copilot case (#35199) is not carried; Copilot's flavor is cut.
@@ -536,7 +536,7 @@ describe("AcpRegistryAdapterV2", () => {
                   }),
                 ]
               : [],
-        }).pipe(Effect.provide(layerTest), Effect.scoped);
+        }).pipe(Effect.provide(layerTest));
       },
     );
 
@@ -587,7 +587,7 @@ describe("AcpRegistryAdapterV2", () => {
           configurations.map((configuration) => configuration?.currentModelId),
           ["hermes", "hermes", "hermes", "other", "other", "other", "other", "other"],
         );
-      }).pipe(Effect.provide(layerTest), Effect.scoped),
+      }).pipe(Effect.provide(layerTest)),
     );
     it.effect(
       "fails configuration when an option write errors for a reason other than refusal",
@@ -635,7 +635,7 @@ describe("AcpRegistryAdapterV2", () => {
               },
             },
           ],
-        }).pipe(Effect.provide(layerTest), Effect.scoped);
+        }).pipe(Effect.provide(layerTest));
       },
     );
     const modelOptions = [
@@ -719,7 +719,7 @@ describe("AcpRegistryAdapterV2", () => {
           storedModel: model,
         });
         assert.equal(opened.configurations.at(-1)?.currentModelId, "codex");
-      }).pipe(Effect.provide(layerTest), Effect.scoped),
+      }).pipe(Effect.provide(layerTest)),
     );
   });
 
@@ -777,7 +777,7 @@ describe("AcpRegistryAdapterV2", () => {
         fs: { readTextFile: false, writeTextFile: false },
         terminal: false,
       });
-    }).pipe(Effect.provide(layerTest), Effect.scoped),
+    }).pipe(Effect.provide(layerTest)),
   );
 
   // Coder: no MCP endpoint reaches the agent (T3 tools use the file bridge), so only the thread id

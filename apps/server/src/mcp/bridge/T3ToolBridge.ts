@@ -30,6 +30,7 @@ import * as OrchestratorToolkitHandlers from "../toolkits/orchestrator/handlers.
 import { OrchestratorToolkit } from "../toolkits/orchestrator/tools.ts";
 import * as PullRequestsToolkitHandlers from "../toolkits/pullRequests/handlers.ts";
 import { PullRequestsToolkit } from "../toolkits/pullRequests/tools.ts";
+import * as PullRequestWatchService from "../../pullRequest/PullRequestWatchService.ts";
 import * as ThreadToolkitHandlers from "../toolkits/thread/handlers.ts";
 import { ThreadToolkit } from "../toolkits/thread/tools.ts";
 import * as AttachmentToolkitHandlers from "../toolkits/attachment/handlers.ts";
@@ -42,6 +43,8 @@ import * as WorktreeToolkitHandlers from "../toolkits/worktree/handlers.ts";
 import { WorktreeToolkit } from "../toolkits/worktree/tools.ts";
 import * as HtmlToolkitHandlers from "../toolkits/html/handlers.ts";
 import { HtmlRenderToolkit } from "../toolkits/html/tools.ts";
+import * as MessageToolkitHandlers from "../toolkits/message/handlers.ts";
+import { MessageToolkit } from "../toolkits/message/tools.ts";
 import * as HtmlRender from "../../htmlRender/HtmlRender.ts";
 import * as WorktreeMcpService from "../WorktreeMcpService.ts";
 import {
@@ -61,6 +64,7 @@ const BridgedToolkit = Toolkit.merge(
   WorktreeToolkit,
   PullRequestsToolkit,
   HtmlRenderToolkit,
+  MessageToolkit,
 );
 
 /** Handlers as upstream's MCP server registers them. */
@@ -76,10 +80,13 @@ const BridgedHandlersLive = Layer.mergeAll(
   McpToolAccess.HandlersLayer.layer(WorktreeToolkitHandlers.layer).pipe(
     Layer.provide(WorktreeMcpService.layer),
   ),
-  McpToolAccess.HandlersLayer.layer(PullRequestsToolkitHandlers.layer),
+  McpToolAccess.HandlersLayer.layer(PullRequestsToolkitHandlers.layer).pipe(
+    Layer.provide(PullRequestWatchService.layer),
+  ),
   McpToolAccess.HandlersLayer.layer(HtmlToolkitHandlers.layerRender).pipe(
     Layer.provide(HtmlRender.layer),
   ),
+  McpToolAccess.HandlersLayer.layer(MessageToolkitHandlers.layer),
 );
 
 const INLINE_BUDGET_MS = 8_000;

@@ -1,5 +1,6 @@
 import type { ConfirmDialogOptions, ContextMenuItem, LocalApi } from "./localApiTypes";
 
+import { isWebUrl } from "./browser/webUrl";
 import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
@@ -9,16 +10,10 @@ let cachedApi: LocalApi | undefined;
 export function createLocalApi(): LocalApi {
   return {
     shell: {
-      // Coder: only HTTP(S) links open, in a new tab without opener or referrer.
+      // Coder: no desktop bridge; every link opens in a new browser tab.
       openExternal: async (url) => {
-        let parsed: URL;
-        try {
-          parsed = new URL(url.trim());
-        } catch {
-          return;
-        }
-        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return;
-        window.open(parsed.href, "_blank", "noopener,noreferrer");
+        if (!isWebUrl(url)) throw new Error("Unable to open link.");
+        window.open(url, "_blank", "noopener,noreferrer");
       },
     },
     dialogs: {

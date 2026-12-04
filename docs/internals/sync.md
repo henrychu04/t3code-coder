@@ -236,7 +236,7 @@ mobile's `microphonePriority.ts` into `packages/shared`) arrives as an added fil
 
 - Auth and pairing (`apps/server/src/auth`, web `components/auth`, client-runtime `authorization`).
 - Preview and browser (`apps/server/src/preview` except `PortScanner.ts`, web `browser` except
-  `useOpenLink.ts`, `components/preview`).
+  `useOpenLink.ts` and `webUrl.ts`, `components/preview`).
 - Device (`apps/server/src/device`, web `components/device`, client-runtime `device`).
 - HTTP routes (`http.ts` route files other than the server's signed asset route in
   `apps/server/src/http.ts`, and the uncarried `assets/` modules).
@@ -362,6 +362,12 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   method in `ClaudeCli.ts` from the SDK's `sdk.mjs` request shape (find
   `async <method>(` in `node_modules/.pnpm/@anthropic-ai+claude-agent-sdk*/node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs`)
   and add a `ClaudeCli.test.ts` case whose fake CLI answers only the exact shape.
+  Upstream can also call the SDK's top-level runtime functions, which the type-only SDK cannot
+  serve (abac6837e9: `getSessionMessages` for native resume, `resolveSettings` for Bedrock model
+  routes). List value imports from the SDK and route each through `ClaudeAgentSdk.ts` or the
+  settings files:
+  `rg -n -U 'import \{[^}]*\} from "@anthropic-ai/claude-agent-sdk"' apps/server/src -g '!*.test.ts'`
+  and read each block for names without `type`.
 - **Node 24 runtime.** The laptop and the workspaces run Node 24, while upstream develops on
   Node 26 (`engines.node` pinned to `26.12.1` since ed3f965e07). Keep root `engines.node` at the
   fork's `^24.13.1` and the `@types/node` catalog entry on major 24 even when upstream bumps them,
@@ -457,7 +463,13 @@ breakage faster. For one file, `pnpm exec vp test run --config vite.coder.config
 covers `apps/server` only; run web, client-runtime, and package tests from the package
 directory with `pnpm exec vp test run <file>`.
 
-Then start up a real instance with mocks and do a simple test.
+Then start up a real instance with mocks and do a simple test. The local live harness
+(`scripts/coder-live-test.mjs`, gitignored) imports `startLocalCoderGateway` from
+`apps/coder-gateway/src/testUtils/gateway.ts`; an older copy that imports it from `server.ts`
+fails with "startLocalCoderGateway is not a function". Its template workspace has no provider: a
+fake `kilo` that answers ACP `initialize`, `session/new`, and `session/prompt` (copied in with
+`docker cp`), enabled through Settings → Providers → Add provider → Kilo Code, gives a thread a
+reply.
 
 `pnpm test:coder` exits 0; a failure is real. It stops at the first failing package script, so
 fix and rerun until it completes. A full run takes over ten minutes, longer than an agent's
@@ -488,14 +500,25 @@ foreground command limit, so run it in the background and read its log. Known re
   `pnpm test:web:coder` until no reload is logged; failures that remain are real.
 - Browser tests time out in large numbers when they share the machine with the unit project
   (15fe283272: 105 failures, all passing alone), so `pnpm test:web:coder` runs the unit and browser
-  projects one after the other. Under other load (parallel agents, a second suite), ClaudeAdapterV2's
-  "persists a todo_list from inline Claude task-tool frames" can still hit its 60-second timeout.
+  projects one after the other. `pnpm test:server` likewise runs `ClaudeAdapterV2.test.ts` after
+  the other server files: its "persists a todo_list from inline Claude task-tool frames" replays a
+  scenario whose harness re-reads the thread projection on every poll (about 40 s alone), and the
+  harness's own 60-second wait (`OrchestratorScenario.ts`'s `SCENARIO_WAIT_DEADLINE_MS`) ran out in
+  every parallel run of abac6837e9. Upstream runs every server file one at a time
+  (`fileParallelism: false`); that passes too but takes about 15 minutes instead of 4.
   Rerun failed files alone: `pnpm exec vp test run --project browser <files>` from `apps/web`.
   Failures that repeat across runs are real.
 - On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s
   `pstack` and `PSTACK`, c0b67b7631) fail on the default case-insensitive volume; skip them there
-  with a `Coder:` note. `VcsStatusBroadcaster.test.ts`'s index.lock retry case is skipped on macOS
-  too: macOS reports one rename as two `HEAD` watch events, so it counts one extra status read.
+  with a `Coder:` note. (`VcsStatusBroadcaster.test.ts`'s index.lock retry case no longer needs a
+  macOS skip: since abac6837e9 it drives a fake watch queue.) abac6837e9 added four more that fail
+  on macOS in upstream's own unmodified checkout too: `GitVcsDriver.test.ts`'s checkpoint pack
+  tests (#23715), `PortScanner.test.ts`'s job-group stop (#36501), and
+  `ProjectSetupScriptRunner.test.ts`'s syntax-error exit code (zsh exits 1, not 2), and shared
+  `shell.test.ts`'s DEBUG-trap PATH capture (#35617). To tell such a
+  failure from a merge loss, run the same file in a detached worktree at `$SHA`
+  (`pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm exec vp test run <file>` from
+  `apps/server`); when it fails there too, skip it on macOS with a `Coder:` note.
 - Fork-adapted unit tests that match rendered HTML as strings (`ChatMarkdown.test.tsx`) fail when
   upstream adds an attribute its browser tests never assert (ed3f965e07: #22777's `dir`). Add
   the attribute to the expected string.

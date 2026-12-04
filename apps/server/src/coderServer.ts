@@ -27,6 +27,7 @@ import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts
 import * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
 import * as T3ProjectFileLoader from "./project/T3ProjectFileLoader.ts";
 import * as AgentScopeLive from "./process/agentScope.ts";
+import * as NonBlockingSpawner from "./process/NonBlockingSpawner.ts";
 import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceRegistryHydration.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
@@ -377,8 +378,14 @@ export const makeCoderRuntimeLayer = () => {
     // Every agent and terminal spawn reads this, so it sits below everything.
     Layer.provideMerge(AgentScopeLive.layer),
     // As upstream's platform services: attachment uploads, agent attachments, and the project
-    // toolkit read office documents' extracted text; Node's crypto backs random ids and digests.
-    Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeCrypto.layer))),
+    // toolkit read office documents' extracted text; Node's crypto backs random ids and digests;
+    // every spawn above goes through upstream's non-blocking spawner (#36327).
+    Layer.provideMerge(
+      DocumentText.layer.pipe(
+        Layer.provideMerge(NonBlockingSpawner.layer),
+        Layer.provideMerge(NodeCrypto.layer),
+      ),
+    ),
   );
   // Upstream provides the ACP session service beside its WS layer; the helper RPC layer takes it
   // here.

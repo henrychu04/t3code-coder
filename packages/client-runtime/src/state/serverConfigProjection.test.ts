@@ -101,7 +101,8 @@ it("applies published-theme changes and removals without disturbing other config
     type: "environmentThemesUpdated",
     payload: { themes: [] },
   });
-  expect(Option.getOrThrow(removed).config.environmentThemes).toBeUndefined();
+  // An empty list stays (#36042): undefined means the theme event has not arrived yet.
+  expect(Option.getOrThrow(removed).config.environmentThemes).toEqual([]);
   expect(
     applyServerConfigProjection(Option.none(), {
       version: 1,

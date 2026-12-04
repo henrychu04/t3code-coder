@@ -6,7 +6,7 @@ the workspace; T3 Coder never installs it or asks for its credentials.
 
 ## Set Up Pi
 
-1. Install Pi in the Coder workspace, usually through its template. Pi 1.0 is recommended; 0.80.5
+1. Install Pi in the Coder workspace, usually through its template. Pi 1.0 is recommended; 0.84.3
    is the oldest version T3 Coder supports.
 2. Run Pi once in a workspace terminal and finish the API-key setup you normally use. Pi keeps it
    in the workspace's `~/.pi/agent`.

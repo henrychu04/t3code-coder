@@ -47,9 +47,10 @@ const DELETED_PATHS = {
     "packages/shared/src/oauthScope.ts",
   ],
   // Preview and browser: no in-app browser, preview panel, or headless browser automation.
-  // web's browser/ keeps only useOpenLink.ts, and components/preview/ only the panel shell, the
-  // resize handle, and thumb-button handling (#30882). The server's preview/ keeps PortScanner.ts
-  // for port discovery, and the preview state modules keep only its atoms and loopback checks.
+  // web's browser/ keeps only useOpenLink.ts and webUrl.ts (#36392), and components/preview/ only
+  // the panel shell, the resize handle, and thumb-button handling (#30882). The server's preview/
+  // keeps PortScanner.ts for port discovery, and the preview state modules keep only its atoms and
+  // loopback checks.
   "preview and browser": [
     "apps/server/src/mcp/PreviewAutomationBroker.ts",
     "apps/server/src/htmlRender/headlessChrome.ts",
@@ -57,7 +58,7 @@ const DELETED_PATHS = {
     "apps/server/src/mcp/toolkits/preview/",
     "apps/server/src/mcp/toolkits/previewControls/",
     /^apps\/server\/src\/preview\/(?!PortScanner\.)/,
-    "apps/web/src/browser/",
+    /^apps\/web\/src\/browser\/(?!useOpenLink\.ts$|webUrl\.ts$)/,
     "apps/web/src/components/preview/",
     "apps/web/src/components/settings/IntegrationsSettings.tsx",
     "apps/web/src/previewMiniPlayerStore.ts",

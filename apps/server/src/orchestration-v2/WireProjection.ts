@@ -15,12 +15,14 @@ import {
   dedupeSubagentBodies,
   dedupeTurnItemBodies,
 } from "@t3tools/shared/orchestrationV2DedupedBodies";
+import { MCP_APP_OUTPUT_KEY, readMcpAppReference } from "@t3tools/shared/mcpApp";
 import {
   compactDynamicToolOutput,
   omitToolOutputImageData,
   toolOutputImages,
   toolOutputIndicatesFailure,
   htmlRenderFromBridgeCommand,
+  sentMessageFromBridgeCommand,
 } from "@t3tools/shared/toolOutput";
 
 // A checkpoint over vendored or generated trees can list 15k+ files; the card needs a prefix.
@@ -176,14 +178,18 @@ export function projectTurnItemForWire(item: OrchestrationV2TurnItem): Orchestra
       // Coder: an `html_render` call over the T3 tool bridge is a shell command. Keep only its
       // compact page reference, as the dynamic-tool output keeps upstream's, so the page shows.
       const htmlRender = htmlRenderFromBridgeCommand(item);
+      // Coder: a bridged `send_to_user` keeps its message, as upstream's tool output does.
+      const sentMessage = htmlRender === undefined ? sentMessageFromBridgeCommand(item) : undefined;
       return {
         ...projected,
         ...(failed ? { outputIndicatesFailure: true } : {}),
         ...(htmlRender !== undefined
           ? { output: JSON.stringify({ htmlRender }) }
-          : output?.trim()
-            ? { outputOmitted: true }
-            : {}),
+          : sentMessage !== undefined
+            ? { output: JSON.stringify({ sentMessage }) }
+            : output?.trim()
+              ? { outputOmitted: true }
+              : {}),
       };
     }
     case "file_change": {
@@ -236,7 +242,7 @@ function boundDynamicValue(value: unknown): unknown {
 }
 
 /** Preserve ordered image markers in truncated output so clients can load images by index. */
-function boundToolOutput(output: unknown): unknown {
+function boundToolResult(output: unknown): unknown {
   const omitted = omitToolOutputImageData(output);
   const bounded = boundDynamicValue(omitted);
   if (typeof bounded !== "string" || typeof omitted === "string") return bounded;
@@ -247,6 +253,21 @@ function boundToolOutput(output: unknown): unknown {
         { type: "text", text: bounded },
         ...images.map((image) => ({ type: "image", mimeType: image.mimeType })),
       ];
+}
+
+function boundToolOutput(output: unknown): unknown {
+  if (typeof output !== "object" || output === null || !("result" in output)) {
+    return boundToolResult(output);
+  }
+  const app =
+    MCP_APP_OUTPUT_KEY in output ? readMcpAppReference(output[MCP_APP_OUTPUT_KEY]) : undefined;
+  if (app === undefined) return boundToolResult(output);
+  // The app receives this result, so its image data stays unless it is too large to send.
+  const fits = boundDynamicValue(output.result) === output.result;
+  return {
+    [MCP_APP_OUTPUT_KEY]: app,
+    result: fits ? output.result : boundToolResult(output.result),
+  };
 }
 
 export function projectTurnItemForDetail(item: OrchestrationV2TurnItem): OrchestrationV2TurnItem {

@@ -8,6 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
 import { sweepStalePendingAttachments } from "./attachmentStore.ts";
+import { markNoCopyOnWrite } from "./noCopyOnWrite.ts";
 
 export interface ServerDerivedPaths {
   readonly stateDir: string;
@@ -61,9 +62,14 @@ export const deriveServerPaths = Effect.fn(function* (baseDir: string) {
 
 export const ensureServerDirectories = Effect.fn(function* (paths: ServerDerivedPaths) {
   const fileSystem = yield* FileSystem.FileSystem;
+  yield* fileSystem.makeDirectory(paths.stateDir, { recursive: true });
+  // Only before the database exists: a No_COW WAL beside an existing copy-on-write database
+  // could not be reflinked into one backup folder with it. When unsure, leave the folder as is.
+  if (!(yield* fileSystem.exists(paths.dbPath).pipe(Effect.orElseSucceed(() => true)))) {
+    yield* Effect.promise(() => markNoCopyOnWrite(paths.stateDir));
+  }
   yield* Effect.forEach(
     [
-      paths.stateDir,
       paths.logsDir,
       paths.terminalLogsDir,
       paths.providerStatusCacheDir,

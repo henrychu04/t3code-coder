@@ -29,6 +29,7 @@ const TestLayer = Layer.mergeAll(
     resolveLink: () => undefined,
   }),
   Layer.mock(GitVcsDriver.GitVcsDriver)({
+    invalidateRefs: () => Effect.void,
     execute: (input) =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -95,6 +96,7 @@ for (const [repository, protocol, expectedUrl] of [
               get: () => Effect.succeed(provider),
             }),
             Layer.mock(GitVcsDriver.GitVcsDriver)({
+              invalidateRefs: () => Effect.void,
               execute: (input) =>
                 Effect.gen(function* () {
                   // Upstream creates missing parent folders before cloning.
@@ -173,6 +175,7 @@ function makePublishService(reason?: GitCommandError["reason"]) {
             ),
         }),
         Layer.mock(GitVcsDriver.GitVcsDriver)({
+          invalidateRefs: () => Effect.void,
           execute: () =>
             Effect.succeed({
               stdout: "",
@@ -245,6 +248,7 @@ it.effect("switches an auto-selected remote to HTTPS when the SSH push is refuse
               ),
           }),
           Layer.mock(GitVcsDriver.GitVcsDriver)({
+            invalidateRefs: () => Effect.void,
             execute: (input) =>
               Effect.sync(() => {
                 gitArgs.push(input.args);
@@ -329,6 +333,7 @@ function cloneRejectingSsh(urls: Array<string>, httpsFails: boolean, protocol?: 
     const service = yield* SourceControlRepositoryService.make.pipe(
       Effect.provide(
         Layer.mock(GitVcsDriver.GitVcsDriver)({
+          invalidateRefs: () => Effect.void,
           execute: (input) =>
             Effect.gen(function* () {
               const url = input.args.at(-2)!;
