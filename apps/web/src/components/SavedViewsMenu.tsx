@@ -72,8 +72,9 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
   if (selectedView && selectedId !== selectedView.id) setSelectedId(selectedView.id);
   const modified = selectedView !== undefined && !kind.matches(selectedView, preferences);
   const nameError = editor ? savedViewNameError(editor.name, views, editor.id, messages) : null;
+  // Coder: GitLab merge request wording in the pull request list's sentences.
   const savedViewsLabel = gt(
-    "{list, select, pullRequest {Saved pull request views} other {Saved issue views}}",
+    "{list, select, pullRequest {Saved merge request views} other {Saved issue views}}",
     { list: kind.list },
   );
 
@@ -100,7 +101,7 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
     toastManager.add({
       type: "error",
       title: gt(
-        "{list, select, pullRequest {Could not save PR views} other {Could not save issue views}}",
+        "{list, select, pullRequest {Could not save MR views} other {Could not save issue views}}",
         { list: kind.list },
       ),
       description: gt(
@@ -235,10 +236,10 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
             <DialogHeader>
               <DialogTitle>
                 {editor?.id
-                  ? gt("{list, select, pullRequest {Rename PR view} other {Rename issue view}}", {
+                  ? gt("{list, select, pullRequest {Rename MR view} other {Rename issue view}}", {
                       list: kind.list,
                     })
-                  : gt("{list, select, pullRequest {Save PR view} other {Save issue view}}", {
+                  : gt("{list, select, pullRequest {Save MR view} other {Save issue view}}", {
                       list: kind.list,
                     })}
               </DialogTitle>

@@ -120,8 +120,9 @@ const REVIEW_SECTION_TITLES: ReadonlyMap<string, string> = new Map([
 export function reviewCommentSectionText(sectionTitle: string, resolve: MessageResolver): string {
   const known = REVIEW_SECTION_TITLES.get(sectionTitle);
   if (known !== undefined) return resolve(known);
-  const number = /^PR #(\d+) review$/u.exec(sectionTitle)?.[1];
-  return number === undefined ? sectionTitle : resolve(msg("PR #{number} review", { number }));
+  // Coder: the fork writes merge request review titles as `MR !123 review`.
+  const number = /^MR !(\d+) review$/u.exec(sectionTitle)?.[1];
+  return number === undefined ? sectionTitle : resolve(msg("MR !{number} review", { number }));
 }
 
 /** A stored `rangeLabel` such as "+12 to +15" or "L3 to L9" for display. */

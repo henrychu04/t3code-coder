@@ -278,21 +278,21 @@ export function ThreadDetailsPrRow({
   const openAriaLabel =
     stateLabel && title
       ? gt(
-          "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}, {state}: {title}",
+          "{term, select, mr {Merge request} cr {Change request} other {Pull request}} !{number}, {state}: {title}",
           { term, number, state: stateLabel, title },
         )
       : stateLabel
         ? gt(
-            "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}, {state}",
+            "{term, select, mr {Merge request} cr {Change request} other {Pull request}} !{number}, {state}",
             { term, number, state: stateLabel },
           )
         : title
           ? gt(
-              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}: {title}",
+              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} !{number}: {title}",
               { term, number, title },
             )
           : gt(
-              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}",
+              "{term, select, mr {Merge request} cr {Change request} other {Pull request}} !{number}",
               { term, number },
             );
 
@@ -302,7 +302,7 @@ export function ThreadDetailsPrRow({
         {/* Coder: GitLab references merge requests as `!123`. */}
         {status?.tooltip ??
           gt(
-            "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number}",
+            "{term, select, mr {Merge request} cr {Change request} other {Pull request}} !{number}",
             {
               term,
               number,
@@ -464,7 +464,7 @@ export function ThreadDetailsPrRow({
               size="sm"
               part={part}
               className="group/watch"
-              aria-label={gt("Stop watching #{number}", { number })}
+              aria-label={gt("Stop watching !{number}", { number })}
               onClick={onStopWatching}
             />
           }

@@ -2047,7 +2047,7 @@ export function PullRequestDetailPanel({
               ? {
                   // Coder: GitLab references merge requests as `!123`.
                   title: gt(
-                    "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number} not found",
+                    "{term, select, mr {Merge request} cr {Change request} other {Pull request}} !{number} not found",
                     {
                       term: changeRequestTermKind(terminology),
                       number: reference.number,

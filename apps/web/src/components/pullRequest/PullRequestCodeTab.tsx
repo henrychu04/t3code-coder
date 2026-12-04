@@ -1966,7 +1966,7 @@ function PullRequestCodeTab({
             <DiffFileTree
               // Coder: GitLab references merge requests as `!123`.
               ariaLabel={gt(
-                "{term, select, mr {Merge request} cr {Change request} other {Pull request}} #{number} files",
+                "{term, select, mr {Merge request} cr {Change request} other {Pull request}} !{number} files",
                 {
                   term,
                   number: detail.number,

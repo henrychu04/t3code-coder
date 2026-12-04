@@ -342,7 +342,7 @@ function LinkRowImpl({
               <Button
                 variant="ghost"
                 size="icon-micro"
-                aria-label={gt("Actions for #{number}", { number: link.number })}
+                aria-label={gt("Actions for !{number}", { number: link.number })}
                 className="relative"
               >
                 <MoreHorizontalIcon className="size-3.5" />

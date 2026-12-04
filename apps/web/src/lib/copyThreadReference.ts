@@ -15,13 +15,14 @@ export async function copyThreadReference(target: ThreadReferenceCopyTarget): Pr
   try {
     await writeTextToClipboard(
       target.value,
+      // Coder: GitLab merge request wording.
       target.kind === "pull-request"
         ? {
             target: target.clipboardTarget,
             unavailableMessage: msg(
-              "Clipboard API is unavailable while copying pull request link.",
+              "Clipboard API is unavailable while copying merge request link.",
             ),
-            failureMessage: msg("Failed to copy pull request link to the clipboard."),
+            failureMessage: msg("Failed to copy merge request link to the clipboard."),
           }
         : {
             target: target.clipboardTarget,

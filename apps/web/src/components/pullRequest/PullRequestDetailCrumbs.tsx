@@ -87,7 +87,7 @@ function NumberLink({
             )}
             // Coder: GitLab references merge requests as `!123`.
             aria-label={gt(
-              "Open {term, select, mr {merge request} cr {change request} other {pull request}} #{number} on host",
+              "Open {term, select, mr {merge request} cr {change request} other {pull request}} !{number} on host",
               {
                 term: changeRequestTermKind(
                   sourceControlClients.get(detail.provider).changeRequest,

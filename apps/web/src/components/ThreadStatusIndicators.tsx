@@ -280,6 +280,7 @@ function moreLinkedBadgeLabel(
   }
 }
 
+// Coder: GitLab references merge requests as `!123`.
 function prStatusLabels(
   state: PullRequestBadgeState,
   term: ChangeRequestTermKind,
@@ -293,7 +294,7 @@ function prStatusLabels(
           msg("{term, select, mr {MR} cr {change request} other {PR}} open", { term }),
         ),
         tooltipLead: resolve(
-          msg("{term, select, mr {MR} cr {change request} other {PR}} #{number} - Open", {
+          msg("{term, select, mr {MR} cr {change request} other {PR}} !{number} - Open", {
             term,
             number,
           }),
@@ -305,7 +306,7 @@ function prStatusLabels(
           msg("{term, select, mr {MR} cr {change request} other {PR}} draft", { term }),
         ),
         tooltipLead: resolve(
-          msg("{term, select, mr {MR} cr {change request} other {PR}} #{number} - Draft", {
+          msg("{term, select, mr {MR} cr {change request} other {PR}} !{number} - Draft", {
             term,
             number,
           }),
@@ -317,7 +318,7 @@ function prStatusLabels(
           msg("{term, select, mr {MR} cr {change request} other {PR}} closed", { term }),
         ),
         tooltipLead: resolve(
-          msg("{term, select, mr {MR} cr {change request} other {PR}} #{number} - Closed", {
+          msg("{term, select, mr {MR} cr {change request} other {PR}} !{number} - Closed", {
             term,
             number,
           }),
@@ -329,7 +330,7 @@ function prStatusLabels(
           msg("{term, select, mr {MR} cr {change request} other {PR}} merged", { term }),
         ),
         tooltipLead: resolve(
-          msg("{term, select, mr {MR} cr {change request} other {PR}} #{number} - Merged", {
+          msg("{term, select, mr {MR} cr {change request} other {PR}} !{number} - Merged", {
             term,
             number,
           }),
@@ -373,7 +374,7 @@ function resolveThreadPullRequestBadgePresentation(
   const tooltip =
     status?.tooltip ??
     resolve(
-      msg("{term, select, mr {MR} cr {change request} other {PR}} #{number}, status pending", {
+      msg("{term, select, mr {MR} cr {change request} other {PR}} !{number}, status pending", {
         term: changeRequestTermKind(terminology),
         number,
       }),
@@ -953,7 +954,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
           className="size-3 text-muted-foreground"
           // Coder: GitLab references merge requests as `!123`.
           aria-label={gt(
-            "{term, select, mr {MR} cr {change request} other {PR}} #{number}, status pending",
+            "{term, select, mr {MR} cr {change request} other {PR}} !{number}, status pending",
             {
               term: changeRequestTermKind(changeRequestTerminologyForUrl(pendingLink.url)),
               number: pendingLink.number,

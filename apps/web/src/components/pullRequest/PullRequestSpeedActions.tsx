@@ -92,7 +92,7 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
       pending={actionPending || closing}
       // Coder: GitLab references merge requests as `!123`.
       label={gt(
-        "Quick actions for {term, select, mr {merge request} cr {change request} other {pull request}} #{number}",
+        "Quick actions for {term, select, mr {merge request} cr {change request} other {pull request}} !{number}",
         {
           term: changeRequestTermKind(terminology),
           number: entry.number,
@@ -179,28 +179,29 @@ function SpeedModeGroup({
   );
 }
 
+// Coder: GitLab references merge requests as `!123`.
 const ACTIONS = {
   close: {
     label: msg("Close", { $context: "verb, close a pull request" }),
-    numbered: msg("Close #{number}"),
+    numbered: msg("Close !{number}"),
     immediate: msg("Close immediately"),
     Icon: PullRequestGlyph.closed,
   },
   merge: {
     label: msg("Merge", { $context: "verb, merge a pull request" }),
-    numbered: msg("Merge #{number}"),
+    numbered: msg("Merge !{number}"),
     immediate: msg("Merge immediately"),
     Icon: PullRequestGlyph.merged,
   },
   ready: {
     label: msg("Ready for review"),
-    numbered: msg("Ready for review #{number}"),
+    numbered: msg("Ready for review !{number}"),
     immediate: msg("Ready for review immediately"),
     Icon: PullRequestGlyph.pullRequest,
   },
   reopen: {
     label: msg("Reopen"),
-    numbered: msg("Reopen #{number}"),
+    numbered: msg("Reopen !{number}"),
     immediate: msg("Reopen immediately"),
     Icon: PullRequestGlyph.reopen,
   },
