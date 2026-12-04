@@ -1195,6 +1195,11 @@ checks that every name here still exists and that every modified upstream file i
 - `apps/web/vite.config.ts` carries upstream's office/pdf asset handling, route splitting and
   build manifest (the gateway reads `.vite/manifest.json` to cache hashed assets) but not the render
   scenarios project, `VITE_RELEASE_CHANNEL`, `bootstrapTitlePlugin`, or source maps.
+  Its unit project also loads the fork's `test/unitSetup.ts`, which mocks gt-react's hooks and
+  `T`, `Var`, and `Branch` to render English, because the fork's component unit tests
+  (`ChatMarkdown.test.tsx`, `RightPanelTabs.test.tsx`, `SettingsSidebarNav.test.tsx`, and others)
+  render GT's hooks under node, where gt-react has no SPA setup; upstream renders them only in
+  browser tests.
 - Root `vite.config.ts` is upstream's without the remote task cache and cached test tasks (`infra/`
   is cut), the per-package test projects (`vite.coder.config.ts` replaces upstream's
   `apps/server/vite.config.ts` and extends this file, which therefore loads `gitConfig.setup.ts`),
