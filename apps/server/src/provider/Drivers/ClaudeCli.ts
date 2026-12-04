@@ -31,6 +31,8 @@ export type SDKControlMcpReadResourceResponse = Sdk.SDKControlMcpReadResourceRes
 const RAW_CONTROL_REQUEST_SUBTYPES: ReadonlySet<string> = new Set([
   "mcp_call",
   "list_permission_rules",
+  // The native session follows thread renames (#34775).
+  "rename_session",
 ]);
 export type McpSetServersResult = Sdk.McpSetServersResult;
 export type UserDialogRequest = Sdk.UserDialogRequest;
@@ -250,6 +252,7 @@ const ControlRequestSchema = Schema.Struct({
     url: Schema.optional(Schema.String),
     elicitation_id: Schema.optional(Schema.String),
     requested_schema: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+    callback_id: Schema.optional(Schema.String),
   }),
 });
 

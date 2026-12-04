@@ -44,7 +44,7 @@ describe("ClaudeAgentSdk", () => {
 
   it("rejects options the CLI transport cannot honour", () => {
     const base = { pathToClaudeCodeExecutable: "claude" };
-    assert.throws(() => toClaudeCliOptions({ ...base, hooks: {} }), /hooks/);
+    assert.throws(() => toClaudeCliOptions({ ...base, maxTurns: 1 }), /maxTurns/);
     assert.throws(() => toClaudeCliOptions({ ...base, systemPrompt: "Custom." }), /system prompt/);
     assert.throws(
       () => toClaudeCliOptions({ ...base, thinking: { type: "disabled" } }),
