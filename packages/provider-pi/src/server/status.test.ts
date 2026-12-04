@@ -2,7 +2,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 import * as Queue from "effect/Queue";
@@ -297,7 +296,9 @@ describe("PiProvider", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("marks models that only load with Pi extensions as unusable for text generation", () =>
+  // Coder: text generation keeps Pi's extensions, so models only an extension registers stay
+  // usable for it (upstream marks them unusable after an extension-free probe).
+  it.effect("keeps models that only load with Pi extensions usable for text generation", () =>
     Effect.gen(function* () {
       const spawner = yield* piDiscoverySpawner(
         {
@@ -316,7 +317,7 @@ describe("PiProvider", () => {
         [
           ["default", undefined],
           ["anthropic/claude-sonnet-4", undefined],
-          ["demo/demo-model", false],
+          ["demo/demo-model", undefined],
         ],
       );
       assert.equal(snapshot.supportsTextGeneration, undefined);
@@ -326,7 +327,8 @@ describe("PiProvider", () => {
   it.effect.each([
     { label: "exits before answering", extensionFreeInventory: exitsWithoutExtensions },
     { label: "lists no models", extensionFreeInventory: { models: [] } },
-  ])("makes Pi unusable for text generation when Pi without extensions $label", (row) =>
+    // Coder: Pi stays usable for text generation; the fork never runs the extension-free probe.
+  ])("keeps Pi usable for text generation when Pi without extensions $label", (row) =>
     Effect.gen(function* () {
       const spawner = yield* piDiscoverySpawner(
         { models: [{ provider: "demo", id: "extension-model" }] },
@@ -344,41 +346,12 @@ describe("PiProvider", () => {
         snapshot.models.map((model) => model.slug),
         ["default", "demo/extension-model", "local/custom-alias"],
       );
-      assert.equal(snapshot.supportsTextGeneration, false);
+      assert.equal(snapshot.supportsTextGeneration, undefined);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("preserves normal discovery when the extension-free model listing times out", () =>
-    Effect.gen(function* () {
-      const modelRequested = yield* Deferred.make<void>();
-      const spawner = yield* piDiscoverySpawner(
-        { models: [{ provider: "demo", id: "demo-model" }] },
-        null,
-        Deferred.succeed(modelRequested, undefined).pipe(Effect.asVoid),
-      );
-      const fiber = yield* checkPiProviderStatus(settings).pipe(
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-        Effect.forkChild,
-      );
-      yield* Deferred.await(modelRequested);
-      yield* TestClock.adjust("5 seconds");
-      const snapshot = yield* Fiber.join(fiber);
-      assert.equal(snapshot.status, "ready");
-      assert.equal(snapshot.auth.status, "authenticated");
-      assert.deepEqual(
-        snapshot.models.map((model) => [model.slug, model.supportsTextGeneration]),
-        [
-          ["default", undefined],
-          ["demo/demo-model", undefined],
-        ],
-      );
-      assert.equal(snapshot.supportsTextGeneration, undefined);
-      assert.include(
-        snapshot.slashCommands.map((command) => command.name),
-        "compact",
-      );
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
+  // Coder: upstream's extension-free listing timeout test is not carried; the fork runs no
+  // extension-free probe (status.ts).
 
   it.effect("advertises a model's service tiers beside its thinking levels", () =>
     Effect.gen(function* () {

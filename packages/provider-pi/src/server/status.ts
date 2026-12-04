@@ -11,7 +11,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -58,7 +57,6 @@ const PI_PRESENTATION = {
 
 const VERSION_PROBE_TIMEOUT_MS = 10_000;
 const PI_RPC_DISCOVERY_TIMEOUT_MS = 30_000;
-const PI_TEXT_GENERATION_DISCOVERY_TIMEOUT_MS = 5_000;
 // Earlier releases persist background set_thinking_level requests as the user's global default.
 export const MINIMUM_PI_VERSION = "0.84.3";
 
@@ -166,28 +164,6 @@ const makePiDiscoveryConnection = Effect.fnUntraced(function* (
   return connection;
 });
 
-// Text generation runs Pi with --no-extensions, so it cannot load models that an
-// extension or package registers. Listing models with that launch tells them apart.
-const discoverPiTextGenerationModelSlugs = Effect.fn(
-  "PiProviderStatus.discoverPiTextGenerationModelSlugs",
-)(function* (
-  piSettings: PiSettings,
-  environment: NodeJS.ProcessEnv,
-  launchArgs: ReadonlyArray<string>,
-  cwd?: string,
-) {
-  const connection = yield* makePiDiscoveryConnection(
-    piSettings,
-    environment,
-    launchArgs,
-    cwd,
-    true,
-  );
-  const modelsData = yield* connection.request({ type: "get_available_models" });
-  const models = yield* Effect.fromResult(parseDiscoveredModels(modelsData, undefined));
-  return new Set(models.map((model) => model.slug));
-}, Effect.scoped);
-
 const discoverPiViaRpc = Effect.fn("PiProviderStatus.discoverPiViaRpc")(function* (
   piSettings: PiSettings,
   environment: NodeJS.ProcessEnv,
@@ -195,27 +171,6 @@ const discoverPiViaRpc = Effect.fn("PiProviderStatus.discoverPiViaRpc")(function
   cwd?: string,
 ) {
   const timeoutMs = resolveProviderProbeTimeoutMs("pi", PI_RPC_DISCOVERY_TIMEOUT_MS, environment);
-  // This optional probe must finish before the normal discovery deadline so
-  // it cannot discard an otherwise usable catalog and authentication state.
-  const textGenerationModelSlugsFiber = yield* discoverPiTextGenerationModelSlugs(
-    piSettings,
-    environment,
-    launchArgs,
-    cwd,
-  ).pipe(
-    // Pi exits before answering when launch args name a provider only an extension registers.
-    Effect.catchIf(
-      (error) =>
-        error._tag === "PiRpcError" && (error.operation === "read" || error.operation === "exit"),
-      () => Effect.succeed(new Set<string>()),
-    ),
-    Effect.orElseSucceed(() => undefined),
-    Effect.timeoutOrElse({
-      duration: PI_TEXT_GENERATION_DISCOVERY_TIMEOUT_MS,
-      orElse: () => Effect.void,
-    }),
-    Effect.forkScoped,
-  );
   const connection = yield* makePiDiscoveryConnection(piSettings, environment, launchArgs, cwd);
   const stateData = yield* connection.request({ type: "get_state" }, timeoutMs);
   const modelsData = yield* connection.request({ type: "get_available_models" }, timeoutMs);
@@ -224,21 +179,16 @@ const discoverPiViaRpc = Effect.fn("PiProviderStatus.discoverPiViaRpc")(function
     .pipe(Effect.orElseSucceed(() => undefined));
   const discoveredModels = yield* Effect.fromResult(parseDiscoveredModels(modelsData, stateData));
   const { slashCommands, skills } = parsePiDiscoveredCommands(commandsData);
-  const textGenerationModelSlugs = yield* Fiber.join(textGenerationModelSlugsFiber);
   // Pi lists only models of providers it holds credentials for, including extension, virtual and
   // --api-key ones. Turns need only the provider's credentials, so uncatalogued model ids still run.
   const activeModel = recordField(stateData, "model");
   const activeProvider = recordString(activeModel, "provider");
   const activeModelId = recordString(activeModel, "id");
   return {
-    models:
-      textGenerationModelSlugs === undefined
-        ? discoveredModels
-        : discoveredModels.map((model) =>
-            textGenerationModelSlugs.has(model.slug)
-              ? model
-              : { ...model, supportsTextGeneration: false },
-          ),
+    // Coder: no --no-extensions model probe marks models or Pi unusable for text generation.
+    // The fork's Pi text generation keeps the workspace's extensions (textGeneration.ts), so
+    // every listed model can generate text.
+    models: discoveredModels,
     slashCommands: withPiBuiltinSlashCommands(slashCommands),
     skills,
     authenticated: discoveredModels.length > 0,
@@ -248,7 +198,7 @@ const discoverPiViaRpc = Effect.fn("PiProviderStatus.discoverPiViaRpc")(function
       !discoveredModels.some((model) => model.subProvider === activeProvider)
         ? { provider: activeProvider, id: activeModelId }
         : undefined,
-    textGenerationUnavailable: textGenerationModelSlugs?.size === 0,
+    textGenerationUnavailable: false,
   } satisfies PiDiscovery;
 }, Effect.scoped);
 
