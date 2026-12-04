@@ -300,6 +300,12 @@ mobile's `microphonePriority.ts` into `packages/shared`) arrives as an added fil
   `apps/server/integration`, `evals`, `.coderabbit.config.ts`) and upstream's CI-only checks
   (`AgentContextBudget.test.ts`, `verify-built-boot.ts`).
 
+Before landing, check that `DELETED_PATHS` covers every upstream path the result lacks: each
+file `git diff --no-renames --name-status "$MB" "$SHA"` adds or modifies that is missing from the
+working tree must match an entry, or the next sync leaves it for a human again. 30a7aae9a3 found
+87 uncovered, about half of them modify/deletes of files earlier syncs had removed by hand, and
+upstream's renumbered `docs/internals/NN_*.md` arrive as additions.
+
 Re-derive the list, and update the script's data, when the fork cuts or restores a surface:
 
 ```sh
@@ -440,7 +446,10 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   ```
 - **Shared contracts.** Never drop a field the fork does not use. For each contract file upstream
   changed (`git diff --name-only "$MB" "$SHA" -- packages/contracts/src`), every hunk of
-  `git diff "$SHA" -- <file>` must be a listed Contracts seam.
+  `git diff "$SHA" -- <file>` must be a listed Contracts seam. The new hunks are the lines in
+  `git diff -U0 "$SHA" -- <file>` that `git diff -U0 "$MB" "$PREV" -- <file>` lacks; a cut commit's
+  reverted fields (30a7aae9a3: `pushHooks`, `stackAutoMerge`, `ServerStartupStatus`) show there
+  and go into the Contracts entry.
 - **Always-grant scopes.** `useEnvironmentScope`, `useEnvironmentsWithScope`,
   `readEnvironmentScope` (`apps/web/src/state/session.ts`), `useFilesystemReadAccess`, and
   client-runtime's command permissions still grant everything. New gates:
@@ -455,6 +464,9 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   fork's previous rendering, not only with the fork's source lines.
   Upstream tests that assert merge-request summaries (`runtimeLayer.test.ts`'s watch tests) spell
   them `#N`; the fork's text is `!N`.
+  A new server feature brings its own user-facing errors: durable workflows' `WorkflowForge.ts`
+  and `WorkflowEngine.ts` (30a7aae9a3) said "pull request" in their failure text and trigger
+  labels, which the run views show.
   New text that describes a mechanism the fork cut (in dd5c7bd09e, provider update checks
   "fetch model catalog updates", where the catalog is bundled) keeps describing what T3 Coder does.
 - **Source-control host definitions.** `source-control-definitions`' `registry.ts` and the server's
@@ -584,6 +596,10 @@ minutes, under the limit). Known results:
   failure from a merge loss, run the same file in a detached worktree at `$SHA`
   (`pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm exec vp test run <file>` from
   `apps/server`); when it fails there too, skip it on macOS with a `Coder:` note.
+- Fork-trimmed fixtures fail typecheck when upstream adds to a test that builds them: a
+  `ServerConfig` decoded in a browser test (30a7aae9a3: `LabsSettingsPanel.scope.browser.test.tsx`)
+  rejects `availableEditors` and `observability`, and an `EnvironmentPresentation` rejects
+  `relayManaged`. Drop the fields; the fork's schema omits them.
 - Fork-adapted unit tests that match rendered HTML as strings (`ChatMarkdown.test.tsx`) fail when
   upstream adds an attribute its browser tests never assert (ed3f965e07: #22777's `dir`). Add
   the attribute to the expected string.

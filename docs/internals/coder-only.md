@@ -21,10 +21,11 @@ composer attachment stays in gateway memory while it is streamed to the workspac
 written to local disk by the gateway. The browser may store and cache what upstream does, except
 credentials. Browser UI preferences
 such as theme and panel size may use browser storage; as on main, `uiStateStore` keeps sidebar
-project expansion, order, and scope, thread visit times, changed-file folder expansion, and the
-last merge method there, and session storage holds main's one-reload guard for stale split chunks
+project expansion, order, and scope, thread visit times, and the last merge method there, and session storage holds main's one-reload guard for stale split chunks
 (`lib/chunkReloadGuard.ts`). As on main, `worktreeRepositoryChoiceStore.ts` keeps each multi-repo
-project's chosen workspace repositories and base branch (#35925). As on main, composer drafts and prompt stashes keep their text,
+project's chosen workspace repositories and base branch (#35925), and
+`connection/threadTriageOutboxStore.ts` keeps settle and snooze requests made while a workspace is
+offline (`t3code:thread-triage-outbox`, #24917) until they reach it. As on main, composer drafts and prompt stashes keep their text,
 images, and upload ids in browser storage, and IndexedDB caches each
 environment's shell, settled thread snapshots, server config, and full branch lists so a reload
 renders before the workspace answers; the workspace remains the source of truth. Open Files tabs and
@@ -755,6 +756,43 @@ checks that every name here still exists and that every modified upstream file i
   `adapter.ts` no Windows ACP MCP call launcher (#39949). Provider-acp-registry's
   `AcpRegistrySupport.ts` keeps only local-command resolution, so #39028, #38839, #37542, and
   #40261's registry install changes are not carried.
+- From the 30a7aae9a3 sync: durable workflows (#38882 and follow-ups) are carried behind Labs'
+  switch, with their files, runs, and state in the workspace's T3 home (`config.ts`'s
+  `workflowsDir`). `coderServer.ts` provides `WorkflowForge.layer` (over the issue, merge request,
+  and project services) and `CoderHub.layer` to the orchestration runtime, `MilestoneHub.layer`
+  beside it, and `LayoutCommandApprovalWrites.layer` beside `layerTaskFolders`; `CoderWsRpcGroup`
+  serves the `workflows.*` RPCs. There is no `t3 workflow` CLI, eval runner, or `t3-workflows`
+  skill, so `mcp/toolkits/workflow/tools.ts`'s `t3_workflow` has no `EnabledWhen` (upstream hides
+  it from threads) and `T3ToolBridge.ts` registers `WorkflowToolkit`. Webhook triggers stay inert:
+  the helper serves no hook route, though the tool's `hooks` action still lists paths.
+  `WorkflowAgentThreads.ts` reads `ServerEnvironmentIdentity` from `coderEnvironment.ts` and starts
+  agent threads on the default model selection without upstream's usage-limit fallback (shared
+  `usageLimits.ts` is not carried); `ws.ts`'s `workflowsAnswer` passes no `answeredBy`, because the
+  helper has no client sessions to name (#42515). Web `useWorkflowThreadOpen.ts`,
+  `WorkflowThreadPane.tsx`, and `WorkflowPane.tsx` open an agent step's thread only through this
+  client's own connection (#41614's linked-thread reads are cut with #39406). The user guide is an
+  adapted `docs/user/workflows.md`.
+- No managed runtime ceiling (#27197 is cut): `Orchestrator.ts` reads `DispatchModeLimit` without
+  `narrowToCeiling` (#41746), `mcp/threadAccess.ts`'s `assertBroadestAccess` compares with full
+  access and `McpInvocationContext.ts` has no `runtimeModeCeiling` (#41977), and
+  `TaskFolders.ts`'s `projectCommandsForAgent` takes no `maxRuntimeMode` and nothing turns layout
+  commands off (`WorktreeMcpService.ts`, `ThreadLaunchService.ts`, `TaskFolders.testkit.ts`,
+  `ProjectWorktreeLayoutSettings.tsx`, `worktreeLayoutApproval.ts`, client-runtime
+  `contractLabels.ts`). Worktree layout approvals (#42386) are otherwise carried; `ws.ts` reports
+  layout commands as `permitted`, since every scope is granted (#41986).
+- `coderServer.ts` provides upstream's `ProcessLauncher.layerServer` (#31488) in place of the
+  non-blocking spawner, and `apps/coder-helper/src/build.ts` bundles `process-launcher.mjs` beside
+  the helper for it.
+- `provider/ProviderHostPathWatcher.ts` (#31169: a desktop login-shell PATH that arrives after
+  startup) is not carried; `ProviderRegistry.ts`'s `rebuildMissingAndRefresh` stays as upstream's.
+- Kilo Code runs text generation through upstream's explicit ACP text generation (#41289).
+  `learnedModelOptions.ts` keys its cache on `commandPath` and `commandArgs` only, and #42456's
+  registry-index refresh is cut (its live-revision supersede is carried; `driver.test.ts` has no
+  index-refresh case).
+- `ClaudeAdapterV2.ts` announces no MCP sign-in (#42263 builds on cut #39921) and asks no push-hook
+  approval (#42535, cut). Shared `relaySigning.ts` keeps only `stableStringify`, which provider-core's
+  `McpProviderSessions.ts` imports; shared `toolOutput.ts` has no `preview_recording_stop` branch
+  (#41552).
 
 ### HTML renders
 
@@ -789,7 +827,13 @@ checks that every name here still exists and that every modified upstream file i
   the `sourceControl.signIn*`, `sourceControl.appAccess`, and `sourceControl.starred` RPCs.
 - Fields of cut surfaces dropped from contracts: `environment.ts`'s `secretSourceCheck`
   capability (#31723) and `settings.ts`'s `keepAwakeWhileAgentsWork` (#34128) and
-  `requireConnectDeviceApproval` (#36419); each is listed under its cut surface.
+  `requireConnectDeviceApproval` (#36419); each is listed under its cut surface. From the
+  30a7aae9a3 sync: `environment.ts`'s `HTTP_USAGE_LIMIT_SOURCES_CAPABILITY` and the `http` kind in
+  `providerUsageLimits.ts` and `settings.ts` (#41291), `orchestrationV2.ts`'s `pushHooks` and
+  `providerPolicy.ts`'s `ProviderApprovalPushHooks` (#42535), `pullRequest.ts`'s `stackAutoMerge`
+  (#41809) and its operation error's JSON response (#42956, as for the unavailable error), and
+  `server.ts`'s `ServerStartupStatus` and `DatabaseMigrationProgress` (#37209).
+  `clientRpcPermissions.ts` has no `peerLinks.pairLink` scope check (#41742; pairing is cut).
 - `server.ts` (contracts) mirrors `ipc.ts`'s `DesktopUpdateChannelSchema` for
   `ServerSelfUpdateInput`, because `ipc.ts` is not carried.
 - `ServerConfig` omits auth, editors, remote open targets, and observability; the optional
@@ -907,7 +951,8 @@ checks that every name here still exists and that every modified upstream file i
   thread's worktree folder with its branch, under the 5-minute worktree remove deadline) and
   `refStatusLocal` (never refreshes the real index); review file expansion allows up to
   `MAX_REVIEW_DIFF_FILE_BYTES` and fails with `ReviewDiffFileTooLargeError`, rejecting malformed
-  UTF-8; checkpoint commits use the "T3 Coder" identity.
+  UTF-8 (other Git output takes #42735's `decodeGitText`); checkpoint commits use the "T3 Coder"
+  identity.
 - `vcs/VcsProcess.ts` records no Git command metrics.
 - `git/GitWorkflowService.ts` adds `moveWorktree` and `localRefStatus` pass-throughs.
 - `vcs/VcsStatusBroadcaster.ts` adds `streamRefStatus` for `subscribeVcsRefStatus` and resolves
@@ -1000,7 +1045,7 @@ checks that every name here still exists and that every modified upstream file i
   connection errors), and client-runtime and shared code marking strings with `gt-i18n`'s local
   `msg()`/`mFallback`, which make no request. Its `gt` CLI checks (`scripts/i18n-check.ts`,
   `scripts/i18n-untranslated.ts`, the `i18n:untranslated` script), the `t3code/no-untranslated-copy`
-  lint rule are not carried; `docs/internals/i18n.md` is, for its wrapping rules, with a `Coder:`
+  lint rule are not carried; `docs/internals/14_i18n.md` is, for its wrapping rules, with a `Coder:`
   note on the catalog-regeneration section. Without the
   standalone-tracker module, `IssuesPage.tsx` shows the server's tracker line in English. The
   fork's own replacements of upstream code keep upstream's wrapping where they keep its text
@@ -1045,7 +1090,8 @@ checks that every name here still exists and that every modified upstream file i
 - `ChatView.tsx`: no browser or device panels, mini-player, automatic machine placement,
   self-update or version-skew banners, usage-limit panel, feedback upload, `OpenInPicker`, or
   favicon store; `state/projects.ts`'s last-used-project fallback (6f8c7433d0) waits for no primary
-  environment and treats every catalog entry as enabled; the active workspace stands in for the primary environment and drafts read their
+  environment and treats every catalog entry as enabled, as does `state/presentation.ts`'s
+  `environmentUnreachableAtom` (#42048, a missing entry only); the active workspace stands in for the primary environment and drafts read their
   route workspace's config. The modules upstream split from it carry the matching cuts:
   `RightPanelSurfaceContent` renders nothing for browser and device surfaces;
   `useRightPanelSurfaceClose` closes no preview sessions; `useSystemComposerBanners` shows only the
@@ -1218,7 +1264,8 @@ checks that every name here still exists and that every modified upstream file i
   server text (`pullRequestWatch.ts`, `PullRequestWatchReactor.ts`, `PullRequestWatchService.ts`
   and `pullRequestTarget.ts` (#33389),
   `mcp/toolkits/pullRequests/tools.ts`, the orchestrator's unconfirmed-answer error, `GitManager`
-  errors). Identifiers, wire names, and search haystacks keep upstream's spelling; the composer
+  errors, workflows' `WorkflowForge.ts` errors and `WorkflowEngine.ts` trigger text).
+  Client-runtime `workflows.ts` labels a merge request chip `!123`. Identifiers, wire names, and search haystacks keep upstream's spelling; the composer
   trigger stays `#`; `runtimeInstructions.ts` stays upstream's. GitLab's definition supplies "MR"
   wherever upstream reads a host's terminology, and `!123` is applied by hand. Text for paths GitLab
   never reaches (native stacks, `PullRequestsUnavailableState`'s GitHub link, GitHub-only rows)
@@ -1550,7 +1597,8 @@ them, the file is named here.
   voice settings page and composer controls, `TranscriptionPostProcessing.ts`, contracts
   `speech.ts` with its settings fields (including #33140's `voiceMicrophones` and web
   `MicrophoneOrderList.tsx`), #33336's model recommendations, #34380's native streaming toggle,
-  #35761's background recording (web `chat/backgroundThread.ts` has no `HiddenThreadContext`),
+  #35761's background recording (`chat/backgroundThread.ts`'s `HiddenThreadContext` only closes a
+  hidden thread's composer menus, as upstream's later use of it does),
   the `voiceTranscription` and `cloudVoiceTranscription`
   capabilities (`environment.ts`), the `composer.dictation` command (contracts `keybindings.ts`)
   and its default binding (shared `keybindings.ts`), shared `speech.ts` and `HostProcess.ts`'s
@@ -1769,6 +1817,40 @@ them, the file is named here.
     (`ThreadServersPanel.tsx` keeps the fork's form). #40191's link-only machines in the `@` menu
     are empty (`useComposerMenuItems.ts`). #39331 (deleted sessions in pending lists) serves only
     the cut ACP session delete, so `AcpSessionManagementSection.tsx` keeps its form from before it.
+- **Cut in the 30a7aae9a3 sync** (reverted whole in upstream's context, except where a carried
+  part is named):
+  - User-hosted HTTP usage sources (#41291; usage dashboards are out of scope): contracts as above,
+    `serverSettings.ts`, `ws.ts`, `ThreadDetailsUsage.tsx`, client-runtime
+    `connection/compatibility.ts`.
+  - Push-hook approval for agents below Full access (#42535; it needs MCP elicitation the bridge
+    lacks): `GitManager.ts`, `vcs/GitVcsDriver.ts`, `GitVcsDriverCore.ts` and its tests, pull
+    request `handlers.ts` and `tools.ts`, the Claude and Codex adapters, `TimelinePendingApprovalRow.tsx`,
+    `ChildThreadApprovals.tsx`, client-runtime `threadRequests.ts`, and provider-core
+    `McpProviderSessions.ts`.
+  - GitHub-only: stack auto-merge through `includeStack` (#41809: `PullRequestService.ts`,
+    `PullRequestDetailPanel.tsx`, `PullRequestStackMenu.tsx`, pull request `handlers.ts` and
+    `tools.ts`), issue statuses (#41795), and same-repository workflow approvals (#26561).
+  - Desktop, relay, and Connect: database migration progress (#37209: `server.ts`,
+    `persistence/Migrations.ts`, `httpResponseErrorGuard.ts`; `Migrations.ts` keeps the fork's
+    "(n of m)" log text), Connect device sign-in notices (#42311), WSL readiness proofs (#41985:
+    `config.ts`, `http.ts`), remote file opening over SSH (#29771: `FileBrowserPanel.tsx`,
+    `contextMenuFallback.ts`, `fileContextMenu.ts`), preview app links (#41168), relay tracing
+    (#42356, #42450, #42464: `ws.ts`, `ScheduledTaskService.ts`, client-runtime `state/server.ts`;
+    contracts keep the field), the desktop's thread-sound unlock (#41518:
+    `ThreadNotificationCoordinator.tsx`), and #41757's preview page world (`ChatMarkdown.tsx`'s
+    `onAuxClick`).
+  - #41769's hosted pairing part (`PairingRouteSurface.tsx`); `serverSettings.ts`'s unreadable-file
+    fallback sets only carried fields. Its approval text is carried.
+  - Later commits on cut surfaces: #42263's per-thread MCP sign-in (on #39921), #42856's citation
+    dictation (`AssistantCitationChip.tsx`, `AssistantCitationCommentEditor.tsx`), #42286's
+    floating-preview inset (`MessagesTimeline.tsx`), #42882's in-app web search links
+    (`V2ItemInspector.tsx`), and #41852's find bar in a maximized pull request
+    (`shortcuts/chatRouteCommands.ts`; `PullRequestsColumn.tsx` is carried).
+  - Workflow pieces with no carrier here: the `t3 workflow` CLI, workflow evals, the
+    `skills/t3-workflows` skill, workflow webhook routes, and #41202's workflow event types for
+    outside clients (`McpInvocationContext.ts`'s `hiddenUnlessWorkflowEvents`, with MCP events).
+  - Tooling: `scripts/client-metrics*` and `scripts/server-metrics*`, and #39662's `bench`
+    scripts (the `.bench.ts` files are not carried).
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and

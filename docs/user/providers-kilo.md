@@ -68,6 +68,8 @@ Checkpoint rollback restores your files as usual. Kilo Code cannot rewind its ow
 over ACP, so the next turn after a rollback starts a fresh Kilo Code session that no longer
 remembers the conversation from before the checkpoint.
 
-Kilo Code instances are not used for T3 Coder's own text generation, such as thread titles,
-commit messages, branch names, or merge request descriptions. Configure Codex, Claude Code, or
-Pi for those actions.
+Select a Kilo Code model in **Settings → Threads → Text generation model** to use it for generated
+text, such as thread titles, commit messages, and merge request descriptions. Branch names use this
+model unless a source-control writer model is configured. Each request opens a separate session
+outside the project checkout. T3 Coder requests session deletion when Kilo Code supports it; Kilo
+Code controls whether it retains session history.

@@ -1,19 +1,19 @@
 # Workflows
 
-A workflow is a TypeScript script that chains agents, plain code, schedules, webhooks, issue and pull request events, and questions to you into one durable run that survives server restarts. Each step's result is saved when it succeeds, so restarts pick up where the run left off and failures do not lose earlier work. Workflows are an early feature: start runs from the `t3` CLI or a trigger, and follow them in the app.
+A workflow is a TypeScript script that chains agents, plain code, schedules, issue and merge request events, and questions to you into one durable run that survives server restarts. Each step's result is saved when it succeeds, so restarts pick up where the run left off and failures do not lose earlier work. Workflows are an early feature: start runs from a trigger or by asking an agent, and follow them in the app. Workflows run in the workspace: their files, runs, and state stay in the workspace's T3 home.
 
-For one prompt on a timer or webhook, use a scheduled task. Use a workflow when work has stages — such as triage, a fix, your approval, and a release.
+For one prompt on a timer, use a scheduled task. Use a workflow when work has stages — such as triage, a fix, your approval, and a release.
 
 ## Turn on workflows
 
-Workflows are a Labs feature, off by default. Turn on **Settings → Labs → Workflows** for the server that runs them. On a server without a desktop, set `"workflowsEnabled": true` in `userdata/settings.json` in its T3 home (`~/.t3` by default). While off, nothing in the workflows folder runs and `t3 workflow` says how to turn it on; runs are kept and continue once it is on again.
+Workflows are a Labs feature, off by default. Turn on **Settings → Labs → Workflows** for the workspace that runs them, or set `"workflowsEnabled": true` in `userdata/settings.json` in the workspace's T3 home (`~/.t3` by default). While off, nothing in the workflows folder runs and an agent's workflow tool says how to turn it on; runs are kept and continue once it is on again.
 
 ## Create a workflow
 
-Workflow files live in `~/.t3/workflows/` (or wherever `T3CODE_WORKFLOWS` points — a folder or a single file). The server watches the folder and reloads changes without a restart.
+Workflow files live in `~/.t3/workflows/` in the workspace (or wherever `T3CODE_WORKFLOWS` points — a folder or a single file). The server watches the folder and reloads changes without a restart.
 
-- **Ask an agent (recommended):** copy the [`t3-workflows` skill](https://github.com/pingdotgg/t3code/blob/main/skills/t3-workflows/SKILL.md) into your agent's skills folder (such as `~/.claude/skills/` or `~/.agents/skills/`) and describe what you want.
-- **Edit directly:** edit files in `~/.t3/workflows/`, or use **Definitions** on the Workflows page (saving and deleting in the app require terminal access). Before anything has run, open the page with **Open workflows** in the command palette.
+- **Edit directly:** edit files in `~/.t3/workflows/`, or use **Definitions** on the Workflows page. Before anything has run, open the page with **Open workflows** in the command palette.
+- **Ask an agent:** describe what you want to an agent in a thread in the workspace and point it at this page.
 
 A small workflow, saved as `~/.t3/workflows/release.ts`:
 
@@ -36,30 +36,20 @@ export default workflow(
 );
 ```
 
-Start it with `t3 workflow start release --input '{"name":"v1.4"}' --key v1.4`, then answer its question in the app. `T3`, `Effect`, `Schema` and `Option` are provided; a workflow file imports nothing from T3 or Effect. Name files with letters, digits, `-`, `_` and `.`; other names are skipped with a warning.
+Ask an agent to start it ("start the release workflow with name v1.4"), then answer its question in the app. `T3`, `Effect`, `Schema` and `Option` are provided; a workflow file imports nothing from T3 or Effect. Name files with letters, digits, `-`, `_` and `.`; other names are skipped with a warning.
 
 Saving checks that the file loads, does not duplicate a workflow name and version, and does not remove a version with unfinished runs. A file that fails these checks keeps its last working version while the Workflows page (and the server log) shows why; other files are not affected. A change held back by unfinished runs goes in by itself once those runs end or are cancelled. Mistakes inside a workflow body surface when a run hits them and pauses. To change steps while runs are unfinished, add the new body under a higher `version` and keep the old one until those runs end.
 
-Dot-files and subfolders are ignored. Keep shared helpers in a subfolder and restart the server after editing an imported file.
+Dot-files and subfolders are ignored. Keep shared helpers in a subfolder and reconnect the workspace after editing an imported file.
 
 ## Start and steer
 
-```sh
-t3 workflow start <name> --input '<json>' --key <key>
-t3 workflow list [--status paused] [--tag <tag>] [--subject <url or id>]
-t3 workflow show <run>
-t3 workflow resume <run>
-t3 workflow cancel <run> [--reason '<why>']
-t3 workflow questions [--kind <kind>]
-t3 workflow signal '{"choice":"yes"}' --run <run> --wait <name>
-t3 workflow signal '<json>' --workflow <name> --channel <channel>
-t3 workflow withdraw --run <run> --wait <name> [--reason '<why>']
-t3 workflow hooks
-t3 workflow store list
-t3 workflow store set <key> '<json>'
-```
+There is no `t3` command line in T3 Coder. Agents in the workspace's threads drive workflows with the
+`t3_workflow` tool instead: `start` (with `workflow`, `input`, and an `idempotencyKey`), `list` (by
+`status`, `tag`, or `subject`), `read`, `questions` (by `kind`), `signal`, `withdraw`, `resume`,
+`cancel`, and `store`, `store_set`, and `store_delete`.
 
-Every start needs a `--key`: starting twice with the same key returns the same run — even after a version bump — so retries do not duplicate work. Use `signal` with `--run` and `--wait` to answer a question or wake a run, or with `--workflow` and `--channel` to wake whichever run waits on that channel. A signal for a question that is no longer open is kept for a later wait rather than refused, so check `t3 workflow questions` first. Use `withdraw` when a question no longer needs an answer: its `ask` returns `None`, as on a timeout, and the run goes on; the step records who withdrew it and why. A workflow does the same from a step with `withdraw({ run, name, reason })`. Use `store` to read or change state kept between runs.
+Every start needs an idempotency key: starting twice with the same key returns the same run — even after a version bump — so retries do not duplicate work. A `signal` with `runId` and `wait` answers a question or wakes a run; with `workflow` and `channel` it wakes whichever run waits on that channel. A signal for a question that is no longer open is kept for a later wait rather than refused, so check `questions` first. Use `withdraw` when a question no longer needs an answer: its `ask` returns `None`, as on a timeout, and the run goes on; the step records who withdrew it and why. A workflow does the same from a step with `withdraw({ run, name, reason })`. Use `store` to read or change state kept between runs.
 
 ## Kinds of question and tags
 
@@ -86,7 +76,7 @@ workflow(
 );
 ```
 
-Under **Needs you**, a picker then shows each kind with how many questions of it are open, and **Other** for the rest; your pick is remembered on that device. A question whose kind is not in the workflow's own `asks` is asked like any other and shows under **Other**, as do questions asked without a kind. `t3 workflow questions --kind feature` lists the questions asked with exactly that kind from the CLI.
+Under **Needs you**, a picker then shows each kind with how many questions of it are open, and **Other** for the rest; your pick is remembered in that browser. A question whose kind is not in the workflow's own `asks` is asked like any other and shows under **Other**, as do questions asked without a kind. The workflow tool's `questions` action with `kind: "feature"` lists the questions asked with exactly that kind.
 
 ## Choices, reasons and links
 
@@ -104,13 +94,13 @@ yield *
   });
 ```
 
-The app asks for the reason before it sends a choice that requires one, and `t3 workflow signal` refuses that choice without a `reason`. Links open in your browser and are part of `t3 workflow questions --json`. The answer also records when it was given and who sent it (`answeredAt`, `answeredBy`): the device's name as **Connections** lists it, the tool that sent it, or for `t3 workflow signal` run by an agent, that agent's thread. What a signal's own value says for these is ignored; a signal sent before its question opens answers it as whoever sent it, at the time it was received. The run shows both on the question's step, and says **You** only in the session that gave the answer; every other session, even another one on the same device, sees that device's name.
+The app asks for the reason before it sends a choice that requires one, and the workflow tool's `signal` refuses that choice without a `reason`. Links open in your browser and are part of what the tool's `questions` action returns. The answer also records when it was given (`answeredAt`). What a signal's own value says for it is ignored; a signal sent before its question opens answers it at the time it was received. The run shows it on the question's step.
 
-`tags([...])` labels a run for `t3 workflow list --tag backlog`, whether or not it waits on anyone.
+`tags([...])` labels a run for the workflow tool's `list` with `tag: "backlog"`, whether or not it waits on anyone.
 
 ## What a run is about
 
-A run can name the one thing it is about with `subject(...)`: an issue or pull request a trigger or listing gave it, `{ threadId }`, or a web address. Calling it again replaces the subject, and `start(workflow, payload, { key, subject })` gives a new run one from the start. A project cannot be a subject, and an issue or pull request built by hand needs its `projectId` and `host`.
+A run can name the one thing it is about with `subject(...)`: an issue or merge request a trigger or listing gave it, `{ threadId }`, or a web address. Calling it again replaces the subject, and `start(workflow, payload, { key, subject })` gives a new run one from the start. A project cannot be a subject, and an issue or merge request built by hand needs its `projectId` and `host`.
 
 ```ts
 const { workflow, subject, Issue } = T3;
@@ -118,11 +108,11 @@ const { workflow, subject, Issue } = T3;
 workflow("triage", { version: 1, payload: Issue }, (issue) => subject(issue));
 ```
 
-The run lists, **Needs you** included, show the subject under the run and open it beside the run. An issue's or pull request's own view lists the runs about it. `t3 workflow list --subject <url>` finds runs by their subject's web address, or by a thread id, and a step finds them with `runs({ subject })`. The subject is only a label with a link: nothing watches it.
+The run lists, **Needs you** included, show the subject under the run and open it beside the run. An issue's or merge request's own view lists the runs about it. The workflow tool's `list` with a `subject` finds runs by their subject's web address, or by a thread id, and a step finds them with `runs({ subject })`. The subject is only a label with a link: nothing watches it.
 
 ## Limit how much runs at once
 
-Wrap part of a run in a named pool to cap how many runs are inside it at once, across the whole server:
+Wrap part of a run in a named pool to cap how many runs are inside it at once, across the whole workspace:
 
 ```ts
 const { within, agent } = T3;
@@ -140,21 +130,21 @@ To cap whole runs, give the workflow `concurrency: 4` in its options: its runs s
 
 ## Triggers
 
-- **Schedules:** `every` runs on an interval, starting one interval after the workflow loads; `daily` runs at a local time of day (a time missed by more than 10 minutes while the server is down is skipped).
-- **Webhooks:** `t3 workflow hooks` prints each hook's path; prepend your server's address. The path contains the hook's secret, so share it only with the sender. A sender's retry that repeats its delivery header (such as GitHub's `X-GitHub-Delivery`) starts no second run, and bodies over 1 MiB are refused. A hook starts at most 60 runs a minute; requests past that get `429` and can be sent again a minute later. Organization policies blocking webhook tasks block workflow webhooks too.
-- **Issues and pull requests:** workflows can start on new issues or pull requests and read, comment on, or update them via **Settings → Source control & issues** — no webhook needed. T3 Code checks roughly once a minute, and only items opened after the workflow was first loaded start runs.
+- **Schedules:** `every` runs on an interval, starting one interval after the workflow loads; `daily` runs at a local time of day (a time missed by more than 10 minutes while the workspace is disconnected is skipped).
+- **Webhooks:** T3 Coder serves no webhook route, so a webhook trigger never starts a run. A workflow that declares one still loads.
+- **Issues and merge requests:** workflows can start on new GitLab issues or merge requests and read, comment on, or update them through the project's GitLab access in the workspace — no webhook needed. T3 Coder checks roughly once a minute, and only items opened after the workflow was first loaded start runs.
 
 ## Follow runs in the app
 
-Open the Workflows page with **Open workflows** in the command palette of the web or desktop app; the entry shows once a connected server has workflows on. Filter by **Needs you**, **Running**, or **All** (skipped runs stay hidden unless toggled on), open child runs from their parent, and answer questions, resume paused runs, or cancel active runs (requires permission to operate threads). The issues and pull requests a run touched show as chips under its title and on the steps that touched them; a chip opens the item beside the run, in a tab next to any agent transcripts you opened.
+Open the Workflows page with **Open workflows** in the command palette; the entry shows once a connected workspace has workflows on. Filter by **Needs you**, **Running**, or **All** (skipped runs stay hidden unless toggled on), open child runs from their parent, and answer questions, resume paused runs, or cancel active runs. The issues and merge requests a run touched show as chips under its title and on the steps that touched them; a chip opens the item beside the run, in a tab next to any agent transcripts you opened.
 
-Top-level skipped runs, such as webhook deliveries a workflow chose to ignore, do not keep the payload they started with. Each workflow keeps its latest 500 of them and deletes older ones about an hour after they end; change the number in **Settings → Labs → Skipped runs kept** (0 keeps none), or set `"workflowSkippedRunsKept"` in `userdata/settings.json`. Runs that did anything else are never deleted. Once a skipped run is deleted, a start with its key or a webhook retry with its delivery header starts a new run.
+Top-level skipped runs, such as new issues a workflow chose to ignore, do not keep the payload they started with. Each workflow keeps its latest 500 of them and deletes older ones about an hour after they end; change the number in **Settings → Labs → Skipped runs kept** (0 keeps none), or set `"workflowSkippedRunsKept"` in `userdata/settings.json`. Runs that did anything else are never deleted. Once a skipped run is deleted, a start with its key starts a new run.
 
 ### Agent threads
 
-Each `agent` step runs in an ordinary thread, left out of thread lists (including `t3 thread list`). Open it from the run to watch it live, read its transcript, or send follow-up messages; the thread links back to the run.
+Each `agent` step runs in an ordinary thread, left out of thread lists. Open it from the run to watch it live, read its transcript, or send follow-up messages; the thread links back to the run.
 
-An `agent` step can launch a new thread with its own `workspace` (such as a worktree), `runtimeMode`, `interactionMode`, `title`, and typed `returns`, or continue an earlier step's thread. Runs can set their display name with `title(text)`. An `agent` step can also target a project on a [linked environment](remote-access.md#link-another-environment) (requires **Settings → Labs → Linked environments**); the run itself stays on the server that started it.
+An `agent` step can launch a new thread with its own `workspace` (such as a worktree), `runtimeMode`, `interactionMode`, `title`, and typed `returns`, or continue an earlier step's thread. Runs can set their display name with `title(text)`. An `agent` step can also target a project in a [linked workspace](workspaces.md#linked-workspaces) (requires **Settings → Labs → Linked environments**); the run itself stays in the workspace that started it. Its thread opens from the run only while T3 Coder is connected to that workspace.
 
 ### Failures, pause, and cancel
 
@@ -167,6 +157,6 @@ Cancelling a run stops its active agent turns and cancels child runs it invoked.
 
 ## Limits
 
-- Runs live on the server that started them and only advance while it is running; use an always-on machine for schedules or webhooks you cannot miss.
+- Runs live in the workspace that started them and only advance while T3 Coder is connected to it; keep it connected for schedules you cannot miss.
 - Keep older workflow versions defined until their unfinished runs end or are cancelled.
 - Signals sent to a `channel` before a run waits on it are kept for 7 days by default.
