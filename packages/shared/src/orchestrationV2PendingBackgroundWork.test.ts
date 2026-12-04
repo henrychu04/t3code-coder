@@ -439,7 +439,7 @@ describe("derivePendingBackgroundWork kinds", () => {
         },
         {
           taskId: "pull-request-watch:github.com/acme/app#4",
-          description: "Watching pull request #4",
+          description: "Watching merge request !4",
           kind: "monitor",
           awaited: true,
         },

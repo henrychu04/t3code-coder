@@ -1337,6 +1337,13 @@ checks that every name here still exists and that every modified upstream file i
   `Orchestrator.control-reads.test.ts` guards #39027's card-read VM steps on Node 24; and
   `GitVcsDriverCore.test.ts`'s background Git lane test returns early on macOS, where upstream's
   own copy fails too.
+  Web tests from 83119ae8bd: `PullRequestCodeTab.browser` and
+  `PullRequestDetailPanel.permissions.browser` expect the generic change request wording and `!1`
+  their GitHub fixture gets under the GitLab-only registry; `chatRouteCommands.browser` drops
+  #39207's browser-surface zoom case; `ThreadRelationshipsControl.browser` expects the connect
+  hint for a remote task (no linked-thread read); the fork-only `RightPanelTabs.test.tsx` expects
+  "Linked items" (#38282) and `workspaceNetwork.connection.test.ts` mocks `runAtomCommand`
+  (#38912); shared `orchestrationV2PendingBackgroundWork.test.ts`'s new watch case expects `!4`.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,

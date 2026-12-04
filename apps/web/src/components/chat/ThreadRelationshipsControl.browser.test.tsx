@@ -393,9 +393,10 @@ it("shows a remote subagent's full title in its tooltip even when its environmen
   await vi.waitFor(() =>
     expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain(longTitle),
   );
-  // This client is not connected there, so the row reads the thread through this environment.
+  // Coder: no linked-thread read (#39406), so a task on a workspace this browser has not
+  // connected asks to connect there.
   expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain(
-    "Read the thread on Remote VM with a long machine name in the office",
+    "Runs on Remote VM with a long machine name in the office. Connect to it to open the thread there.",
   );
 
   await row.click({ force: true });

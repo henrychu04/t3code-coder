@@ -734,7 +734,8 @@ it("hands panel focus from the loading diff to the diff once the diff workers st
   );
   const focus = createWorkspaceFocusController(document);
   using _focus = { [Symbol.dispose]: focus.dispose };
-  await expect.element(screen.getByText("Loading pull request diff...")).toBeVisible();
+  // Coder: the GitLab-only registry reads this fixture's host as a generic change request host.
+  await expect.element(screen.getByText("Loading change request diff...")).toBeVisible();
   expect(focus.focus("panel")).toBe(true);
 
   isInitialized.mockRestore();

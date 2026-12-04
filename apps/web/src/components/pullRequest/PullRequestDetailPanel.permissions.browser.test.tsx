@@ -218,7 +218,8 @@ it("keeps a screen reader's place when scrolling the description condenses the h
       {panel()}
     </div>,
   );
-  const openOnHost = screen.getByRole("button", { name: "Open pull request #1 on host" });
+  // Coder: a generic change request host under the GitLab-only registry, numbered `!1`.
+  const openOnHost = screen.getByRole("button", { name: "Open change request !1 on host" });
   await expect.element(openOnHost).toBeVisible();
   const expanded = openOnHost.element() as HTMLButtonElement;
   expanded.focus();

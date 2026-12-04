@@ -92,10 +92,6 @@ describe("chat route commands", () => {
     pullRequestTab.focus();
 
     for (const key of ["=", "+", "-", "0"]) expect(pressMod(key).defaultPrevented).toBe(false);
-
-    const browser = document.createElement("div");
-    browser.setAttribute("data-preview-view", "");
-    panel.append(browser);
-    for (const key of ["=", "+", "-", "0"]) expect(pressMod(key).defaultPrevented).toBe(true);
+    // Coder: no in-app browser preview, so no panel claims the zoom keys (#39207's browser case).
   });
 });
