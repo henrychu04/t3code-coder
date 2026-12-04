@@ -1362,9 +1362,14 @@ export const layerQueryRunner: Layer.Layer<
           if (input.resume && sdkOptions.resume !== undefined) {
             const sessionId = sdkOptions.resume;
             // Coder: read through the CLI transport's transcript reader; there is no history worker.
-            const messages = yield* Effect.tryPromise(() =>
-              getSessionMessages(sessionId, sdkOptions.cwd === undefined ? {} : { dir: sdkOptions.cwd }),
-            ).pipe(
+            const messages = yield* Effect.tryPromise({
+              try: () =>
+                getSessionMessages(
+                  sessionId,
+                  sdkOptions.cwd === undefined ? {} : { dir: sdkOptions.cwd },
+                ),
+              catch: (cause) => queryRunnerError(cause, "getSessionMessages"),
+            }).pipe(
               Effect.flatMap(decodeClaudeHistoryMessages),
               Effect.mapError((cause) => queryRunnerError(cause, "getSessionMessages")),
             );

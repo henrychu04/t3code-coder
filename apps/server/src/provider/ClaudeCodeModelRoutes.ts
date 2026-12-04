@@ -1,11 +1,14 @@
-import {
-  type ModelInfo as ClaudeModelInfo,
-  resolveSettings as resolveClaudeSettings,
-  type SettingSource,
-  type Settings as ClaudeSdkSettings,
+import type {
+  ModelInfo as ClaudeModelInfo,
+  SettingSource,
+  Settings as ClaudeSdkSettings,
 } from "@anthropic-ai/claude-agent-sdk";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
@@ -36,10 +39,53 @@ function claudeModelSettingsKey(settings: ClaudeSdkSettings): string {
 
 const NO_MODEL_SETTINGS_KEY = claudeModelSettingsKey({});
 
-class ClaudeModelSettingsReadError extends Schema.TaggedError<ClaudeModelSettingsReadError>()(
-  "ClaudeModelSettingsReadError",
-  { cause: Schema.Defect() },
-) {}
+// Coder: the Agent SDK is type-only, so the model settings are read from Claude Code's settings
+// files (user, project, local) instead of the SDK's `resolveSettings`. Later sources override
+// earlier ones field by field, as the key only compares these fields.
+const decodeSettingsJson = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+);
+
+const readSettingsFile = Effect.fnUntraced(function* (file: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const contents = yield* fileSystem.readFileString(file).pipe(Effect.option);
+  if (Option.isNone(contents)) return {};
+  return Option.getOrUndefined(decodeSettingsJson(contents.value)) as
+    | ClaudeSdkSettings
+    | undefined;
+});
+
+const readModelSettings = Effect.fnUntraced(function* (
+  settingSources: ReadonlyArray<SettingSource>,
+  cwd: string | null,
+) {
+  const path = yield* Path.Path;
+  const environment = yield* HostProcess.Environment;
+  const userDirectory =
+    environment.CLAUDE_CONFIG_DIR?.trim() || path.join(yield* HostProcess.HomeDirectory, ".claude");
+  const files = settingSources.flatMap((source) => {
+    if (source === "user") return [path.join(userDirectory, "settings.json")];
+    if (cwd === null) return [];
+    if (source === "project") return [path.join(cwd, ".claude", "settings.json")];
+    if (source === "local") return [path.join(cwd, ".claude", "settings.local.json")];
+    return [];
+  });
+  let effective: ClaudeSdkSettings = {};
+  for (const file of files) {
+    const settings = yield* readSettingsFile(file);
+    // An unreadable file makes the key unknown, as a failed SDK read did.
+    if (settings === undefined) return undefined;
+    effective = {
+      ...effective,
+      ...(settings.availableModels === undefined
+        ? {}
+        : { availableModels: settings.availableModels }),
+      modelOverrides: { ...effective.modelOverrides, ...settings.modelOverrides },
+      env: { ...effective.env, ...settings.env },
+    };
+  }
+  return effective;
+});
 
 export const resolveClaudeModelSettingsKey = Effect.fn("resolveClaudeModelSettingsKey")(function* (
   settingSources: ReadonlyArray<SettingSource>,
@@ -49,26 +95,11 @@ export const resolveClaudeModelSettingsKey = Effect.fn("resolveClaudeModelSettin
   // no routes, when that root file touches model settings.
   const localDirectory = cwd === null ? null : yield* claudeLocalSettingsDirectory(cwd);
   if (localDirectory !== null && localDirectory !== cwd) {
-    const rootLocal = yield* Effect.tryPromise({
-      try: () => resolveClaudeSettings({ cwd: localDirectory, settingSources: ["local"] }),
-      catch: (cause) => new ClaudeModelSettingsReadError({ cause }),
-    }).pipe(
-      Effect.map(({ sources }) => sources.find(({ source }) => source === "local")?.settings),
-      Effect.orElseSucceed(() => undefined),
-    );
+    const rootLocal = yield* readModelSettings(["local"], localDirectory);
     if (claudeModelSettingsKey(rootLocal ?? {}) !== NO_MODEL_SETTINGS_KEY) return undefined;
   }
-  return yield* Effect.tryPromise({
-    try: () =>
-      resolveClaudeSettings({
-        ...(cwd === null ? {} : { cwd }),
-        settingSources: [...settingSources],
-      }),
-    catch: (cause) => new ClaudeModelSettingsReadError({ cause }),
-  }).pipe(
-    Effect.map(({ effective }) => claudeModelSettingsKey(effective)),
-    Effect.orElseSucceed(() => undefined),
-  );
+  const effective = yield* readModelSettings(settingSources, cwd);
+  return effective === undefined ? undefined : claudeModelSettingsKey(effective);
 });
 
 type ReportedModel = Pick<ClaudeModelInfo, "value" | "resolvedModel">;

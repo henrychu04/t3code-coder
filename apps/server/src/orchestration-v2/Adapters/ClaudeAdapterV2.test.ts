@@ -6400,10 +6400,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const sdk = yield* Effect.promise(() =>
-          vi.importActual<typeof ClaudeSdk>("@anthropic-ai/claude-agent-sdk"),
-        );
-        vi.mocked(ClaudeSdk.resolveSettings).mockImplementation(sdk.resolveSettings);
+        // Coder: model settings are read from their files, so no SDK `resolveSettings` mock.
         const probeCwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-probe-" });
         const project = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-project-" });
         const overridden = yield* fileSystem.makeTempDirectoryScoped({
