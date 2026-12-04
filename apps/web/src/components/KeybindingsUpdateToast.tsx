@@ -1,3 +1,6 @@
+import { msg } from "gt-react";
+
+import { m } from "../i18n/messages";
 import { subscribeAtomChanges } from "../rpc/atomRegistry";
 import { primaryServerConfigEventAtom } from "../state/server";
 import { createKeybindingsUpdateToastController } from "./KeybindingsUpdateToast.logic";
@@ -15,7 +18,7 @@ export function startKeybindingsUpdateToasts(): () => void {
     toastManager.add(
       stackedThreadToast({
         type: "warning",
-        title: "Invalid keybindings configuration",
+        title: m(msg("Invalid keybindings configuration")),
         description: decision.message,
       }),
     );

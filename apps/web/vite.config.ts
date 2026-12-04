@@ -22,6 +22,8 @@ const unitTestProject = {
     setupFiles: [
       "../../packages/shared/src/testing/longTempDir.ts",
       "../../packages/shared/src/testing/providerEnv.ts",
+      // Coder: GT's hooks render English in the fork's component unit tests.
+      "./test/unitSetup.ts",
     ],
   },
 } satisfies TestProjectInlineConfiguration;

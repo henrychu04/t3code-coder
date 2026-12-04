@@ -3,6 +3,7 @@ import type { EnvironmentId, ProjectId, T3ProjectFile } from "@t3tools/contracts
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { useMessages } from "gt-react";
 import { createContext, type ReactNode, useContext } from "react";
 
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
@@ -61,15 +62,16 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
   const { environments: availableEnvironments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const legacySearch = resolveLegacyProjectSettingsSearch(rawSearch, groups);
+  const m = useMessages();
   const search = singleEnvironment
     ? selectSingleEnvironmentScope(
         legacySearch,
-        resolveSettingsScope(legacySearch, groups, availableEnvironments),
+        resolveSettingsScope(legacySearch, groups, availableEnvironments, m),
         availableEnvironments,
         primaryEnvironmentId,
       )
     : legacySearch;
-  const scope = resolveSettingsScope(search, groups, availableEnvironments);
+  const scope = resolveSettingsScope(search, groups, availableEnvironments, m);
   const projectFiles = useMemberProjectFiles(scope);
   const pendingWrites = useAtomValue(pendingScopedWritesAtom);
   const selected = selectScopedSettingsEnvironments(

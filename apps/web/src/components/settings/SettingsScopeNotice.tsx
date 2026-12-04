@@ -1,5 +1,6 @@
 import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useGT } from "gt-react";
 import { ChevronRightIcon, LayersIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -43,6 +44,7 @@ export function SettingsScopeNotice({
   targetId?: string;
   eligibleEnvironmentIds?: readonly EnvironmentId[];
 }) {
+  const gt = useGT();
   const { selectScope, search, groups } = useSettingsScope();
   const navigate = useNavigate({ from: "/settings" });
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -70,7 +72,7 @@ export function SettingsScopeNotice({
             ? settingsScopeEnvironmentLabels(environment, environments)
             : {
                 // Coder: each environment is a Coder workspace.
-                primary: member.environmentLabel ?? "Workspace",
+                primary: member.environmentLabel ?? gt("Workspace"),
                 secondary: member.environmentId,
               };
           return {
@@ -88,7 +90,7 @@ export function SettingsScopeNotice({
         ? projectGroups.map((group) => ({
             label: group.displayName,
             secondary: [
-              ...(group.archived ? ["Archived"] : []),
+              ...(group.archived ? [gt("Archived", { $context: "project state" })] : []),
               ...(projectGroups.some(
                 (other) =>
                   other.projectKey !== group.projectKey && other.displayName === group.displayName,
@@ -119,7 +121,7 @@ export function SettingsScopeNotice({
           : [
               {
                 // Coder: each environment is a Coder workspace.
-                label: "Open all workspaces",
+                label: gt("Open all workspaces"),
                 icon: <LayersIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
                 search: {},
               },

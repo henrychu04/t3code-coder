@@ -1,5 +1,6 @@
 // Coder: review and merge-request files are read as bounded, chunked helper RPCs below the
 // gateway's RPC-frame limit, with a bounded browser cache; see docs/internals/coder-only.md.
+import { msg } from "gt-react";
 import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
 import {
   squashAtomCommandFailure,
@@ -19,6 +20,7 @@ import type {
 } from "@t3tools/contracts";
 import { MAX_REVIEW_DIFF_FILE_CHUNK_BYTES } from "@t3tools/contracts";
 
+import { m } from "../i18n/messages";
 import { resolveFileDiffPath } from "./diffRendering";
 
 interface GitDiffFileContentsSource {
@@ -289,7 +291,7 @@ export function createChunkedGitDiffFileContentsLoader<E>(
     if (fileDiff.type === "rename-pure") return { oldFile: null, newFile };
     if (!reproducesPatch(fileDiff, contents.oldContents, contents.newContents)) {
       throw new Error(
-        "This file changed since the diff was loaded. Refresh the diff to expand it.",
+        m(msg("This file changed since the diff was loaded. Refresh the diff to expand it.")),
       );
     }
     return {
@@ -344,7 +346,7 @@ export function createPullRequestDiffFileContentsLoader<E>(
     if (fileDiff.type === "rename-pure") return { oldFile: null, newFile };
     if (!reproducesPatch(fileDiff, contents.oldContents, contents.newContents)) {
       throw new Error(
-        "This file changed since the diff was loaded. Refresh the diff to expand it.",
+        m(msg("This file changed since the diff was loaded. Refresh the diff to expand it.")),
       );
     }
     return {

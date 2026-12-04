@@ -1,7 +1,7 @@
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 
 import { resolveDiffPathForWorkspace } from "./diffFileActions";
-import { useCopyToClipboard } from "./hooks/useCopyToClipboard";
+import { namedClipboardTarget, useCopyToClipboard } from "./hooks/useCopyToClipboard";
 import { readLocalApi } from "./localApi";
 import type { ContextMenuItem } from "./localApiTypes";
 import { useRightPanelStore } from "./rightPanelStore";
@@ -46,7 +46,7 @@ function buildFileContextMenuItems(
 }
 
 export function useFileContextMenu(_environmentId: EnvironmentId | null) {
-  const { copyToClipboard } = useCopyToClipboard({ target: "path" });
+  const { copyToClipboard } = useCopyToClipboard({ target: namedClipboardTarget("path") });
   return {
     buildItems: (target: FileContextMenuTarget) => buildFileContextMenuItems(target),
     activate: async (action: FileContextMenuAction, target: FileContextMenuTarget) => {

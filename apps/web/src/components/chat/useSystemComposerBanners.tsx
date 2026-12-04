@@ -1,3 +1,6 @@
+import { msg, useGT } from "gt-react";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { m } from "~/i18n/messages";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { type EnvironmentId } from "@t3tools/contracts";
 import { type EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
@@ -33,6 +36,7 @@ interface SystemComposerBannersInput {
  */
 export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   const { activeEnvironment, activeEnvironmentUnavailableState } = input;
+  const gt = useGT();
   const retryEnvironment = useAtomCommand(environmentCatalog.retryNow, { reportFailure: false });
   const activeEnvironmentConnectionPhase = activeEnvironment?.connection.phase ?? "available";
   const activeReconnectingEnvironmentId =
@@ -54,8 +58,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: "Could not reconnect environment",
-          description: error instanceof Error ? error.message : "Failed to reconnect.",
+          title: m(msg("Could not reconnect environment")),
+          description: thrownErrorMessage(error, m) ?? m(msg("Failed to reconnect.")),
         }),
       );
     }
@@ -66,6 +70,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   return (() => {
     const items: ComposerBannerStackItem[] = [];
     const unavailableConnection = activeEnvironmentUnavailableState?.connection ?? null;
+
     const environmentReconnecting =
       unavailableConnection !== null &&
       (unavailableConnection.phase === "connecting" ||
@@ -82,7 +87,13 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         variant: unavailableConnection.phase === "error" ? "error" : "warning",
         group: "environment",
         icon: <WifiOffIcon />,
-        title: `${activeEnvironmentUnavailableState.label} is ${environmentReconnecting ? "reconnecting" : "offline"}`,
+        title: environmentReconnecting
+          ? gt("{environment} is reconnecting", {
+              environment: activeEnvironmentUnavailableState.label,
+            })
+          : gt("{environment} is offline", {
+              environment: activeEnvironmentUnavailableState.label,
+            }),
         actions:
           unavailableConnection.phase !== "connecting" ? (
             <Button
@@ -94,7 +105,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
                 )
               }
             >
-              {environmentReconnecting ? "Retry now" : "Reconnect"}
+              {environmentReconnecting ? gt("Retry now") : gt("Reconnect")}
             </Button>
           ) : undefined,
       });

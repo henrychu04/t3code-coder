@@ -2,6 +2,8 @@ import type { RepositoryIdentity } from "@t3tools/contracts";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 
 import { sourceControlClients, type ChangeRequestTerminology } from "./sourceControlClients.ts";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 // Coder: GitLab references merge requests as `!123`, the form "Copy MR number" copies.
 const PULL_REQUEST_NUMBER_PATTERN = /^[#!]?(\d+)$/;
@@ -67,16 +69,19 @@ interface ResolvedLink {
   readonly url: string;
 }
 
-export function resolveLinkPullRequestInput(input: {
-  readonly reference: string;
-  readonly project: {
-    readonly host: string;
-    readonly repository: string;
-    readonly terminology: ChangeRequestTerminology;
-    readonly webUrl: (number: number) => string | null;
-  } | null;
-  readonly hasProject: (reference: ResolvedLink) => boolean;
-}): { link: ResolvedLink } | { error: string } | null {
+export function resolveLinkPullRequestInput(
+  input: {
+    readonly reference: string;
+    readonly project: {
+      readonly host: string;
+      readonly repository: string;
+      readonly terminology: ChangeRequestTerminology;
+      readonly webUrl: (number: number) => string | null;
+    } | null;
+    readonly hasProject: (reference: ResolvedLink) => boolean;
+  },
+  resolve: MFunctionType = mFallback,
+): { link: ResolvedLink } | { error: string } | null {
   const parsed =
     sourceControlClients.parseChangeRequestUrl(input.reference.trim()) !== null
       ? input.reference.trim()
@@ -85,7 +90,14 @@ export function resolveLinkPullRequestInput(input: {
   const url = sourceControlClients.parseChangeRequestUrl(parsed)?.link;
   if (url !== undefined) {
     if (!input.hasProject({ ...url, url: parsed })) {
-      return { error: `No project in this environment can read ${url.host}/${url.repository}.` };
+      return {
+        error: resolve(
+          msg("No project in this environment can read {host}/{repository}.", {
+            host: url.host,
+            repository: url.repository,
+          }),
+        ),
+      };
     }
     return {
       link: {
@@ -101,8 +113,11 @@ export function resolveLinkPullRequestInput(input: {
   if (input.project === null) {
     // Coder: merge request wording; GitLab is the only hosted provider.
     return {
-      error:
-        "Paste the full merge request URL; this thread has no repository to resolve the number against.",
+      error: resolve(
+        msg(
+          "Paste the full merge request URL; this thread has no repository to resolve the number against.",
+        ),
+      ),
     };
   }
   const webUrl = input.project.webUrl(number);
@@ -110,7 +125,11 @@ export function resolveLinkPullRequestInput(input: {
     webUrl === null ? undefined : sourceControlClients.parseChangeRequestUrl(webUrl)?.link;
   if (webUrl === null || webReference === undefined) {
     return {
-      error: `Paste a full URL; this project's host has no known ${input.project.terminology.singular} URL.`,
+      error: resolve(
+        msg("Paste a full URL; this project's host has no known {changeRequest} URL.", {
+          changeRequest: input.project.terminology.singular,
+        }),
+      ),
     };
   }
   return {

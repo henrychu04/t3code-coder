@@ -26,6 +26,7 @@ export function StandalonePageHeader({
         {/* Coder: the wordmark reads "T3 Coder". */}
         <span className="flex items-baseline gap-1.5" role="img" aria-label="T3 Coder">
           <T3Wordmark className="h-3 w-auto shrink-0 text-foreground" aria-hidden />
+          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
           <span className="text-lg font-medium tracking-tight">Coder</span>
         </span>
         {context ? <span className="text-sm">{context}</span> : null}

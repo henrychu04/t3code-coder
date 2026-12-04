@@ -72,6 +72,11 @@
     "packages/client-runtime/src/connection/presentation.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/connection/supervisor.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/environment/knownEnvironment.ts": ["exports", "nsExports"],
+    // #37893's translation helpers whose other readers are cut (connection errors and onboarding,
+    // server self-update, mobile's zip viewer, an uncarried ChatMarkdown browser test).
+    "packages/client-runtime/src/errors/translatable.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/assets.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/zip/zipErrorMessages.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/operations/projects.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/operations/threadTitle.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/platform/threadCacheEncoding.ts": ["exports", "nsExports"],

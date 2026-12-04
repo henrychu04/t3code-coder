@@ -1,9 +1,11 @@
 import type { ConfirmDialogOptions, ContextMenuItem, LocalApi } from "./localApiTypes";
+import { msg } from "gt-react";
 
 import { isWebUrl } from "./browser/webUrl";
 import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
+import { m } from "./i18n/messages";
 
 let cachedApi: LocalApi | undefined;
 
@@ -12,7 +14,7 @@ export function createLocalApi(): LocalApi {
     shell: {
       // Coder: no desktop bridge; every link opens in a new browser tab.
       openExternal: async (url) => {
-        if (!isWebUrl(url)) throw new Error("Unable to open link.");
+        if (!isWebUrl(url)) throw new Error(m(msg("Unable to open link.")));
         window.open(url, "_blank", "noopener,noreferrer");
       },
     },

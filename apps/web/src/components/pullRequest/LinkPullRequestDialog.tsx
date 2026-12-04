@@ -1,4 +1,5 @@
 // Coder: GitLab-only merge request URLs (`gitLabMergeRequestBrowserUrl`).
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { RepositoryIdentity, ScopedThreadRef } from "@t3tools/contracts";
 import {
   pullRequestLinkProject,
@@ -6,7 +7,9 @@ import {
 } from "@t3tools/client-runtime/pull-request-link-input";
 import { useAtomValue } from "@effect/atom-react";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { msg, T, useGT } from "gt-react";
 import { useRef, useState } from "react";
+import { m } from "~/i18n/messages";
 
 import { gitLabMergeRequestBrowserUrl } from "~/lib/openPullRequestLink";
 import { useProjects, useThreadShell } from "~/state/entities";
@@ -76,6 +79,7 @@ function LinkPullRequestDialog({
   projectId,
   onOpenChange,
 }: LinkPullRequestDialogProps) {
+  const gt = useGT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [reference, setReference] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -116,7 +120,7 @@ function LinkPullRequestDialog({
     setPending(false);
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
-      setSubmitError(error instanceof Error ? error.message : "Could not link the merge request.");
+      setSubmitError(thrownErrorMessage(error, m) ?? m(msg("Could not link the merge request.")));
       return;
     }
     onOpenChange(false);
@@ -125,9 +129,9 @@ function LinkPullRequestDialog({
   const validation = !dirty
     ? null
     : reference.trim().length === 0
-      ? "Paste a merge request URL or enter 123 / !123."
+      ? gt("Paste a merge request URL or enter 123 / !123.")
       : resolved === null
-        ? "Use a merge request URL, 123, or !123."
+        ? gt("Use a merge request URL, 123, or !123.")
         : "error" in resolved
           ? resolved.error
           : null;
@@ -136,16 +140,20 @@ function LinkPullRequestDialog({
     <Dialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <DialogPopup className="max-w-xl" initialFocus={inputRef}>
         <DialogHeader>
-          <DialogTitle>Link merge request</DialogTitle>
+          <DialogTitle>
+            <T>Link merge request</T>
+          </DialogTitle>
           <DialogDescription>
-            Attach a merge request to this thread by its URL, or by its number for this thread's
-            repository.
+            <T>
+              Attach a merge request to this thread by its URL, or by its number for this thread's
+              repository.
+            </T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <Input
             ref={inputRef}
-            placeholder="Merge request URL or !42"
+            placeholder={gt("Merge request URL or !42")}
             value={reference}
             onChange={(event) => {
               setDirty(true);
@@ -174,7 +182,7 @@ function LinkPullRequestDialog({
             onClick={() => onOpenChange(false)}
             disabled={pending}
           >
-            Cancel
+            <T>Cancel</T>
           </Button>
           <Button
             type="button"
@@ -182,7 +190,7 @@ function LinkPullRequestDialog({
             onClick={() => void submit()}
             disabled={pending || resolved === null || "error" in resolved}
           >
-            {pending ? "Linking..." : "Link"}
+            {pending ? gt("Linking...") : gt("Link", { $context: "verb, button" })}
           </Button>
         </DialogFooter>
       </DialogPopup>
