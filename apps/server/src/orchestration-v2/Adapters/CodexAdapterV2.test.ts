@@ -7764,9 +7764,11 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                         message,
                         codexErrorInfo: errorInfo,
                         additionalDetails:
-                          scenario.name === "matching-details"
-                            ? "Detailed provider allowance explanation."
-                            : null,
+                          "details" in scenario
+                            ? scenario.details
+                            : scenario.name === "matching-details"
+                              ? "Detailed provider allowance explanation."
+                              : null,
                       },
                     },
                   },

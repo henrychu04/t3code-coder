@@ -746,7 +746,8 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
             threadId: ThreadId.make(`${key}:fork`),
           });
           yield* worker.drain();
-          assert.isFalse(yield* fileSystem.exists(filePath(shared)));
+          // Coder: ResourceCleanupService never deletes attachments, so the last fork's file stays.
+          assert.isTrue(yield* fileSystem.exists(filePath(shared)));
         }
       }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -1144,7 +1145,8 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
       });
       yield* deleteThread(forkThreadId);
       yield* deleteThread(sourceThreadId);
-      assert.deepEqual(yield* pagesOnDisk, [true, true, false]);
+      // Coder: ResourceCleanupService never deletes attachments, so every page stays.
+      assert.deepEqual(yield* pagesOnDisk, [true, true, true]);
 
       // `first`'s delete pauses after reading what to free. A fork of it and the project delete,
       // which reaches `second`, must each wait on a lock it holds rather than decide on the same
@@ -1223,7 +1225,8 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
       );
       assert.deepEqual(
         { afterLastForks: yield* pagesOnDisk, forkOfDeleted },
-        { afterLastForks: [false, false, false], forkOfDeleted: `Thread ${first} was deleted.` },
+        // Coder: pages stay after the last fork too (see above).
+        { afterLastForks: [true, true, true], forkOfDeleted: `Thread ${first} was deleted.` },
       );
     }),
   );

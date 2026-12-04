@@ -23,22 +23,14 @@ it.each([
   expect(sourceControlDefinitions.recognizeRemote(remoteUrl)).toBeNull();
 });
 
+// Coder: only GitLab's definition is registered, so other hosts' issue URLs are not read.
 it.each([
-  ["https://github.com/Acme/Web/issues/42", "github", "github.com", "acme/web", "42"],
   [
     "https://gitlab.acme.test/group/sub/web/-/issues/7",
     "gitlab",
     "gitlab.acme.test",
     "group/sub/web",
     "7",
-  ],
-  ["https://codeberg.org/acme/web/issues/3", "forgejo", "codeberg.org", "acme/web", "3"],
-  [
-    "https://dev.azure.com/acme/Web%20App/_workitems/edit/9",
-    "azure-devops",
-    "dev.azure.com",
-    "acme/web app",
-    "9",
   ],
 ] as const)("reads %s as an issue on its host", (url, kind, host, scope, key) => {
   const parsed = sourceControlDefinitions.parseIssueUrl(url);

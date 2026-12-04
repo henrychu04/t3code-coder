@@ -932,10 +932,12 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const remoteDir = yield* createBareRemote();
       yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
       yield* runGit(repoDir, ["push", "-u", "origin", "feature/mirrored"]);
+      // Coder: GitLab is the only registered host, so the first URL is GitLab's and the mirror
+      // is the other host.
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "origin",
-        "git@github.com:pingdotgg/codething-mvp.git",
+        "git@gitlab.com:pingdotgg/codething-mvp.git",
         remoteDir,
       );
       // `git remote set-url --add`: Git fetches from the first URL and also pushes to this one.
@@ -943,7 +945,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         "config",
         "--add",
         "remote.origin.url",
-        "git@gitlab.com:mirror-owner/codething-mvp.git",
+        "git@github.com:mirror-owner/codething-mvp.git",
       ]);
 
       const { manager } = yield* makeManager({
@@ -967,7 +969,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
 
       const status = yield* manager.status({ cwd: repoDir });
 
-      expect(status.sourceControlProvider?.kind).toBe("github");
+      expect(status.sourceControlProvider?.kind).toBe("gitlab");
       expect(status.pr?.number).toBe(16);
     }),
   );

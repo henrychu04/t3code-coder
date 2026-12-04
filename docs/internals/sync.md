@@ -383,6 +383,9 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   fork's `^24.13.1` and the `@types/node` catalog entry on major 24 even when upstream bumps them,
   so typecheck rejects a Node 25 or 26-only API in carried code. If upstream code needs one, stop
   and tell the user. Bumps: `git diff "$MB" "$SHA" -- package.json pnpm-workspace.yaml | grep -E 'engines|"node"|@types/node'`.
+  Upstream tests can use a newer Node API that typecheck accepts (724f5c6bec: `node:sqlite`'s
+  `StatementSync.stat` in `Orchestrator.control-reads.test.ts`); guard only that part with a
+  `Coder:` feature check and an early return, without re-indenting upstream's test.
 - **MCP servers.** T3 tools reach agents over the file bridge, never an MCP server, because work
   Claude Code and Codex policies block custom MCP servers (`AGENTS.md` boundary 6). Carry a new
   upstream toolkit over the bridge and cut any new path that hands a provider T3's MCP endpoint.

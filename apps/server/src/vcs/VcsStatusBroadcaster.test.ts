@@ -2237,6 +2237,7 @@ describe("Coder ref status stream", () => {
             localRefStatus: () => Effect.succeed({ isRepo: local.isRepo, refName: local.refName }),
             localStatus: () => Effect.sync(() => local),
             currentBranch: () => Effect.sync(() => local.refName),
+            readRefSnapshot: () => Effect.succeed("refs"),
             invalidateRemoteStatus: () => Effect.void,
             remoteStatus: () => Effect.sync(() => remote),
             // Upstream's status refresh reads local divergence first; the stream keeps the remote's.
@@ -2372,6 +2373,7 @@ describe("Coder auto-pull policy", () => {
             localStatus: () =>
               Effect.succeed({ ...baseLocalStatus, isDefaultRef: true, refName: "main" }),
             currentBranch: () => Effect.succeed("main"),
+            readRefSnapshot: () => Effect.succeed("refs"),
             invalidateRemoteStatus: () => Effect.void,
             remoteStatus: () => Effect.sync(() => ({ ...baseRemoteStatus, behindCount })),
             invalidateStatus: () => Effect.void,

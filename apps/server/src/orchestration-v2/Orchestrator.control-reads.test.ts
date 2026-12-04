@@ -2098,6 +2098,9 @@ it.effect("starts and finishes a delegated task without reading the parent's his
       ["completed", "claimed", "completed", "completed", [task.id]],
     );
 
+    // Coder: `StatementSync.stat` arrived after Node 24, the fork's runtime, so the VM-step
+    // comparison runs only where it exists.
+    if (typeof NodeSqlite.StatementSync.prototype.stat !== "function") return;
     // Start and finish read the task's own records, so their VM steps, which are deterministic,
     // must stay flat on a copy with a long parent history. Left out: the counts that number the
     // task and its wake, which walk one index.
