@@ -91,6 +91,7 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   threadPullRequests: true,
   threadPullRequestWatch: true,
   threadPullRequestLinking: true,
+  linkedThreadRefreshes: true,
   serverResolvedCommandContext: true,
   threadStop: true,
   localServerStop: true,
@@ -124,6 +125,8 @@ export const CODER_OMITTED_CAPABILITIES = {
   serverBrowser: "No browser preview.",
   ignoredFileListing:
     "No Add to another machine: ignored files such as .env would pass through the laptop browser.",
+  ignoredFileSearch: "No Add to another machine, the only reader of ignored-file search.",
+  serverUpdateStaging: "No server self-update or Update everything.",
   mcpModeLimitHeader:
     "No /mcp HTTP server; the gateway hub carries a linked call's mode limits with the call.",
   modelCatalogRefresh:
