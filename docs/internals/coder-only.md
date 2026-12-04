@@ -728,6 +728,34 @@ checks that every name here still exists and that every modified upstream file i
   `attachment/handlers.test.ts`.
 - `persistence/Errors.ts` has no pairing-link correlation or auth repository errors.
 
+- From the 83119ae8bd sync: `coderServer.ts` provides upstream's `ThreadViewers` (#39502) and
+  `WorkspacePreviewRevisions` (#39736) low in `CoderRuntimeDependenciesLive`, `server.ts`'s
+  `layerTaskFolders` and `layerWorkspaceFolders` (#35925; upstream folds the latter into its
+  workspace layer) in `CoderRuntimeCoreLive` and the runtime layer, and the milestone hub with an
+  `OrchestrationMilestones` starter (#40774's carried part, which durable workflows read); the
+  asset route's context includes `WorkspacePreviewRevisions`. `ClaudeAgentSdk.ts` maps the `plugins`
+  option (#38634) to `--plugin-dir` or `--plugin-dir-no-mcp` (local plugins and `argv` delivery
+  only), and `ClaudeCli.ts`'s exit errors carry the SDK's `telemetryMessage`, `errorClass`, and
+  exit code or signal (#39299). `provider/Drivers/ClaudeExecutable.ts` is a reduced upstream file
+  with only #41086's `claudeProgramReader` and `claudeProgramWasReplaced`, and
+  `provider/CodexManagedErrors.ts` a reduced one that classifies only `invalid_encrypted_content`
+  for #36643's recovery (`CodexAdapterV2` still rewrites no failure). `ThreadMessageIntake.ts`
+  declares #39027's sign-out error locally (`auth/RpcAuthorization.ts` is cut) and `ws.ts` passes
+  `managesProviders: true` (no scopes). `CodexAdapterV2.ts` gives the user's own stdio MCP servers
+  `T3CODE_THREAD_ID` (#39414) and still adds no T3 server. `environmentTheme.ts` runs upstream's
+  replacement watcher (#39598) only for a themes directory that is not a symlink, and skips
+  upstream's symlink-restore test. `vcs/projectAutoPull.ts` takes #39915's `AwaitStatusFetch`.
+  `PullRequestService.servesProject` stays as upstream's though only the cut MCP HTTP server reads
+  it. Cut providers' hooks kept as upstream's: fx's per-thread backends (#29388: contracts
+  `subProviders` and `modelsRetained`, `ProviderRegistry.ts`, client-runtime
+  `providerSubProviders.ts`, `ModelPickerContent.tsx`, `providerInstances.ts`), its cancellation
+  hooks in effect-acp and provider-acp (#29399; shared `HostProcess.ts` has no `KernelRelease`),
+  and DeepSeek's probe isolation in provider-acp-registry's `probe.ts`; the registry adapter has no
+  Hermes, Antigravity, Droid, GLM, or Vibe flavor (#38615, #38659, #38864, #39618), and provider-acp
+  `adapter.ts` no Windows ACP MCP call launcher (#39949). Provider-acp-registry's
+  `AcpRegistrySupport.ts` keeps only local-command resolution, so #39028, #38839, #37542, and
+  #40261's registry install changes are not carried.
+
 ### HTML renders
 
 - The bridge carries `html_render` only. `htmlRender/HtmlRender.ts` keeps image inlining and
@@ -837,10 +865,11 @@ checks that every name here still exists and that every modified upstream file i
 - Web merge requests: diffs come over `pullRequests.diff` without GitHub routing; a project's
   default merge method is a workspace setting whose `null` means "last selected"; client-runtime
   `pullRequestMarkdown.ts`'s `resolveGitLabUploadUrl` resolves `/uploads/` below the repository, and
-  `pullRequestMarkdown.logic.ts`'s `pullRequestMarkdownPlugins` puts `remarkGitLabUploads` ahead
-  of upstream's root-relative media resolution (#31741, which would resolve `/uploads/` against
-  the host root), and `PullRequestMarkdown.tsx` and `splitPullRequestBody` (including table cells,
-  #25988) split the body against the context's `repositoryUrl`; `PullRequestRef` and the action
+  web `markdown/wordsHast.ts` applies it to `a` and `img` ahead of upstream's root-relative media
+  resolution (#31741, which would resolve `/uploads/` against the host root; #27866 moved Markdown
+  to `@pierre/words`), and `PullRequestMarkdown.tsx` and `splitPullRequestBody` (a third
+  `repositoryUrl` parameter in client-runtime and the web wrapper; including table cells, #25988)
+  split the body against the context's `repositoryUrl`; `PullRequestRef` and the action
   reply patching (#25761) carry no `expectedAccountId`, and `PullRequestService`'s listed-preview
   seeding (#27798) has no pinned-account case; video
   uploads play inline.
@@ -1089,6 +1118,16 @@ checks that every name here still exists and that every modified upstream file i
   (so client-runtime `operations/projects.ts` has no `getCloneDestinationForPickedFolder`);
   review actions say merge request.
 
+- From the 83119ae8bd sync: `files/fullFileText.ts` (#40631) provides `FetchHttpClient` itself,
+  since the web runtime has no primary-environment HTTP client and the signed asset URL is
+  same-origin; `useHandleNewThread.ts` (#41070) reads project files through the fork's
+  `hooks/useT3ProjectFile.ts`, which adds `peekT3ProjectFile`; `ThreadDetailsUsage.tsx` takes only
+  #38789's tick clamp and style for the context row (no pace text or `/usage` link);
+  `SecretRequestCard.tsx` and client-runtime `secretRequest.ts` carry #31257's fields and
+  show/hide without the provider-reference answer (`SecretRequestReply` saves or declines), and
+  server `SecretRequests.ts` declines any other answer; client-runtime `rpc/session.ts` takes
+  #21667 and #41037 without the relay hint or location in socket failures.
+
 ### Web state and persistence
 
 - client-runtime's `state/runtime.ts` query atoms take no `persistence` option and
@@ -1158,7 +1197,8 @@ checks that every name here still exists and that every modified upstream file i
 
 - `persistence/Migrations.ts` is upstream's registry with the same IDs; the auth migrations (20–22,
   31, 32, 41, and T3 Connect's device approval 090–091, #36419), 070–071, and Linear's bindings
-  (097, #19274) keep their IDs and create nothing. `CoderMigrationHistory.ts` finishes the
+  (097, #19274), its teams and accounts (103 and 109, #40023 and #39179), and agent feedback (108,
+  #35871) keep their IDs and create nothing. `CoderMigrationHistory.ts` finishes the
   fork's old renumbered registry (IDs 41–58 with the `CoderLegacy/` migrations 050 and 055) and
   rewrites the history to upstream's IDs before upstream's migrator runs, reconciling a V2 preview
   ledger first. `migrationEntries` stays exported for those tests; `Migrations.test.ts` omits
@@ -1411,7 +1451,9 @@ them, the file is named here.
   remote open mode (`MarkdownFileLink.logic.ts` has no `canUseMarkdownFileShellActions`). Chat
   links to `cursor://file/…` and `vscode://file/…` (#23486) stay inert, since they would open a
   laptop editor on a workspace path: shared `markdownPipeline.ts`, web `markdown-links.ts`, and
-  `ChatMarkdown.tsx` keep their form from before it (contracts `editor.ts` is not carried).
+  `ChatMarkdown.tsx` keep their form from before it (contracts `editor.ts` is not carried), and the
+  `@pierre/words` pipeline (#27866) has no local-editor link normalizer or editor schemes in
+  shared `markdownHast.ts`'s sanitize schema or web `markdown/wordsHast.ts`.
 - **Other providers and provider setup.** Cursor, OpenCode, Muse, Grok, Antigravity, fx, the
   dev-only replay provider (#26207: `DevReplayHost.tsx`, `apps/server/scripts/dev-replay*`,
   `window.t3dev`), their replay fixtures (`testkit/fixtures/index.ts` and `shared.ts` drop their
@@ -1463,7 +1505,7 @@ them, the file is named here.
   option, client-runtime's `prepareTriage`, and `docs/user/triage.md`.
 - **Secret providers** (#25709, #27044, #27115, #27746, and the host-token, usage-limit-key, and
   EAS readers #27756, #27760, #27763). The secrets settings, 1Password, the
-  `T3CODE_FEATURE_SECRETS` flag, the `/settings/secrets` route, `@t3tools/secret-provider-core`, and
+  secret providers feature flag, the `/settings/secrets` route, `@t3tools/secret-provider-core`, and
   the server's `secrets/SecretResolver.ts`, `secretProviderDefinitions.ts`, and
   `secrets/settingsSecretValue.ts`. `secrets/coderSecretResolver.ts` stands in for the resolver in
   `ProviderInstanceRegistry.ts`, `ProviderInstanceRegistryHydration.ts`, and `serverSettings.ts`: it
@@ -1601,7 +1643,12 @@ them, the file is named here.
   item. `IssueService.ts` reads only a project's git-host tracker, `IssueTrackerRegistry.ts` keeps
   its form from before #19274, source-control-core `IssueTracker.ts` has no standalone tracker
   types, and **Settings → Source control & issues** (`SourceControlSettings.tsx`) has no tracker
-  connections. The contracts stay.
+  connections. The contracts stay. Linear's several teams (#40023) and accounts (#39179) are cut
+  with it, but their tracker-agnostic parts are upstream's: `IssueService.projectScope`'s
+  `select` (key prefix or named scope), the issue toolkit's `create_issue` `scope` (#40299), and
+  plural git-host bindings, which a GitLab fork listing its upstream's issues (#39159) uses;
+  `IssueService.ts`'s summaries carry a null `accountId`, and its standalone link resolution
+  (#38425, #39169, #40587) is cut. `coderEnvironment.ts` omits `issueTrackerAccounts`.
 - Also cut with their surfaces: WSL distributions (#38281), Git Bash drive paths and the
   Windows uninstall shell (#38104, #38043), OTLP export and per-RPC traces (#38091, #36863), the
   Android widget (#34390), usage history retention (#28111), agent theme tools (#36724, #37259),
@@ -1610,6 +1657,95 @@ them, the file is named here.
   (#36846), and #37893's translatable copies for cut surfaces or mobile: shared `speechCopy.ts`,
   `promptLinksCopy.ts`, `usageFormatCopy.ts`, `usageLimitsCopy.ts`, and
   `t3McpToolPresentationCopy.ts`, and `KeybindingsSettings.logic.ts`'s dictation and Usage labels.
+- **Cut in the 83119ae8bd sync** (each reverted whole, in upstream's context, so the carried files
+  named keep their form from before it):
+  - Agent feedback (#35871: T3-owned problem reports through telemetry): no `feedback/` service,
+    feedback toolkit, `FeedbackRequestCard.tsx`, contracts `agentFeedback.ts`, or Labs toggle;
+    migration 108 keeps its ID and creates nothing. `McpInvocationContext.ts`,
+    `OrchestratorMcpService.ts`, `ClaudeAdapterV2.ts`, `CodexAdapterV2.ts`, `Orchestrator.ts`,
+    `ProviderRuntimeRecoveryService.ts`, `ProviderSessionManager.ts`, `runtimeLayer.ts`,
+    `CodexDeveloperInstructions.ts`, `serverSettings.ts`, `ws.ts`, `TimelineV2EventRow.tsx`,
+    `LabsSettingsPanel.tsx`, `settingsSearch.ts`, `useAvailableSettingsSearchItems.ts`,
+    `_chat.settings.tsx`, `session-logic.ts`, client-runtime `state/server.ts`, contracts
+    `clientRpcPermissions.ts`, `environment.ts`, `index.ts`, `orchestrationV2.ts`, `rpc.ts`, and
+    `settings.ts`, provider-acp `adapter.ts`, and provider-core `ProviderAdapter.ts` and
+    `runtimeInstructions.ts`.
+  - MCP server sign-in (#39921: OAuth for an agent's MCP servers, AGENTS.md boundaries 3 and 5): no
+    `mcpApps/McpSignIn.ts`, `McpSignInAction.tsx`, or `provider.mcpSignIn.*` RPCs; Claude and Codex
+    adapters, `runtimeLayer.ts`, `ws.ts`, `TimelineWorkEntryRow.tsx`, client-runtime
+    `threadCommands.ts`, contracts `orchestrationV2.ts`, `provider.ts`, `providerSetup.ts`, and
+    `rpc.ts`, and provider-core `ProviderAdapter.ts`.
+  - Agents' CI log and re-run tools (#26752) and stack merge (#38973), GitHub-only: pull request
+    `handlers.ts` and `tools.ts`, `PullRequestService.ts`, source-control-core
+    `PullRequestProvider.ts`, client-runtime `t3ToolSummary.ts`, shared `t3McpToolPresentation.ts`,
+    and provider-core `runtimeInstructions.ts`.
+  - TanStack Source (#40207, #40741): no `@t3tools/source-control-tanstack-source` or private pull
+    requests (`visibility`, `privateChangeRequestRemote`); `GitManager.ts`, pull request
+    `handlers.ts` and `tools.ts`, `PullRequestService.ts`, `SourceControlProviderRegistry.ts`,
+    `sourceControlDefinitions.ts`, `PullRequestDetailLayout.tsx`, `PullRequestDetailPanel.tsx`,
+    `PullRequestRow.tsx`, contracts `pullRequest.ts`, source-control-core
+    `PullRequestProvider.ts` and `SourceControlProvider.ts`, source-control-definitions'
+    `registry.ts`, and client-runtime `contractLabels.ts`.
+  - Feature flags (#40594), whose only flags gate cut surfaces: no shared `FeatureFlags.ts`;
+    `os-jank.ts`, `server.ts`, `ws.ts`, `SourceControlProviderRegistry.ts`, `builtInDrivers.ts`,
+    `sourceControlDefinitions.ts`, `SecretRequestCard.tsx`, `SettingsSidebarNav.tsx`,
+    `settingsSearch.ts`, `useAvailableSettingsSearchItems.ts`, `env.ts`, `vite-env.d.ts`, web
+    `vite.config.ts`, client-runtime `state/server.ts`, contracts `server.ts`
+    (`ServerFeatureFlags`), source-control-core `driver.ts`, and source-control-definitions'
+    `registry.ts`.
+  - The `/ws` heartbeat (#40932; the helper has no `/ws` route): no `socketHeartbeat.ts`; `ws.ts`.
+  - Linked environments' pairing and session extras that the gateway hub replaces: links renewed
+    while used (#39399), linking several at once (#39426), the environments map (#39445), linking
+    through another environment (#40036), and connecting from a read-only linked thread (#39439):
+    `McpInvocationContext.ts`, `PeerLinks.ts`, `PeerMcpClient.ts`, `server.ts`, `ws.ts`, web
+    `state/environments.ts` and `state/session.ts`, client-runtime `package.json`, and contracts
+    `clientRpcPermissions.ts`, `environment.ts`, `peerLink.ts`, and `rpc.ts`.
+  - Pairing-link renewal with a device key (#37980, #37990): contracts `auth.ts` and
+    `environment.ts`, and client-runtime `connection/catalog.ts`, `driver.ts`, `model.ts`,
+    `registry.ts`, and `resolver.ts`.
+  - The preview tunnel and desktop port forwards (#37947, #37948, #38045, #39393, #39415): no
+    `PreviewTunnel.ts`, web `state/previewTunnel.ts` or `state/portForwards.ts`, or
+    `CommandPalettePortForwardItems.tsx`; `server.ts`, `ThreadServersPanel.tsx`,
+    `CommandPalette.tsx`, `settingsSearch.ts`, client-runtime `contractLabels.ts`,
+    `state/session.ts`, and `package.json`, and contracts `environment.ts` and `settings.ts`.
+  - Duplicating browser tabs (#29681): `ChatView.tsx`, `RightPanelTabs.tsx`, and
+    `useRightPanelActions.ts`.
+  - Proxied usage limits by model (#30778): `ChatView.tsx`, `ThreadDetailsUsage.tsx`, contracts
+    `providerUsageLimits.ts`, and the replay harness's `ProviderReplayFixtures.ts`,
+    `ProviderReplayHarness.ts`, and `fixtures/index.ts` (no `usage_limit` fixture).
+  - Linear issue links in messages (#38854): `ChatMarkdown.tsx`, `openIssueLink.ts`, client-runtime
+    `issueLinks.ts`, contracts `issue.ts`, and source-control-core `IssueTracker.ts`.
+  - Cursor out of process (#39526), fx Full access (#26969, `RuntimePolicy.ts`), Antigravity Auto
+    review (#39378, provider-acp `adapter.ts`), mobile guest sharing (#29391,
+    `GuestShareDecider.ts`), Apple Speech (#34027) and voice setup (#39552), mobile feed (#31907),
+    and mobile:audit (#40102): `ProviderOrchestrationAdapterInfrastructure.ts`, `package.json`, and
+    `pnpm-workspace.yaml`.
+  - MCP events for outside agents (#40774): no `milestones/MilestoneEvents.ts`,
+    `McpInvocationContext.hiddenFromThreads`, or `patches/effect@4.1.5.patch`; the milestone hub
+    it adds is carried (see Providers and orchestration).
+  - Reading a linked environment's threads through this one (#39406's relay, and #39515's linked
+    thread page): no `PeerThreadRelay.ts`, `linkThreadHttp.ts`, `eventStreamResponse.ts`, web
+    `LinkedThreadPane.tsx`, `LinkedThreadPage.tsx`, `ReadOnlyThreadTimeline.tsx`,
+    `linkedThreadSurface.ts`, `state/linkedThreadView.ts`, or `/linked/…` route, client-runtime
+    `linkedThread.ts` or `state/threadStream.ts`, or `peerLinks.names`, `subscribeThread`,
+    `threadHistoryPage`, and `threadItem` handlers (`CoderWsRpcGroup` omits them, and
+    `coderEnvironment.ts` omits `linkThreadStream`); `PeerLinks.ts` has no `names`. The gateway hub
+    lets the browser open a connected workspace's threads directly. #39406's general refactor
+    (`ReadOnlyComposerBar.tsx`, optional `commandOutput`) and #39515's side threads
+    (`SideThreadPane.tsx`, `rightPanelStore.openThread`, the `sideThreadOpenTarget` setting) are
+    carried. `rightPanelStore.ts`, `closedViewStore.ts`, `reopenClosedView.ts`,
+    `RightPanelTabs.tsx`, `RightPanelSurfaceContent.tsx`, `useOpenSurfaceInMainView.ts` (thread
+    surfaces only), `lib/sideChatPane.ts`, `MarkdownThreadLink.tsx`, `routeTree.gen.ts`, and
+    client-runtime `rpc/client.ts` have no linked-thread surface; `V2LifecycleRow.tsx` and
+    `ThreadRelationshipsControl.tsx` open a delegated task in another workspace through
+    `coder/remoteThreadOpener.ts` (in place when that workspace is connected, else a hint to
+    connect it); `SettingsPanels.tsx`'s side-thread description names no linked environment.
+  - Later voice and preview commits that build on cut code: #40553's detached dictation send
+    (`useComposerSend.ts`, `ChatComposer.tsx`, `ChatView.tsx` keep its route guards only), #40253's
+    `speechInput` checks in `ChatComposer.tsx`, and #40390's forwarded remote-server click
+    (`ThreadServersPanel.tsx` keeps the fork's form). #40191's link-only machines in the `@` menu
+    are empty (`useComposerMenuItems.ts`). #39331 (deleted sessions in pending lists) serves only
+    the cut ACP session delete, so `AcpSessionManagementSection.tsx` keeps its form from before it.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
