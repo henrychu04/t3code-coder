@@ -672,7 +672,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             displayMode="panel"
             workspaceRoot={activeProject.workspaceRoot}
             forceNewWorktree={forceNewWorktree}
-              offersWorkspaceModes={showGitControls}
+            offersWorkspaceModes={showGitControls}
             envLocked={envLocked}
             envModeLocked={envModeLocked}
             environmentId={environmentId}
@@ -719,7 +719,7 @@ export const BranchToolbar = memo(function BranchToolbar({
         <div className="contents @xl/composer-surface:hidden">
           <RunContextSelector
             forceNewWorktree={forceNewWorktree}
-              offersWorkspaceModes={showGitControls}
+            offersWorkspaceModes={showGitControls}
             envLocked={envLocked}
             envModeLocked={envModeLocked}
             environmentId={environmentId}

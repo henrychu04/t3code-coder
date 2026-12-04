@@ -9,7 +9,6 @@ import { Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
 import { serverEnvironment } from "./server";
-import { expectsPrimaryEnvironment } from "./shell";
 
 export const environmentPresentations = createEnvironmentPresentationAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
@@ -32,17 +31,9 @@ export const environmentUnreachableAtom = Atom.family((environmentId: Environmen
     if (environmentId === null) return false;
     const catalog = get(environmentCatalog.catalogValueAtom);
     if (!catalog.isReady) return false;
-    // The catalog is ready before primary discovery lands; until then it cannot prove absence.
-    if (
-      expectsPrimaryEnvironment() &&
-      !Array.from(catalog.entries.values()).some(
-        (entry) => entry.target._tag === "PrimaryConnectionTarget",
-      )
-    ) {
-      return false;
-    }
-    const entry = catalog.entries.get(environmentId);
-    return !entry?.enabled || entry.unsupportedReason !== undefined;
+    // Coder: every workspace is a remote entry that is always enabled; there is no primary
+    // environment to wait for, so only a missing entry is unreachable.
+    return !catalog.entries.has(environmentId);
   }),
 );
 

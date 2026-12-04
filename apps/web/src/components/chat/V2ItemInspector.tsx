@@ -1,10 +1,6 @@
 import { T, Var, useGT } from "gt-react";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
-import type {
-  EnvironmentId,
-  OrchestrationV2ProjectedTurnItem,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId, OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
 import {
   isJsonToolText,
   toolCallLines,
@@ -18,9 +14,6 @@ import { isJavaScriptReplTool } from "@t3tools/shared/toolActivity";
 import { ExternalLinkIcon } from "lucide-react";
 import { memo, type ReactNode, Suspense, use } from "react";
 
-import { canOpenLinksInApp, resolveLinkTarget } from "../../browser/browserLinkTarget";
-import { useOpenLink } from "../../browser/useOpenLink";
-import { useClientSettings } from "../../hooks/useSettings";
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
 import { resolveDiffThemeName } from "../../lib/diffRendering";
@@ -203,41 +196,6 @@ export function FetchedToolOutput(props: {
   );
 }
 
-function WebSearchResultLink(props: {
-  readonly href: string;
-  readonly threadRef: ScopedThreadRef;
-  readonly children: ReactNode;
-}) {
-  const openLink = useOpenLink(props.threadRef);
-  // Subscribe so the synchronous _blank decision sees hydrated settings, as ChatMarkdown does.
-  const linkTargetPreference = useClientSettings((settings) => settings.browserLinkTarget);
-  return (
-    <a
-      href={props.href}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
-      onClick={(event) => {
-        if (
-          resolveLinkTarget({
-            url: props.href,
-            event,
-            preference: linkTargetPreference,
-            canOpenInApp: canOpenLinksInApp(props.threadRef),
-          }) !== "app"
-        ) {
-          return;
-        }
-        event.preventDefault();
-        void openLink(props.href, { event }).catch(console.error);
-      }}
-    >
-      {props.children}
-      <ExternalLinkIcon className="size-3" />
-    </a>
-  );
-}
-
 function ToolCallBody(
   props: ToolOutputState & {
     readonly command?: string;
@@ -412,15 +370,15 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
             return (
               <li key={JSON.stringify(result)}>
                 {safeHref ? (
-                  <WebSearchResultLink
+                  <a
                     href={safeHref}
-                    threadRef={{
-                      environmentId: props.environmentId,
-                      threadId: props.projectedItem.sourceThreadId,
-                    }}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
                   >
                     {result.title ?? result.url}
-                  </WebSearchResultLink>
+                    <ExternalLinkIcon className="size-3" />
+                  </a>
                 ) : (
                   <p className="font-medium text-foreground">
                     {result.title ?? result.url ?? gt("Search result")}

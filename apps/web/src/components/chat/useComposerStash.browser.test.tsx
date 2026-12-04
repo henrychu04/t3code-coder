@@ -114,7 +114,6 @@ it("stashes a side chat's prompt when Mod+S is pressed inside its pane", async (
     prompt: promptRef.current,
     composerMenuOpen: false,
     isComposerCollapsedMobile: false,
-    composerPreviewAnnotations: [],
     composerReviewComments: [],
     composerThreadContexts: [],
     attachmentTargetKey: target,

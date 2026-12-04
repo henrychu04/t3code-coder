@@ -6,4 +6,5 @@ import { createContext } from "react";
  */
 export const BackgroundThreadContext = createContext(false);
 
-// Coder: no `HiddenThreadContext`; it kept dictation recording in a hidden thread (#35761, voice is cut).
+/** True only for a thread kept mounted out of sight under Settings or Usage. */
+export const HiddenThreadContext = createContext(false);

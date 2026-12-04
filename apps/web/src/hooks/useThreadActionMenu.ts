@@ -12,8 +12,9 @@ import {
   AuthOrchestrationOperateScope,
   type ScopedThreadRef,
   type ThreadId,
-  type ContextMenuSource,
 } from "@t3tools/contracts";
+// Coder: context-menu types are the browser's local API types (`contracts/ipc.ts` is cut).
+import type { ContextMenuSource } from "../localApiTypes";
 import { useRouter } from "@tanstack/react-router";
 import { msg } from "gt-react";
 

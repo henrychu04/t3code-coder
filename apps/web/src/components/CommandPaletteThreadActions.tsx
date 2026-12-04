@@ -1,4 +1,6 @@
-import type { ContextMenuItem, KeybindingCommand, ScopedThreadRef } from "@t3tools/contracts";
+import type { KeybindingCommand, ScopedThreadRef } from "@t3tools/contracts";
+// Coder: context-menu types are the browser's local API types (`contracts/ipc.ts` is cut).
+import type { ContextMenuItem } from "~/localApiTypes";
 import {
   ArchiveIcon,
   CircleCheckIcon,

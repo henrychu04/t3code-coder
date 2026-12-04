@@ -407,8 +407,7 @@ export function startThreadNotifications(
       });
     }
     if (hasNotificationSound(nextMode)) {
-      // Electron's default autoplay policy needs no gesture, unlike browsers.
-      if (window.desktopBridge) unlockNotificationAudio();
+      // Coder: no Electron app, so audio unlocks on the first gesture (#41518 is desktop-only).
       document.addEventListener("pointerdown", unlockNotificationAudio);
       document.addEventListener("keydown", unlockNotificationAudio);
       stops.push(() => {

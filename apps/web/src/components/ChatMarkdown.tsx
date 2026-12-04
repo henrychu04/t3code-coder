@@ -115,6 +115,7 @@ import {
   type MarkdownFileLinkMeta,
 } from "../markdown-links";
 import { markdownFileCopyPaths, resolveMarkdownFileHostPath } from "../markdownFileHostPath";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../contextMenuSource";
 import { readLocalApi } from "../localApi";
 import { cn } from "../lib/utils";
 import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
@@ -1205,19 +1206,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
               openIssueLink(event, href, environmentId ?? undefined);
             }
           }}
-          onAuxClick={(event) => {
-            // A middle-click raises no click event, and the desktop popup handler only passes web links.
-            if (!isElectron || event.button !== 1 || !href || !isLocalEditorFileHref(href)) return;
-            event.preventDefault();
-            void readLocalApi()
-              ?.shell.openExternal(href)
-              .catch((cause) =>
-                reportMarkdownActionFailure(
-                  { operation: "open-link-external", target: href },
-                  cause,
-                ),
-              );
-          }}
           onKeyDown={(event) => {
             if (href && faviconHost) openContextMenuFromKeyboard(event);
           }}
@@ -1227,6 +1215,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             event.stopPropagation();
             const api = readLocalApi();
             if (!api) return;
+            const source = contextMenuSourceOf(event);
             const threadLinkAction = !canOperateHost
               ? undefined
               : linkedThreadPullRequestFor(href) !== null
@@ -1239,7 +1228,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
               canOpenInPreview,
               threadLinkAction,
               position: { x: event.clientX, y: event.clientY },
-              showContextMenu: (items, position) => api.contextMenu.show(items, position),
+              showContextMenu: (items, position) => api.contextMenu.show(items, position, source),
               // Coder: never offered, because `canOpenInPreview` is false.
               openInPreview: async () => undefined,
               openExternal: (target) => api.shell.openExternal(target),

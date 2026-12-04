@@ -54,7 +54,7 @@ export function internPullRequestReference(reference: PullRequestRef): PullReque
     reference.host ?? null,
     reference.repository,
     reference.number,
-    reference.expectedAccountId ?? null,
+    // Coder: the merge request reference carries no `expectedAccountId`.
     reference.allowStale ?? null,
   ]);
   const interned = internedReferences.get(key);

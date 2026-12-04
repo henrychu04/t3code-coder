@@ -4,7 +4,6 @@ import { expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
-import { isPreviewFocused } from "~/lib/previewFocus";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { render } from "../../../test/render";
 import type { ChatComposerHandle } from "./ChatComposer";
@@ -231,7 +230,8 @@ function SideChat(props: {
     composerElement,
     keybindings: sideChatKeybindings,
     scriptKeybindings: [],
-    getShortcutContext: () => ({ ...shortcutContext, previewFocus: isPreviewFocused() }),
+    // Coder: no browser preview, so nothing reports preview focus (`lib/previewFocus.ts` is cut).
+    getShortcutContext: () => ({ ...shortcutContext, previewFocus: false }),
     threadFindActive: props.findCloses !== undefined,
     composerRef: {
       current: {

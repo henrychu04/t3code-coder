@@ -11,7 +11,7 @@ import {
   type TerminalSummary,
 } from "@t3tools/contracts";
 import { Cause } from "effect";
-import { AsyncResult } from "effect/reactivity";
+import { Atom, AsyncResult } from "effect/reactivity";
 import { compileResolvedKeybindingsConfig, DEFAULT_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import type { GhosttyTerminalSurfaceOptions } from "~/terminal/ghostty/surface";
 import { appAtomRegistry } from "../rpc/atomRegistry";
