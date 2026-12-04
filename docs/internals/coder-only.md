@@ -1371,7 +1371,8 @@ them, the file is named here.
   #33153): shared `shell.ts` has no `readUserLoginShell`, `pathSetup`, or `pathSetupCommand`.
   `t3 service` on Windows (#34524) is cut with it (`docs/user/install.md` keeps the fork's text),
   and #26763's CLI ownership check: `persistence/Sqlite.ts` has no `ServerOwnsDatabaseError`,
-  `runMigrationsAsOwner`, or `layerCliConfig`, and `Migrations.ts` no `hasPendingMigrations`.
+  `runMigrationsAsOwner`, or `layerCliConfig` (`Migrations.ts`'s `hasPendingMigrations` is
+  carried because `runMigrations` uses it, #37564).
 - **Local editors and open targets.** #21661's host-environment Open in (`ChatView.tsx`,
   `ChatView.logic.test.ts`, `FilePreviewPanel.tsx`) is not carried. No `OpenInPicker`, open-in-editor, reveal, file manager, or
   remote open mode (`MarkdownFileLink.logic.ts` has no `canUseMarkdownFileShellActions`). Chat
