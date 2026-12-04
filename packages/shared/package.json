@@ -320,6 +320,10 @@
       "types": "./src/KeyedLock.ts",
       "import": "./src/KeyedLock.ts"
     },
+    "./diffCutLines": {
+      "types": "./src/diffCutLines.ts",
+      "import": "./src/diffCutLines.ts"
+    },
     "./symlink": {
       "types": "./src/symlink.ts",
       "import": "./src/symlink.ts"

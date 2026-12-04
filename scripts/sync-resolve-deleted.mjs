@@ -610,7 +610,7 @@ const DELETED_PATHS = {
     "packages/contracts/src/server.test.ts",
   ],
   // Features cut in the 724f5c6bec sync: Linear and other standalone issue trackers (#19274),
-  // the on-demand diff for too-large PR files (#37007), copying SnapShots (#37771), file pill
+  // copying SnapShots (#37771), file pill
   // drags into Finder and Explorer (#37768, #38096), Kimi (#37555), Command Code's HTTP MCP
   // (#34004), and pieces of already cut surfaces (voice, WSL, OTLP, Windows, release tooling).
   "724f5c6bec cuts": [
@@ -623,8 +623,6 @@ const DELETED_PATHS = {
     "apps/web/src/state/issueTrackers.ts",
     "packages/client-runtime/src/state/issueTrackers.ts",
     "packages/source-control-core/src/server/IssueTrackerHost.ts",
-    "apps/web/src/components/pullRequest/cutLineNotes.ts",
-    "packages/shared/src/diffCutLines.ts",
     "apps/web/src/components/chat/copySnapshot.ts",
     "apps/web/src/useNativeFileDrag.ts",
     "packages/provider-acp-registry/src/server/kimiAcp.ts",

@@ -47,7 +47,7 @@ const CAPABILITIES: PullRequestCapabilities = {
   reviewers: { request: true, listCandidates: true, searchCandidates: true },
   labels: true,
   edit: { changeRequest: true, comment: true, maintainerEdits: true },
-  // Coder: no `withheldFileDiff`; withheld files show counts only (#37007 is cut).
+  withheldFileDiff: true,
 };
 
 const UNAVAILABLE_REQUIREMENT = {

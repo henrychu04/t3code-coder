@@ -43,7 +43,7 @@ export function fakePullRequestProvider(
       review: FULL_REVIEW,
       reviewers: FULL_REVIEWERS,
       edit: { changeRequest: true, comment: true },
-      // Coder: no `withheldFileDiff` (#37007 is cut).
+      withheldFileDiff: true,
     },
     getViewer: () => Effect.succeed("bilal"),
     getViewerPermissions: () =>
