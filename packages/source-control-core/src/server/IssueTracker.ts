@@ -24,7 +24,6 @@ import type {
   IssueViewerPermissions,
 } from "@t3tools/contracts";
 import { IssueTrackerKind as IssueTrackerKindSchema } from "@t3tools/contracts";
-import type { IssueLink } from "../shared/definition.ts";
 
 /**
  * The one failure shape every tracker reports, so the service can decide what a failure means

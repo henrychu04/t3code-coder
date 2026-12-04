@@ -9,6 +9,11 @@
   // longer reports unused exports.
   "ignoreIssues": {
     "apps/server/src/attachmentStore.ts": ["exports", "nsExports"],
+    // Linear's standalone tracker connections (cut) export trackerDetail's other reader.
+    "apps/server/src/issue/IssueService.ts": ["exports", "nsExports"],
+    // Mobile's Issues screen (cut) sorts with issueOrder; mobile link presentation reads the names.
+    "packages/client-runtime/src/issueList.ts": ["exports", "nsExports"],
+    "packages/shared/src/markdownLinks.ts": ["exports", "nsExports"],
     "apps/server/src/auth/PayloadSigner.ts": ["exports", "nsExports"],
     "apps/server/src/auth/ServerSecretStore.ts": ["exports", "nsExports"],
     "apps/server/src/environmentTheme.ts": ["exports", "nsExports"],

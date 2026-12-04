@@ -35,7 +35,6 @@ import {
   applyPullRequestSummaryEdits,
   createLinkedPullRequestSummaryAtomFamily,
   createPullRequestEnvironmentAtoms,
-  createPullRequestStackAtomFamily,
   editHeldPullRequestListEntries,
   heldPullRequestListEntriesAtom,
   pullRequestHostAnswer,

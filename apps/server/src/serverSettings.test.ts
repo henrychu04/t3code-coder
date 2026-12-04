@@ -14,7 +14,6 @@ import {
   ServerSettings,
   ServerSettingsPatch,
   UsageLimitSourceId,
-  type SimlockDeviceHostConfig,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 import { assert, it } from "@effect/vitest";
