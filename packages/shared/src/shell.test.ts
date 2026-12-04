@@ -111,7 +111,8 @@ describe("readEnvironmentFromLoginShell", () => {
     },
   );
 
-  it.runIf(NodeFS.existsSync("/bin/bash"))(
+  // Coder: not on macOS, where upstream's own copy fails too (#35617); workspaces are Linux.
+  it.runIf(NodeFS.existsSync("/bin/bash") && process.platform !== "darwin")(
     "captures values when the profile replaces PATH and a DEBUG trap echoes commands",
     () => {
       const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-bash-env-"));

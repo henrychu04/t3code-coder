@@ -498,7 +498,8 @@ foreground command limit, so run it in the background and read its log. Known re
   macOS skip: since abac6837e9 it drives a fake watch queue.) abac6837e9 added three more that fail
   on macOS in upstream's own unmodified checkout too: `GitVcsDriver.test.ts`'s checkpoint pack
   tests (#23715), `PortScanner.test.ts`'s job-group stop (#36501), and
-  `ProjectSetupScriptRunner.test.ts`'s syntax-error exit code (zsh exits 1, not 2). To tell such a
+  `ProjectSetupScriptRunner.test.ts`'s syntax-error exit code (zsh exits 1, not 2), and shared
+  `shell.test.ts`'s DEBUG-trap PATH capture (#35617). To tell such a
   failure from a merge loss, run the same file in a detached worktree at `$SHA`
   (`pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm exec vp test run <file>` from
   `apps/server`); when it fails there too, skip it on macOS with a `Coder:` note.
