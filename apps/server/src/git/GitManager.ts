@@ -3180,7 +3180,7 @@ export const make = Effect.gen(function* () {
               new GitManagerError({
                 operation: "preparePullRequestThread",
                 cwd,
-                detail: "The fetched ref does not match the pull request head.",
+                detail: "The fetched ref does not match the merge request head.",
               }),
           ),
           Effect.catch(() =>
@@ -3191,7 +3191,7 @@ export const make = Effect.gen(function* () {
                   new GitManagerError({
                     operation: "preparePullRequestThread",
                     cwd,
-                    detail: "The configured upstream does not match the pull request head.",
+                    detail: "The configured upstream does not match the merge request head.",
                   }),
               ),
             ),
