@@ -27,7 +27,7 @@ import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts
 import * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
 import * as T3ProjectFileLoader from "./project/T3ProjectFileLoader.ts";
 import * as AgentScopeLive from "./process/agentScope.ts";
-import * as NonBlockingSpawner from "./process/NonBlockingSpawner.ts";
+import * as ProcessLauncher from "./process/ProcessLauncher.ts";
 import * as SpawnWorker from "./process/SpawnWorker.ts";
 import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceRegistryHydration.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
@@ -72,6 +72,8 @@ import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
+import * as WorkflowForge from "./workflows/WorkflowForge.ts";
+import * as LayoutCommandApprovalWrites from "./workspace/LayoutCommandApprovalWrites.ts";
 import {
   layerCheckpointStore,
   layerGitWorkflow,
@@ -130,7 +132,18 @@ const CoderSourceControlDiscoveryLive = SourceControlDiscovery.layer.pipe(
 
 // Coder: no provider turn analytics are recorded (`ProviderTurnAnalytics` keeps its no-op default).
 const CoderOrchestrationRuntimeLive = RuntimeLayer.layerProduction.pipe(
+  // As upstream: durable workflows read issues and merge requests through the same services.
+  Layer.provide(
+    WorkflowForge.layer.pipe(
+      Layer.provide(layerIssueService),
+      Layer.provide(layerPullRequestService),
+      Layer.provide(RuntimeLayer.layerProjectService),
+    ),
+  ),
   Layer.provide(layerTaskFolders),
+  // Coder: workflow steps on a linked workspace go through the gateway hub, as the runtime's
+  // peer links do (`peer/PeerMcpClient.ts`); the layer is memoized with the one below.
+  Layer.provide(CoderHub.layer),
   Layer.provide(layerCheckpointStore),
   Layer.provide(layerGitWorkflow),
   Layer.provide(
@@ -221,10 +234,10 @@ const CoderRuntimeCoreLive = Layer.mergeAll(
   // ProjectService.delete cleared them, or by a cleanup write that failed.
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
 ).pipe(
-  // One hub, which the feeders above publish to and future consumers read.
-  Layer.provideMerge(MilestoneHub.layer),
   Layer.provideMerge(CoderOrchestrationApplicationLive),
-  Layer.provideMerge(layerTaskFolders),
+  // One hub, which the feeders above and the workflow store inside the runtime publish to.
+  Layer.provideMerge(MilestoneHub.layer),
+  Layer.provideMerge(Layer.merge(layerTaskFolders, LayoutCommandApprovalWrites.layer)),
   Layer.provideMerge(RuntimeLayer.layerEventInfrastructure),
   Layer.provideMerge(Layer.merge(ProjectStore.layer, ThreadSearch.layer)),
   Layer.provideMerge(layerServerSettings),
@@ -413,10 +426,11 @@ export const makeCoderRuntimeLayer = () => {
     Layer.provideMerge(AgentScopeLive.layer),
     // As upstream's platform services: attachment uploads, agent attachments, and the project
     // toolkit read office documents' extracted text; Node's crypto backs random ids and digests;
-    // every spawn above goes through upstream's non-blocking spawner (#36327).
+    // every spawn above goes through upstream's process launcher on Linux (#31488), over its
+    // non-blocking spawner (#36327).
     Layer.provideMerge(
       DocumentText.layer.pipe(
-        Layer.provideMerge(NonBlockingSpawner.layer),
+        Layer.provideMerge(ProcessLauncher.layerServer),
         Layer.provideMerge(NodeCrypto.layer),
         // As upstream's `layerSpawner`: worker-thread spawns where Linux has no GNU `env -C`
         // (#32260); Node's own spawner elsewhere.

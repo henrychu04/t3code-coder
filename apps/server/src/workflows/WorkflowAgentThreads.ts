@@ -10,10 +10,8 @@ import {
 } from "@t3tools/contracts";
 import { subagentResultForRun } from "@t3tools/provider-core/server/subagentProjection";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import * as Digest from "effect/crypto/Digest";
 import * as Clock from "effect/Clock";
-import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
@@ -24,9 +22,9 @@ import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+// Coder: the helper declares the environment identity in `coderEnvironment.ts`.
+import * as ServerEnvironment from "../coderEnvironment.ts";
 import * as WorkflowAgentLinks from "./WorkflowAgentLinks.ts";
 import {
   isProjectPath,
@@ -49,7 +47,6 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const launches = yield* ThreadLaunch.ThreadLaunchService;
   const projects = yield* ProjectService.ProjectService;
-  const providers = yield* ProviderRegistry.ProviderRegistry;
   const settings = yield* ServerSettings.ServerSettingsService;
   const digest = yield* Digest.Digest;
   const linked = yield* WorkflowAgentLinks.make;
@@ -95,7 +92,7 @@ const make = Effect.gen(function* () {
       ),
       Effect.ignore,
     );
-  const here = yield* ServerEnvironment.ServerEnvironment.pipe(
+  const here = yield* ServerEnvironment.ServerEnvironmentIdentity.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
   /** The linked environment a step names, or nothing when it names this one. */
@@ -187,14 +184,8 @@ const make = Effect.gen(function* () {
       const defaults = yield* projectDefaults(projectId);
       const modelSelection: ModelSelection | undefined =
         input.model === undefined
-          ? (resolveNewThreadModelSelection({
-              defaultSelection: defaults.defaultModelSelection,
-              fallbackSelection: defaults.fallbackModelSelection,
-              providers: yield* providers.getProviders,
-              settings: defaults,
-              projectId,
-              now: DateTime.toEpochMillis(yield* DateTime.now),
-            }).selection ?? undefined)
+          ? // Coder: no out-of-usage fallback (#26164), so a step starts on the project's default.
+            (defaults.defaultModelSelection ?? undefined)
           : {
               instanceId: ProviderInstanceId.make(input.model.instanceId),
               model: input.model.model,

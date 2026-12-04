@@ -60,7 +60,6 @@ const state = vi.hoisted(() => ({
   commands: [] as Array<readonly [label: string | undefined, input: unknown]>,
   permitted: true,
   detailError: null as string | null,
-  linked: [] as ReadonlyArray<string>,
   sessionId: null as string | null,
 }));
 const canOperate = Atom.make(true);
@@ -77,7 +76,6 @@ function setup(
   state.commands = [];
   state.permitted = true;
   state.detailError = null;
-  state.linked = [];
   state.sessionId = null;
 }
 
@@ -133,15 +131,7 @@ vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentSessionId: () => state.sessionId,
 }));
-vi.mock(import("../../state/peerLinks"), async (original) => ({
-  ...(await original()),
-  useLinkedEnvironments: ((id: EnvironmentId | null) =>
-    new Map(
-      id === environmentId
-        ? state.linked.map((link) => [EnvironmentId.make(link), "Build box"])
-        : [],
-    )) as never,
-}));
+// Coder: no linked-thread reads (#39406 is cut); upstream's linked-environment transcript case is gone.
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
   useEnvironment: ((id: EnvironmentId | null) =>
@@ -610,41 +600,6 @@ describe("WorkflowRunsView", () => {
     await expect
       .element(screen.getByRole("region", { name: "wanted" }))
       .toMatchTextContent(/withdrawn · 1m 0s.*Withdrawn by t3 CLI: settled elsewhere/);
-  });
-
-  it("opens an agent's thread on an environment this server links to", async () => {
-    setup(
-      {
-        runs: [run({ runId: "fix", title: "Fix", status: "completed", endedAt: at(12) })],
-        questions: [],
-      },
-      {
-        fix: [
-          step({
-            name: "implement",
-            kind: "agent",
-            threadId: "thread-2",
-            environmentId: "build-box",
-          }),
-        ],
-      },
-    );
-    state.linked = ["build-box"];
-    const thread = vi.fn();
-    await using screen = await render(page("fix", { thread }));
-
-    await screen
-      .getByRole("navigation", { name: "Steps so far" })
-      .getByRole("button", { name: /implement/ })
-      .click();
-    const implement = screen.getByRole("region", { name: "implement" });
-    await expect.element(implement).toMatchTextContent(/on Build box/);
-    await expect.element(implement).not.toMatchTextContent(/Thread on build-box/);
-    await implement.getByRole("button", { name: "Transcript" }).click();
-    expect(thread).toHaveBeenCalledWith("fix", {
-      threadId: "thread-2",
-      environmentId: "build-box",
-    });
   });
 
   it("opens an invoked run from its parent's story", async () => {
