@@ -7,8 +7,9 @@
 //
 // - markers: upstream-modified files whose `Coder:` marker count differs from PREV. A drop must
 //   be inside a block upstream deleted, or a seam upstream's own mechanism now expresses.
-// - lost: lines upstream added in MB..SHA that the result lacks. Each must be a listed seam or a
-//   deleted surface.
+// - lost: lines upstream added in MB..SHA that the result lacks, grouped under the upstream commit
+//   that last wrote each line (git blame on SHA). Each must be a listed seam, a deleted surface, or
+//   a commit the sync cut.
 // - both-sides: lines both PREV and SHA have but the result lacks; neither side deleted them, so
 //   each is a merge loss unless the line moved.
 // - unused-locals: unused imports and locals (tsc --noUnusedLocals) the fork caused; a name that
@@ -57,10 +58,10 @@ const counts = (text) => {
 };
 const mb = git("merge-base", prev, sha).trim();
 let reported = 0;
-const report = (title, lines) => {
+const report = (title, lines, count = lines.length) => {
   if (lines.length === 0) return;
-  reported += lines.length;
-  console.log(`\n${title} (${lines.length}):`);
+  reported += count;
+  console.log(`\n${title} (${count}):`);
   for (const line of lines) console.log(`  ${line}`);
 };
 
@@ -80,19 +81,67 @@ const checks = {
 
   lost() {
     const files = names("--diff-filter=AM", mb, sha, "--", "apps", "packages", ":!*.test.*");
-    const out = [];
+    // file -> line numbers in SHA of added lines the result lacks
+    const missing = new Map();
     let file;
     let result;
+    let lineNumber = 0;
+    let inHunk = false;
     for (const line of git("diff", "--no-renames", "-U0", mb, sha, "--", ...files).split("\n")) {
       if (line.startsWith("diff --git ")) {
         file = line.slice(line.lastIndexOf(" b/") + 3);
         result = read(file);
-      } else if (result !== null && line.startsWith("+") && !line.startsWith("+++ ")) {
+        inHunk = false;
+      } else if (line.startsWith("@@ ")) {
+        lineNumber = Number(/\+(\d+)/.exec(line)[1]);
+        inHunk = true;
+      } else if (inHunk && line.startsWith("+")) {
+        // Only file headers precede the first @@; inside a hunk an added line may start with `++ `.
         const added = line.slice(1).trimStart();
-        if (added.length > 3 && !result.includes(added)) out.push(`${file}: ${added}`);
+        if (result !== null && added.length > 3 && !result.includes(added)) {
+          if (!missing.has(file)) missing.set(file, []);
+          missing.get(file).push(lineNumber);
+        }
+        lineNumber++;
       }
     }
-    report(`Lines upstream added in ${mb.slice(0, 10)}..${sha} that the result lacks`, out);
+    // Attribute each missing line to the upstream commit that last wrote it, so a reader can match
+    // every group against the sync's carry/cut decisions.
+    const byCommit = new Map();
+    for (const [path, lines] of missing) {
+      const ranges = lines.flatMap((n) => ["-L", `${n},${n}`]);
+      const blame = git("blame", "--line-porcelain", ...ranges, `${mb}..${sha}`, "--", path);
+      let commit;
+      for (const entry of blame.split("\n")) {
+        const header = /^\^?([0-9a-f]{40}) /.exec(entry);
+        if (header) commit = header[1];
+        else if (entry.startsWith("\t")) {
+          if (!byCommit.has(commit)) byCommit.set(commit, []);
+          byCommit.get(commit).push(`${path}: ${entry.slice(1).trimStart()}`);
+        }
+      }
+    }
+    const order = git("rev-list", "--reverse", `${mb}..${sha}`).split("\n").filter(Boolean);
+    const out = [];
+    let count = 0;
+    const add = (lines, prefix) => {
+      for (const line of lines) out.push(`${prefix}${line}`);
+      count += lines.length;
+    };
+    for (const commit of order) {
+      const lines = byCommit.get(commit);
+      if (!lines) continue;
+      out.push(`${git("log", "-1", "--format=%h %s", commit).trim()} (${lines.length})`);
+      add(lines, "  ");
+      byCommit.delete(commit);
+    }
+    // Lines blame places at or before MB came back unchanged in SHA (a revert or a move).
+    for (const lines of byCommit.values()) add(lines, `(before ${mb.slice(0, 10)}) `);
+    report(
+      `Lines upstream added in ${mb.slice(0, 10)}..${sha} that the result lacks, by commit`,
+      out,
+      count,
+    );
   },
 
   "both-sides"() {

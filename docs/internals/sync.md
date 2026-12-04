@@ -418,9 +418,10 @@ result. Read every line it prints; it changes nothing. Its checks (`--only <name
   inside a block upstream deleted, or be a seam that upstream's own mechanism now expresses (name
   it in the merge commit body).
 - `lost`: lines upstream added in `$MB..$SHA` under `apps/` and `packages/`, outside test files,
-  that the result lacks; each must be a listed seam or
-  a deleted surface. It uses the merged range, never `upstream/main`'s tip (later work would show
-  as losses).
+  that the result lacks, grouped under the upstream commit that last wrote each line. Each group
+  must be a listed seam, a deleted surface, or a commit the sync cut; a group under a commit the
+  sync meant to carry is a merge loss. It uses the merged range, never `upstream/main`'s tip
+  (later work would show as losses).
 - `both-sides`: lines both `$PREV` and `$SHA` have that the result lacks. Neither side deleted
   them, so each is a merge loss unless the line moved (7df7cb9999 lost `projectScriptEditor.tsx`'s
   run-on-settle switch this way; `lost` misses it because the line predates `$MB`).
