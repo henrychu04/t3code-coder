@@ -359,12 +359,13 @@ it("names a linked pull request row by its kind, number and title, not its URL",
   )!;
   const name = row.getAttribute("aria-label") ?? row.textContent ?? "";
   expect(name).not.toContain("https://");
-  expect(name).toMatch(/pull request/i);
-  expect(name).toContain("#1");
+  // Coder: GitLab wording, `Merge request !1`.
+  expect(name).toMatch(/merge request/i);
+  expect(name).toContain("!1");
   expect(name).toContain("Test PR");
   const exposedNumbers = [...screen.container.querySelectorAll("span")].filter(
     (span) =>
-      span.textContent?.trim() === "#1" &&
+      span.textContent?.trim() === "!1" &&
       span.closest("button") === null &&
       span.closest('[aria-hidden="true"]') === null,
   );
