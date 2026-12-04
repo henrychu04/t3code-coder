@@ -165,6 +165,17 @@
     ],
     "packages/source-control-testing/src/TestSourceControlHost.ts": ["exports", "nsExports"],
     "packages/source-control-testing/src/fakeSourceControlDriver.ts": ["exports", "nsExports"],
+    // 83119ae8bd: exports read only by cut surfaces (stack merge #38973, mobile, the linked-thread
+    // relay #39406, Linear teams #40023, GitHub's GraphQL client, and Antigravity).
+    "apps/server/src/pullRequest/PullRequestService.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/locales.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/pullRequestMarkdown.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/orchestrationV2TestFixtures.ts": ["exports", "nsExports"],
+    "packages/contracts/src/issue.ts": ["exports", "nsExports"],
+    "packages/contracts/src/peerLink.ts": ["exports", "nsExports"],
+    "packages/provider-core/src/server/collectStreamText.ts": ["exports", "nsExports"],
+    "packages/provider-core/src/server/managedProvider.ts": ["exports", "nsExports"],
+    "packages/shared/src/textDirection.ts": ["exports", "nsExports"],
   },
   "workspaces": {
     ".": {
