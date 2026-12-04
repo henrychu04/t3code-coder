@@ -751,7 +751,8 @@ checks that every name here still exists and that every modified upstream file i
   automation, relay, resource telemetry, usage, editor launch, GitHub routing, feedback upload, OTLP
   check) and adds the helper-only methods and `CoderWsRpcGroup`, the only group the helper serves.
   Upstream's `WsRpcGroup` stays dormant (`knip.jsonc` ignores `rpc.ts`'s unused exports).
-  `CoderWsRpcGroup` omits `server.getNpmRelease`,
+  `CoderWsRpcGroup` omits `server.getNpmRelease`, `server.getSettings` (#26455, read only by
+  upstream's Swift client),
   `server.prepareTriage`, the browser preview's RPCs (it keeps `preview.stopLocalServer` and
   `subscribeDiscoveredLocalServers`), guest share creation, the peer-link RPCs,
   `orchestration.getNativeChildWork` (Antigravity's native child work, #28629), and
@@ -868,14 +869,11 @@ checks that every name here still exists and that every modified upstream file i
 
 ### Git layer
 
-- `vcs/GitVcsDriverCore.ts` has no Git metrics or span events; upstream's sparse worktrees
-  (`readWorktreeSparsePatterns`, `sparseCheckout`) are carried, and the submodule read keeps
-  `readWorktreeProjectFile`; adds `moveWorktree` (renames a
+- `vcs/GitVcsDriverCore.ts` has no Git metrics or span events; adds `moveWorktree` (renames a
   thread's worktree folder with its branch, under the 5-minute worktree remove deadline) and
   `refStatusLocal` (never refreshes the real index); review file expansion allows up to
   `MAX_REVIEW_DIFF_FILE_BYTES` and fails with `ReviewDiffFileTooLargeError`, rejecting malformed
-  UTF-8; worktree creation reads `t3.json`
-  through the bounded `readProjectConfig`; checkpoint commits use the "T3 Coder" identity.
+  UTF-8; checkpoint commits use the "T3 Coder" identity.
 - `vcs/VcsProcess.ts` records no Git command metrics.
 - `git/GitWorkflowService.ts` adds `moveWorktree` and `localRefStatus` pass-throughs.
 - `vcs/VcsStatusBroadcaster.ts` adds `streamRefStatus` for `subscribeVcsRefStatus` and resolves
