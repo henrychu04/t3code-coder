@@ -1,9 +1,5 @@
 import { removeAgentCredits } from "@t3tools/source-control-core/server/mergeMessage";
 import { isCommitSha } from "@t3tools/source-control-core/server/pullRequestUtils";
-import {
-  diffFileSection,
-  truncateLongDiffLines,
-} from "@t3tools/source-control-core/server/diffFileRevisions";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -350,9 +346,6 @@ const CONVERSATION_PAGES = 10;
 // Coder: leave room for the RPC envelope beneath the gateway's 8 MiB message ceiling.
 const DIFF_MAX_OUTPUT_BYTES = 6 * 1024 * 1024;
 const DIFF_TIMEOUT_MS = 60_000;
-const WITHHELD_FILE_DIFF_MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
-// Withheld files are often generated or minified, where one line can be megabytes.
-const WITHHELD_FILE_MAX_LINE_LENGTH = 1_000;
 const isVcsProcessExitError = Schema.is(VcsProcessExitError);
 const DIFF_FILE_MAX_OUTPUT_BYTES = 1024 * 1024;
 // REST list rows carry full descriptions, so a page can pass the 1 MB default output cap.
@@ -380,7 +373,6 @@ export interface GitLabMergeRequestDiffSlice {
   readonly truncated: boolean;
   readonly nextCursor: string | null;
   readonly omittedFileStats?: ReadonlyArray<PullRequestOmittedFileStat>;
-  readonly withheldFilesReadable?: boolean;
 }
 
 export class GitLabPullRequestCli extends Context.Service<
@@ -493,8 +485,6 @@ export class GitLabPullRequestCli extends Context.Service<
       readonly number: number;
       readonly cursor?: string | undefined;
       readonly commit?: string | undefined;
-      /** Reads one file a page withheld as too large; ignores `cursor`. */
-      readonly path?: string | undefined;
     }) => Effect.Effect<GitLabMergeRequestDiffSlice, GitLabPullRequestCliError>;
 
     readonly getMergeRequestDiffFileContents: (input: {
@@ -1883,52 +1873,6 @@ export const make = Effect.gen(function* () {
       decode: decodeMergeRequestFileStatsJson,
     });
 
-  // GitLab has no per-file diff, so a withheld file is cut from the whole raw diff here and
-  // only its section reaches the client. `/raw_diffs` needs GitLab 17.9 or newer.
-  const withheldFileDiff = (input: {
-    readonly cwd: string;
-    readonly host?: string | undefined;
-    readonly repository: string;
-    readonly number: number;
-    readonly commit?: string | undefined;
-    readonly path: string;
-  }): Effect.Effect<GitLabMergeRequestDiffSlice, GitLabPullRequestCliError> => {
-    const readError = (message: string) =>
-      new GitLabMergeRequestReadError({
-        command: "glab",
-        cwd: input.cwd,
-        operation: "getMergeRequestDiff",
-        cause: new Error(message),
-      });
-    if (input.commit !== undefined) {
-      return Effect.fail(readError("A commit's withheld files cannot be read one at a time."));
-    }
-    return api({
-      cwd: input.cwd,
-      host: input.host,
-      path: `projects/${projectPath(input.repository)}/merge_requests/${input.number}/raw_diffs`,
-      maxOutputBytes: WITHHELD_FILE_DIFF_MAX_OUTPUT_BYTES,
-      timeoutMs: DIFF_TIMEOUT_MS,
-    }).pipe(
-      Effect.flatMap((result) => {
-        const section = result.stdoutTruncated ? null : diffFileSection(result.stdout, input.path);
-        return section === null
-          ? Effect.fail(
-              readError(
-                result.stdoutTruncated
-                  ? `The diff for ${input.path} is too large to load.`
-                  : `GitLab's diff does not include ${input.path}.`,
-              ),
-            )
-          : Effect.succeed({
-              patch: truncateLongDiffLines(section, WITHHELD_FILE_MAX_LINE_LENGTH),
-              truncated: false,
-              nextCursor: null,
-            });
-      }),
-    );
-  };
-
   const graphqlMutation = (input: {
     readonly cwd: string;
     readonly host?: string | undefined;
@@ -2501,17 +2445,14 @@ export const make = Effect.gen(function* () {
         number: input.number,
         ...(input.commit === undefined ? {} : { commit: input.commit }),
       };
-      if (input.path !== undefined) {
-        return yield* withheldFileDiff({ ...target, path: input.path });
-      }
       const page = input.cursor === undefined ? 1 : diffCursorPage(input.cursor);
       if (page === null)
         return yield* new GitLabDiffCursorError({ command: "glab", cwd: input.cwd });
       const { withheldPaths, legacy, ...slice } = yield* diffPage({ ...target, page });
       // A commit's diff has no per-file counts or raw diff to read a withheld file from.
       if (input.commit !== undefined) return slice;
-      const readable = page === 1 && !legacy ? { withheldFilesReadable: true } : {};
-      if (withheldPaths.length === 0) return { ...slice, ...readable };
+      // Coder: withheld files show their counts but are not read one at a time (#37007 is cut).
+      if (withheldPaths.length === 0) return slice;
       const stats = yield* orWhenUnanswered(mergeRequestFileStats(target), {
         files: [],
         truncated: true,
@@ -2525,7 +2466,6 @@ export const make = Effect.gen(function* () {
       });
       return {
         ...slice,
-        ...readable,
         ...(omittedFileStats.length === 0 ? {} : { omittedFileStats }),
       };
     }),

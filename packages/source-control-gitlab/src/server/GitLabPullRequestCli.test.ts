@@ -1129,7 +1129,7 @@ layer("GitLabPullRequestCli.layer", (it) => {
     }),
   );
 
-  it.effect("counts a file GitLab withheld as too large and offers to read it alone", () =>
+  it.effect("counts a file GitLab withheld as too large", () =>
     Effect.gen(function* () {
       mockedExecute
         .mockReturnValueOnce(
@@ -1168,51 +1168,11 @@ layer("GitLabPullRequestCli.layer", (it) => {
       expect(diff.omittedFileStats).toEqual([
         { path: "src/huge.txt", additions: 20000, deletions: 0 },
       ]);
-      assert.isTrue(diff.withheldFilesReadable);
     }),
   );
 
-  it.effect("reads one withheld file's section from the merge request's raw diff", () =>
-    Effect.gen(function* () {
-      mockedExecute.mockReturnValueOnce(
-        Effect.succeed(
-          output(
-            [
-              "diff --git a/src/a.ts b/src/a.ts",
-              "--- a/src/a.ts",
-              "+++ b/src/a.ts",
-              "@@ -1 +1 @@",
-              "-a",
-              "+b",
-              "diff --git a/src/huge.txt b/src/huge.txt",
-              "new file mode 100644",
-              "--- /dev/null",
-              "+++ b/src/huge.txt",
-              "@@ -0,0 +1,2 @@",
-              "+one",
-              "+two",
-              "",
-            ].join("\n"),
-          ),
-        ),
-      );
-      const cli = yield* GitLabPullRequestCli.GitLabPullRequestCli;
-
-      const diff = yield* cli.getMergeRequestDiff({
-        cwd: "/w",
-        repository: "acme/web",
-        number: 7,
-        path: "src/huge.txt",
-      });
-
-      expect(argsOfCall(0)[1]).toBe("projects/acme%2Fweb/merge_requests/7/raw_diffs");
-      assert.strictEqual(
-        diff.patch,
-        "diff --git a/src/huge.txt b/src/huge.txt\nnew file mode 100644\n--- /dev/null\n+++ b/src/huge.txt\n@@ -0,0 +1,2 @@\n+one\n+two\n",
-      );
-    }),
-  );
-
+  // Coder: a withheld file is not read one at a time (#37007 is cut), so #37898's raw-diff
+  // read and its `withheldFilesReadable` flag are not carried.
   it.effect(
     "pages a merge request diff 30 files at a time, which GitLab 15.7 to 17.10 accept",
     () =>
