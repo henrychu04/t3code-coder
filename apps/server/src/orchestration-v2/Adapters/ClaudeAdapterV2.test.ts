@@ -2030,8 +2030,8 @@ describe("ClaudeAdapterV2 attachments", () => {
           ),
           name: "diagram.png",
           mimeType: "image/png",
-            // Coder: the validated reader requires the declared size and a PNG signature.
-            sizeBytes: 12,
+          // Coder: the validated reader requires the declared size and a PNG signature.
+          sizeBytes: 12,
         });
         const document = ChatFileAttachment.make({
           type: "file",
@@ -2044,7 +2044,7 @@ describe("ClaudeAdapterV2 attachments", () => {
         });
         yield* fileSystem.writeFile(
           path.join(attachmentsDir, attachmentRelativePath(attachment)!),
-            Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]),
+          Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]),
         );
         const pdfBytes = Buffer.from(
           "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Count 1 /Kids [3 0 R] >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R >> endobj\n%%EOF",
@@ -2127,15 +2127,15 @@ describe("ClaudeAdapterV2 attachments", () => {
             nativeTurnId: `turn:${attemptId}`,
           });
           const imagePath = path.join(attachmentsDir, attachmentRelativePath(attachment)!);
-            // Coder: the validated reader rejects an image whose size or signature disagrees
-            // with its record, so the large image declares its real size and is a PNG.
-            const budgetImage = ChatImageAttachment.make({
-              ...attachment,
-              sizeBytes: 4 * 1024 * 1024,
-            });
-            const largeImage = Buffer.alloc(budgetImage.sizeBytes);
-            largeImage.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-            yield* fileSystem.writeFile(imagePath, largeImage);
+          // Coder: the validated reader rejects an image whose size or signature disagrees
+          // with its record, so the large image declares its real size and is a PNG.
+          const budgetImage = ChatImageAttachment.make({
+            ...attachment,
+            sizeBytes: 4 * 1024 * 1024,
+          });
+          const largeImage = Buffer.alloc(budgetImage.sizeBytes);
+          largeImage.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+          yield* fileSystem.writeFile(imagePath, largeImage);
           if (["later-images", "partial-images"].includes(budget)) {
             const documentPath = path.join(attachmentsDir, attachmentRelativePath(document)!);
             yield* fileSystem.writeFile(
@@ -2157,7 +2157,7 @@ describe("ClaudeAdapterV2 attachments", () => {
               JSON.stringify(offeredMessages[0]!.message.content),
               '"type":"document"',
             );
-              const message = { ...turnInput.message, attachments: [budgetImage, budgetImage] };
+            const message = { ...turnInput.message, attachments: [budgetImage, budgetImage] };
             yield* runtime.interruptTurn({ providerThread, providerTurnId });
             const laterAttemptId = RunAttemptId.make("attempt-claude-attachments-later");
             yield* runtime.startTurn({
@@ -2217,7 +2217,7 @@ describe("ClaudeAdapterV2 attachments", () => {
                   ? []
                   : budget === "retained-documents"
                     ? [document]
-                      : [budgetImage, budgetImage],
+                    : [budgetImage, budgetImage],
             },
           });
           const largePdf = Buffer.concat([
@@ -2238,7 +2238,9 @@ describe("ClaudeAdapterV2 attachments", () => {
             message: {
               ...turnInput.message,
               attachments:
-                budget === "same-message-images" ? [document, budgetImage, budgetImage] : [document],
+                budget === "same-message-images"
+                  ? [document, budgetImage, budgetImage]
+                  : [document],
             },
           });
           const sent = offeredMessages.at(-1)!.message.content;
@@ -2274,7 +2276,7 @@ describe("ClaudeAdapterV2 attachments", () => {
           source: {
             type: "base64",
             media_type: "image/png",
-              data: "iVBORw0KGgoBAgME",
+            data: "iVBORw0KGgoBAgME",
           },
         } as const;
         const expectedDocumentBlock = {
@@ -2486,19 +2488,19 @@ describe("ClaudeAdapterV2 native fork", () => {
       const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
         instanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
         settings: DEFAULT_CLAUDE_SETTINGS,
-          environment: { CLAUDE_CONFIG_DIR: "/custom/claude-home" },
+        environment: { CLAUDE_CONFIG_DIR: "/custom/claude-home" },
         attachmentsDir,
         fileSystem,
         path: yield* Path.Path,
         random: yield* SecureRandom.SecureRandom,
         idAllocator,
         queryRunner: {
-            allocateSessionId: Effect.succeed("source-native-session"),
+          allocateSessionId: Effect.succeed("source-native-session"),
           open: (input) =>
             Effect.sync(() => {
               openedQueries.push(input);
               return {
-                  // As upstream (#33008): a query whose stream ends before the turn starts fails it.
+                // As upstream (#33008): a query whose stream ends before the turn starts fails it.
                 messages: Stream.never,
                 offer: () => Effect.void,
                 setModel: () => Effect.void,
@@ -2515,9 +2517,9 @@ describe("ClaudeAdapterV2 native fork", () => {
               };
             }),
           forkSession: (input) =>
-              Effect.sync(() => {
+            Effect.sync(() => {
               forkCalls.push(input);
-                return { sessionId: "forked-native-session" };
+              return { sessionId: "forked-native-session" };
             }),
           subagentLaunchToolUseId: () => Effect.succeed(null),
           subagentModel: () => Effect.succeed(null),
@@ -2564,7 +2566,7 @@ describe("ClaudeAdapterV2 native fork", () => {
             runAttemptId: RunAttemptId.make("run-attempt-claude-source"),
             nativeTurnRef: {
               driver: ClaudeAdapterV2.CLAUDE_PROVIDER,
-                nativeId: "assistant-message-cursor",
+              nativeId: "assistant-message-cursor",
               strength: "weak",
             },
             ordinal: 1,
@@ -2579,17 +2581,17 @@ describe("ClaudeAdapterV2 native fork", () => {
 
       assert.deepEqual(forkCalls, [
         {
-            sessionId: "source-native-session",
-            // As upstream (#22836): the fork no longer passes the thread's cwd.
+          sessionId: "source-native-session",
+          // As upstream (#22836): the fork no longer passes the thread's cwd.
           options: {
-              upToMessageId: "assistant-message-cursor",
+            upToMessageId: "assistant-message-cursor",
           },
-            environment: { CLAUDE_CONFIG_DIR: "/custom/claude-home" },
+          environment: { CLAUDE_CONFIG_DIR: "/custom/claude-home" },
           threadId: targetThreadId,
           providerSessionId,
         },
       ]);
-        assert.equal(forkedProviderThread.nativeThreadRef?.nativeId, "forked-native-session");
+      assert.equal(forkedProviderThread.nativeThreadRef?.nativeId, "forked-native-session");
       assert.equal(forkedProviderThread.forkedFrom?.providerThreadId, sourceProviderThread.id);
       assert.equal(forkedProviderThread.forkedFrom?.providerTurnId, providerTurnId);
 
@@ -2649,15 +2651,15 @@ describe("ClaudeAdapterV2 native fork", () => {
         }),
       });
 
-        assert.deepEqual(forkedProviderThread.nativeMetadata?.claudeFork, {
-          sourceSessionId: "source-native-session",
-          upToMessageId: "assistant-message-cursor",
-        });
-        // Coder: the CLI forks natively on the fork's first query.
-        assert.equal(openedQueries[0]?.options.resume, "source-native-session");
-        assert.equal(openedQueries[0]?.options.forkSession, true);
-        assert.equal(openedQueries[0]?.options.sessionId, "forked-native-session");
-        assert.equal(openedQueries[0]?.options.resumeSessionAt, "assistant-message-cursor");
+      assert.deepEqual(forkedProviderThread.nativeMetadata?.claudeFork, {
+        sourceSessionId: "source-native-session",
+        upToMessageId: "assistant-message-cursor",
+      });
+      // Coder: the CLI forks natively on the fork's first query.
+      assert.equal(openedQueries[0]?.options.resume, "source-native-session");
+      assert.equal(openedQueries[0]?.options.forkSession, true);
+      assert.equal(openedQueries[0]?.options.sessionId, "forked-native-session");
+      assert.equal(openedQueries[0]?.options.resumeSessionAt, "assistant-message-cursor");
     }).pipe(
       Effect.provide(
         Layer.mergeAll(

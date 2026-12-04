@@ -1701,8 +1701,8 @@ describe("ThreadSettlementServiceV2 worker", () => {
             completedAt: at,
             updatedAt: at,
             type: "command_execution",
-              // Coder: a GitLab merge command, since GitLab is the only host definition.
-              input: "glab mr merge 42 --squash",
+            // Coder: a GitLab merge command, since GitLab is the only host definition.
+            input: "glab mr merge 42 --squash",
           },
         });
         yield* Queue.take(fixture.snapshotReads);

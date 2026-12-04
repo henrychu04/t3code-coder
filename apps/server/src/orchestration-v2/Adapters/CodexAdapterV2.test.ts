@@ -3104,7 +3104,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
 
   it.effect("preserves T3 context on the wire and restores it after compaction", () =>
     Effect.gen(function* () {
-        const TOOL_COMMAND = "/nix/store/node/bin/node /tmp/t3-tools-codex/t3.mjs";
+      const TOOL_COMMAND = "/nix/store/node/bin/node /tmp/t3-tools-codex/t3.mjs";
       const nativeThreadId = "context-thread";
       const nativeTurnId = "context-turn";
       // An explicit Standard must reach Codex, or Codex falls back to Daybreak.
@@ -3119,18 +3119,15 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         modelSelection,
         hasT3Mcp: true,
         cyberAccess: { defaultProgram: "daybreakBlue" },
-          browserToolsAvailable: false,
-          deviceToolsAvailable: false,
-          // Coder: T3 tools run over the workspace file bridge command.
-          t3ToolCommand: TOOL_COMMAND,
+        browserToolsAvailable: false,
+        deviceToolsAvailable: false,
+        // Coder: T3 tools run over the workspace file bridge command.
+        t3ToolCommand: TOOL_COMMAND,
       });
-        // Coder: the bridge command's own section comes first.
+      // Coder: the bridge command's own section comes first.
+      assert.include(params.additionalContext?.t3_code_orchestration_01?.value ?? "", TOOL_COMMAND);
       assert.include(
-        params.additionalContext?.t3_code_orchestration_01?.value ?? "",
-          TOOL_COMMAND,
-        );
-        assert.include(
-          params.additionalContext?.t3_code_orchestration_02?.value ?? "",
+        params.additionalContext?.t3_code_orchestration_02?.value ?? "",
         "delegate_task",
       );
       const entries = codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt: "work" });
@@ -3233,10 +3230,10 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         threadId: harness.threadId,
         providerSessionId: "context-session",
         providerInstanceId: ProviderInstanceId.make("codex"),
-          endpoint: "/tmp/t3-tools-codex",
+        endpoint: "/tmp/t3-tools-codex",
         authorizationHeader: "Bearer test",
         browserToolsAvailable: true,
-          toolCommand: TOOL_COMMAND,
+        toolCommand: TOOL_COMMAND,
       });
       yield* harness.runtime.startTurn({
         ...makeCodexTestTurnInput({
@@ -7173,9 +7170,9 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                         message,
                         codexErrorInfo: errorInfo,
                         additionalDetails:
-                            scenario.name === "matching-details"
-                              ? "Detailed provider allowance explanation."
-                              : null,
+                          scenario.name === "matching-details"
+                            ? "Detailed provider allowance explanation."
+                            : null,
                       },
                     },
                   },
@@ -7193,7 +7190,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                   ...makeCodexReplayTurn({ id: nativeTurnId, status: "failed" }),
                   error: {
                     message: scenario.name === "replacement" ? "A different failure." : message,
-                      ...(scenario.notification && scenario.name !== "matching-details"
+                    ...(scenario.notification && scenario.name !== "matching-details"
                       ? {}
                       : { codexErrorInfo: errorInfo }),
                   },
@@ -7331,7 +7328,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         );
         assert.isDefined(item);
       }
-        if (scenario.name === "retry") assert.equal(terminal.retry?.attempt, 1);
+      if (scenario.name === "retry") assert.equal(terminal.retry?.attempt, 1);
     }).pipe(
       Effect.provide(
         Layer.mergeAll(

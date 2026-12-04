@@ -960,9 +960,9 @@ describe("orchestration v2 legacy v1 cutover", () => {
           ),
         );
 
-          // Coder: the copy records upstream's IDs, so no migration history diverges.
-          assert.isFalse(
-            boot1Logs.some((log) => String(log.message).includes("migration history diverges")),
+        // Coder: the copy records upstream's IDs, so no migration history diverges.
+        assert.isFalse(
+          boot1Logs.some((log) => String(log.message).includes("migration history diverges")),
         );
 
         // Full row contents of the legacy recovery tables survive migration
@@ -1087,8 +1087,8 @@ describe("orchestration v2 legacy v1 cutover", () => {
           ),
         );
 
-          // Coder: the restart reads the same upstream history without a divergence warning.
-          assert.isFalse(
+        // Coder: the restart reads the same upstream history without a divergence warning.
+        assert.isFalse(
           boot2Logs.some((log) => String(log.message).includes("migration history diverges")),
         );
 

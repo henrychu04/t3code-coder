@@ -293,7 +293,8 @@ export function sentMessageFromBridgeCommand(item: {
   if (!output || output.length > MAX_PARSED_BYTES) return undefined;
   try {
     const parsed: unknown = JSON.parse(output);
-    if (typeof parsed !== "object" || parsed === null || !("sentMessage" in parsed)) return undefined;
+    if (typeof parsed !== "object" || parsed === null || !("sentMessage" in parsed))
+      return undefined;
     const sentMessage = parsed.sentMessage;
     return typeof sentMessage === "string" &&
       sentMessage.trim() !== "" &&

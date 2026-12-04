@@ -91,12 +91,12 @@ longer keeps its default. Providers with several phases can take longer than one
 Values must be whole milliseconds no greater than 2147483647; unset or invalid values keep the
 defaults.
 
-| Provider    | Environment variable                   |
-| ----------- | -------------------------------------- |
-| Codex       | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
-| Claude      | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Pi          | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
-| Kilo Code   | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+| Provider  | Environment variable                   |
+| --------- | -------------------------------------- |
+| Codex     | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
+| Claude    | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
+| Pi        | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
+| Kilo Code | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
 
 Longer deadlines also take longer to report a stalled check. These overrides cover readiness and
 discovery; turn execution and shutdown limits keep their existing behavior.

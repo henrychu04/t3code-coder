@@ -1813,7 +1813,7 @@ describe("PullRequestSyncReactor", () => {
         const reactor = yield* startAndSweep(fixture);
         yield* Queue.offer(
           fixture.domainEvents,
-            commandRan(ThreadId.make("agent"), "glab mr merge 7 --auto-merge"),
+          commandRan(ThreadId.make("agent"), "glab mr merge 7 --auto-merge"),
         );
         yield* Queue.take(fixture.snapshotReads);
         yield* Queue.take(fixture.snapshotReads);
@@ -1869,7 +1869,7 @@ describe("PullRequestSyncReactor", () => {
 
           yield* Queue.offer(
             fixture.domainEvents,
-              commandRan(ThreadId.make("agent"), "glab mr merge 7"),
+            commandRan(ThreadId.make("agent"), "glab mr merge 7"),
           );
           yield* Queue.take(fixture.snapshotReads);
           yield* Queue.take(fixture.snapshotReads);
@@ -2042,8 +2042,8 @@ describe("PullRequestSyncReactor", () => {
         const reactor = yield* startAndSweep(fixture);
         const settled = commandRan(
           ThreadId.make("agent"),
-            "glab mr create --fill",
-            "https://gitlab.com/owner/repository/-/merge_requests/124",
+          "glab mr create --fill",
+          "https://gitlab.com/owner/repository/-/merge_requests/124",
         );
         assert.strictEqual(settled.type, "turn-item.updated");
         if (settled.type !== "turn-item.updated") return;

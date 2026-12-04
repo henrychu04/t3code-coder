@@ -88,7 +88,7 @@ it.effect("reopens a stalled MCP registration before delivering the resumed prom
       removed: [],
       errors: {},
     }));
-      const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(({ prompt }) => {
+    const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(({ prompt }) => {
       assert.notTypeOf(prompt, "string");
       if (typeof prompt === "string") throw new Error("Expected streaming input");
       prompts.push(prompt);
@@ -143,7 +143,7 @@ it.effect.each([
 ])("reads Claude's permission rules only when no settings file was skipped: $case", (testCase) =>
   Effect.gen(function* () {
     const rules = [{ behavior: "deny" as const, rule: "mcp__probe__redeploy" }];
-      const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(
+    const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(
       () =>
         ({
           close: vi.fn(),
@@ -188,7 +188,7 @@ it.effect.each([true, false])("only retries after confirmed process exit: %s", (
     } satisfies ClaudeSdk.SpawnedProcess;
     const signal = yield* Effect.abortSignal;
     const disposed = vi.fn(async () => {});
-      const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(({ options }) => {
+    const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(({ options }) => {
       const first = querySpy.mock.calls.length === 1;
       if (first) {
         options?.spawnClaudeCodeProcess?.({ command: "claude", args: [], env: {}, signal });
@@ -242,7 +242,7 @@ it.effect("stops retrying MCP registration after two timeouts and reports the ca
     const firstRegistration = Promise.withResolvers<void>();
     const secondRegistration = Promise.withResolvers<void>();
     const disposed = vi.fn(async () => {});
-      const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(() => {
+    const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(() => {
       const started = querySpy.mock.calls.length === 1 ? firstRegistration : secondRegistration;
       return {
         initializationResult: async () => ({}),
@@ -279,7 +279,7 @@ it.effect("cancels a stalled registration without retrying or retaining its prom
   Effect.gen(function* () {
     const registrationStarted = Promise.withResolvers<void>();
     const disposed = vi.fn(async () => {});
-      const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(
+    const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(
       () =>
         ({
           initializationResult: async () => ({}),
@@ -308,7 +308,7 @@ it.effect("does not reuse a fresh session ID after MCP registration times out", 
   Effect.gen(function* () {
     const registrationStarted = Promise.withResolvers<void>();
     const disposed = vi.fn(async () => {});
-      const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(
+    const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(
       () =>
         ({
           initializationResult: async () => ({}),
@@ -345,8 +345,8 @@ it.effect.each([
   Effect.gen(function* () {
     const waiting = Promise.withResolvers<void>();
     const booted = Promise.withResolvers<void>();
-      // Coder: the runner calls the CLI transport's `query`, as this file's other cases spy.
-      const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(
+    // Coder: the runner calls the CLI transport's `query`, as this file's other cases spy.
+    const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(
       () =>
         ({
           initializationResult: () => {

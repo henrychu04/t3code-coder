@@ -146,7 +146,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
               name: "project",
             }),
         }),
-          // No client holds an activity lease. Coder: the fork's policy has no demand query.
+        // No client holds an activity lease. Coder: the fork's policy has no demand query.
         Layer.mock(BackgroundPolicy.BackgroundPolicy)({
           shouldRunScopeWork: () => Effect.succeed(false),
           shouldRunOpportunisticWork: Effect.succeed(false),

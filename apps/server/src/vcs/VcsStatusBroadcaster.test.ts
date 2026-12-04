@@ -1631,21 +1631,21 @@ describe("VcsStatusBroadcaster", () => {
         onLocalStatusFailure: Deferred.succeed(failed, undefined).pipe(Effect.asVoid),
       };
 
-        yield* Effect.gen(function* () {
-          const broadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
-          const subscribed = yield* Deferred.make<void>();
-          const checkedOut = yield* Deferred.make<void>();
-          let clientState: VcsStatusResult | null = null;
-          yield* Stream.runForEach(
-            broadcaster.streamStatus({ cwd: "/repo", includeRemote: false }),
-            (event) =>
-              Effect.gen(function* () {
-                clientState = applyGitStatusStreamEvent(clientState, event);
-                yield* Deferred.succeed(subscribed, undefined);
-                if (clientState.refName === "repro") yield* Deferred.succeed(checkedOut, undefined);
-              }),
-          ).pipe(Effect.forkScoped);
-          yield* Deferred.await(subscribed);
+      yield* Effect.gen(function* () {
+        const broadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
+        const subscribed = yield* Deferred.make<void>();
+        const checkedOut = yield* Deferred.make<void>();
+        let clientState: VcsStatusResult | null = null;
+        yield* Stream.runForEach(
+          broadcaster.streamStatus({ cwd: "/repo", includeRemote: false }),
+          (event) =>
+            Effect.gen(function* () {
+              clientState = applyGitStatusStreamEvent(clientState, event);
+              yield* Deferred.succeed(subscribed, undefined);
+              if (clientState.refName === "repro") yield* Deferred.succeed(checkedOut, undefined);
+            }),
+        ).pipe(Effect.forkScoped);
+        yield* Deferred.await(subscribed);
 
         // A terminal commit holds index.lock across the checkout, so the HEAD event's read fails.
         state.failLocalStatus = true;

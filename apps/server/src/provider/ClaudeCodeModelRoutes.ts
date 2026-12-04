@@ -50,9 +50,7 @@ const readSettingsFile = Effect.fnUntraced(function* (file: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const contents = yield* fileSystem.readFileString(file).pipe(Effect.option);
   if (Option.isNone(contents)) return {};
-  return Option.getOrUndefined(decodeSettingsJson(contents.value)) as
-    | ClaudeSdkSettings
-    | undefined;
+  return Option.getOrUndefined(decodeSettingsJson(contents.value)) as ClaudeSdkSettings | undefined;
 });
 
 const readModelSettings = Effect.fnUntraced(function* (
