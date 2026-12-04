@@ -135,6 +135,9 @@ export const readPublishedThemes = Effect.fn(function* (
   const entryNames = new Set(entries);
   let examined = 0;
   let totalBytes = 0;
+  // Coder: the guarded reader returns null for any failure, so a listed file that is gone when
+  // read is told apart by checking for it, as upstream's reader reports it (#41325).
+  let listedFileMissing = false;
   for (const entry of entries.toSorted()) {
     if (!entry.endsWith(THEME_FILE_SUFFIX)) continue;
     const id = entry.slice(0, -THEME_FILE_SUFFIX.length);
@@ -153,6 +156,7 @@ export const readPublishedThemes = Effect.fn(function* (
     const filePath = `${themesDir}/${entry}`;
     const raw = readThemeFileGuarded(filePath, MAX_THEME_FILE_BYTES, expectedDirectory);
     if (raw === null) {
+      if (!NodeFS.existsSync(filePath)) listedFileMissing = true;
       yield* Effect.logWarning(
         "A workspace theme was skipped because it is invalid or exceeds a limit.",
       );
@@ -186,6 +190,7 @@ export const readPublishedThemes = Effect.fn(function* (
     const background = findThemeBackground(themesDir, id, entryNames);
     themes.push({ id, ...file, ...(background ? { background: background.revision } : {}) });
   }
+  if (listedFileMissing) yield* onPathMissing;
   return themes;
 });
 

@@ -418,7 +418,9 @@ Workspace themes come only from `<stateDir>/themes/*.json`. The helper examines 
 candidate files, each and in total bounded in size (`environmentTheme.ts`). Reads reject symlinks, non-regular
 files, invalid UTF-8, NUL bytes, and oversized files, and bind the opened file to the expected
 directory. A symlinked theme directory is rejected. Reserved theme IDs and invalid or colorless
-files are skipped. The watcher is scoped to the helper lifecycle; a sequenced, bounded publication
+files are skipped; a listed file gone when read (the reader returns null for any failure) is
+checked for and re-arms the replacement watcher, as upstream's reader does (#41325). The watcher
+is scoped to the helper lifecycle; a sequenced, bounded publication
 stream prevents stale changes from overwriting a reconnect snapshot. Only decoded theme metadata
 travels over the existing server-config stdio stream. A theme's background image
 (`<id>.{webp,png,jpg,jpeg}`, #36680) loads through the signed asset route, up to
@@ -768,7 +770,9 @@ checks that every name here still exists and that every modified upstream file i
   `WorkflowAgentThreads.ts` reads `ServerEnvironmentIdentity` from `coderEnvironment.ts` and starts
   agent threads on the default model selection without upstream's usage-limit fallback (shared
   `usageLimits.ts` is not carried); `ws.ts`'s `workflowsAnswer` passes no `answeredBy`, because the
-  helper has no client sessions to name (#42515). Web `useWorkflowThreadOpen.ts`,
+  helper has no client sessions to name (#42515), and the workflow toolkit's `signal` names an
+  agent thread's answer `thread <id>`, as `withdraw` does, since agents answer over the file
+  bridge rather than a CLI client. Web `useWorkflowThreadOpen.ts`,
   `WorkflowThreadPane.tsx`, and `WorkflowPane.tsx` open an agent step's thread only through this
   client's own connection (#41614's linked-thread reads are cut with #39406). The user guide is an
   adapted `docs/user/workflows.md`, which `WorkflowRunsView.tsx`'s `WORKFLOWS_GUIDE_URL` links to.
