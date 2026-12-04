@@ -926,7 +926,8 @@ export function workflowReferenceThreadId(reference: WorkflowRunSubject): string
  */
 export function workflowReferenceLabel(reference: WorkflowRunSubject): string {
   const pullRequest = workflowReferencePullRequest(reference);
-  if (pullRequest !== null) return `#${pullRequest.number}`;
+  // Coder: GitLab references merge requests as `!123`; issues keep `#123`.
+  if (pullRequest !== null) return `!${pullRequest.number}`;
   const issue = workflowReferenceIssue(reference);
   if (issue !== null) return /^\d+$/.test(issue.key) ? `#${issue.key}` : issue.key;
   if (reference.title !== "") return reference.title;

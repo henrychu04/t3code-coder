@@ -876,7 +876,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const triggerText = (trigger: WorkflowDefinition["triggers"][number]) => {
     if (trigger.kind === "webhook") return `webhook ${trigger.name}`;
     if (trigger.kind !== "schedule") {
-      return `new ${trigger.kind === "issues" ? "issues" : "pull requests"} in ${trigger.project}`;
+      return `new ${trigger.kind === "issues" ? "issues" : "merge requests"} in ${trigger.project}`;
     }
     if (trigger.schedule.type === "interval") {
       return `every ${Duration.format(Duration.millis(trigger.schedule.everyMs))}`;

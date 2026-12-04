@@ -207,7 +207,7 @@ export type SubjectInput =
   | { readonly threadId: string };
 
 const SUBJECT_EXAMPLE =
-  "an issue or pull request a trigger or listing gave, { threadId }, or a web address";
+  "an issue or merge request a trigger or listing gave, { threadId }, or a web address";
 
 const decodeSubjectIssue = Schema.decodeUnknownOption(
   Schema.Struct({ ...IssueRef.fields, host: TrimmedNonEmptyString }),
@@ -254,7 +254,7 @@ export const subjectReference = (what: string, subject: SubjectInput) => {
     const pullRequest = Option.getOrUndefined(decodeSubjectPullRequest(subject));
     if (pullRequest === undefined) {
       throw new Error(
-        `${what} takes ${SUBJECT_EXAMPLE}; a pull request needs its projectId, host, repository and number.`,
+        `${what} takes ${SUBJECT_EXAMPLE}; a merge request needs its projectId, host, repository and number.`,
       );
     }
     return pullRequestReferenceOf(pullRequest, seen);
@@ -344,10 +344,10 @@ export const unavailable = WorkflowForge.of({
     create: missing("Issues"),
   },
   pullRequests: {
-    list: missing("Pull requests"),
-    read: missing("Pull requests"),
-    comment: missing("Pull requests"),
-    act: missing("Pull requests"),
+    list: missing("Merge requests"),
+    read: missing("Merge requests"),
+    comment: missing("Merge requests"),
+    act: missing("Merge requests"),
   },
 });
 
@@ -405,7 +405,7 @@ export const layer = Layer.effect(
       const parsed = sourceControlDefinitions.parseChangeRequestUrl(pullRequest.url)?.link;
       if (parsed === undefined) {
         return yield* new WorkflowForgeError({
-          reason: `${pullRequest.url} is not a pull request address.`,
+          reason: `${pullRequest.url} is not a merge request address.`,
         });
       }
       const key = normalizeThreadPullRequestKey(parsed);
@@ -506,11 +506,11 @@ export const layer = Layer.effect(
               ...(query.query === undefined ? {} : { query: query.query }),
               ...(query.limit === undefined ? {} : { limit: query.limit }),
             })
-            .pipe(Effect.mapError(failed("Could not list pull requests")));
+            .pipe(Effect.mapError(failed("Could not list merge requests")));
           const problem = result.errors[0];
           if (result.entries.length === 0 && problem !== undefined) {
             return yield* new WorkflowForgeError({
-              reason: `Could not list pull requests: ${problem.message}`,
+              reason: `Could not list merge requests: ${problem.message}`,
             });
           }
           return result.entries;
@@ -520,7 +520,7 @@ export const layer = Layer.effect(
           // Fresh, not a held copy: checks that passed before a push must not end a wait after it.
           const detail = yield* pullRequests
             .detail({ ...ref, allowStale: false })
-            .pipe(Effect.mapError(failed("Could not read the pull request")));
+            .pipe(Effect.mapError(failed("Could not read the merge request")));
           yield* pullRequestTouched(ref, detail);
           return detail;
         }),
@@ -528,7 +528,7 @@ export const layer = Layer.effect(
           const ref = yield* pullRequestRef(pullRequest);
           yield* pullRequests
             .comment({ ...ref, body })
-            .pipe(Effect.mapError(failed("Could not comment on the pull request")));
+            .pipe(Effect.mapError(failed("Could not comment on the merge request")));
           yield* pullRequestTouched(ref, seenOf(pullRequest));
         }),
         act: Effect.fn("WorkflowForge.pullRequests.act")(function* (pullRequest, action, options) {
@@ -539,7 +539,7 @@ export const layer = Layer.effect(
               action,
               ...(options?.mergeMethod === undefined ? {} : { mergeMethod: options.mergeMethod }),
             })
-            .pipe(Effect.mapError(failed(`Could not ${action} the pull request`)));
+            .pipe(Effect.mapError(failed(`Could not ${action} the merge request`)));
           yield* pullRequestTouched(ref, seenOf(pullRequest));
         }),
       },

@@ -675,7 +675,8 @@ describe("workflow references", () => {
   it("names each by what its kind calls it, and a kind it does not know by its title", () => {
     expect(
       [issue("412"), issue("ENG-12"), pullRequest, machine].map(workflowReferenceLabel),
-    ).toEqual(["#412", "ENG-12", "#418", "box-1"]);
+      // Coder: merge requests read `!418`.
+    ).toEqual(["#412", "ENG-12", "!418", "box-1"]);
     expect(workflowReferenceLabel(reference({ kind: "machine" }))).toBe("machine");
   });
 
