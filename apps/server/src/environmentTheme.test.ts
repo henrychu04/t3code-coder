@@ -159,7 +159,6 @@ it.layer(NodeServices.layer)("environment theme", (it) => {
     ),
   );
 
-
   it.effect(
     "reports the image beside a theme as its background, with a new revision per file",
     () =>

@@ -790,7 +790,6 @@ describe("instance-scoped model selection", () => {
     ).toBeUndefined();
   });
 
-
   // Coder: upstream's OpenCode instances become Claude ones; OpenCode is never offered.
   it("keeps the default instance's draft model off a custom instance of the same driver", () => {
     const driver = ProviderDriverKind.make("claudeAgent");

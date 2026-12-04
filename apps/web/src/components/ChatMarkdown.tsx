@@ -1085,7 +1085,10 @@ const CHAT_MARKDOWN_COMPONENTS = {
             }
             // Coder: a link that is not a workspace change request or issue keeps the anchor's
             // `_blank` into the system browser.
-            if (href && !openChangeRequestLink(event, href, undefined, environmentId ?? undefined)) {
+            if (
+              href &&
+              !openChangeRequestLink(event, href, undefined, environmentId ?? undefined)
+            ) {
               openIssueLink(event, href, environmentId ?? undefined);
             }
           }}

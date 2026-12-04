@@ -19,5 +19,6 @@ export function seedDraftModelSelection(draftId: DraftId, projectRef: ScopedProj
     : (project?.defaultModelSelection ?? null);
   // Coder: no out-of-usage fallback model (#26164; `shared/usageLimits.ts` is not carried), so
   // the project's default stands.
-  if (defaultSelection) store.setModelSelection(draftId, defaultSelection, { replaceOptions: true });
+  if (defaultSelection)
+    store.setModelSelection(draftId, defaultSelection, { replaceOptions: true });
 }

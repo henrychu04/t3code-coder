@@ -60,9 +60,7 @@ describe("RepositoryIdentityResolver", () => {
           Effect.succeed(
             input.args.includes("--show-toplevel")
               ? output("/workspace/project\n")
-              : output(
-                  "origin\thttps://gitlab.example.com/acme/platform/smoke.git (fetch)\n",
-                ),
+              : output("origin\thttps://gitlab.example.com/acme/platform/smoke.git (fetch)\n"),
           ),
       });
       const resolver = yield* make().pipe(
