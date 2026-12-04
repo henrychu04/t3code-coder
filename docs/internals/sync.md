@@ -362,6 +362,12 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   method in `ClaudeCli.ts` from the SDK's `sdk.mjs` request shape (find
   `async <method>(` in `node_modules/.pnpm/@anthropic-ai+claude-agent-sdk*/node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs`)
   and add a `ClaudeCli.test.ts` case whose fake CLI answers only the exact shape.
+  Upstream can also call the SDK's top-level runtime functions, which the type-only SDK cannot
+  serve (abac6837e9: `getSessionMessages` for native resume, `resolveSettings` for Bedrock model
+  routes). List value imports from the SDK and route each through `ClaudeAgentSdk.ts` or the
+  settings files:
+  `rg -n -U 'import \{[^}]*\} from "@anthropic-ai/claude-agent-sdk"' apps/server/src -g '!*.test.ts'`
+  and read each block for names without `type`.
 - **Node 24 runtime.** The laptop and the workspaces run Node 24, while upstream develops on
   Node 26 (`engines.node` pinned to `26.12.1` since ed3f965e07). Keep root `engines.node` at the
   fork's `^24.13.1` and the `@types/node` catalog entry on major 24 even when upstream bumps them,
@@ -457,7 +463,13 @@ breakage faster. For one file, `pnpm exec vp test run --config vite.coder.config
 covers `apps/server` only; run web, client-runtime, and package tests from the package
 directory with `pnpm exec vp test run <file>`.
 
-Then start up a real instance with mocks and do a simple test.
+Then start up a real instance with mocks and do a simple test. The local live harness
+(`scripts/coder-live-test.mjs`, gitignored) imports `startLocalCoderGateway` from
+`apps/coder-gateway/src/testUtils/gateway.ts`; an older copy that imports it from `server.ts`
+fails with "startLocalCoderGateway is not a function". Its template workspace has no provider: a
+fake `kilo` that answers ACP `initialize`, `session/new`, and `session/prompt` (copied in with
+`docker cp`), enabled through Settings → Providers → Add provider → Kilo Code, gives a thread a
+reply.
 
 `pnpm test:coder` exits 0; a failure is real. It stops at the first failing package script, so
 fix and rerun until it completes. A full run takes over ten minutes, longer than an agent's
