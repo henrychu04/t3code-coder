@@ -260,10 +260,10 @@ describe("RepositoryIdentityResolver", () => {
       yield* git(cwd, ["init"]);
       yield* git(cwd, ["remote", "add", "origin", "https://gitlab.com/T3Tools/t3code.git"]);
       yield* git(cwd, ["config", "url.https://proxy.example/.insteadOf", "https://gitlab.com/"]);
-        const remotes = yield* git(cwd, ["remote", "-v"]);
+      const remotes = yield* git(cwd, ["remote", "-v"]);
       expect(remotes.stdout).toContain("https://proxy.example/T3Tools/t3code.git (fetch)");
 
-      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+      const resolver = yield* make();
       const identity = yield* resolver.resolve(cwd);
 
       expect(identity?.canonicalKey).toBe("gitlab.com/t3tools/t3code");
@@ -287,7 +287,7 @@ describe("RepositoryIdentityResolver", () => {
       expect(shorthandIdentity?.canonicalKey).toBe("gitlab.com/t3tools/t3code");
       expect(shorthandIdentity?.provider).toBe("gitlab");
       expect(shorthandIdentity?.locator.remoteUrl).toBe("https://gitlab.com/T3Tools/t3code.git");
-    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+    }).pipe(Effect.provide(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))),
   );
 
   // Coder: upstream's partial-clone case on a GitLab remote, mocked like the tests above.
@@ -342,12 +342,12 @@ describe("RepositoryIdentityResolver", () => {
         "https://x-access-token:upstream-secret@gitlab.com/T3Tools/t3code.git?token=query-secret",
       ]);
 
-      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+      const resolver = yield* make();
       const identity = yield* resolver.resolve(cwd);
       expect(identity?.locator.remoteUrl).toBe("https://gitlab.com/T3Tools/t3code.git");
       expect(identity?.origin?.remoteUrl).toBe("https://gitlab.com/me/t3code.git");
       expect(JSON.stringify(identity)).not.toContain("secret");
-    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+    }).pipe(Effect.provide(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))),
   );
 
   // Coder: upstream's bare-repository cases (#17340) on GitLab remotes, mocked like the tests

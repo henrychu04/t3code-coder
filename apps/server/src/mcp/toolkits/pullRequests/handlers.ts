@@ -478,7 +478,7 @@ const make = Effect.gen(function* () {
           ? missing.startLine
           : missing.line;
       return yield* new PullRequestForgeError({
-          detail: `${missing.path} line ${missingLine} (${missing.side ?? "new"} side) is not in this MR's diff. Comment on a changed line or one shown around it.`,
+        detail: `${missing.path} line ${missingLine} (${missing.side ?? "new"} side) is not in this MR's diff. Comment on a changed line or one shown around it.`,
       });
     }
     return comments.map((comment) => placed.get(comment)!);

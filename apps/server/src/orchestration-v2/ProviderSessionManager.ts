@@ -2706,12 +2706,7 @@ export const layerWithOptions = (
               ),
               Effect.map(({ loaded }) => loaded),
             ),
-          startTurn: (input) =>
-            busyTurn(input, () =>
-              runtime.startTurn(
-                input,
-              ),
-            ),
+          startTurn: (input) => busyTurn(input, () => runtime.startTurn(input)),
           ...(runtime.resumeTurn === undefined
             ? {}
             : {

@@ -312,7 +312,7 @@ it.effect("cancels a stalled registration without retrying or retaining its prom
 it.effect("reports MCP startup after the CLI boots, while it registers the servers", () =>
   Effect.gen(function* () {
     const steps: Array<string> = [];
-    const querySpy = vi.spyOn(ClaudeSdk, "query").mockImplementation(
+    const querySpy = vi.spyOn(ClaudeAgentSdk, "query").mockImplementation(
       () =>
         ({
           initializationResult: async () => {

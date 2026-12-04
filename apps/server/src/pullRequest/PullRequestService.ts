@@ -3893,7 +3893,7 @@ export const make = Effect.gen(function* () {
     return walk(undefined);
   };
   // PR read access does not grant arbitrary repository reads with the project credential; restrict to changed files.
-  const listedActivity = credentialCached(activity);
+  const listedActivity = canonicalized(activity);
   const diffFileContents: PullRequestService["Service"]["diffFileContents"] = (input) =>
     withListedCommit("diffFileContents", input, listedActivity).pipe(
       Effect.flatMap((input) =>

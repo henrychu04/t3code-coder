@@ -247,7 +247,6 @@ export function layerWithRegistry<Error>(
       };
     }),
   );
-  const layerRuntimeBase =
   const layerRuntime =
     scenario.runtimePolicyOverride === undefined
       ? layerScenarioWorkspacePolicy
