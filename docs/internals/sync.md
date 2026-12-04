@@ -138,6 +138,23 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
   change, then `vp fmt`. Where the fork replaced a function wholesale (Kilo Code, Codex, and Claude
   drivers' `create`), keep the fork's body and apply only upstream's wrapper. Effect.fn spans
   export nothing here, but matching upstream's shape keeps later syncs small.
+- A string-wrapping refactor (055b44919e's #37893 wrapped every user-facing string in `msg()`,
+  `gt()`, or `<T>` across 1,400 files) conflicts wherever the fork reworded a string, and the edits
+  sit inside one line, so line-level patches reject them. Resolve its conflict hunks with a 3-way
+  merge on whitespace-insensitive tokens (words, single punctuation, a line comment as one token),
+  which keeps the fork's words inside upstream's wrapper. Its failure modes are silent, so check
+  every resolved hunk: (1) the token multiset must satisfy result = theirs + ours - base (a "fork
+  deletion wins" shortcut dropped a closing `)` next to removed provider names); (2) a second merge
+  of the same token streams with `git merge-file --diff-algorithm=histogram` must agree (a
+  both-sides insertion attached upstream's `gt(` to the fork's `type: "success"`); (3) after
+  `vp fmt`, list lines of `git diff "$PREV" -- <file>` that upstream's own commit neither added nor
+  removed, and read them: they are where fork and upstream text blended. Code after a line comment
+  needs its newline back when the two sides' whitespace is mixed. Hunks where the fork deleted the
+  code take the fork's side; where the fork rewrote a block, take upstream's wrapping by hand.
+- Fork-owned copies of upstream code outside the carried file (`SettingsPanels.tsx`'s
+  `PullRequestLinksOpenInAppSetting`, copied from the uncarried `IntegrationsSettings.tsx`) miss a
+  mechanical refactor's edits and its API changes (#37893: `useSearchableSetting()`,
+  `SettingResetButton`'s `ariaLabel`). Diff the copy against upstream's original and port them.
 - When upstream splits a file into new modules (688ee52f0e: ChatView, ChatMarkdown, ChatComposer,
   MessagesTimeline, CommandPalette, SettingsPanels, the sidebar, and the pull requests page), the
   new modules arrive as plain added files with none of the fork's delta, and can carry cut
@@ -414,7 +431,11 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
 - **Wording.** New user-facing strings follow the merge-request wording seam. Use `rg` (some
   shells alias `grep` to tools that reject `\b`), and include the source-control packages and
   `#${` references, which the `!123` seam replaces:
-  `git diff "$MB" "$SHA" -- apps/web/src packages/client-runtime/src packages/shared/src apps/server/src docs/user packages/source-control-core/src packages/source-control-gitlab/src ':!*.test.*' | rg '^\+.*([Pp]ull [Rr]equest|\bPRs?\b|T3 Code\b|#\$\{)'`.
+  `git diff "$MB" "$SHA" -- apps/web/src packages/client-runtime/src packages/shared/src apps/server/src docs/user packages/source-control-core/src packages/source-control-gitlab/src ':!*.test.*' ':!**/translations/**' | rg '^\+.*([Pp]ull [Rr]equest|\bPRs?\b|T3 Code\b|#\$\{|#\{|#<Var>)'`.
+  Translated sentences write numbers as ICU `#{number}` or `<T>` text `#<Var>`; the fork's form is
+  `!{number}` and `!<Var>`. A fixed sentence can also replace text the fork computed from GitLab's
+  terminology (#37893: `SavedViewsMenu.tsx`'s `kind.noun`), so compare each new sentence with the
+  fork's previous rendering, not only with the fork's source lines.
   Upstream tests that assert merge-request summaries (`runtimeLayer.test.ts`'s watch tests) spell
   them `#N`; the fork's text is `!N`.
   New text that describes a mechanism the fork cut (in dd5c7bd09e, provider update checks

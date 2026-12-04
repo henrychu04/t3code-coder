@@ -961,7 +961,18 @@ checks that every name here still exists and that every modified upstream file i
   upstream's `i18n:generate` and `i18n:translate` scripts are not carried (`apps/web/package.json`):
   they call General Translation's service, and no build or test needs them. Fork-only strings stay
   English; a fork label inside upstream's `msg()` (`Diffs & merge requests`) has no translation
-  and shows English. `CoderBootstrap` sits outside the provider.
+  and shows English. `CoderBootstrap` sits outside the provider. The whole-app translation (#37893)
+  is carried in carried files: `i18n/messages.ts`'s call-time `m()`, the Swedish catalog (`sv` in
+  `gt.config.json`), client-runtime's marked error text (`errors/translatable.ts`, `i18nMessage` on
+  connection errors), and client-runtime and shared code marking strings with `gt-i18n`'s local
+  `msg()`/`mFallback`, which make no request. Its `gt` CLI checks (`scripts/i18n-check.ts`,
+  `scripts/i18n-untranslated.ts`, the `i18n:untranslated` script), the `t3code/no-untranslated-copy`
+  lint rule, and `docs/internals/i18n.md` (which documents both) are not carried. Without the
+  standalone-tracker module, `IssuesPage.tsx` shows the server's tracker line in English. The
+  fork's own replacements of upstream code keep upstream's wrapping where they keep its text
+  (`useFilesystemReadAccess`'s `resolve`, `fileContextMenu.ts`'s `namedClipboardTarget("path")`,
+  client-runtime `connection/compatibility.ts`, `supervisor.ts`, and `rpc/session.ts`'s
+  `translatableDetail` without the relay hint).
 - App entry: `main.tsx` renders inside `CoderBootstrap` and installs `consoleDiagnostics`;
   `appInit.tsx` starts no provider auth delivery, Electron service, default-theme adoption,
   agent-opened previews, SSH prompt, host-freeze toast, `PermissionUpdateNotice`, desktop update
@@ -1168,6 +1179,16 @@ checks that every name here still exists and that every modified upstream file i
   never reaches (native stacks, `PullRequestsUnavailableState`'s GitHub link, GitHub-only rows)
   stays upstream's. These pure substitutions are not marked line by line; the seams check recognizes
   them.
+- Translated text (#37893) keeps that wording inside the wrapped call: `msg()`, `gt()`, and `<T>`
+  sentences say "merge request" and `!` before a number (`!{number}` in ICU messages, `!<Var>` in
+  `<T>` text in `PullRequestThreadDialog.tsx`, `PullRequestStackHeader.tsx`, and
+  `PullRequestStackPopover.tsx`). Sentences that upstream made fixed where the fork had read GitLab's
+  terminology are reworded too: `SavedViewsMenu.tsx`'s `pullRequest` branch, `copyThreadReference.ts`'s
+  clipboard messages, shared `paletteSearchCopy.ts`'s match hint ("MR"), `KeybindingsSettings.logic.ts`'s
+  `pullRequest.copyNumber` label, and client-runtime `t3ToolSentences.ts`, which is keyed by the
+  fork's merge-request tool labels and has no rows for the cut environment-link and theme tools.
+  `composerContextRecords.ts`'s `reviewCommentSectionText` matches the fork's `MR !123 review`
+  titles. A reworded sentence has no translation and renders English.
 
 ### Build tooling and tests
 
@@ -1501,7 +1522,10 @@ them, the file is named here.
   `settingsLayout.tsx`; and `docs/user/install.md` and `permission-modes.md`. The later Group
   Policy template, Kiro coverage, and update mirror (#29862, #29915, #29911) are cut with it, so
   `runtimeModeConfig.ts`'s `resolveRuntimeModeOptions` takes no policy (`ChatComposer.tsx`,
-  `ComposerContextPermissions.tsx`). Later upstream code
+  `ComposerContextPermissions.tsx`) and resolves upstream's `resolveRuntimeModeOption` labels.
+  client-runtime `contractLabels.ts` (#37893) has no managed-update, runtime-mode-ceiling, or
+  capability-denial labels, no browser cookie import failure messages, and only the Git, Jujutsu,
+  and GitLab install hints. Later upstream code
   that builds on #27197's non-policy refactors takes upstream's form (`CodexDriver.ts` passes
   `HostProcess.Environment` to `mergeProviderInstanceEnvironment`).
 - **Add to another machine** (#22180, #22254). It copies ignored files such as `.env` between
@@ -1576,8 +1600,10 @@ them, the file is named here.
   Windows uninstall shell (#38104, #38043), OTLP export and per-RPC traces (#38091, #36863), the
   Android widget (#34390), usage history retention (#28111), agent theme tools (#36724, #37259),
   HTTP MCP for Command Code (#34004), GitHub's denounced-author closing (#37017), CLI JSON log
-  output (#30898), OpenCode's background replies (#36887), and Browser device preferences
-  (#36846).
+  output (#30898), OpenCode's background replies (#36887), Browser device preferences
+  (#36846), and #37893's translatable copies for cut surfaces or mobile: shared `speechCopy.ts`,
+  `promptLinksCopy.ts`, `usageFormatCopy.ts`, `usageLimitsCopy.ts`, and
+  `t3McpToolPresentationCopy.ts`, and `KeybindingsSettings.logic.ts`'s dictation and Usage labels.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
