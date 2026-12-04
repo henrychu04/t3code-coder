@@ -220,9 +220,6 @@ const CoderRuntimeCoreLive = Layer.mergeAll(
 );
 
 const CoderRuntimeDependenciesLive = CoderRuntimeCoreLive.pipe(
-  // As upstream: GitVcsDriver.layer is memoized, so the fetch interval is in context before its
-  // first build captures it (#33845).
-  Layer.provideMerge(VcsAutomaticFetchInterval.layer.pipe(Layer.provide(layerServerSettings))),
   Layer.provideMerge(ProjectEnrichmentService.layer),
   // As upstream: the asset route and project enrichment share one favicon resolver.
   Layer.provideMerge(
@@ -264,6 +261,9 @@ const CoderRuntimeDependenciesLive = CoderRuntimeCoreLive.pipe(
   // (`AcpRegistrySupport.layerFromHost`), which the RPC layer does not use.
   Layer.provideMerge(AcpRegistryRuntimeCoordinator.layer),
   Layer.provideMerge(ModelManifest.layerBundled),
+  // As upstream (last in its runtime dependencies): GitVcsDriver.layer is memoized and reads the
+  // fetch interval once, so the interval sits below every layer that builds the driver (#33845).
+  Layer.provideMerge(VcsAutomaticFetchInterval.layer.pipe(Layer.provide(layerServerSettings))),
   Layer.provideMerge(SqlitePersistenceLayerLive),
   // As upstream's runtime: every source control driver is built with an HTTP client, though
   // GitLab's reads go through `glab`.

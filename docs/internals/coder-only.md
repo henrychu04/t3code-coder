@@ -408,8 +408,8 @@ Settings parity uses two bounded metadata reads in the Linux helper. `projects.g
 only a project ID, resolves an active project through the projection query, and reads the fixed
 `t3.json` file at its real root (bounded by `PROJECT_CONFIG_MAX_BYTES`). It returns only decoded script fields, checkout
 mode, and worktree submodule mode, or a missing/invalid/unavailable status. The browser uses the
-same read to show `t3.json` as a settings tier; new worktrees read the checkout's own `t3.json`
-through the same bounded, symlink-checked reader. It accepts no caller path, returns no raw file, and
+same read to show `t3.json` as a settings tier; new worktrees read `t3.json` from the checked-out
+ref with a bounded `git show`, as upstream does (#26820). It accepts no caller path, returns no raw file, and
 never logs parser input or file contents. Importing an action remains an explicit settings write.
 
 Workspace themes come only from `<stateDir>/themes/*.json`. The helper examines a bounded number of
@@ -418,8 +418,10 @@ files, invalid UTF-8, NUL bytes, and oversized files, and bind the opened file t
 directory. A symlinked theme directory is rejected. Reserved theme IDs and invalid or colorless
 files are skipped. The watcher is scoped to the helper lifecycle; a sequenced, bounded publication
 stream prevents stale changes from overwriting a reconnect snapshot. Only decoded theme metadata
-travels over the existing server-config stdio stream. It introduces no listener, general file API,
-local file transfer, credential handling, or telemetry.
+travels over the existing server-config stdio stream. A theme's background image
+(`<id>.{webp,png,jpg,jpeg}`, #36680) loads through the signed asset route, up to
+`MAX_THEME_BACKGROUND_BYTES`. Themes introduce no listener, general file API, credential handling,
+or telemetry.
 
 ## Upstream seams
 
@@ -792,7 +794,8 @@ checks that every name here still exists and that every modified upstream file i
 - `source-control-definitions`' `registry.ts` registers only GitLab's definition and the server's
   `sourceControl/sourceControlDefinitions.ts` only the GitLab driver, so every other kind reads as
   the generic host. `sourceControlClients.ts` drops `readHostCredentialSettings` and its types. The
-  registry's `parseChangeRequestUrl` (core `shared/definition.ts`) rejects a URL with credentials.
+  registry's `parseChangeRequestUrl` and `parseIssueUrl` (core `shared/definition.ts`) reject a URL
+  with credentials.
   `canonicalizeGitCafePullRequestUrl` is an identity.
 - source-control-core drops the driver's `signIn` and `isRepositoryStarred`, the definition's
   `appSignIn` and `signIns`, and `SourceControlHost.settings.update` and `getWithSecrets` (also from
@@ -855,11 +858,9 @@ checks that every name here still exists and that every modified upstream file i
 - `pullRequestEditing.ts` has no `canEditPullRequestMaintainerEdits`, and keeps
   `maintainerEditsChoiceInForce` unexported; GitHub maintainer edits (#25588) have no web control.
 - `GitManager.ts`: merge request wording in its ref fetch and uncommitted-changes errors.
-- Too-large files (#37898): `GitLabPullRequestCli.ts` reports a withheld file's line counts, as
-  upstream does, but has no raw-diff read for it, because the on-demand file diff (#37007) is cut;
-  `GitLabPullRequestProvider.ts` and the test host's `fakeSourceControlDriver.ts` advertise no
-  `withheldFileDiff` capability, and source-control-core `diffFileRevisions.ts` has no
-  `diffFileSection` or `truncateLongDiffLines`.
+- Too-large files (#37007, #37898) load their diff on demand as upstream's do. A withheld file's
+  section in `GitLabPullRequestCli.ts` larger than `DIFF_MAX_OUTPUT_BYTES` is refused as too
+  large, since it reaches the browser in one RPC frame (`CODER_RPC_FRAME_MAX_BYTES`).
 - Issues (#19274 and later) are carried with GitLab as the only tracker: the GitLab driver's
   `issues` (`GitLabIssueTracker`), `IssueService`, `ThreadIssueService`, the Issues page, issue
   rows and actions, and the `IssuesToolkit` over the file bridge (`T3ToolBridge.ts`;
@@ -906,6 +907,8 @@ checks that every name here still exists and that every modified upstream file i
   `connection/supervisor.ts` gives the route no kind, so probe timeouts treat it as remote (#25824)
   and the setup clock never pauses for SSH preparation (#29264; `connection/driver.ts` still reports
   the `preparing` stage before its one route), and has no primary-target offline exemption (#29347) or learned-route lease (`ConnectedLease`);
+  it passes `refusedRouteIds: NO_REFUSED_ROUTES` and `connection/driver.ts` reports no refused
+  routes (#33199), since the one gateway route is never refused;
   `checkHost` never answers (the gateway answers either way); `connectedLeaseEnd` ends a lease only
   on a disconnect. `connection/registry.ts` starts every registered supervisor desired, applies
   every reconcile (no #26511 skip), carries no cached unsupported-host rejection, and has no
@@ -981,7 +984,8 @@ checks that every name here still exists and that every modified upstream file i
   and
   `ProviderUpdateRun` no environment id (no "Update everything"). `index.css` drops the `wco`
   variant, drag regions, and desktop resize inset; without `lib/windowControlsOverlay.ts`,
-  `ui/tooltip.tsx`, `AppRouteModal.tsx`, and `ui/command.tsx` (#28223) read a zero titlebar height,
+  `ui/tooltip.tsx`, `AppRouteModal.tsx`, `ui/command.tsx` (#28223), `ui/dialog.tsx` (#33125), and
+  `chat/McpAppFrame.tsx` (#38303) read a zero titlebar height,
   `chat/ZoomableImage.tsx` sizes to the window, and
   the sidebar sheet gets no inset. `env.ts` reports `isElectron = false`.
 - Branding: `ui/standalone-page.tsx`'s wordmark reads "T3 Coder", `SidebarChrome.tsx`'s logo link
@@ -1001,7 +1005,8 @@ checks that every name here still exists and that every modified upstream file i
   `RightPanelSurfaceContent` renders nothing for browser and device surfaces;
   `useRightPanelSurfaceClose` closes no preview sessions; `useSystemComposerBanners` shows only the
   offline or reconnecting banner, whose Reconnect only retries; `useDraftEnvironmentRouting` keeps
-  only the manual machine switch; `useComposerSend` has no feedback upload, `/usage-limits`, load
+  only the manual machine switch; client-runtime `state/composerDispatch.ts` has no `/usage-limits`
+  or Codex `/feedback` (#32912); `useComposerSend` has no feedback upload, `/usage-limits`, load
   balancing, or preview-annotation send (`composerSend.logic.ts` has no load-balancing helpers), and
   its `/side` text-only check reads no annotations; `useRightPanelActions` has
   no browser or device surfaces, so no `embedded` flag; `useChatTerminalActions` opens no script
@@ -1316,8 +1321,8 @@ them, the file is named here.
   `ScheduledTasksSettings.tsx` and `useAvailableSettingsSearchItems.ts`. `Icons.tsx` drops `OnePasswordIcon` and `KiroIcon`.
   `media/mediaContent.ts`'s `fetchMediaBlob` has no desktop native read after a failed fetch
   (#29079). Without a desktop host environment (#26324), web `state/server.ts`'s theme atoms
-  follow the active workspace (`primaryEnvironmentIdAtom`) and `appInit.tsx` starts no host
-  lookup. T3 Connect agent sign-in approval (#33600, #33632, #33645) is cut: contracts `auth.ts`
+  follow the active workspace (`primaryEnvironmentIdAtom`), as does `themeBackground.ts`, and
+  `appInit.tsx` starts no host lookup. T3 Connect agent sign-in approval (#33600, #33632, #33645) is cut: contracts `auth.ts`
   and `environment.ts` (`mcpHostedApproval`), web `routeTree.gen.ts` and `__root.tsx`, server
   `peer/PeerLinks.ts`, and client-runtime's `package.json` keep their form from before it. T3
   Connect device approval (#36419) is cut too; its migrations 090–091 create nothing. Middle-click
@@ -1348,7 +1353,8 @@ them, the file is named here.
   logs, resource telemetry, `observability/EventLoopMonitor.ts` (no host-freeze toast or
   `lastEventLoopStall`), usage page or dashboard (`shared/usageLimits.ts`, provider-core and
   provider-pi `usage.ts`; `ProviderDriver.usage` is `never`), the thread details usage-limit rows
-  (`ThreadDetailsUsage`'s limit windows), `useUsageLimitsPanel`, or upstream's out-of-usage fallback (#26164;
+  (`ThreadDetailsUsage`'s limit windows), `useUsageLimitsPanel`, or upstream's out-of-usage fallback
+  (`lib/seedDraftModelSelection.ts`; #26164;
   `textGeneration/TextGeneration.ts` keeps #29607's fallback from a provider that cannot run but
   not the exhausted-window trigger, and `CodexTextGeneration.test.ts` has no "exhausted" case;
   `fallbackModelSelection` stays in the schema only; `ProjectDefaultsSettings.tsx` has no fallback
@@ -1459,6 +1465,7 @@ them, the file is named here.
   `LinuxLibc`, provider-core `textGeneration.ts` and `textGenerationOperations.ts`'s transcript
   cleanup, `ui/button.tsx`'s pill sizes (used only by the speech button), and the dictation hunks
   in carried files: `AssistantCitationChip.tsx`, `AssistantCitationCommentEditor.tsx`,
+  `issue/IssueCommentComposer.tsx`,
   `ChatComposer.tsx` (including the prompt suggestion's dictation check, #28047),
   `ComposerFooterControls.tsx`, `ComposerPrimaryActions.tsx` (the `voiceInputActive` gate,
   #33133's mic slot beside the send button, and #33140's `hideCompactToggle` for a compact
@@ -1565,8 +1572,6 @@ them, the file is named here.
   its form from before #19274, source-control-core `IssueTracker.ts` has no standalone tracker
   types, and **Settings → Source control & issues** (`SourceControlSettings.tsx`) has no tracker
   connections. The contracts stay.
-- **On-demand diff for too-large PR files** (#37007). See [Source control and merge
-  requests](#source-control-and-merge-requests) for #37898's GitLab part.
 - Also cut with their surfaces: WSL distributions (#38281), Git Bash drive paths and the
   Windows uninstall shell (#38104, #38043), OTLP export and per-RPC traces (#38091, #36863), the
   Android widget (#34390), usage history retention (#28111), agent theme tools (#36724, #37259),
@@ -1576,7 +1581,7 @@ them, the file is named here.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
-  `PullRequestsPage.tsx` drops its preview-session placeholders.
+  `PullRequestsPage.tsx` and `issue/IssuesPage.tsx` drop their preview-session placeholders.
 
 ## Distribution
 
@@ -1599,7 +1604,8 @@ The helper runs upstream's opt-in storage cleanup policies. Worktree cleanup hol
 workspace lease as provider startup and terminal open, rechecks sessions and Git state,
 and preserves branches and thread history. Artifact retention maps upstream's browser-artifact
 store to the legacy `screenshotArtifactsDir`; it never visits `attachmentsDir` or current image
-source paths. Artifact, worktree, and rotated-log policies are disabled by default.
+source paths. Artifact, worktree, and rotated-log policies are disabled by default; every hourly
+sweep also prunes deleted threads' checkpoint refs, as upstream's does (#24140).
 Upstream's **Delete now** action and latest cleanup report travel over the helper's
 `server.runStorageCleanup` and `server.getStorageCleanupReport` RPCs; the report keeps only the
 latest sweep in helper memory. Each of these is marked `Coder:`:

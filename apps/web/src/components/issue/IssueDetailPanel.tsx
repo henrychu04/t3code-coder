@@ -413,8 +413,9 @@ function LinkedPullRequestRow({
       <span className="min-w-0 flex-1 truncate text-sm">{link.title}</span>
       <PullRequestMetaLine className="shrink-0 text-xs text-muted-foreground">
         {link.closesIssue ? <span>Closes this issue</span> : null}
+        {/* Coder: GitLab references merge requests as `!123`. */}
         <span className="tabular-nums">
-          {link.repository.toLowerCase() === scope.toLowerCase() ? "" : link.repository}#
+          {link.repository.toLowerCase() === scope.toLowerCase() ? "" : link.repository}!
           {link.number}
         </span>
       </PullRequestMetaLine>

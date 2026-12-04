@@ -217,7 +217,8 @@ describe("scoped default model selections", () => {
   });
 });
 
-// Coder: OpenCode and Antigravity catalog cases are omitted; those drivers are never offered.
+// Coder: OpenCode and Antigravity catalog cases are omitted here and in the catalog-gap rows
+// below; those drivers are never offered.
 describe("instance-scoped model selection", () => {
   it("keeps custom models on the provider instance that declared them", () => {
     const providers = [
@@ -391,6 +392,94 @@ describe("instance-scoped model selection", () => {
         "openai/gpt-5.5",
       ),
     ).toBe("claude-sonnet-4-6");
+  });
+
+  // Coder: upstream's OpenCode, Antigravity, and Cursor rows are omitted; those drivers are never
+  // offered.
+  describe.each([
+    {
+      driverName: "pi",
+      availableModel: "default",
+      missingModel: "anthropic/claude-sonnet-4",
+    },
+    {
+      driverName: "acpRegistry",
+      availableModel: "default",
+      missingModel: "gateway/chosen-model",
+    },
+  ])("$driverName catalog gaps", ({ driverName, availableModel, missingModel }) => {
+    it("preserves a selected model when a catalog refresh no longer contains it", () => {
+      const providers = [
+        provider({
+          provider: ProviderDriverKind.make(driverName),
+          instanceId: driverName,
+          models: [availableModel],
+        }),
+      ];
+
+      expect(
+        resolveAppModelSelectionForInstance(
+          ProviderInstanceId.make(driverName),
+          settingsWithProviderInstances(),
+          providers,
+          missingModel,
+          { preserveUnavailableSelection: true },
+        ),
+      ).toBe(missingModel);
+      expect(
+        resolveAppModelSelectionForInstance(
+          ProviderInstanceId.make(driverName),
+          settingsWithProviderInstances(),
+          providers,
+          missingModel,
+        ),
+      ).toBe(availableModel);
+    });
+
+    it("adds the selected missing model as an unavailable option", () => {
+      const providers = [
+        provider({
+          provider: ProviderDriverKind.make(driverName),
+          instanceId: driverName,
+          models: [availableModel],
+        }),
+      ];
+      const entry = deriveProviderInstanceEntries(providers)[0]!;
+
+      expect(
+        getAppModelOptionsForInstance(settingsWithProviderInstances(), entry, missingModel),
+      ).toEqual([
+        expect.objectContaining({ slug: availableModel }),
+        expect.objectContaining({
+          slug: missingModel,
+          name: missingModel,
+          isUnavailable: true,
+        }),
+      ]);
+    });
+
+    it("does not resurrect a hidden model when the raw catalog omits it", () => {
+      const instanceId = ProviderInstanceId.make(driverName);
+      const driver = ProviderDriverKind.make(driverName);
+      const settings: UnifiedSettings = {
+        ...settingsWithProviderInstances(),
+        providerModelPreferences: {
+          [instanceId]: {
+            hiddenModels: [missingModel],
+            modelOrder: [],
+          },
+        },
+      };
+      const providers = [provider({ provider: driver, instanceId, models: [] })];
+      const entry = deriveProviderInstanceEntries(providers)[0]!;
+
+      expect(getAppModelOptionsForInstance(settings, entry, missingModel)).toEqual([]);
+      expect(
+        resolveAppModelSelectionForInstance(instanceId, settings, providers, missingModel, {
+          preserveUnavailableSelection: true,
+        }),
+      ).toBeNull();
+    });
   });
 
   it("falls back from an explicit non-OpenCode draft with a missing model", () => {

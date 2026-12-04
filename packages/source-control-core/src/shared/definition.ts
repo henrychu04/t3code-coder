@@ -779,6 +779,8 @@ export function makeSourceControlDefinitionRegistry(
     parseIssueUrl: (value, kind) => {
       const url = httpUrl(value);
       if (url === null) return null;
+      // Coder: issue links persist their URL verbatim too, so never one carrying credentials.
+      if (url.username || url.password) return null;
       const preferred = kind === undefined ? undefined : byKind.get(kind);
       for (const definition of kind === undefined ? claimOrder : preferred ? [preferred] : []) {
         const link = definition.parseIssueUrl?.(url, preferred !== undefined) ?? null;

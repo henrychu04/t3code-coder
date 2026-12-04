@@ -5012,7 +5012,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     },
   );
 
-  // Coder: the checkout's t3.json uses the bounded, symlink-checked metadata reader.
   // Coder: ref-only polling never refreshes or rewrites the user's real index.
   const refStatusLocal: GitVcsDriver.GitVcsDriver["Service"]["refStatusLocal"] = Effect.fn(
     "GitVcsDriver.refStatusLocal",

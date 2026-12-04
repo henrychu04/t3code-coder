@@ -52,8 +52,8 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
   and lost-line checks in section 6 do not catch this.
 - Before applying a ledger cut, look for later commits in the range that build on it:
   `git log --oneline "$MB..$SHA" -S<name>` for each name the cut commit adds. In 724f5c6bec,
-  #37898 implemented the cut #37007 (GitHub only, by the ledger) for GitLab, so cutting #37007
-  also cut part of a GitLab fix; report such a cut to the owner rather than deciding it.
+  #37898 implemented the cut #37007 (GitHub only, by the ledger) for GitLab, so the owner
+  carried both; report such a cut to the owner rather than deciding it.
 - An upstream commit for a cut surface can also add hooks to carried files that only the cut
   surface calls (in the dd5c7bd09e sync, `ProviderUpdatesAction`'s `quiet` option and returned
   runs for "Update everything"). Leave those hunks out, mark the file `Coder:`, and list the seam.
@@ -292,7 +292,11 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   `pnpm typecheck:helper` to catch a requirement `coderServer.ts` does not provide. A
   `Context.Reference` has a default, so neither typecheck catches one that `server.ts` provides
   and `coderServer.ts` does not (724f5c6bec: `VcsAutomaticFetchInterval` from server settings);
-  diff the `Layer.provide` lines of both files for every new service in the range.
+  diff the `Layer.provide` lines of both files for every new service in the range. Position
+  matters too: a layer is in context only for the `provideMerge` steps above it in the pipe, and
+  memoized layers built higher up read a reference once, so provide such a reference as low in
+  `CoderRuntimeDependenciesLive` as upstream does in its runtime (the S2 review moved the fetch
+  interval below every layer that builds `GitVcsDriver`).
 - `apps/server/src/ws.ts`: upstream's file minus the cut surfaces, with in-place `Coder:` changes;
   the fork-only methods live in `coderWs.ts`, merged in at the `return` hook. Keep upstream's
   handler and helper order and take upstream's handler edits. Its handler object is typed by
