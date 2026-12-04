@@ -486,7 +486,10 @@ reply.
 
 `pnpm test:coder` exits 0; a failure is real. It stops at the first failing package script, so
 fix and rerun until it completes. A full run takes over ten minutes, longer than an agent's
-foreground command limit, so run it in the background and read its log. Known results:
+foreground command limit, so run it in the background and read its log. If a background run
+ends with exit 143 (SIGTERM) without a failing test, something outside the suite stopped it; run
+its package scripts in the foreground one at a time instead (`test:server` takes about eight
+minutes, under the limit). Known results:
 
 - The suite needs a Node version in the root `engines.node` (the fork's `^24.13.1`). On an
   older Node, three upstream tests fail on unmodified upstream code: ProjectionRecovery's "selects
