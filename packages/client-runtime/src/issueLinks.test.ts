@@ -3,13 +3,15 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { resolveIssueLinkTarget } from "./issueLinks.ts";
 
+// Coder: upstream's GitHub cases on GitLab, the only registered host.
+
 const project = (id: string, repository: string) =>
   ({
     id: ProjectId.make(id),
     environmentId: EnvironmentId.make("env"),
     repositoryIdentity: {
-      canonicalKey: `github.com/${repository}`,
-      provider: SourceControlProviderKind.make("github"),
+      canonicalKey: `gitlab.com/${repository}`,
+      provider: SourceControlProviderKind.make("gitlab"),
       displayName: repository,
       owner: repository.split("/")[0],
       name: repository.split("/")[1],
@@ -22,17 +24,17 @@ describe("resolveIssueLinkTarget", () => {
   it.each([
     {
       name: "reads an issue through the project bound to its repository",
-      url: "https://github.com/acme/web/issues/7",
+      url: "https://gitlab.com/acme/web/-/issues/7",
       expected: { projectId: "p2", scope: "acme/web", key: "7" },
     },
     {
       name: "lends a project on the same host to a repository no project is bound to",
-      url: "https://github.com/other/repo/issues/9",
+      url: "https://gitlab.com/other/repo/-/issues/9",
       expected: { projectId: "p1", scope: "other/repo", key: "9" },
     },
   ])("$name", ({ url, expected }) => {
     const target = resolveIssueLinkTarget({ url, projects });
-    expect(target?.ref).toMatchObject({ tracker: "github", host: "github.com", ...expected });
+    expect(target?.ref).toMatchObject({ tracker: "gitlab", host: "gitlab.com", ...expected });
   });
 
   it("prefers the project bound to the link's own port over one on the bare hostname", () => {
@@ -42,32 +44,32 @@ describe("resolveIssueLinkTarget", () => {
         environmentId: EnvironmentId.make("env"),
         repositoryIdentity: {
           canonicalKey: `${host}/acme/web`,
-          provider: SourceControlProviderKind.make("github"),
+          provider: SourceControlProviderKind.make("gitlab"),
           displayName: "acme/web",
           owner: "acme",
           name: "web",
         },
       }) as never;
     const target = resolveIssueLinkTarget({
-      url: "https://github.example.com:8443/acme/web/issues/7",
+      url: "https://gitlab.example.com:8443/acme/web/-/issues/7",
       projects: [
-        enterprise("bare", "github.example.com"),
-        enterprise("ported", "github.example.com:8443"),
+        enterprise("bare", "gitlab.example.com"),
+        enterprise("ported", "gitlab.example.com:8443"),
       ],
     });
     expect(target?.ref.projectId).toBe("ported");
 
-    // An Enterprise Server's hostname need not say "github"; its project vouches for it.
+    // A self-hosted hostname need not say "gitlab"; its project vouches for it.
     const custom = resolveIssueLinkTarget({
-      url: "https://code.acme.test/acme/web/issues/7",
+      url: "https://code.acme.test/acme/web/-/issues/7",
       projects: [enterprise("custom", "code.acme.test")],
     });
     expect(custom?.ref).toMatchObject({ projectId: "custom", host: "code.acme.test", key: "7" });
   });
 
   it.each([
-    "https://github.com.evil.example/acme/web/issues/7",
-    "https://github.com/acme/web/pull/7",
+    "https://gitlab.com.evil.example/acme/web/-/issues/7",
+    "https://gitlab.com/acme/web/-/merge_requests/7",
   ])("leaves %s an ordinary link", (url) => {
     expect(resolveIssueLinkTarget({ url, projects })).toBeNull();
   });
