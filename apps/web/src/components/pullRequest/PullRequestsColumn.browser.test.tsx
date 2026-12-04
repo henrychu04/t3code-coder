@@ -160,8 +160,9 @@ describe("PullRequestsColumn condensed search", () => {
     expect(leave).toHaveBeenCalledOnce();
 
     await userEvent.click(page.getByRole("button", { name: "Elsewhere" }));
+    // Coder: the condensed topbar's button says merge requests.
     await expect
-      .element(page.getByRole("button", { name: "Search pull requests" }))
+      .element(page.getByRole("button", { name: "Search merge requests" }))
       .toBeInTheDocument();
   });
 });

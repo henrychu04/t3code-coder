@@ -386,8 +386,9 @@ describe("WorkflowRunsView", () => {
       .element(runs.getByRole("button", { name: "thread", exact: true }))
       .toHaveAttribute("aria-pressed", "true");
     // A subject does not say where its pull request stands, so it wears no state's ink.
+    // Coder: a merge request chip reads `!7`.
     const mark = runs
-      .getByRole("button", { name: "#7 Fix the minutes" })
+      .getByRole("button", { name: "!7 Fix the minutes" })
       .element()
       .querySelector("svg");
     expect(mark?.getAttribute("class")).toContain("text-muted-foreground");

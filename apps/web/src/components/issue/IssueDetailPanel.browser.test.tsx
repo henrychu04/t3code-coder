@@ -91,7 +91,8 @@ describe("IssueDetailPanel", () => {
         threadRef={threadRef}
       />,
     );
-    const number = screen.getByRole("link", { name: "Open #7 on GitHub" });
+    // Coder: only GitLab's tracker is registered, so this GitHub issue names its host by kind.
+    const number = screen.getByRole("link", { name: "Open #7 on github" });
     const click = new MouseEvent("click", { bubbles: true, cancelable: true });
     (await number.element()).dispatchEvent(click);
 

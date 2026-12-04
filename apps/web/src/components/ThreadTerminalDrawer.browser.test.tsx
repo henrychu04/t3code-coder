@@ -213,8 +213,7 @@ vi.mock("../state/terminal", () => ({
   },
 }));
 vi.mock("../state/preview", () => ({ previewEnvironment: { open: {} } }));
-vi.mock("../editorPreferences", () => ({ useOpenInPreferredEditor: () => () => {} }));
-vi.mock("./preview/openTerminalLinkInPreview", () => ({ openTerminalLinkInPreview: () => {} }));
+// Coder: no local editor preferences or preview link opener to mock; neither module is carried.
 vi.mock("~/localApi", () => ({ readLocalApi: () => null }));
 vi.mock("../hooks/useSettings", async () => {
   const { DEFAULT_CLIENT_SETTINGS } = await import("@t3tools/contracts/settings");

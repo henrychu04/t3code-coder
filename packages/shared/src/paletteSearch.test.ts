@@ -422,8 +422,9 @@ describe("scoreThreadSearch beyond Latin text and titles", () => {
     expect(
       scoreThreadSearch(foldSearchQuery('"mcp payloads"'), subject, NOW)?.explain?.(),
     ).toMatchObject({
-      label: "PR",
-      text: "#22889 Smaller MCP payloads",
+      // Coder: merge requests read "MR" and `!123`.
+      label: "MR",
+      text: "!22889 Smaller MCP payloads",
       ranges: [{ start: 15, end: 27 }],
     });
     expect(scoreThreadSearch(foldSearchQuery('"payloads mcp"'), subject, NOW)).toBeNull();

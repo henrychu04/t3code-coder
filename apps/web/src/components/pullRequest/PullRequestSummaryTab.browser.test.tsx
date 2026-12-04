@@ -399,6 +399,9 @@ it("opens a comment author's profile through the link-target setting, not a popu
   setup();
   await using screen = await render({
     ...detail,
+    // Coder: only GitLab is registered, so only a GitLab author links to a profile.
+    provider: SourceControlProviderKind.make("gitlab"),
+    url: "https://gitlab.com/owner/repo/-/merge_requests/1",
     comments: [
       {
         id: "1",

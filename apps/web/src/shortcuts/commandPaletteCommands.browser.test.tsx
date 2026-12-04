@@ -165,7 +165,7 @@ describe("command palette shortcuts", () => {
 
     for (const keys of [
       { key: "T", ctrlKey: true, altKey: true, shiftKey: true },
-      { key: "u", ctrlKey: true },
+      // Coder: no Usage page, so no Usage shortcut to hold.
     ]) {
       const event = new KeyboardEvent("keydown", {
         ...keys,

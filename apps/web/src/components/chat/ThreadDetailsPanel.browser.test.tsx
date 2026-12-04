@@ -25,12 +25,14 @@ const t3File = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
 }));
 
-vi.mock(import("~/components/files/projectFilesQueryState"), async (importOriginal) => {
+// Coder: the panel reads `t3.json` through the helper's project-config query (`useT3ProjectFile`),
+// so the cache stands in for that query; `refresh` re-reads what is on disk.
+vi.mock(import("~/hooks/useT3ProjectFile"), async (importOriginal) => {
   const actual = await importOriginal();
   const { useSyncExternalStore } = await import("react");
   return {
     ...actual,
-    useProjectFileQuery: ((_environmentId: unknown, _cwd: string, relativePath: string | null) => {
+    useT3ProjectFile: ((target: unknown) => {
       const contents = useSyncExternalStore(
         (listener) => {
           t3File.listeners.add(listener);
@@ -42,19 +44,8 @@ vi.mock(import("~/components/files/projectFilesQueryState"), async (importOrigin
         t3File.cached = t3File.disk;
         for (const listener of t3File.listeners) listener();
       };
-      const data =
-        relativePath === "t3.json" && contents !== ""
-          ? { relativePath, contents, byteLength: contents.length, truncated: false }
-          : null;
-      return {
-        data,
-        error: null,
-        isPending: false,
-        readError: null,
-        isNotFile: false,
-        isFile: data !== null,
-        refresh,
-      };
+      const file = target !== null && contents !== "" ? JSON.parse(contents) : null;
+      return { status: file === null ? "missing" : "valid", file, refresh };
     }) as never,
   };
 });
@@ -222,7 +213,7 @@ function Panel({
         activeProjectName={state.workspaceRoot === SCRATCH_ROOT ? "No project" : "plain"}
         activeProjectScripts={withScripts ? [] : undefined}
         // Coder: the panel reads `t3.json` scripts through the project's id (`useT3ProjectFile`).
-        activeProjectId={null}
+        activeProjectId={withScripts ? ProjectId.make("project") : null}
         preferredScriptId={null}
         keybindings={[]}
         gitCwd={state.folder}

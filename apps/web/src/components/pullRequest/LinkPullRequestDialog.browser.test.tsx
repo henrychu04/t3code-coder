@@ -26,7 +26,8 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { act, render } from "../../../test/render";
 import { LinkPullRequestDialogHost, openLinkPullRequestDialog } from "./LinkPullRequestDialog";
 
-const PR_URL = "https://github.com/acme/demo-app/pull/7";
+// Coder: GitLab is the only registered host.
+const PR_URL = "https://gitlab.com/acme/demo-app/-/merge_requests/7";
 
 const enterEvent = (init?: KeyboardEventInit) =>
   new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init });
@@ -95,7 +96,7 @@ it.each([{ isComposing: true }, { keyCode: 229 }, { repeat: true }])(
 
     await act(() => dialog.input.element().dispatchEvent(enterEvent(ignoredEnter)));
     await expect
-      .element(page.getByText("Paste a pull request URL or enter 123 / #123."))
+      .element(page.getByText("Paste a merge request URL or enter 123 / !123."))
       .not.toBeInTheDocument();
     expect(linking.changeLink).not.toHaveBeenCalled();
 
