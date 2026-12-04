@@ -237,10 +237,11 @@ by default. Enabled policies run when the helper starts, when settings change, a
 the helper is running. Offline workspaces retain their settings and resume cleanup on reconnect.
 
 Worktree rules can remove T3-managed checkouts after inactivity, after a thread settles, after
-their branch is merged, when unchanged from the remote default branch, or after deleting their last
-thread. Set settled retention to 0 days to remove a worktree at the next cleanup after settlement.
-In repositories without remotes, unchanged-worktree cleanup compares against the branch checked out
-in the project workspace; if that checkout has a detached HEAD, the worktree is kept.
+their branch is merged, when unchanged from the remote default branch and their thread is settled or
+archived, or after deleting their last thread. Set settled retention to 0 days to remove a worktree
+at the next cleanup after settlement. In repositories without remotes, unchanged-worktree cleanup
+compares against the branch checked out in the project workspace; if that checkout has a detached
+HEAD, the worktree is kept.
 Active sessions, terminals, and shared checkouts prevent removal. **Keep worktrees with local
 changes** defaults to **Uncommitted changes**, which protects tracked edits and untracked files but
 deletes ignored files such as `.env` and build output. **Any local files** also protects ignored
@@ -248,6 +249,15 @@ files other than `node_modules`. **Edited tracked files** protects only tracked 
 untracked and ignored files to be deleted. Branches and conversation history stay; resuming a
 thread recreates its worktree. Choose a project to inherit the workspace policy, turn cleanup off,
 or define custom rules.
+
+The inactive and settled retention periods also apply to the folders of
+[threads without a project](./thread-sidebar.md#start-without-a-project). Those folders are not
+Git repositories, so their files are deleted with them and cannot be recovered; the thread stays,
+and its next turn starts in a new, empty folder. A folder is kept when it has a Git repository
+anywhere inside it or when its thread has an enabled scheduled task. Every file in such a folder
+counts as untracked, so only **Edited tracked files** removes a folder that holds anything other
+than `node_modules`; the other two rules remove only empty folders. Folders that no thread uses
+are listed here too.
 
 ## Reclaim database space
 

@@ -86,10 +86,13 @@ Each shows its text and any attached images. **Send now** sends a message right 
 running turn if there is one. You can also edit or remove it.
 
 If you stop the agent or the workspace helper restarts, queued messages keep their order and are
-held. Press **Resume** in an empty composer to continue. **Resume** also continues a stopped run or
-one that hit a usage limit, even with nothing queued. Sending a new message also resumes the
-queue, unless it steers a turn that is already running. You can edit or remove held messages
-without starting them.
+held. Press **Resume** in an empty composer to continue. For stopped runs and usage limits, this
+uses the provider's native continuation without sending a new prompt. If the provider does not
+support it, send a message to continue instead. If the original request never reached the
+provider, Resume sends that request again.
+
+Sending a new message also resumes the queue, unless it steers a turn that is already running. You
+can edit or remove held messages without starting them.
 
 The pencil on a queued message opens it in the composer for editing. The original message stays
 in the queue until you save, and it is highlighted while you edit. The message's images appear

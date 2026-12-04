@@ -21,6 +21,7 @@ import {
   type PreparedConnection,
 } from "../connection/model.ts";
 import * as RpcSession from "./session.ts";
+import { toServerClock } from "../clock.ts";
 
 type SocketEventType = "open" | "message" | "close" | "error";
 type SocketEvent = {
@@ -143,9 +144,10 @@ const makeFactory = Effect.fn("TestRpcSessionFactory.make")(function* () {
 
 const awaitSocket = Effect.fn("TestRpcSessionFactory.awaitSocket")(function* (
   sockets: ReadonlyArray<TestWebSocket> & { readonly changes: Queue.Queue<void> },
+  index = 0,
 ) {
   for (;;) {
-    const socket = sockets[0];
+    const socket = sockets[index];
     if (socket) return socket;
     yield* Queue.take(sockets.changes);
   }
@@ -164,7 +166,7 @@ const awaitRequest = Effect.fn("TestRpcSessionFactory.awaitRequest")(function* (
 
 const completeInitialConfig = Effect.fn("TestRpcSessionFactory.completeInitialConfig")(function* (
   socket: TestWebSocket,
-  config = ENCODED_SERVER_CONFIG,
+  config: unknown = ENCODED_SERVER_CONFIG,
 ) {
   const request = yield* awaitRequest(socket);
   expect(request).toMatchObject({
@@ -397,6 +399,29 @@ describe("RpcSessionFactory", () => {
       socket.serverMessage(encodeJson({ _tag: "Pong" }));
 
       expect(yield* session.inboundFrames).toBe(before + 1);
+    }),
+  );
+
+  it.effect("reads the host clock from each connection's config, dropping it when absent", () =>
+    Effect.gen(function* () {
+      const { factory, sockets } = yield* makeFactory();
+      const connectWith = (config: unknown) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const socketIndex = sockets.length;
+            const session = yield* factory.connect(PREPARED);
+            const ready = yield* Effect.forkChild(session.ready);
+            const socket = yield* awaitSocket(sockets, socketIndex);
+            socket.open();
+            yield* completeInitialConfig(socket, config);
+            yield* Fiber.join(ready);
+          }),
+        );
+
+      yield* connectWith({ ...ENCODED_SERVER_CONFIG, serverTime: "1970-01-01T01:00:00.000Z" });
+      expect(toServerClock(PREPARED.environmentId, 0)).toBe(3_600_000);
+      yield* connectWith(ENCODED_SERVER_CONFIG);
+      expect(toServerClock(PREPARED.environmentId, 0)).toBe(0);
     }),
   );
 

@@ -160,7 +160,9 @@ const layerCheckpointStore = CheckpointStore.layer.pipe(Layer.provide(layerVcsDr
 
 const layerPortScanner = PortScanner.layer.pipe(Layer.provide(ProcessRunner.layer));
 
-const layerTerminal = TerminalManager.layer.pipe(
+const layerTerminal = TerminalManager.layer(
+  ProviderInstanceRegistryHydration.deriveProviderInstanceConfigMap,
+).pipe(
   // Coder: no native telemetry; the PTY adapter and process runner are shared.
   Layer.provideMerge(layerPtyAdapter),
   Layer.provide(layerPortScanner),

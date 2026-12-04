@@ -211,6 +211,8 @@ it("queues a steer for a provider that cannot steer either way", () => {
   );
 });
 
+// Coder: upstream's Grok follow-up steering test (#27014) is not carried; Grok is a cut provider.
+
 it.each(["/compact", " /LOGOUT "])("queues a steer sent while %s runs", (text) => {
   const projection = dispatchProjection(baseCapabilities);
   const maintenance = {

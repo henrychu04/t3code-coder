@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { vi } from "vite-plus/test";
 
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -958,6 +959,50 @@ it.effect("shares one refresh stream between independently created pull request 
       expect(subscriptions).toBe(1);
     }),
   ),
+);
+
+it.effect.each([
+  { linkedThreadRefreshes: undefined, polledReads: 1, signalledReads: 0 },
+  { linkedThreadRefreshes: true, polledReads: 0, signalledReads: 1 },
+])(
+  "polls linked threads only on servers without linked-thread refreshes ($linkedThreadRefreshes)",
+  ({ linkedThreadRefreshes, polledReads, signalledReads }) =>
+    Effect.gen(function* () {
+      let reads = 0;
+      const linkedThreadSignal = yield* SubscriptionRef.make(0);
+      const client = {
+        // Coder: the harness's session reads its initial config from the client, in place of
+        // upstream's mocked session atoms.
+        [WS_METHODS.serverGetConfig]: () =>
+          Effect.succeed({ environment: { capabilities: { linkedThreadRefreshes } } }),
+        [WS_METHODS.pullRequestsSubscribeRefreshes]: () => Stream.never,
+        [WS_METHODS.pullRequestsSubscribeLinkedThreadRefreshes]: () =>
+          SubscriptionRef.changes(linkedThreadSignal).pipe(Stream.filter((value) => value > 0)),
+        [WS_METHODS.pullRequestsLinkedThreads]: () =>
+          Effect.sync(() => {
+            reads++;
+            return { threads: [] };
+          }),
+      } as unknown as WsRpcProtocolClient;
+      vi.useFakeTimers();
+      yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+      const { atoms, registry } = yield* makeTestRuntime(client);
+      const linked = atoms.linkedThreads({
+        environmentId: TARGET.environmentId,
+        input: { projectId: ProjectId.make("project-1"), repository: "acme/web", number: 1 },
+      });
+      const unmount = registry.mount(linked);
+      yield* Effect.addFinalizer(() => Effect.sync(unmount));
+      yield* AtomRegistry.getResult(registry, linked);
+      expect(reads).toBe(1);
+
+      yield* Effect.promise(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(reads).toBe(1 + polledReads);
+
+      yield* SubscriptionRef.set(linkedThreadSignal, 1);
+      yield* Effect.promise(() => vi.advanceTimersByTimeAsync(0));
+      expect(reads).toBe(1 + polledReads + signalledReads);
+    }),
 );
 
 it.effect("shares close, reopen, and merge with an untouched client's mounted PR readers", () =>

@@ -1,5 +1,6 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
@@ -22,6 +23,11 @@ import {
 import type * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+// GitLab allows ~1M-character descriptions; glab's JSON escaping (`\u003c`) can grow one sixfold.
+const MERGE_REQUEST_LIST_MAX_BYTES = 8_000_000;
+const decodeJsonArray = Schema.decodeUnknownExit(
+  Schema.fromJsonString(Schema.Array(Schema.Unknown)),
+);
 
 const gitLabCliExecutionErrorContext = {
   operation: Schema.Literal("execute"),
@@ -154,6 +160,7 @@ export class GitLabCliCommandError extends Schema.TaggedError<GitLabCliCommandEr
       VcsProcessOutputLimitError: (cause) => new GitLabCliCommandError({ ...context, cause }),
       VcsProcessMissingExitCodeError: (cause) => new GitLabCliCommandError({ ...context, cause }),
       VcsRepositoryDetectionError: (cause) => new GitLabCliCommandError({ ...context, cause }),
+      VcsCheckpointStorageError: (cause) => new GitLabCliCommandError({ ...context, cause }),
       VcsUnsupportedOperationError: (cause) => new GitLabCliCommandError({ ...context, cause }),
     });
   }
@@ -199,9 +206,8 @@ export class GitLabRepositoryDecodeError extends Schema.TaggedError<GitLabReposi
     operation: Schema.Literals([
       "getRepositoryCloneUrls",
       "createRepository",
-      // Coder: merge-request creation reads project identities.
-      "createMergeRequest",
       "getDefaultBranch",
+      "createMergeRequest",
     ]),
     repository: Schema.optional(Schema.String),
   },
@@ -338,12 +344,9 @@ const RawGitLabDefaultBranchSchema = Schema.Struct({
   default_branch: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
 });
 
-// Coder: numeric project identity for merge requests between projects.
-const RawGitLabProjectIdentitySchema = Schema.Struct({
-  id: Schema.Number,
-  path: TrimmedNonEmptyString,
-  path_with_namespace: TrimmedNonEmptyString,
-});
+const decodeGitLabMergeRequestProject = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.Struct({ id: Schema.Number, path: TrimmedNonEmptyString })),
+);
 
 const RawGitLabNamespaceSchema = Schema.Struct({
   id: Schema.Number,
@@ -354,9 +357,6 @@ const decodeGitLabRepositoryCloneUrls = Schema.decodeEffect(
 );
 const decodeGitLabDefaultBranch = Schema.decodeEffect(
   Schema.fromJsonString(RawGitLabDefaultBranchSchema),
-);
-const decodeGitLabProjectIdentity = Schema.decodeEffect(
-  Schema.fromJsonString(RawGitLabProjectIdentitySchema),
 );
 const decodeGitLabNamespace = Schema.decodeEffect(Schema.fromJsonString(RawGitLabNamespaceSchema));
 
@@ -506,73 +506,59 @@ export const make = Effect.gen(function* () {
       ),
     );
 
-  // Coder: resolves project identities for merge requests between projects.
-  const readProjectIdentity = (input: { readonly cwd: string; readonly repository?: string }) =>
-    execute({
-      cwd: input.cwd,
-      args: [
-        "api",
-        input.repository
-          ? `projects/${encodeURIComponent(input.repository)}`
-          : "projects/:fullpath",
-      ],
-    }).pipe(
-      Effect.map((result) => result.stdout.trim()),
-      Effect.flatMap((raw) =>
-        decodeGitLabProjectIdentity(raw).pipe(
-          Effect.mapError(
-            (cause) =>
-              new GitLabRepositoryDecodeError({
-                operation: "createMergeRequest",
-                command: "glab",
-                cwd: input.cwd,
-                ...(input.repository ? { repository: input.repository } : {}),
-                cause,
-              }),
-          ),
-        ),
-      ),
-    );
-
   return GitLabCli.of({
     execute,
-    listMergeRequests: Effect.fn("GitLabCli.listMergeRequests")(function (input) {
-      return execute({
-        cwd: input.cwd,
-        args: [
-          "mr",
-          "list",
-          "--source-branch",
-          sourceRefName(input),
-          ...stateArgs(input.state),
-          "--per-page",
-          String(input.limit ?? 20),
-          "--output",
-          "json",
-        ],
-      }).pipe(
-        Effect.map((result) => result.stdout.trim()),
-        Effect.flatMap((raw) =>
-          raw.length === 0
-            ? Effect.succeed([])
-            : Effect.sync(() => decodeGitLabMergeRequestListJson(raw)).pipe(
-                Effect.flatMap((decoded) => {
-                  if (!Result.isSuccess(decoded)) {
-                    return Effect.fail(
-                      new GitLabMergeRequestListDecodeError({
-                        operation: "listMergeRequests",
-                        command: "glab",
-                        cwd: input.cwd,
-                        cause: decoded.failure,
-                      }),
-                    );
-                  }
-
-                  return Effect.succeed(decoded.success.map(toSummaryWithOptionalUpdatedAt));
-                }),
-              ),
-        ),
-      );
+    listMergeRequests: Effect.fn("GitLabCli.listMergeRequests")(function* (input) {
+      const limit = input.limit ?? 20;
+      let pageSize = limit;
+      let page = 1;
+      const items: GitLabMergeRequestSummary[] = [];
+      while (items.length < limit) {
+        const result = yield* execute({
+          cwd: input.cwd,
+          args: [
+            "mr",
+            "list",
+            "--source-branch",
+            sourceRefName(input),
+            ...stateArgs(input.state),
+            "--per-page",
+            String(pageSize),
+            ...(page > 1 ? ["--page", String(page)] : []),
+            "--output",
+            "json",
+          ],
+          maxOutputBytes: MERGE_REQUEST_LIST_MAX_BYTES,
+        });
+        if (result.stdoutTruncated && pageSize > 1) {
+          pageSize = Math.max(1, Math.floor(pageSize / 2));
+          page = 1;
+          items.length = 0;
+          continue;
+        }
+        const raw = result.stdout.trim();
+        if (raw.length === 0) break;
+        const decoded = decodeGitLabMergeRequestListJson(raw);
+        if (result.stdoutTruncated || !Result.isSuccess(decoded)) {
+          return yield* new GitLabMergeRequestListDecodeError({
+            operation: "listMergeRequests",
+            command: "glab",
+            cwd: input.cwd,
+            cause: Result.isFailure(decoded) ? decoded.failure : "MR list output was truncated",
+          });
+        }
+        items.push(...decoded.success.map(toSummaryWithOptionalUpdatedAt));
+        // Count raw entries: the decoder drops invalid ones, which would end paging early.
+        const entries = decodeJsonArray(raw);
+        if (
+          page * pageSize >= limit ||
+          (Exit.isSuccess(entries) && entries.value.length < pageSize)
+        ) {
+          break;
+        }
+        page += 1;
+      }
+      return items.slice(0, limit);
     }),
     getMergeRequest: Effect.fn("GitLabCli.getMergeRequest")(function (input) {
       return executeMergeRequest({
@@ -693,50 +679,39 @@ export const make = Effect.gen(function* () {
         Effect.map(normalizeRepositoryCloneUrls),
       );
     }),
-    // Coder: upstream sends the repository text as `source_project_id`, which GitLab rejects. A
-    // merge request between projects posts to the source project with a numeric
-    // `target_project_id`.
     createMergeRequest: Effect.fn("GitLabCli.createMergeRequest")(function* (input) {
-      const hasProjectSelector =
-        input.source?.repository !== undefined ||
-        input.source?.owner !== undefined ||
-        input.target?.repository !== undefined ||
-        input.target?.owner !== undefined;
-      const currentProject = hasProjectSelector
-        ? yield* readProjectIdentity({ cwd: input.cwd })
-        : null;
-      const selectedRepository = (
-        selector: SourceControlProvider.SourceControlRefSelector | undefined,
-      ) =>
-        selector?.repository ??
-        (selector?.owner && currentProject ? `${selector.owner}/${currentProject.path}` : null);
-      const sourceRepository = selectedRepository(input.source);
-      const targetRepository = selectedRepository(input.target);
-      const sourceIsCurrent =
-        sourceRepository === null ||
-        sourceRepository.toLowerCase() === currentProject?.path_with_namespace.toLowerCase();
-      const targetProjectId = targetRepository
-        ? targetRepository.toLowerCase() === currentProject?.path_with_namespace.toLowerCase()
-          ? currentProject.id
-          : (yield* readProjectIdentity({ cwd: input.cwd, repository: targetRepository })).id
-        : sourceIsCurrent
-          ? null
-          : currentProject?.id;
-
+      let project = ":fullpath";
+      let targetProjectId: number | undefined;
+      if (input.source?.repository || input.source?.owner) {
+        const result = yield* execute({ cwd: input.cwd, args: ["api", "projects/:fullpath"] });
+        const targetProject = yield* decodeGitLabMergeRequestProject(result.stdout).pipe(
+          Effect.mapError(
+            (cause) =>
+              new GitLabRepositoryDecodeError({
+                operation: "createMergeRequest",
+                command: "glab",
+                cwd: input.cwd,
+                cause,
+              }),
+          ),
+        );
+        project = encodeURIComponent(
+          input.source.repository ?? `${input.source.owner}/${targetProject.path}`,
+        );
+        targetProjectId = targetProject.id;
+      }
       yield* execute({
         cwd: input.cwd,
         args: [
           "api",
           "--method",
           "POST",
-          sourceIsCurrent
-            ? "projects/:fullpath/merge_requests"
-            : `projects/${encodeURIComponent(sourceRepository!)}/merge_requests`,
+          `projects/${project}/merge_requests`,
           "--raw-field",
           `source_branch=${sourceRefName(input)}`,
           "--raw-field",
           `target_branch=${input.target?.refName ?? input.baseBranch}`,
-          ...(targetProjectId === null || targetProjectId === undefined
+          ...(targetProjectId === undefined
             ? []
             : ["--raw-field", `target_project_id=${targetProjectId}`]),
           "--raw-field",

@@ -34,6 +34,7 @@ import { useUiStateStore } from "../uiStateStore";
 import { useAtomValue } from "@effect/atom-react";
 import { environmentServerStatesAtom } from "../state/server";
 import { initializeActiveEnvironmentId, readProject } from "../state/entities";
+import { isChunkLoadError } from "../lib/chunkReloadGuard";
 
 export const Route = createRootRoute({
   beforeLoad: () => ({}),
@@ -96,7 +97,12 @@ function RootRouteErrorView({ error }: ErrorComponentProps) {
       <StandalonePageHeader title="Something went wrong." description={message} />
 
       <div className="mt-5 flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => void router.invalidate()}>
+        <Button
+          size="sm"
+          onClick={() =>
+            isChunkLoadError(error) ? window.location.reload() : void router.invalidate()
+          }
+        >
           Try again
         </Button>
         <Button size="sm" variant="outline" onClick={() => window.location.reload()}>

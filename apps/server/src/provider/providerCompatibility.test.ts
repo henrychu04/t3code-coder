@@ -22,6 +22,7 @@ import {
   ProviderCompatibilityPolicy,
   resolveProviderCompatibility,
 } from "./providerCompatibility.ts";
+import bundledManifest from "./model-manifest.json" with { type: "json" };
 
 const driver = ProviderDriverKind.make("codex");
 const policy: ProviderCompatibilityPolicy = {
@@ -127,6 +128,21 @@ describe("provider compatibility", () => {
       );
     }
   });
+
+  it.each(["1.4.5", "1.5.7"])(
+    "supports the legacy and native Antigravity runtime %s in the bundled manifest",
+    (version) => {
+      const policies = decodeCompatibilityPolicies(bundledManifest.compatibility);
+      assert.strictEqual(
+        resolveProviderCompatibility(
+          policies,
+          ProviderDriverKind.make("antigravity"),
+          `agy_acp_server_${version}`,
+        )?.status,
+        "supported",
+      );
+    },
+  );
 
   it("classifies boundaries and treats unlisted versions and release tags as unknown", () => {
     for (const [version, expected] of [
@@ -306,5 +322,5 @@ it.effect("a remote policy refresh preserves a newer health result on the regist
         ),
       ),
     );
-  }).pipe(Effect.scoped),
+  }),
 );

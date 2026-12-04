@@ -352,6 +352,45 @@ function parseConversationChain(transcript: string): ReadonlyArray<TranscriptEnt
   return chain.reverse();
 }
 
+function pageMessages(
+  messages: Sdk.SessionMessage[],
+  options: { readonly limit?: number; readonly offset?: number } | undefined,
+): Sdk.SessionMessage[] {
+  const offset = options?.offset ?? 0;
+  if (options?.limit !== undefined && options.limit > 0) {
+    return messages.slice(offset, offset + options.limit);
+  }
+  return offset > 0 ? messages.slice(offset) : messages;
+}
+
+/**
+ * SDK-compatible `getSessionMessages`: a session's user and assistant messages along its
+ * conversation chain, read-only from the workspace Claude transcript store. Native resume
+ * (#36526) reads it to find the history head; the SDK's system messages are not returned.
+ */
+export async function getSessionMessages(
+  sessionId: string,
+  options?: Sdk.GetSessionMessagesOptions,
+): Promise<Sdk.SessionMessage[]> {
+  if (options?.sessionStore !== undefined) throw unsupported("session stores");
+  if (!SESSION_ID.test(sessionId)) return [];
+  const sessionPath = await findSessionTranscriptPath(sessionId, options?.dir);
+  if (sessionPath === null) return [];
+  const transcript = await readBoundedFile(sessionPath);
+  if (transcript === null) return [];
+  const messages = parseConversationChain(transcript)
+    .filter((entry) => entry.type === "user" || entry.type === "assistant")
+    .map((entry): Sdk.SessionMessage => ({
+      type: entry.type as "user" | "assistant",
+      uuid: entry.uuid,
+      session_id: typeof entry.sessionId === "string" ? entry.sessionId : sessionId,
+      message: entry.message,
+      parent_tool_use_id: null,
+      parent_agent_id: null,
+    }));
+  return pageMessages(messages, options);
+}
+
 /**
  * SDK-compatible `getSubagentMessages`: a subagent's user and assistant messages along its
  * conversation chain, read-only from the workspace Claude transcript store.
@@ -397,9 +436,5 @@ export async function getSubagentMessages(
       parent_tool_use_id: toolUseId ?? null,
       parent_agent_id: parentAgentId ?? null,
     }));
-  const offset = options?.offset ?? 0;
-  if (options?.limit !== undefined && options.limit > 0) {
-    return messages.slice(offset, offset + options.limit);
-  }
-  return offset > 0 ? messages.slice(offset) : messages;
+  return pageMessages(messages, options);
 }
