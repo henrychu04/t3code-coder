@@ -34,6 +34,11 @@ text field or dialog to focus search, use the arrow keys to choose a result, and
 open it. Escape clears the search before leaving Settings. Search results preserve the selected
 workspace, project, and checkout.
 
+## Projects with several repositories
+
+A project covers every repository inside its folder, and any folder you add under **Settings →
+Projects → Repositories**; see [Projects with several repositories](multi-repo-projects.md).
+
 ## Pin and archive projects
 
 Pinned projects come first in the project pickers: the project picker on a new thread, the

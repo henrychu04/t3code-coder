@@ -58,7 +58,10 @@ steer the running turn immediately. The setting applies to this browser; already
 keep their place. Queued messages are saved in the workspace and can be edited or removed before
 they send. When Enter sends, `Cmd+Enter` on macOS or `Ctrl+Enter` on Windows and
 Linux uses the opposite action: it steers when your default is Queue and queues when your default
-is Steer. If your **Send shortcut** requires `Cmd+Enter` or `Ctrl+Enter`, that shortcut uses your
+is Steer. A slash command such as `/compact` or `/context` waits for the current turn to finish,
+because a command steered into a turn would replace the agent's task. Sending a queued command now
+moves it to the front of the queue. Goal commands are the exception: some can stop the
+current turn. If your **Send shortcut** requires `Cmd+Enter` or `Ctrl+Enter`, that shortcut uses your
 default follow-up behavior; add **Shift** to use the opposite action. This applies only to
 multiline messages when you choose the multiline send option.
 
@@ -66,7 +69,17 @@ Use `Cmd+Shift+Enter` on macOS or `Ctrl+Shift+Enter` on Windows and Linux to sen
 message as a steer. This leaves the current draft intact and requires an active turn that supports
 steering. If that shortcut sends the opposite action for your draft, move focus outside the
 composer to steer the queued message. Change `thread.steerQueuedMessage` in **Settings →
-Keybindings** to use another shortcut.
+Keybindings** to use another shortcut. To make `Cmd+Enter` or `Ctrl+Enter` steer the oldest queued
+message when the composer is empty, add this rule to your
+[keybindings file](keybindings.md#edit-the-configuration-file):
+
+```json
+{
+  "key": "mod+enter",
+  "command": "thread.steerQueuedMessage",
+  "when": "composerFocus && turnRunning && composerEmpty"
+}
+```
 
 Press `Option+Up` on macOS or `Alt+Up` on Windows and Linux with the cursor at the start of the
 composer to edit the most recently queued message. Change `thread.editQueuedMessage` to use another
@@ -83,7 +96,8 @@ shortcut described above.
 
 Queued messages appear at the end of the thread as dashed messages that have not been sent yet.
 Each shows its text and any attached images. **Send now** sends a message right away, into the
-running turn if there is one. You can also edit or remove it.
+running turn if there is one. While a turn runs, a slash command moves to the front of the queue
+instead. You can also edit or remove it.
 
 If you stop the agent or the workspace helper restarts, queued messages keep their order and are
 held. Press **Resume** in an empty composer to continue. For stopped runs and usage limits, this
@@ -186,7 +200,9 @@ Choose **Edit from here** beneath a sent message to rewind to before that messag
 the workspace back to its checkpoint from before that message. That also undoes edits you made
 yourself. File restore is only offered for threads running in a worktree, and
 it is refused when another thread or agent session also uses that directory, a folder inside it,
-or a folder that contains it, since restoring would erase their changes. Project-directory threads
+or a folder that contains it, since restoring would erase their changes. Completed subagents
+belonging to the reverting thread do not block restoring that same worktree, provided they have no
+queued or active work, pending requests, or background tasks. Project-directory threads
 rewind conversation history only. The selected prompt and its pasted images return to the composer
 for editing and resending, below any unsent draft.
 

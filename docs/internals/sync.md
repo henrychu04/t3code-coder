@@ -127,6 +127,19 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
   `git read-tree --reset -u <tree>`, so the merge names `$SHA` with none of the cut hunks. Read each
   cut commit's carried-file hunks afterwards and keep the ones that are not the feature (#33196's
   `FoldedSettingsSection.tsx` layout fix).
+- The revert tree also works for a large set of cut commits that touch many carried files
+  (83119ae8bd: 34 commits, from feedback #35871 to the preview tunnel #37947). Run the reverts
+  in a loop that resolves the easy conflicts itself: files the fork deletes take either side,
+  `pnpm-lock.yaml` and the web translation catalogs take the revert tree's side (the catalogs
+  end up as `$SHA`'s, since the fork keeps them verbatim), and the loop stops on any other file.
+  Each stop is either a later commit building on the cut (resolve it to the later commit's form
+  without the cut feature) or a sign the cut is wrong: in that sync #29388's fx `subProviders`
+  was read by later picker code and #40023's Linear multi-team `projectScope` selection by
+  #40299's tracker-agnostic `create_issue` `scope`, so both stayed as upstream's generic hooks
+  (see the rule on cut providers' hooks below) and were reported to the owner. Resolve the merge
+  of the revert tree as usual, then record it with the `read-tree` step above. Afterwards, list
+  upstream-added files the result lacks that `DELETED_PATHS` does not cover, and add them, so the
+  next stage removes them on its own.
 - A keep candidate whose importers only need a few declarations (#29001's
   `telemetry/ProviderUsageAnalytics.ts`, whose analytics layer is cut) can stay as a reduced upstream
   file under the deleted directory: keep the declarations the carried files import, mark it
@@ -351,6 +364,10 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   license step). List the newly added package versions that differ from upstream's lockfile and
   replace their `packages:` and `snapshots:` entries and references with upstream's, then confirm
   `pnpm install --frozen-lockfile` passes.
+- Re-resolving can also pick a newer version of a package that upstream pins only through a
+  catalog entry the fork does not carry (83119ae8bd: `@effect/platform-node-shared`'s `ws`
+  resolved to 8.23.1 against upstream's catalog `ws: 8.22.0`). Point the snapshot at upstream's
+  version when the lockfile already has it, and drop the unused entries.
 - When upstream moves a dependency line within a `package.json` (67661cfbb5: `@opencode-ai/sdk`
   from `dependencies` to `devDependencies` in `apps/server`), the merge can add it back for a
   package the fork cut. Review `git diff HEAD -- '*package.json'` after resolving manifests.
@@ -549,7 +566,10 @@ minutes, under the limit). Known results:
   (`fileParallelism: false`); that passes too but takes about 15 minutes instead of 4.
   `VcsStatusBroadcaster.test.ts` runs in the same tail: its HEAD-watch tests wait on a real file
   rename, and on macOS the parallel pass saturates `fseventsd`, so the event never arrived in
-  two full runs of 724f5c6bec (each time the file passed alone).
+  two full runs of 724f5c6bec (each time the file passed alone). `environmentTheme.test.ts` and
+  `serverSettings.test.ts` joined the tail in 83119ae8bd for the same reason: #39598's directory
+  replacement tests timed out in both parallel runs and passed alone, and the tail now runs its
+  files one at a time (`--no-file-parallelism`).
   Rerun failed files alone: `pnpm exec vp test run --project browser <files>` from `apps/web`.
   Failures that repeat across runs are real.
 - On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s
@@ -559,7 +579,8 @@ minutes, under the limit). Known results:
   on macOS in upstream's own unmodified checkout too: `GitVcsDriver.test.ts`'s checkpoint pack
   tests (#23715), `PortScanner.test.ts`'s job-group stop (#36501), and
   `ProjectSetupScriptRunner.test.ts`'s syntax-error exit code (zsh exits 1, not 2), and shared
-  `shell.test.ts`'s DEBUG-trap PATH capture (#35617). To tell such a
+  `shell.test.ts`'s DEBUG-trap PATH capture (#35617). 83119ae8bd added `GitVcsDriverCore.test.ts`'s background
+  Git lane test to that list. To tell such a
   failure from a merge loss, run the same file in a detached worktree at `$SHA`
   (`pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm exec vp test run <file>` from
   `apps/server`); when it fails there too, skip it on macOS with a `Coder:` note.

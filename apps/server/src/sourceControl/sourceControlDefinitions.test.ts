@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 
 import {
   BUILT_IN_SOURCE_CONTROL_DRIVER_LIST,
+  changeRequestsClosedBy,
   sourceControlDefinitions,
 } from "./sourceControlDefinitions.ts";
 
@@ -44,4 +45,26 @@ it.each([
   "https://github.com/acme/web/issues/0",
 ])("does not read %s as an issue", (url) => {
   expect(sourceControlDefinitions.parseIssueUrl(url)).toBeNull();
+});
+
+// Coder: the registry holds only GitLab, so upstream's gh, cafe, and az cases run as glab.
+it.each([
+  ["glab mr merge 19 --squash", [19]],
+  ['glab mr merge "19" --squash', [19]],
+  ['/bin/zsh -lc "glab mr merge 19"', [19]],
+  ['glab mr merge 19 --squash --squash-message "Release 20"', [19]],
+  [`/bin/zsh -lc "glab mr merge 19 --squash-message 'Release 20'"`, [19]],
+  ["glab mr merge 19 --message 'see https://gitlab.com/o/r/-/merge_requests/20'", [19]],
+  ["glab mr merge 19 --message https://gitlab.com/o/r/-/merge_requests/20", [19]],
+  ["glab mr merge 19 # then 20", [19]],
+  ["glab mr merge --squash --sha 3b2f958 #19", [19]],
+  ["glab mr close https://gitlab.com/o/r/-/merge_requests/19 && glab mr merge 20", [19, 20]],
+  ["glab mr merge https://gitlab.com/o/r/-/merge_requests/7", [7]],
+  ["sleep 30; glab mr merge 26271", [26271]],
+  ["glab mr merge --squash", "any"],
+  ["gh pr merge 19", "any"],
+  ["glab mr merge 19 && glab mr merge --auto-merge", "any"],
+] as const)("%s closes %j", (command, expected) => {
+  const closed = changeRequestsClosedBy(command);
+  expect(closed === "any" ? closed : [...closed]).toEqual(expected);
 });

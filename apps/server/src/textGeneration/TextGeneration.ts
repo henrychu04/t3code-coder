@@ -84,14 +84,16 @@ export const make = Effect.gen(function* () {
       ),
     );
     const selected = snapshots.find((provider) => provider.instanceId === selection.instanceId);
+    const selectedDisabled = selected?.enabled === false;
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
-      selected?.enabled === true &&
-      (!isProviderTextGenerationCapable(selected) ||
-        selected.models.find((model) => model.slug === selection.model)?.supportsTextGeneration ===
-          false ||
-        (selected.status === "error" &&
-          (!selected.installed || selected.auth.status === "unauthenticated")));
+      selectedDisabled ||
+      (selected?.enabled === true &&
+        (!isProviderTextGenerationCapable(selected) ||
+          selected.models.find((model) => model.slug === selection.model)
+            ?.supportsTextGeneration === false ||
+          (selected.status === "error" &&
+            (!selected.installed || selected.auth.status === "unauthenticated"))));
     // Coder: no out-of-usage fallback (#26164); it reads plan-window usage, which is not carried.
     if (unusable) {
       const settings = yield* serverSettings.getSettings.pipe(
@@ -104,13 +106,14 @@ export const make = Effect.gen(function* () {
             }),
         ),
       );
-      selection =
+      const rejected = selection;
+      const fallbackWhere = (sameInstance: boolean) =>
         fallbackTextGenerationModelSelection(
           settings.providerInstances,
-          (instanceId, driver) => {
+          (instanceId, driver, model) => {
             const provider = snapshots.find((candidate) => candidate.instanceId === instanceId);
             return (
-              instanceId !== selection.instanceId &&
+              (sameInstance ? model !== rejected.model : instanceId !== rejected.instanceId) &&
               provider?.enabled === true &&
               resolveProjectProviderInstanceEnabled(settings, projectId ?? null, instanceId) &&
               provider.installed &&
@@ -118,11 +121,22 @@ export const make = Effect.gen(function* () {
               provider.status !== "error" &&
               isProviderAvailable(provider) &&
               isProviderTextGenerationCapable(provider) &&
+              provider.models.find((candidate) => candidate.slug === model)
+                ?.supportsTextGeneration !== false &&
               (operation !== "generateReviewGuide" || INVESTIGATING_DRIVERS.has(driver))
             );
           },
           { defaultModelSelection: settings.defaultModelSelection },
-        ) ?? selection;
+        );
+      // Another instance first; the rejected instance's other models only when none qualifies.
+      selection = fallbackWhere(false) ?? fallbackWhere(true) ?? selection;
+    }
+    if (selectedDisabled && selection.instanceId === selected.instanceId) {
+      return yield* new TextGenerationError({
+        operation,
+        detail:
+          "No text generation provider is available. Enable a provider that can generate text in Settings → Providers.",
+      });
     }
     return yield* installationGate.execute(
       selection.instanceId,

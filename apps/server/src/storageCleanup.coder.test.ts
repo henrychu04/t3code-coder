@@ -30,6 +30,7 @@ import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as Settings from "./serverSettings.ts";
 import * as Cleanup from "./storageCleanup.ts";
 import * as Terminals from "./terminal/Manager.ts";
+import * as TaskFolders from "./workspace/TaskFolders.ts";
 import * as Git from "./vcs/GitVcsDriver.ts";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
 
@@ -76,6 +77,12 @@ function fixtures(snapshot: Snapshot = emptySnapshot) {
     }),
     Layer.mock(Terminals.TerminalManager)({
       subscribeMetadata: () => Effect.succeed(() => {}),
+    }),
+    // Upstream's worktree cleanup reads task folders (#35925); no worktree here is one, as in
+    // upstream's own cleanup fixture.
+    Layer.mock(TaskFolders.TaskFolders)({
+      find: () => Effect.succeed(null),
+      remove: () => Effect.succeed({ removed: [], kept: [] }),
     }),
     SqlitePersistence.layerMemory,
   );

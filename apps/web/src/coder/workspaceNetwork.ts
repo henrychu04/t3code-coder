@@ -1,5 +1,5 @@
 import { type EnvironmentId } from "@t3tools/contracts";
-import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
+import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -58,7 +58,13 @@ const defaultProbe: WorkspaceNetworkProbe = async (environmentId) => {
   }
   const startedAt = performance.now();
   try {
-    const result = await probeCommand.run(appAtomRegistry, { environmentId, input: {} });
+    // Commands run as Effects since #38912; this one starts outside Effect and reports nothing.
+    const result = await runAtomCommand(
+      appAtomRegistry,
+      probeCommand,
+      { environmentId, input: {} },
+      { reportFailure: false, reportDefect: false },
+    );
     return AsyncResult.isSuccess(result) ? performance.now() - startedAt : null;
   } catch {
     return null;

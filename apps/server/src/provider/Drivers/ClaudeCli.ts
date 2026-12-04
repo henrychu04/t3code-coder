@@ -65,6 +65,12 @@ export type SDKControlGetUsageResponse = typeof ClaudeUsageResponse.Type;
 export type Options = {
   readonly abortController?: AbortController;
   readonly additionalDirectories?: ReadonlyArray<string>;
+  /** Local plugin directories (#38634), passed as `--plugin-dir` flags as the SDK's default `argv` delivery does. */
+  readonly plugins?: ReadonlyArray<{
+    readonly type: "local";
+    readonly path: string;
+    readonly skipMcpDiscovery?: boolean;
+  }>;
   readonly allowedTools?: ReadonlyArray<string>;
   readonly canUseTool?: CanUseTool;
   readonly cwd?: string;
@@ -420,6 +426,9 @@ export function buildClaudeCliArgs(options: Options): Array<string> {
   if (options.includePartialMessages) args.push("--include-partial-messages");
   if (options.thinking?.display === "summarized") args.push("--thinking-display", "summarized");
   for (const directory of options.additionalDirectories ?? []) args.push("--add-dir", directory);
+  for (const plugin of options.plugins ?? []) {
+    args.push(plugin.skipMcpDiscovery ? "--plugin-dir-no-mcp" : "--plugin-dir", plugin.path);
+  }
   if (options.resume) args.push("--resume", options.resume);
   if (options.forkSession) args.push("--fork-session");
   if (options.resumeSessionAt) args.push("--resume-session-at", options.resumeSessionAt);
@@ -479,17 +488,33 @@ class ClaudeCliQuery implements Query {
         return;
       }
       const detail = this.stderrTail.trim();
-      this.fail(
-        new Error(
-          `Claude Code exited ${
-            code === 0
-              ? "before completing a control request"
-              : signal
-                ? `from signal ${signal}`
-                : `with code ${String(code)}`
-          }${detail ? `: ${detail}` : ""}`,
-        ),
+      const exitError = new Error(
+        `Claude Code exited ${
+          code === 0
+            ? "before completing a control request"
+            : signal
+              ? `from signal ${signal}`
+              : `with code ${String(code)}`
+        }${detail ? `: ${detail}` : ""}`,
       );
+      // As the SDK's exit Error: the stderr-free status the adapter reports for a CLI that died
+      // at startup (#39299).
+      if (code !== 0 && signal) {
+        Object.assign(exitError, {
+          telemetryMessage: `Claude Code process terminated by signal ${
+            /^SIG[A-Z0-9]{1,8}$/.test(signal) ? signal : "unknown"
+          }`,
+          errorClass: "process_killed_by_signal",
+          signal,
+        });
+      } else if (code !== 0) {
+        Object.assign(exitError, {
+          telemetryMessage: `Claude Code process exited with code ${code ?? "unknown"}`,
+          errorClass: "process_exited_nonzero",
+          exitCode: code,
+        });
+      }
+      this.fail(exitError);
     };
     if (options.spawnClaudeCodeProcess) {
       // As in the SDK, a caller's spawner owns the process and its stderr is not read.

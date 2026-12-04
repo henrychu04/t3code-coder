@@ -205,6 +205,7 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
   canSteer: boolean;
   alternateShortcutLabel: string | null;
   isSendBusy: boolean;
+  isSendHeld?: boolean;
   sendDisabledReason: string | null;
   isEnvironmentUnavailable: boolean;
   hasSendableContent: boolean;
@@ -232,6 +233,7 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
         canSteer={props.canSteer}
         alternateShortcutLabel={props.alternateShortcutLabel}
         isSendBusy={props.isSendBusy}
+        isSendHeld={props.isSendHeld ?? false}
         sendDisabledReason={props.sendDisabledReason}
         isEnvironmentUnavailable={props.isEnvironmentUnavailable}
         isPreparingWorktree={props.isPreparingWorktree}

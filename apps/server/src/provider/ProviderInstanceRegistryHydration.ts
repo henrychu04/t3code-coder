@@ -78,6 +78,9 @@ export const deriveProviderInstanceConfigMap = (
 // Coder: upstream's dev replay provider (#26207, `seedDevReplayInstance`) is not carried, and
 // the watcher retries no unreadable secrets when a secret provider changes (#31226), because
 // secret providers are not carried.
+// A host built earlier (for the ACP registry) lacks PortDiscovery; build this one fresh.
+export const providerHostLayer = Layer.fresh(ProviderHostLive.layer);
+
 const layerSettingsWatcher = (settingsChanges: Stream.Stream<ServerSettings>) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
@@ -125,7 +128,7 @@ export const layer: Layer.Layer<
     }).pipe(
       Layer.provide(ProviderOrchestrationAdapterInfrastructure.layer),
       Layer.provide(AcpRegistrySupport.layerFromHost),
-      Layer.provide(ProviderHostLive.layer),
+      Layer.provide(providerHostLayer),
       Layer.provide(SecretResolver.layer),
     );
 

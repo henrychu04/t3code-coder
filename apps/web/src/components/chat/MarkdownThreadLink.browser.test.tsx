@@ -22,6 +22,9 @@ vi.mock(import("../../state/entities"), () => ({
     ref?.projectId === "essay-project" ? ({ title: "Essays" } as never) : null,
 }));
 vi.mock(import("../../state/environments"), () => ({
+  // The click rule reads the client setting, whose module asks for these.
+  useEnvironments: (() => []) as never,
+  usePrimaryEnvironment: (() => null) as never,
   useEnvironmentIdentities: () => [
     { environmentId: EnvironmentId.make("environment"), label: "Here" },
     { environmentId: EnvironmentId.make("remote"), label: "Remote" },
@@ -34,6 +37,7 @@ vi.mock(import("../ProjectFavicon"), () => ({
     </span>
   ),
 }));
+vi.mock(import("../ThreadChipHoverCard"), () => ({ ThreadChipHoverCard: () => <span /> }));
 vi.mock(import("../contextChipParts"), () => ({
   UnresolvedChip: ({ label }: { label: string }) => <span>{label}</span>,
 }));
@@ -51,6 +55,11 @@ function setup() {
     id: ThreadId.make("older-thread"),
     title: "Remote thread",
     projectId: ProjectId.make("essay-project"),
+    lineage: {
+      rootThreadId: ThreadId.make("older-thread"),
+      parentThreadId: null,
+      relationshipToParent: null,
+    },
   };
   return { reply, registry: AtomRegistry.make() };
 }

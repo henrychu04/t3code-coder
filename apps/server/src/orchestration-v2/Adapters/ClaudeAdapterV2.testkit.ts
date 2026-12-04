@@ -1491,7 +1491,7 @@ const resolveClaudeRecordingExecutablePath = Effect.fn("resolveClaudeRecordingEx
   function* (environment: NodeJS.ProcessEnv) {
     const resolveExecutable = yield* SpawnExecutableResolution;
     const platform = yield* HostProcess.Platform;
-    return resolveExecutable("claude", platform, environment);
+    return yield* Effect.promise(async () => resolveExecutable("claude", platform, environment));
   },
 );
 

@@ -29,8 +29,8 @@ export interface ComposerThreadItem {
 // input and candidates come only from the composer's own environment.
 /**
  * Threads to reference from the composer, matched and ranked like the command
- * palette, without subagent or side chat threads. The agent can only read threads on its
- * own server, so candidates stay within the composer's environment.
+ * palette, without subagent threads or other threads' side chats. The agent can only read
+ * threads on its own server, so candidates stay within the composer's environment.
  */
 export function matchComposerThreadItems(
   input: {
@@ -45,12 +45,18 @@ export function matchComposerThreadItems(
 ): ComposerThreadItem[] {
   const query = foldSearchQuery(input.query);
   if (query.length === 0) return [];
+  // Closing an unused side chat deletes it, so only one with a message is offered.
+  const isOwnSideChat = (shell: ComposerThreadCandidate) =>
+    shell.lineage.sideChat === true &&
+    shell.environmentId === input.environmentId &&
+    shell.lineage.parentThreadId === input.excludeThreadId &&
+    shell.latestUserMessageAt !== null;
   const candidates = input.shells.filter(
     (shell) =>
       shell.environmentId === input.environmentId &&
       shell.id !== input.excludeThreadId &&
       shell.archivedAt === null &&
-      isListedThreadLineage(shell.lineage),
+      (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
   );
   return rankSearchItems(candidates, (shell, options) =>
     scoreThreadSearch(query, threadSearchSubject(shell, null), input.now, {
@@ -64,7 +70,9 @@ export function matchComposerThreadItems(
       type: "thread",
       thread: { environmentId: shell.environmentId, threadId: shell.id },
       label: shell.title,
-      description: resolve(msg("Thread", { $context: "noun, search result type" })),
+      description: isOwnSideChat(shell)
+        ? resolve(msg("Side chat"))
+        : resolve(msg("Thread", { $context: "noun, search result type" })),
     }));
 }
 
@@ -84,13 +92,15 @@ export interface ComposerEnvironmentItem {
 }
 
 /**
- * The user's machines the `@` picker offers, so the agent can link or work there. The
- * composer's own environment is left out. Like threads, they need a query: bare `@` stays a
- * file picker.
+ * The machines the `@` picker offers, so the agent can link or work there: the client's paired
+ * machines and those the composer's environment links to. The composer's own environment is
+ * left out. Like threads, they need a query: bare `@` stays a file picker.
  */
 export function matchComposerEnvironmentItems(
   input: {
     environments: ReadonlyArray<ComposerEnvironmentCandidate>;
+    /** The machines the composer's environment links to, by name. */
+    linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
     environmentId: EnvironmentId;
     query: string;
   },
@@ -98,7 +108,13 @@ export function matchComposerEnvironmentItems(
 ): ComposerEnvironmentItem[] {
   const query = input.query.trim().toLowerCase();
   if (query.length === 0) return [];
-  return input.environments
+  const paired = new Set(input.environments.map((environment) => environment.environmentId));
+  const linkedOnly = Array.from(input.linkedEnvironments, ([environmentId, label]) => ({
+    environmentId,
+    label,
+    machine: "server" as const,
+  })).filter((environment) => !paired.has(environment.environmentId));
+  return [...input.environments, ...linkedOnly]
     .filter(
       (environment) =>
         environment.environmentId !== input.environmentId &&

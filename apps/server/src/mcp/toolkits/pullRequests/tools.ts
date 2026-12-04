@@ -3,10 +3,20 @@ import {
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
   PositiveInt,
+  PullRequestCheck,
+  PullRequestCommentKind,
+  PullRequestChecksState,
+  PullRequestInvolvement,
+  PullRequestListState,
+  PullRequestMergeability,
+  PullRequestMergeMethod,
+  PullRequestReviewVerdict,
+  PullRequestReviewDecision,
   PullRequestReviewGuide,
   PullRequestReviewGuideRun,
   PullRequestState,
   PullRequestUnavailableError,
+  PullRequestWatchUntil,
   ThreadPullRequestLinkSource,
   TrimmedNonEmptyString,
   ThreadId,
@@ -19,6 +29,7 @@ import * as Toolkit from "effect/ai/Toolkit";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as GitManager from "../../../git/GitManager.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as PullRequestWatchService from "../../../pullRequest/PullRequestWatchService.ts";
 import {
@@ -27,6 +38,7 @@ import {
   PullRequestHostRequiredError,
   PullRequestUrlUnavailableError,
 } from "../../../pullRequest/pullRequestTarget.ts";
+import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
 import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequestReviewGuideService.ts";
 
 const dependencies = [
@@ -35,6 +47,8 @@ const dependencies = [
   Orchestrator.OrchestratorV2,
   ProjectService.ProjectService,
 ];
+
+const forgeDependencies = [...dependencies, PullRequestService.PullRequestService];
 
 const guideDependencies = [
   ...dependencies,
@@ -123,6 +137,42 @@ export class PullRequestGuideFailedError extends Schema.TaggedError<PullRequestG
   }
 }
 
+export class PullRequestForgeError extends Schema.TaggedError<PullRequestForgeError>()(
+  "PullRequestForgeError",
+  { detail: Schema.optional(Schema.String), cause: Schema.optional(Schema.Defect()) },
+) {
+  override get message(): string {
+    return this.detail ?? "Could not read this thread's project.";
+  }
+}
+
+export class PullRequestBranchHasNoneError extends Schema.TaggedError<PullRequestBranchHasNoneError>()(
+  "PullRequestBranchHasNoneError",
+  {},
+) {
+  override get message(): string {
+    return "This thread's branch has no known MR. Pass number, or open one with pull_request_create.";
+  }
+}
+
+export class PullRequestCursorInvalidError extends Schema.TaggedError<PullRequestCursorInvalidError>()(
+  "PullRequestCursorInvalidError",
+  {},
+) {
+  override get message(): string {
+    return "This cursor is not from this tool. Pass a nextCursor from its last result.";
+  }
+}
+
+export class PullRequestNothingToDoError extends Schema.TaggedError<PullRequestNothingToDoError>()(
+  "PullRequestNothingToDoError",
+  { detail: Schema.String },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
 export const PullRequestToolError = Schema.Union([
   OrchestratorMcpFailure,
   McpCapabilityUnavailableError,
@@ -136,10 +186,13 @@ export const PullRequestToolError = Schema.Union([
   PullRequestListFailedError,
   PullRequestWatchService.PullRequestWatchFailedError,
   PullRequestUnavailableError,
-  PullRequestWatchService.PullRequestNotOpenError,
   PullRequestWatchService.PullRequestWatchFromSubagentError,
   PullRequestProjectNotFoundError,
   PullRequestGuideFailedError,
+  PullRequestForgeError,
+  PullRequestBranchHasNoneError,
+  PullRequestNothingToDoError,
+  PullRequestCursorInvalidError,
 ]);
 export type PullRequestToolError = typeof PullRequestToolError.Type;
 
@@ -204,8 +257,21 @@ export const WatchPullRequestResult = Schema.Struct({
   ...PullRequestIdentity,
   watching: Schema.Boolean,
   wasWatching: Schema.Boolean,
+  state: Schema.optional(
+    Schema.Literals(["merged", "closed"]).annotate({
+      description: "The MR already ended, so nothing was watched.",
+    }),
+  ),
+  checksState: Schema.optional(PullRequestChecksState),
+  next: Schema.optional(Schema.String),
 });
 export type WatchPullRequestResult = typeof WatchPullRequestResult.Type;
+
+export const alreadyEndedWatchNext = (state: "merged" | "closed") =>
+  `This MR is already ${state}, so there is nothing to watch. Report that and end your turn.`;
+
+export const CHECKS_ALREADY_PASSED_WATCH_NEXT =
+  "Checks already pass on this head, so no wake will come for them. Act on that now; the watch still wakes you on later changes.";
 
 export const ThreadPullRequestEntry = Schema.Struct({
   ...PullRequestIdentity,
@@ -324,10 +390,20 @@ const ListThreadPullRequestsTool = Tool.make("list_thread_pull_requests", {
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, false);
 
+const WatchPullRequestInput = Schema.Struct({
+  ...PullRequestTargetInput.fields,
+  until: Schema.optional(
+    PullRequestWatchUntil.annotate({
+      description:
+        'How long this thread stays working. Omit to keep the current value; a new watch starts at "checks". "checks": until checks finish, for a MR you hand to the user. "merged": until it merges, closes or is unwatched, when you act on it yourself, such as merging after approval.',
+    }),
+  ),
+});
+
 const WatchPullRequestTool = Tool.make("watch_pull_request", {
   description:
-    "Watch an open MR for this thread, linking it first if needed. T3 wakes you on failed checks, passed required checks, new comments or reviews, or conflicts. Handle old comments first. Only later ones wake you. After this call, end your turn. The watch stays on after each wake, so do not call this again on a wake. A wake is not a merge decision. Check readiness yourself.",
-  parameters: PullRequestTargetInput,
+    "Watch an open MR for this thread, linking it if needed. T3 wakes you on failed checks, passed required checks, new comments or reviews, conflicts, and once on merge or close unless you did it via CLI. Handle old comments first; only new ones wake you. After this call, end your turn. The watch stays on: do not call this again on a wake. A wake is not a merge decision. Check readiness yourself.",
+  parameters: WatchPullRequestInput,
   success: WatchPullRequestResult,
   failure: PullRequestToolError,
   dependencies: watchDependencies,
@@ -418,6 +494,311 @@ const ReadPullRequestGuideTool = Tool.make("read_pull_request_guide", {
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, true);
 
+export const ThreadPullRequestInput = Schema.Struct({
+  environmentId: OrchestratorMcpEnvironmentTarget,
+  number: Schema.optional(PositiveInt.annotate({ description: "Default: the branch's MR." })),
+  repository: Schema.optional(TrimmedNonEmptyString),
+});
+export type ThreadPullRequestInput = typeof ThreadPullRequestInput.Type;
+
+export const PullRequestReadSection = Schema.Literals([
+  "body",
+  "checks",
+  "threads",
+  "comments",
+  "diff",
+]);
+export type PullRequestReadSection = typeof PullRequestReadSection.Type;
+
+const ReadComment = Schema.Struct({
+  author: Schema.NullOr(Schema.String),
+  body: Schema.String,
+  createdAt: Schema.String,
+});
+
+export const ReadPullRequestResult = Schema.Struct({
+  ...PullRequestIdentity,
+  title: Schema.String,
+  state: PullRequestState,
+  isDraft: Schema.Boolean,
+  author: Schema.NullOr(Schema.String),
+  headBranch: Schema.String,
+  baseBranch: Schema.String,
+  headSha: Schema.NullOr(Schema.String),
+  mergeability: PullRequestMergeability,
+  behindBy: Schema.NullOr(Schema.Int),
+  autoMergeEnabled: Schema.NullOr(Schema.Boolean),
+  checks: Schema.Struct({
+    passed: Schema.Int,
+    pending: Schema.Int,
+    failed: Schema.Array(Schema.String),
+    incomplete: Schema.optional(Schema.Literal(true)).annotate({
+      description: "The host could not list some checks; checkRuns says which.",
+    }),
+  }),
+  unresolvedThreads: Schema.Int,
+  unresolvedThreadsTruncated: Schema.optional(Schema.Literal(true)).annotate({
+    description: "unresolvedThreads is a lower bound.",
+  }),
+  body: Schema.optional(Schema.String),
+  checkRuns: Schema.optional(Schema.Array(PullRequestCheck)),
+  conversation: Schema.optional(
+    Schema.Struct({
+      reviewThreads: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            id: Schema.String,
+            path: Schema.String,
+            line: Schema.NullOr(Schema.Int),
+            isResolved: Schema.Boolean,
+            isOutdated: Schema.Boolean,
+            comments: Schema.Array(ReadComment),
+            moreComments: Schema.Boolean,
+          }),
+        ),
+      ),
+      comments: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            ...ReadComment.fields,
+            id: Schema.String,
+            kind: PullRequestCommentKind,
+            path: Schema.NullOr(Schema.String),
+            reviewState: Schema.NullOr(Schema.String),
+          }),
+        ),
+      ),
+      truncated: Schema.Boolean,
+      nextCursor: Schema.NullOr(Schema.String),
+    }),
+  ),
+  diff: Schema.optional(
+    Schema.Struct({
+      patch: Schema.String,
+      truncated: Schema.Boolean,
+      nextCursor: Schema.NullOr(Schema.String),
+    }),
+  ),
+});
+export type ReadPullRequestResult = typeof ReadPullRequestResult.Type;
+
+export const ListPullRequestsResult = Schema.Struct({
+  pullRequests: Schema.Array(
+    Schema.Struct({
+      number: Schema.Int,
+      title: Schema.String,
+      url: Schema.String,
+      author: Schema.NullOr(Schema.String),
+      headBranch: Schema.String,
+      baseBranch: Schema.String,
+      state: PullRequestState,
+      isDraft: Schema.Boolean,
+      reviewDecision: Schema.NullOr(PullRequestReviewDecision),
+      checksState: Schema.NullOr(PullRequestChecksState),
+      updatedAt: Schema.String,
+    }),
+  ),
+  truncated: Schema.Boolean,
+  nextCursor: Schema.NullOr(Schema.String),
+});
+export type ListPullRequestsResult = typeof ListPullRequestsResult.Type;
+
+export const CreatePullRequestResult = Schema.Struct({
+  ...PullRequestIdentity,
+  created: Schema.Boolean.annotate({
+    description: "False when the branch already had an open MR.",
+  }),
+  next: Schema.optional(Schema.String),
+});
+export type CreatePullRequestResult = typeof CreatePullRequestResult.Type;
+
+export const RespondToPullRequestResult = Schema.Struct({
+  ...PullRequestIdentity,
+  replied: Schema.Boolean,
+  resolved: Schema.NullOr(Schema.Boolean),
+});
+export type RespondToPullRequestResult = typeof RespondToPullRequestResult.Type;
+
+export const MergePullRequestResult = Schema.Struct({
+  ...PullRequestIdentity,
+  state: PullRequestState.annotate({
+    description: "open while auto-merge or a merge queue waits for checks.",
+  }),
+});
+export type MergePullRequestResult = typeof MergePullRequestResult.Type;
+
+const ReadPullRequestTool = Tool.make("pull_request_read", {
+  description: "Read a MR's state and check counts. `include` adds detail.",
+  parameters: Schema.Struct({
+    ...ThreadPullRequestInput.fields,
+    include: Schema.optional(
+      Schema.Array(PullRequestReadSection).annotate({
+        description: "threads: unresolved review threads.",
+      }),
+    ),
+    includeResolved: Schema.optional(Schema.Boolean),
+    cursor: Schema.optional(TrimmedNonEmptyString),
+  }),
+  success: ReadPullRequestResult,
+  failure: PullRequestToolError,
+  dependencies: forgeDependencies,
+})
+  .annotate(Tool.Title, "Read merge request")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
+
+const ListPullRequestsTool = Tool.make("pull_request_list", {
+  description: "List MRs in this thread's repository, recently updated first.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    state: Schema.optional(PullRequestListState.annotate({ description: "Default: open." })),
+    involvement: Schema.optional(PullRequestInvolvement),
+    query: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
+    limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
+    cursor: Schema.optional(TrimmedNonEmptyString),
+  }),
+  success: ListPullRequestsResult,
+  failure: PullRequestToolError,
+  dependencies: forgeDependencies,
+})
+  .annotate(Tool.Title, "List merge requests")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
+
+const CreatePullRequestTool = Tool.make("pull_request_create", {
+  description: "Push this thread's branch, then open its MR and link it, or return its open MR.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    title: TrimmedNonEmptyString,
+    body: Schema.String,
+    base: Schema.optional(TrimmedNonEmptyString),
+    draft: Schema.optional(Schema.Boolean),
+  }),
+  success: CreatePullRequestResult,
+  failure: PullRequestToolError,
+  dependencies: [...forgeDependencies, GitManager.GitManager],
+})
+  .annotate(Tool.Title, "Create merge request")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
+
+const UpdateNames = Schema.Array(TrimmedNonEmptyString).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(25),
+);
+
+const UpdatePullRequestTool = Tool.make("pull_request_update", {
+  description:
+    "Edit a MR's title, body, labels, or reviewers, close or reopen it, or set ready (false: back to draft).",
+  parameters: Schema.Struct({
+    ...ThreadPullRequestInput.fields,
+    title: Schema.optional(TrimmedNonEmptyString),
+    body: Schema.optional(Schema.String),
+    ready: Schema.optional(Schema.Boolean),
+    state: Schema.optional(Schema.Literals(["open", "closed"])),
+    addLabels: Schema.optional(UpdateNames),
+    removeLabels: Schema.optional(UpdateNames),
+    requestReviewers: Schema.optional(
+      UpdateNames.annotate({ description: "Logins, or org/team for a team." }),
+    ),
+  }),
+  success: Schema.Struct(PullRequestIdentity),
+  failure: PullRequestToolError,
+  dependencies: forgeDependencies,
+})
+  .annotate(Tool.Title, "Update merge request")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
+
+const RespondToPullRequestTool = Tool.make("pull_request_respond", {
+  description:
+    "Reply to, resolve, or reopen a review thread. Without reviewThreadId, comment on the MR.",
+  parameters: Schema.Struct({
+    ...ThreadPullRequestInput.fields,
+    reviewThreadId: Schema.optional(TrimmedNonEmptyString),
+    body: Schema.optional(TrimmedNonEmptyString),
+    resolved: Schema.optional(Schema.Boolean),
+  }),
+  success: RespondToPullRequestResult,
+  failure: PullRequestToolError,
+  dependencies: forgeDependencies,
+})
+  .annotate(Tool.Title, "Respond on merge request")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
+
+export const ReviewLineComment = Schema.Struct({
+  path: TrimmedNonEmptyString,
+  line: PositiveInt,
+  startLine: Schema.optional(PositiveInt),
+  side: Schema.optional(
+    Schema.Literals(["new", "old"]).annotate({
+      description: "Default new. old: line numbers in the base, for removed lines.",
+    }),
+  ),
+  body: TrimmedNonEmptyString,
+});
+export type ReviewLineComment = typeof ReviewLineComment.Type;
+
+const ReviewPullRequestTool = Tool.make("pull_request_review", {
+  description:
+    "Submit a review: approve, request changes, or comment, with optional line comments.",
+  parameters: Schema.Struct({
+    ...ThreadPullRequestInput.fields,
+    verdict: PullRequestReviewVerdict,
+    body: Schema.optional(Schema.String),
+    comments: Schema.optional(Schema.Array(ReviewLineComment).check(Schema.isMaxLength(50))),
+  }),
+  success: Schema.Struct(PullRequestIdentity),
+  failure: PullRequestToolError,
+  dependencies: forgeDependencies,
+})
+  .annotate(Tool.Title, "Review merge request")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
+
+const MergePullRequestTool = Tool.make("pull_request_merge", {
+  description:
+    "Merge a MR. Refuses if the head moved from expectedHeadSha (headSha in pull_request_read).",
+  parameters: Schema.Struct({
+    ...ThreadPullRequestInput.fields,
+    expectedHeadSha: TrimmedNonEmptyString,
+    method: Schema.optional(PullRequestMergeMethod),
+    auto: Schema.optional(
+      Schema.Boolean.annotate({
+        description: "Merge when required checks pass, including later pushes.",
+      }),
+    ),
+  }),
+  success: MergePullRequestResult,
+  failure: PullRequestToolError,
+  dependencies: forgeDependencies,
+})
+  .annotate(Tool.Title, "Merge a merge request")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
+
 export const PullRequestsToolkit = Toolkit.make(
   LinkPullRequestTool,
   LinkPullRequestsTool,
@@ -428,4 +809,11 @@ export const PullRequestsToolkit = Toolkit.make(
   UnwatchPullRequestTool,
   WritePullRequestGuidesTool,
   ReadPullRequestGuideTool,
+  ReadPullRequestTool,
+  ListPullRequestsTool,
+  CreatePullRequestTool,
+  UpdatePullRequestTool,
+  RespondToPullRequestTool,
+  ReviewPullRequestTool,
+  MergePullRequestTool,
 );

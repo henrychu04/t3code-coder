@@ -16,6 +16,7 @@ export const Architecture = Context.Reference<NodeJS.Architecture>(
   },
 );
 
+// Coder: no `KernelRelease` (#29399; only fx's CLI maintenance reads it) or `LinuxLibc` (voice).
 export const Hostname = Context.Reference<string>("@t3tools/shared/HostProcess/Hostname", {
   defaultValue: () => NodeOS.hostname(),
 });

@@ -8,7 +8,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@t3tools/client-runtime/state/runtime", () => ({
-  createEnvironmentRpcCommand: () => ({ run: state.run }),
+  createEnvironmentRpcCommand: () => ({}),
+  // Commands run through `runAtomCommand` since upstream's #38912.
+  runAtomCommand: (_registry: unknown, _command: unknown, args: unknown) => state.run(args),
 }));
 vi.mock("../connection/runtime", () => ({ connectionAtomRuntime: {} }));
 vi.mock("../state/presentation", () => ({

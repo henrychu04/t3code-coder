@@ -15,6 +15,7 @@ the update here.
 - [Projects and threads](./user/projects-and-threads.md)
 - [Working with threads](./user/thread-sidebar.md)
 - [Project settings](./user/project-settings.md)
+- [Projects with several repositories](./user/multi-repo-projects.md)
 - [Permission modes](./user/permission-modes.md)
 - [Message composer](./user/composer.md)
 - [Files and search](./user/files-and-search.md)

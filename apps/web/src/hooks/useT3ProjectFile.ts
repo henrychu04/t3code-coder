@@ -39,3 +39,19 @@ export async function getT3ProjectFile(environmentId: EnvironmentId, projectId: 
   );
   return result._tag === "Success" && result.value.status === "valid" ? result.value.file : null;
 }
+
+/**
+ * The project's t3.json from an earlier read, or `undefined` when none has loaded yet. Coder:
+ * upstream's `peekT3ProjectFile` (#41070) reads the file query; this reads the helper's
+ * project-config query that `getT3ProjectFile` refreshes.
+ */
+export function peekT3ProjectFile(
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+): ProjectGetConfigResult["file"] | undefined {
+  const result = appAtomRegistry.get(
+    projectEnvironment.getConfig({ environmentId, input: { projectId } }),
+  );
+  if (!AsyncResult.isSuccess(result)) return undefined;
+  return result.value.status === "valid" ? result.value.file : null;
+}

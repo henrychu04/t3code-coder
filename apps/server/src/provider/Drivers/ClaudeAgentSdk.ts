@@ -43,6 +43,7 @@ const SUPPORTED_QUERY_OPTIONS: ReadonlySet<string> = new Set([
   "pathToClaudeCodeExecutable",
   "permissionMode",
   "persistSession",
+  "plugins",
   "promptSuggestions",
   "resume",
   "resumeSessionAt",
@@ -89,6 +90,12 @@ export function toClaudeCliOptions(options: Sdk.Options): Cli.Options {
   for (const [name, server] of Object.entries(options.mcpServers ?? {})) {
     if (server.type === "sdk") throw unsupported(`in-process MCP server '${name}'`);
   }
+  for (const plugin of options.plugins ?? []) {
+    if (plugin.type !== "local") throw unsupported(`plugin type '${plugin.type}'`);
+  }
+  if (options.pluginDelivery !== undefined && options.pluginDelivery !== "argv") {
+    throw unsupported(`plugin delivery '${options.pluginDelivery}'`);
+  }
   if (options.pathToClaudeCodeExecutable === undefined) {
     throw unsupported("query without a workspace Claude executable");
   }
@@ -122,6 +129,15 @@ export function toClaudeCliOptions(options: Sdk.Options): Cli.Options {
     ...(options.onUserDialog ? { onUserDialog: options.onUserDialog } : {}),
     ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
     ...(options.persistSession === false ? { persistSession: false } : {}),
+    ...(options.plugins?.length
+      ? {
+          plugins: options.plugins.map((plugin) => ({
+            type: "local" as const,
+            path: plugin.path,
+            ...(plugin.skipMcpDiscovery ? { skipMcpDiscovery: true } : {}),
+          })),
+        }
+      : {}),
     ...(options.promptSuggestions !== undefined
       ? { promptSuggestions: options.promptSuggestions }
       : {}),

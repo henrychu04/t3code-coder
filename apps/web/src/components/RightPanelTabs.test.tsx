@@ -217,7 +217,7 @@ describe("RightPanelTabs launcher", () => {
     const html = render();
     expect(html).toContain('data-surface-launcher-keys="TFDPL"');
     expect(html).toContain("Merge request");
-    expect(html).toContain("Linked merge requests");
+    expect(html).toContain("Linked items");
     expect(html).not.toContain("Browser");
     expect(html).not.toContain("Device");
   });
