@@ -61,7 +61,6 @@ it("keeps the draft when stashing while a pasted image is still compressing", as
     prompt: promptRef.current,
     composerMenuOpen: false,
     isComposerCollapsedMobile: false,
-    composerPreviewAnnotations: [],
     composerReviewComments: [],
     composerThreadContexts: [],
     attachmentTargetKey: target,

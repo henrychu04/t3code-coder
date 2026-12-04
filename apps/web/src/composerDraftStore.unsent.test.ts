@@ -112,6 +112,7 @@ it("retains a custom thread/draft selection and sticky selection through send re
       threadModelSelection: selection,
       projectModelSelection: null,
       settings,
+      threadStarted: false,
     };
     expect(deriveEffectiveComposerModelState({ ...input, draft }).selectedModel).toBe("custom");
     expect(deriveEffectiveComposerModelState({ ...input, draft: null }).selectedModel).toBe(

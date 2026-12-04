@@ -1257,7 +1257,6 @@ it.effect("prompts the provider only after a forked baseline capture finishes", 
       Layer.provide(
         Layer.mergeAll(
           McpAppModelContext.layerEmpty,
-          PreviewAgentActivity.layer,
           Layer.mock(CheckpointService.CheckpointServiceV2)({
             captureBaseline: () =>
               Effect.sleep("1 second").pipe(

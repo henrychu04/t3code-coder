@@ -302,7 +302,8 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       const command = resolveShortcutCommand(event, keybindings, {
         context: {
           terminalFocus: isTerminalFocused(),
-          previewFocus: isPreviewFocused(),
+          // Coder: no browser preview, so preview focus is never set.
+          previewFocus: false,
           ...readRoutePanelsOpen(router),
           usagePageOpen,
         },

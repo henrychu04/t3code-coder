@@ -21,6 +21,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
+import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

@@ -22,7 +22,6 @@ import {
   providerInstanceEntriesFor,
 } from "./providerInstances";
 import {
-  getCustomModelOptionsByInstance,
   defaultModelSelectionsAreMixed,
   getAppModelOptionsForInstance,
   getCustomModelOptionsByInstance,

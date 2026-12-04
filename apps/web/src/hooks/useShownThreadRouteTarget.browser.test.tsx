@@ -39,13 +39,11 @@ function createAppRouter(initialPath: string) {
     getParentRoute: () => settingsRoute,
     path: "general",
   });
-  const usageRoute = createRoute({ getParentRoute: () => rootRoute, path: "usage" });
   const newRoute = createRoute({ getParentRoute: () => rootRoute, path: "new" });
   return createRouter({
     routeTree: rootRoute.addChildren([
       threadRoute,
       settingsRoute.addChildren([settingsGeneralRoute]),
-      usageRoute,
       newRoute,
     ]),
     history: createMemoryHistory({ initialEntries: [initialPath] }),
@@ -64,13 +62,11 @@ describe("useShownThreadRouteTarget", () => {
     await act(() => router.navigate({ to: "/settings/general" }));
     await expect.element(shown).toHaveTextContent("thread-a");
 
-    await act(() => router.navigate({ to: "/usage" }));
-    await expect.element(shown).toHaveTextContent("thread-a");
-
     await act(() => router.navigate({ href: "/env-1/thread-b" }));
     await expect.element(shown).toHaveTextContent("thread-b");
 
-    await act(() => router.navigate({ to: "/new" }));
+    // Coder: no Usage page, and the app's typed routes have no prompt-link `/new`.
+    await act(() => router.navigate({ href: "/new" }));
     await expect.element(shown).toHaveTextContent("none");
 
     await act(() => router.navigate({ to: "/settings/general" }));

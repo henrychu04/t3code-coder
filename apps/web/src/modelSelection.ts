@@ -394,7 +394,7 @@ export function getTextGenerationModelOptionsByInstance(
   selectedModel?: string | null,
 ): ReadonlyMap<ProviderInstanceId, ReadonlyArray<ModelEsque>> {
   return new Map(
-    deriveProviderInstanceEntries(
+    deriveCoderProviderInstanceEntries(
       providers.filter((provider) => provider.supportsTextGeneration !== false),
     ).map((entry) => [
       entry.instanceId,

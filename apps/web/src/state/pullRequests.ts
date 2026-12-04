@@ -380,7 +380,7 @@ function filesViewedAnswerKey({ environmentId, input }: EnvironmentQueryTarget<P
     environmentId,
     input.projectId,
     input.host,
-    input.expectedAccountId,
+    // Coder: merge request refs carry no expected account (no GitHub routing).
     input.allowStale,
     input.repository,
     input.number,

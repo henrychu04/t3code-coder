@@ -113,7 +113,8 @@ it("leaves the user where they went when the parent read answers late", async ()
   });
   await using screen = await renderChild(late, deleted);
   await parentRow(screen).click();
-  await screen.router?.navigate({ to: "/new" });
+  // Coder: the app's typed routes have no prompt-link `/new`.
+  await screen.router?.navigate({ href: "/new" });
   await act(async () => {
     answerLate(live);
     await late;

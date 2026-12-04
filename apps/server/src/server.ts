@@ -14,6 +14,7 @@ import { BUILT_IN_SOURCE_CONTROL_DRIVER_LIST } from "./sourceControl/sourceContr
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
+import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceRegistryHydration.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
 import * as GitManager from "./git/GitManager.ts";

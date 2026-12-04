@@ -649,18 +649,19 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
         displayName: identity.displayName,
         enabled: true,
         environment: [],
-        config: decodeSettings({ agentId: "test-agent" }),
+        // Coder: Kilo Code's local command stands in for upstream's registry agent.
+        config: decodeSettings({}),
       }).pipe(
         Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, {
           ...catalogWithInspection({
             status: "ready",
-            agentId: "test-agent",
+            agentId: "kilo",
             version: "1.0.0",
-            distribution: "npx",
+            distribution: "local",
           }),
           resolve: () =>
             Effect.succeed({
-              distribution: "npx" as const,
+              distribution: "local" as const,
               spawn: { command: process.execPath, args: [agentPath, modelsPath] },
             }),
         }),

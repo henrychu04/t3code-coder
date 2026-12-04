@@ -375,20 +375,11 @@ describe("serverSettings helpers", () => {
     expect(settings.sourceControlWriterModelSelection).toBe(sourceControlWriterModelSelection);
   });
 
+  // Coder: upstream checks voice cleanup here (#35489); voice is cut, so only the guard is tested.
   it("falls back from a removed instance whose id matches an inherited object key", () => {
     for (const id of ["constructor", "toString", "valueOf"]) {
-      const speechPostProcessingModelSelection = createModelSelection(
-        ProviderInstanceId.make(id),
-        "gpt-5.4-mini",
-      );
-      const settings = { ...DEFAULT_SERVER_SETTINGS, speechPostProcessingModelSelection };
-
-      expect(isModelSelectionProviderEnabled(settings, speechPostProcessingModelSelection)).toBe(
-        false,
-      );
-      expect(resolveSpeechPostProcessingModelSelection(settings)).toBe(
-        settings.textGenerationModelSelection,
-      );
+      const selection = createModelSelection(ProviderInstanceId.make(id), "gpt-5.4-mini");
+      expect(isModelSelectionProviderEnabled(DEFAULT_SERVER_SETTINGS, selection)).toBe(false);
     }
   });
 
