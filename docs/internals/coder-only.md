@@ -1317,7 +1317,9 @@ them, the file is named here.
   `atomicWrite.ts` taking only a string, and #34243's zero-credit test (`codexUsageLimits.test.ts`)
   is not carried. #36238's hub reset fallback is cut from `ProviderEventIngestor.ts` and its test
   (no `UsageLimitResetFallback`); its endpoint auth metadata, `windowLimitsModel`, and the
-  orchestrator's usage-limit queue hold are upstream's. #34106's Fable reset options reach only the contracts and provider-core
+  orchestrator's usage-limit queue hold are upstream's. #34146's OpenCode server usage limits are
+  cut with the OpenCode driver: contracts `providerUsageLimits.ts` (no `modelIds` or
+  `providerIds`) and provider-core `usageLimits.ts` keep their form from before it. #34106's Fable reset options reach only the contracts and provider-core
   `driver.ts`'s `consumeResetCredit` signature, which no driver implements: `ClaudeDriver.ts` and
   `ws.ts` redeem no resets.
 - **Server self-update and CLI.** No npm release check (`cloud/npmRelease.ts`), "Update
@@ -1394,7 +1396,9 @@ them, the file is named here.
   provider changes (#31226's `ProviderInstanceRegistryHydration.ts` part) are not carried; the
   contract fields stay. #31226's parking of unreadable instances in `ProviderInstanceRegistry.ts`
   is carried. #31723's check before saving a reference (`server.checkSecretSource`, the
-  `secretSourceCheck` capability, `secrets/SecretCheck.ts`) is not carried.
+  `secretSourceCheck` capability, `secrets/SecretCheck.ts`) is not carried: contracts
+  `settingsSecretValue.ts`, `ProviderInstanceRegistryMutator.ts` (no `applySecret`), and
+  `testUtils/providerRegistryMock.ts` keep their form from before it.
 - **Voice input** (#30623, #30624, #30625, #31059, #31769, #31778, #31799, #32035, #32045,
   #32142, #32197, #33133, #33140). Work workspaces cannot download the speech models, and the audio transport
   would add a second laptop-to-workspace upload. Not carried: server `speech/`, web `speech/`, the
