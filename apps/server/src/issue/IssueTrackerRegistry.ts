@@ -26,6 +26,7 @@ export function fromTrackers(
   };
 }
 
+// Coder: only git hosts' own trackers; Linear and other standalone trackers are cut (#19274).
 const make = Effect.gen(function* () {
   const drivers = yield* BuiltInDrivers.SourceControlDrivers;
   return fromTrackers(drivers.flatMap(({ instance }) => instance.issues ?? []));

@@ -370,8 +370,7 @@ GitLab's Markdown uploads, which GitLab serves only to a signed-in session: the 
 signed URL, and the workspace reads the upload through GitLab's API with `glab` (see
 [Upstream seams](#upstream-seams)), so only the bytes reach the laptop. Project favicons are upstream's: `ProjectFaviconResolver` with
 `T3ProjectFileLoader`, the favicon URL atoms and IndexedDB image cache, and Settings → Project's
-file picker, without the desktop-only picker for files outside the project. For the same reason
-`shared/projectFavicon.ts` keeps `PROJECT_FAVICON_EXTENSIONS` module-private, and
+file picker, without the desktop-only picker for files outside the project.
 `shared/t3ProjectFile.ts` drops `buildT3ProjectFileJsonSchema`, which only upstream's marketing
 site uses.
 
@@ -548,9 +547,12 @@ checks that every name here still exists and that every modified upstream file i
   `getSettings`, `getUsage` (with `skipBehaviors`), `setMcpServers` (no deadline), `backgroundTasks`
   (resolves to `backgrounded`, true when absent), `mcpServerStatus`, `readMcpResource`,
   `initializationResult`, and `close`; `initialize` carries the session `title` (#28910) and
-  `promptSuggestions` (#28047), as the SDK sends them. MCP Apps
-  (#29803) reach the SDK's private `request` for `mcp_call` and `list_permission_rules`, which
-  `ClaudeCli.ts` sends as raw control requests (`RAW_CONTROL_REQUEST_SUBTYPES`, nothing else).
+  `promptSuggestions` (#28047), as the SDK sends them, and the `hooks` option's matchers as
+  `hookCallbackIds`, which `hook_callback` control requests invoke (the goal Stop hook,
+  `ClaudeAdapterV2.ts`'s `onStop`). MCP Apps
+  (#29803) reach the SDK's private `request` for `mcp_call` and `list_permission_rules`, and session
+  renames for `rename_session`, which `ClaudeCli.ts` sends as raw control requests
+  (`RAW_CONTROL_REQUEST_SUBTYPES`, nothing else).
   `can_use_tool` passes `matchedAskRule` and `suppressAlwaysAllowRule` to `canUseTool`.
 - `Drivers/ClaudeAgentSdk.ts` provides SDK-typed `query` and `getSubagentMessages` over the CLI,
   typed as the full SDK `Query` so a new method fails typecheck until mapped or rejected; it answers
@@ -642,7 +644,9 @@ checks that every name here still exists and that every modified upstream file i
   the fork's tests; `testing.ts` exports no Devin, Copilot, Mistral Vibe, or logout helpers;
   `AcpRegistryRuntimeCoordinator.ts` has no URL-auth consent; `adapter.ts` has no Devin, Copilot,
   or Mistral Vibe flavor, no OpenCode (#25879) or OMP (#24012) question-choice flavor, and no
-  native logging.
+  native logging. `driver.ts` reports the probed agent version whether or not a registry entry
+  pins one and always treats the probe cache as local-command; `driver.test.ts` advertises two
+  models so the probe's model grace never runs into the package's test timeout.
 - Kilo Code native sessions: of upstream's ACP session management only the session list and import
   are carried (Settings → Providers → Kilo Code → **Native sessions**). provider-core's
   `acpSessionManagement` has only `listSessions`; `probe.ts`'s session manager offers no URL
@@ -737,7 +741,7 @@ checks that every name here still exists and that every modified upstream file i
   `toolOutput.ts`'s `sentMessageFromBridgeCommand` and `sentMessageFromTurnItem` recognize a
   completed `t3.mjs send_to_user` command, `WireProjection` keeps only its `sentMessage`, and
   `session-logic.ts` renders it as upstream renders the tool item. `ProjectionStore.ts`'s
-  `inlineWorkOutput` matches only `dynamic_tool` items, so a bridged `send_to_user` (a
+  `isInlineWorkOutput` counts only `dynamic_tool` items, so a bridged `send_to_user` (a
   `command_execution`) can fold into a collapsed work group in a run of over 150 work items, as a
   bridged `html_render` can.
 
@@ -850,10 +854,23 @@ checks that every name here still exists and that every modified upstream file i
 - `pullRequestEditing.ts` has no `canEditPullRequestMaintainerEdits`, and keeps
   `maintainerEditsChoiceInForce` unexported; GitHub maintainer edits (#25588) have no web control.
 - `GitManager.ts`: merge request wording in its ref fetch and uncommitted-changes errors.
+- Too-large files (#37898): `GitLabPullRequestCli.ts` reports a withheld file's line counts, as
+  upstream does, but has no raw-diff read for it, because the on-demand file diff (#37007) is cut;
+  `GitLabPullRequestProvider.ts` and the test host's `fakeSourceControlDriver.ts` advertise no
+  `withheldFileDiff` capability, and source-control-core `diffFileRevisions.ts` has no
+  `diffFileSection` or `truncateLongDiffLines`.
+- Issues (#19274 and later) are carried with GitLab as the only tracker: the GitLab driver's
+  `issues` (`GitLabIssueTracker`), `IssueService`, `ThreadIssueService`, the Issues page, issue
+  rows and actions, and the `IssuesToolkit` over the file bridge (`T3ToolBridge.ts`;
+  `McpSessionRegistry.ts` lists the `issues` capability). Linear and other standalone trackers are
+  cut (see [Cut surfaces](#cut-surfaces)). `CoderWsRpcGroup` serves the `issues.*` RPCs but none of
+  the `issueTrackers.*` ones, and `coderEnvironment.ts` advertises `issues`.
 
 ### Git layer
 
-- `vcs/GitVcsDriverCore.ts` has no Git metrics or span events; adds `moveWorktree` (renames a
+- `vcs/GitVcsDriverCore.ts` has no Git metrics or span events; upstream's sparse worktrees
+  (`readWorktreeSparsePatterns`, `sparseCheckout`) are carried, and the submodule read keeps
+  `readWorktreeProjectFile`; adds `moveWorktree` (renames a
   thread's worktree folder with its branch, under the 5-minute worktree remove deadline) and
   `refStatusLocal` (never refreshes the real index); review file expansion allows up to
   `MAX_REVIEW_DIFF_FILE_BYTES` and fails with `ReviewDiffFileTooLargeError`, rejecting malformed
@@ -865,7 +882,10 @@ checks that every name here still exists and that every modified upstream file i
   auto-pull with `resolveProjectAutoPull` (`vcs/projectAutoPull.ts`, which honors legacy
   `project.autoPull` and holds upstream's `autoPullProjects` startup step); its `BackgroundPolicy`
   is a Coder stub that always allows work (`shouldRunOpportunisticWork` is always true), so
-  `ThreadPullRequestService`'s sweep runs while the gateway holds the helper.
+  `ThreadPullRequestService`'s sweep runs while the gateway holds the helper. `server.ts` provides
+  that stub to `layerPortScanner` too, and `coderServer.ts` provides `VcsAutomaticFetchInterval`
+  from server settings (it is a `Context.Reference`, so a missing layer would silently use the
+  default interval) and `SpawnWorker.layerServer`.
 - `review/ReviewService.ts` replaces `getDiffFileContents` with chunked file snapshots
   (`openDiffFileContents`, `readDiffFileChunk`) held in bounded helper memory.
 
@@ -1024,9 +1044,9 @@ checks that every name here still exists and that every modified upstream file i
   (`createChunkedGitDiffFileContentsLoader`), a file over the limit is listed in
   `DiffFileExpansionErrorNotice`, and a file title opens the Files surface with no local-editor
   fallback.
-- `patches/@pierre__diffs@1.7.0-beta.3.patch` appends hunks that let a contents loader return `null`
+- `patches/@pierre__diffs@1.7.0-beta.4.patch` appends hunks that let a contents loader return `null`
   (`FileDiffContentsLoader` and `LoadedPartialDiffContents` types, and `handleFilesLoaded`'s
-  guard), which 1.7.0-beta.3 still lacks; `pullRequest/guide/GuideExcerpt.logic.ts` passes that
+  guard), which 1.7.0-beta.4 still lacks; `pullRequest/guide/GuideExcerpt.logic.ts` passes that
   `null` through. Both chunked loaders in `lib/diffFileContents.ts` apply upstream's patch check
   (#28056, `reproducesPatch`); its tests drive the merge-request loader, since upstream's
   `createGitDiffFileContentsLoader` is replaced.
@@ -1122,7 +1142,8 @@ checks that every name here still exists and that every modified upstream file i
 ### Migrations
 
 - `persistence/Migrations.ts` is upstream's registry with the same IDs; the auth migrations (20–22,
-  31, 32, 41, and T3 Connect's device approval 090–091, #36419) and 070–071 keep their IDs and create nothing. `CoderMigrationHistory.ts` finishes the
+  31, 32, 41, and T3 Connect's device approval 090–091, #36419), 070–071, and Linear's bindings
+  (097, #19274) keep their IDs and create nothing. `CoderMigrationHistory.ts` finishes the
   fork's old renumbered registry (IDs 41–58 with the `CoderLegacy/` migrations 050 and 055) and
   rewrites the history to upstream's IDs before upstream's migrator runs, reconciling a V2 preview
   ledger first. `migrationEntries` stays exported for those tests; `Migrations.test.ts` omits
@@ -1283,7 +1304,9 @@ them, the file is named here.
   #35202, keep `sidebar/SidebarFolderDrop.tsx`'s drop zone with upstream's browser branch only, so a
   folder dropped from this computer shows a toast pointing at Add project and a file dropped there
   is titled "Files attach to threads", and
-  `hooks/useOpenLocalWorkspace.ts`'s desktop activation is not carried), back/forward swipe
+  `hooks/useOpenLocalWorkspace.ts`'s desktop activation is not carried), dragging file pills into
+  Finder or Explorer (#37768, #38096: `ComposerPromptEditorTiptap.tsx` and
+  `UserMessageContextChips.tsx` have no `useNativeFileDrag`), back/forward swipe
   navigation (`HistorySwipeNavigation.tsx`, `navigationHistory.ts`), mobile app links
   (`MobileAppSettingsRow`, #29815's `.well-known` files), hosted app, or prompt links
   (`components/promptLinks/`, the "Copy prompt link" actions, the automation row's link). Copied
@@ -1369,7 +1392,9 @@ them, the file is named here.
   that rendered it). Codex
   feedback upload (client-runtime `threadCommands.ts` has no `uploadFeedback`), the ChatGPT
   plan-sharing notice (#25341: `UsageLimitRecoveryBanner.tsx`, `ThreadErrorBanner.tsx`'s workspace
-  limit), and SnapShot sources are cut.
+  limit), and SnapShot sources are cut, with #37771's copying a SnapShot into another composer
+  (`ComposerPromptEditorTiptap.tsx`'s paste handler takes no pasted context with files). Kimi's
+  ACP flavor (#37555) and Cursor's native resume (#36918) are cut with their providers.
 - **Hosted source control other than GitLab.** GitHub, Azure DevOps, Bitbucket, Forgejo,
   GitCafe, and Cursor Origin (#33093) packages, host settings, tokens, accounts, routing, forge app sign-in (#26245,
   `SourceControlSignIn`), app-access notices (`sourceControlAppAccessToast.ts`), and the GitHub star
@@ -1379,9 +1404,11 @@ them, the file is named here.
   `SourceControlAppAccessNotice.tsx`, `T3AppIcon.tsx`, and
   `settings/SourceControlAppSignInSettings.tsx` are cut, and client-runtime `state/sourceControl.ts`
   and `sourceControlClients.ts` have no app-access or sign-in atoms or `appSignInTargetForRemote`.
-  GitHub's watched-PR host events (#33548) are cut: `PullRequestWatchReactor.ts`,
-  `PullRequestService.ts` (no `changes`), source-control-core's `PullRequestProvider.ts` (no
-  `changeRequestEvents`), and `runtimeLayer.test.ts` keep their form from before it.
+  GitHub's watched-PR host events (#33548) are cut: `PullRequestService.ts` (no `changes`),
+  source-control-core's `PullRequestProvider.ts` (no `changeRequestEvents`), and
+  `runtimeLayer.test.ts` keep their form from before it. `PullRequestWatchReactor.ts` is upstream's
+  (its `pass(changed)` sweep and #37741's first read for a new watch) without the host change
+  feeds.
 - **Linked-environment client pieces.** The hub replaces pairing, so web
   `chat/LinkRequestCard.tsx`, `settings/LinkAccessPicker.tsx`, `LinkMachineSelect.tsx`,
   `LinkedEnvironmentsSettings.tsx`, `state/peerLinks.ts`, `state/peerPairingCode.ts`,
@@ -1425,7 +1452,9 @@ them, the file is named here.
   would add a second laptop-to-workspace upload. Not carried: server `speech/`, web `speech/`, the
   voice settings page and composer controls, `TranscriptionPostProcessing.ts`, contracts
   `speech.ts` with its settings fields (including #33140's `voiceMicrophones` and web
-  `MicrophoneOrderList.tsx`), the `voiceTranscription` and `cloudVoiceTranscription`
+  `MicrophoneOrderList.tsx`), #33336's model recommendations, #34380's native streaming toggle,
+  #35761's background recording (web `chat/backgroundThread.ts` has no `HiddenThreadContext`),
+  the `voiceTranscription` and `cloudVoiceTranscription`
   capabilities (`environment.ts`), the `composer.dictation` command (contracts `keybindings.ts`)
   and its default binding (shared `keybindings.ts`), shared `speech.ts` and `HostProcess.ts`'s
   `LinuxLibc`, provider-core `textGeneration.ts` and `textGenerationOperations.ts`'s transcript
@@ -1495,7 +1524,9 @@ them, the file is named here.
   capability in `environment.ts`. Its narrow-screen layout for `FoldedSettingsSection.tsx` is
   carried. #34245's deferred tool exposure for Copilot over HTTP MCP is cut too: no
   `mcp/McpToolExposure.ts` or `toolSearch` toolkit, and provider-core `mcpSession.ts` has no
-  `MCP_TOOL_EXPOSURE_HEADER`.
+  `MCP_TOOL_EXPOSURE_HEADER`. #37825's peer-link pairing codes extend those approval codes, so
+  contracts `auth.ts` keeps its form from before it; `environment.ts`'s `peerLinkPairingCodes`
+  capability stays and `coderEnvironment.ts` omits it.
 - **Keep awake** (#34128). A sleep inhibitor in a Linux workspace cannot keep the laptop awake: no
   `background/KeepAwake.ts`, `keepAwakeWhileAgentsWork` setting, Settings row, or search item.
 - **Agent theme tools** (#35247). Theme CSS is carried (`themeCss.ts`, `ThemeCssEditor.tsx`, the
@@ -1524,8 +1555,26 @@ them, the file is named here.
   `AgentContextBudget.test.ts` and `agentContextBudget.json`, `.pnpmfile.cjs`, and upstream's
   14k-line `AcpAdapterV2.test.ts`. The v1 importer carries only messages, so pre-v2 screenshot
   `artifacts` are not shown, as on upstream.
-- Shared helpers only cut surfaces used: `shared/projectFavicon.ts` keeps
-  `PROJECT_FAVICON_EXTENSIONS` private, `shared/t3ProjectFile.ts` drops
+- **Standalone issue trackers** (#19274's Linear layer, and Jira). They sign requests with a
+  credential entered in Settings, which the provider scope rules out. Not carried:
+  `@t3tools/issue-tracker-linear`, server `issue/IssueTrackerConnections.ts`,
+  `issue/IssueTrackerHostLive.ts`, and `persistence/IssueTrackerBindings.ts` (migration 097 keeps
+  its ID and creates nothing), source-control-core `IssueTrackerHost.ts`, web
+  `settings/IssueTrackerSettings.tsx` and `state/issueTrackers.ts`, client-runtime
+  `state/issueTrackers.ts`, the `issueTrackers.*` handlers in `ws.ts`, and the settings search
+  item. `IssueService.ts` reads only a project's git-host tracker, `IssueTrackerRegistry.ts` keeps
+  its form from before #19274, source-control-core `IssueTracker.ts` has no standalone tracker
+  types, and **Settings → Source control & issues** (`SourceControlSettings.tsx`) has no tracker
+  connections. The contracts stay.
+- **On-demand diff for too-large PR files** (#37007). See [Source control and merge
+  requests](#source-control-and-merge-requests) for #37898's GitLab part.
+- Also cut with their surfaces: WSL distributions (#38281), Git Bash drive paths and the
+  Windows uninstall shell (#38104, #38043), OTLP export and per-RPC traces (#38091, #36863), the
+  Android widget (#34390), usage history retention (#28111), agent theme tools (#36724, #37259),
+  HTTP MCP for Command Code (#34004), GitHub's denounced-author closing (#37017), CLI JSON log
+  output (#30898), OpenCode's background replies (#36887), and Browser device preferences
+  (#36846).
+- Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
   `PullRequestsPage.tsx` drops its preview-session placeholders.

@@ -50,6 +50,10 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
   added or modified `*.test.*` in the range and adapt or cut it with a `Coder:` comment.
 - When upstream edits a block the fork moved into a Coder file, apply the edit there; the marker
   and lost-line checks in section 6 do not catch this.
+- Before applying a ledger cut, look for later commits in the range that build on it:
+  `git log --oneline "$MB..$SHA" -S<name>` for each name the cut commit adds. In 724f5c6bec,
+  #37898 implemented the cut #37007 (GitHub only, by the ledger) for GitLab, so cutting #37007
+  also cut part of a GitLab fix; report such a cut to the owner rather than deciding it.
 - An upstream commit for a cut surface can also add hooks to carried files that only the cut
   surface calls (in the dd5c7bd09e sync, `ProviderUpdatesAction`'s `quiet` option and returned
   runs for "Update everything"). Leave those hunks out, mark the file `Coder:`, and list the seam.
@@ -285,7 +289,10 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   a carried declaration only when `coderServer.ts` uses it. A service that gains a requirement
   (758d773f57: `ProviderRegistry` reading `ProviderLatestVersions`) still typechecks in
   `apps/server`, because only the helper entry point launches the composed layer; run
-  `pnpm typecheck:helper` to catch a requirement `coderServer.ts` does not provide.
+  `pnpm typecheck:helper` to catch a requirement `coderServer.ts` does not provide. A
+  `Context.Reference` has a default, so neither typecheck catches one that `server.ts` provides
+  and `coderServer.ts` does not (724f5c6bec: `VcsAutomaticFetchInterval` from server settings);
+  diff the `Layer.provide` lines of both files for every new service in the range.
 - `apps/server/src/ws.ts`: upstream's file minus the cut surfaces, with in-place `Coder:` changes;
   the fork-only methods live in `coderWs.ts`, merged in at the `return` hook. Keep upstream's
   handler and helper order and take upstream's handler edits. Its handler object is typed by
@@ -368,6 +375,9 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   settings files:
   `rg -n -U 'import \{[^}]*\} from "@anthropic-ai/claude-agent-sdk"' apps/server/src -g '!*.test.ts'`
   and read each block for names without `type`.
+  SDK `hooks` (724f5c6bec: the goal Stop hook) reach the CLI in `initialize` as
+  `hookCallbackIds`, and the CLI calls back with `hook_callback` control requests; a new hook
+  event works once `ClaudeCli.ts`'s request schema keeps the fields its callback reads.
 - **Node 24 runtime.** The laptop and the workspaces run Node 24, while upstream develops on
   Node 26 (`engines.node` pinned to `26.12.1` since ed3f965e07). Keep root `engines.node` at the
   fork's `^24.13.1` and the `@types/node` catalog entry on major 24 even when upstream bumps them,

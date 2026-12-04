@@ -5,3 +5,5 @@ import { createContext } from "react";
  * parent's panel; its global shortcuts and listeners stand down.
  */
 export const BackgroundThreadContext = createContext(false);
+
+// Coder: no `HiddenThreadContext`; it kept dictation recording in a hidden thread (#35761, voice is cut).

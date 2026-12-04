@@ -128,3 +128,6 @@ export function parseDiffFilePaths(
     (oldPath ?? newPath) === null ? [] : [{ oldPath, newPath }],
   );
 }
+
+// Coder: no `diffFileSection` or `truncateLongDiffLines`; a withheld file's diff is not read on
+// demand (#37007 is cut).

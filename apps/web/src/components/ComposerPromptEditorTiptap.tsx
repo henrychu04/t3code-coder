@@ -282,6 +282,7 @@ const ComposerMentionExtension = Node.create({
 function ComposerMentionNodeView({ node }: NodeViewProps) {
   const actions = use(ComposerContextActionsContext);
   const path = (node.attrs.path as string) ?? "";
+  // Coder: no native file drag out of the chip (#37768 and #38096 are desktop-only).
   const chip = (
     <ContextChip
       kind={documentChipKindForFileName(path) ?? "mention"}
@@ -1399,6 +1400,7 @@ function ComposerPromptEditorTiptapInner(
         },
         handlePaste: (view, event) => {
           const clipboardData = event.clipboardData;
+          // Coder: pasted files are never a copied SnapShot's context (#37771 is cut).
           if (!clipboardData || clipboardData.files.length > 0) return false;
           const pastedText = readPastedPlainText(clipboardData);
           if (!pastedText) return false;

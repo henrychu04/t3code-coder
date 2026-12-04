@@ -185,3 +185,5 @@ export interface IssueTrackerApi {
     input: IssueScopeTarget,
   ) => Effect.Effect<IssueCandidates, IssueTrackerError>;
 }
+
+// Coder: no standalone trackers (Linear, Jira) reached with their own credential (#19274).
