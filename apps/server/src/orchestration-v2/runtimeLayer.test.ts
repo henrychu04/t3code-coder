@@ -4787,7 +4787,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       );
       assert.deepEqual(
         wakes.map((message) => message.notification?.summary),
-        ["#15: merged, stopped watching"],
+        ["!15: merged, stopped watching"],
       );
       assert.include(wakes[0]!.text, "merged into main by juliusmarminge as 3b2f958");
     }),
@@ -4795,24 +4795,24 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
 
   it.effect.each([
     // The agent's merge of #19 needs no wake, but its command did not close #20.
-    { name: "completed", status: "completed", wakes: ["#20: closed, stopped watching"] },
+    { name: "completed", status: "completed", wakes: ["!20: closed, stopped watching"] },
     // A merge command that failed ended nothing itself.
     {
       name: "failed",
       status: "failed",
-      wakes: ["#19: merged, stopped watching", "#20: closed, stopped watching"],
+      wakes: ["!19: merged, stopped watching", "!20: closed, stopped watching"],
     },
     {
       name: "exit-1",
       status: "completed",
       exitCode: 1,
-      wakes: ["#19: merged, stopped watching", "#20: closed, stopped watching"],
+      wakes: ["!19: merged, stopped watching", "!20: closed, stopped watching"],
     },
     {
       name: "failure-output",
       status: "completed",
       output: "GraphQL: Pull request is not mergeable\n<exited with exit code 1>",
-      wakes: ["#19: merged, stopped watching", "#20: closed, stopped watching"],
+      wakes: ["!19: merged, stopped watching", "!20: closed, stopped watching"],
     },
   ] as const)(
     "ends a watch without a wake when the thread's own agent merged it ($name)",
@@ -4938,7 +4938,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
               completedAt: status === "completed" ? at : null,
               updatedAt: at,
               type: "command_execution",
-              input: "gh pr merge 19 --squash",
+              // Coder: the GitLab-only registry reads `glab mr merge`, not `gh pr merge`.
+              input: "glab mr merge 19 --squash",
               ...(status === "running" ? {} : result),
             },
           }));
@@ -5044,7 +5045,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       );
       const reactor = yield* PullRequestWatchReactor.make.pipe(Effect.provide(host));
       yield* reactor.sweep;
-      assert.deepEqual(yield* summaries, ["#16: closed, stopped watching"]);
+      assert.deepEqual(yield* summaries, ["!16: closed, stopped watching"]);
       assert.isFalse(yield* watching);
 
       // Reopening does not restart the watch; the agent was told to watch again.
@@ -5053,7 +5054,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       yield* TestClock.adjust("10 minutes");
       yield* reactor.sweep;
       assert.isTrue(yield* watching);
-      assert.deepEqual(yield* summaries, ["#16: closed, stopped watching"]);
+      assert.deepEqual(yield* summaries, ["!16: closed, stopped watching"]);
 
       // The link's own sync can see the merge before the watch reads it.
       state = "merged";
@@ -5077,8 +5078,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       yield* TestClock.adjust("10 minutes");
       yield* reactor.sweep;
       assert.deepEqual(yield* summaries, [
-        "#16: closed, stopped watching",
-        "#16: merged, stopped watching",
+        "!16: closed, stopped watching",
+        "!16: merged, stopped watching",
       ]);
       assert.isFalse(yield* watching);
     }),
@@ -5192,7 +5193,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         );
         assert.deepEqual(
           wakes.map((message) => message.notification?.summary),
-          ["#8: merged, stopped watching"],
+          ["!8: merged, stopped watching"],
         );
         assert.include(wakes[0]!.text, "merged into main, so");
       }),
@@ -5772,7 +5773,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         e2e = "success";
         yield* TestClock.adjust("10 minutes");
         yield* reactor.sweep;
-        assert.deepEqual(yield* summaries, ["#17: checks finished; #18: checks finished"]);
+        assert.deepEqual(yield* summaries, ["!17: checks finished; !18: checks finished"]);
         assert.isFalse(yield* checksPending);
 
         // A push clears the answer while a read with news is in flight. That read's answer is the
@@ -7096,7 +7097,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           notification: {
             source: { kind: "monitor" },
             outcome: "updated",
-            summary: finalNotice ? "#7: closed, stopped watching" : "#7: checks failed",
+            summary: finalNotice ? "!7: closed, stopped watching" : "#7: checks failed",
           },
           ...(mode === "comments then newer head" || mode === "comment limit"
             ? { includesRemarks: true }
@@ -7275,7 +7276,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         after.messages
           .filter((message) => message.id === wakeMessageId)
           .map((message) => message.notification?.summary),
-        [finalNotice ? "#7: closed, stopped watching" : "#7: checks failed"],
+        [finalNotice ? "!7: closed, stopped watching" : "#7: checks failed"],
       );
     }),
   );
@@ -7320,7 +7321,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
               source: { kind: "monitor" },
               outcome: "updated",
               summary:
-                mode === "closed notice" ? "#7: closed, stopped watching" : "#7: checks failed",
+                mode === "closed notice" ? "!7: closed, stopped watching" : "#7: checks failed",
             },
           },
         });

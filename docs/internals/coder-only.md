@@ -1330,6 +1330,13 @@ checks that every name here still exists and that every modified upstream file i
   queued-edit cleanup (#29699) expects the removed attachment to stay; `ProjectionStore.test.ts`
   guards #36146's VM step count on Node 24; `localApi.test.ts` expects upstream's refusal of
   non-web links.
+  From 83119ae8bd: `sourceControlDefinitions.test.ts` runs upstream's merge-command cases (#26271)
+  as `glab mr merge`, and `runtimeLayer.test.ts`'s own-merge watch case merges with `glab`;
+  `ThreadPullRequestService.test.ts`'s tracked-repository cases (#35925) link a GitLab merge
+  request; `storageCleanup.test.ts`'s dangling-symlink case expects "saved image artifacts";
+  `Orchestrator.control-reads.test.ts` guards #39027's card-read VM steps on Node 24; and
+  `GitVcsDriverCore.test.ts`'s background Git lane test returns early on macOS, where upstream's
+  own copy fails too.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,

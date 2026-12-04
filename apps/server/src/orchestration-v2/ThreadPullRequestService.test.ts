@@ -596,11 +596,12 @@ describe("ThreadPullRequestServiceV2 reads", () => {
                     return {
                       number: 7,
                       title: "API change",
-                      url: "https://github.com/Acme/API/pull/7",
+                      // Coder: a GitLab merge request, since the registry parses only GitLab URLs.
+                      url: "https://gitlab.com/Acme/API/-/merge_requests/7",
                       baseRef: "main",
                       headRef: input.branch,
                       state: "open" as const,
-                      repositoryKey: "github.com/acme/api",
+                      repositoryKey: "gitlab.com/acme/api",
                       updatedAt: null,
                     };
                   }),
@@ -643,7 +644,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
               {
                 type: "thread.pull-request.link",
                 threadId: thread.id,
-                host: "github.com",
+                host: "gitlab.com",
                 repository: "acme/api",
                 number: 7,
                 source: "created",
@@ -654,10 +655,10 @@ describe("ThreadPullRequestServiceV2 reads", () => {
               ...thread,
               pullRequests: [
                 {
-                  host: "github.com",
+                  host: "gitlab.com",
                   repository: "acme/api",
                   number: 7,
-                  url: "https://github.com/acme/api/pull/7",
+                  url: "https://gitlab.com/acme/api/-/merge_requests/7",
                   source: "created",
                   linkedAt: "2026-09-20T00:00:00.000Z",
                   snapshot: null,

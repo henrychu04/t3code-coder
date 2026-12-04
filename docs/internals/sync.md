@@ -566,7 +566,9 @@ minutes, under the limit). Known results:
   (`fileParallelism: false`); that passes too but takes about 15 minutes instead of 4.
   `VcsStatusBroadcaster.test.ts` runs in the same tail: its HEAD-watch tests wait on a real file
   rename, and on macOS the parallel pass saturates `fseventsd`, so the event never arrived in
-  two full runs of 724f5c6bec (each time the file passed alone).
+  two full runs of 724f5c6bec (each time the file passed alone). `environmentTheme.test.ts` and
+  `serverSettings.test.ts` joined the tail in 83119ae8bd for the same reason: #39598's directory
+  replacement tests timed out in both parallel runs and passed alone.
   Rerun failed files alone: `pnpm exec vp test run --project browser <files>` from `apps/web`.
   Failures that repeat across runs are real.
 - On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s
@@ -576,7 +578,8 @@ minutes, under the limit). Known results:
   on macOS in upstream's own unmodified checkout too: `GitVcsDriver.test.ts`'s checkpoint pack
   tests (#23715), `PortScanner.test.ts`'s job-group stop (#36501), and
   `ProjectSetupScriptRunner.test.ts`'s syntax-error exit code (zsh exits 1, not 2), and shared
-  `shell.test.ts`'s DEBUG-trap PATH capture (#35617). To tell such a
+  `shell.test.ts`'s DEBUG-trap PATH capture (#35617). 83119ae8bd added `GitVcsDriverCore.test.ts`'s background
+  Git lane test to that list. To tell such a
   failure from a merge loss, run the same file in a detached worktree at `$SHA`
   (`pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm exec vp test run <file>` from
   `apps/server`); when it fails there too, skip it on macOS with a `Coder:` note.

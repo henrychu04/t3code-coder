@@ -2298,6 +2298,9 @@ it.effect("records a secret and a link card without reading the thread's history
       ],
     );
 
+    // Coder: `StatementSync.stat` arrived after Node 24, the fork's runtime, so the VM-step
+    // comparison runs only where it exists.
+    if (typeof NodeSqlite.StatementSync.prototype.stat !== "function") return;
     // A card reads its own run, so the rows and VM steps of its reads, which are deterministic,
     // must stay flat on a copy where the thread has thousands of older runs.
     const copyPath = "file:/card-reads?vfs=memdb";

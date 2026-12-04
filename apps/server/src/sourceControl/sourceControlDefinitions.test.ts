@@ -47,24 +47,23 @@ it.each([
   expect(sourceControlDefinitions.parseIssueUrl(url)).toBeNull();
 });
 
+// Coder: the registry holds only GitLab, so upstream's gh, cafe, and az cases run as glab.
 it.each([
-  ["gh pr merge 19 --squash", [19]],
-  ['gh pr merge "19" --squash', [19]],
-  ['/bin/zsh -lc "gh pr merge 19"', [19]],
-  ['gh pr merge 19 --squash --subject "Release 20"', [19]],
-  [`/bin/zsh -lc "gh pr merge 19 --subject 'Release 20'"`, [19]],
-  ["gh pr merge 19 --body 'see https://github.com/o/r/pull/20'", [19]],
-  ["gh pr merge 19 --body https://github.com/o/r/pull/20", [19]],
-  ["gh pr merge 19 # then 20", [19]],
-  ["gh pr merge --squash --match-head-commit 3b2f958 #19", [19]],
-  ["gh pr close https://github.com/o/r/pull/19 && gh pr merge 20", [19, 20]],
+  ["glab mr merge 19 --squash", [19]],
+  ['glab mr merge "19" --squash', [19]],
+  ['/bin/zsh -lc "glab mr merge 19"', [19]],
+  ['glab mr merge 19 --squash --squash-message "Release 20"', [19]],
+  [`/bin/zsh -lc "glab mr merge 19 --squash-message 'Release 20'"`, [19]],
+  ["glab mr merge 19 --message 'see https://gitlab.com/o/r/-/merge_requests/20'", [19]],
+  ["glab mr merge 19 --message https://gitlab.com/o/r/-/merge_requests/20", [19]],
+  ["glab mr merge 19 # then 20", [19]],
+  ["glab mr merge --squash --sha 3b2f958 #19", [19]],
+  ["glab mr close https://gitlab.com/o/r/-/merge_requests/19 && glab mr merge 20", [19, 20]],
   ["glab mr merge https://gitlab.com/o/r/-/merge_requests/7", [7]],
-  ["sleep 30; cafe pr merge 26271", [26271]],
-  ["az repos pr update --id 19 --status completed", [19]],
-  ["az repos pr update --id=19 --status=abandoned", [19]],
-  ["gh pr merge --squash", "any"],
-  ["gh stack merge", "any"],
-  ["gh pr merge 19 && gh pr merge --auto", "any"],
+  ["sleep 30; glab mr merge 26271", [26271]],
+  ["glab mr merge --squash", "any"],
+  ["gh pr merge 19", "any"],
+  ["glab mr merge 19 && glab mr merge --auto-merge", "any"],
 ] as const)("%s closes %j", (command, expected) => {
   const closed = changeRequestsClosedBy(command);
   expect(closed === "any" ? closed : [...closed]).toEqual(expected);

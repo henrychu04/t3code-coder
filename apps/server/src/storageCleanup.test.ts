@@ -3937,7 +3937,8 @@ describe("storage cleanup reports and local file policies", () => {
   );
   it.live.each([
     { kind: "logs", name: "server.log.1", label: "rotated logs" },
-    { kind: "browser-artifacts", name: "capture.png", label: "browser artifacts" },
+    // Coder: the report calls browser artifacts "saved image artifacts".
+    { kind: "browser-artifacts", name: "capture.png", label: "saved image artifacts" },
   ] as const)("skips dangling symlinks during $kind cleanup", ({ kind, name, label }) =>
     runCleanupTest(
       Effect.gen(function* () {
