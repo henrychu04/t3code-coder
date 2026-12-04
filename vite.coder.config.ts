@@ -11,6 +11,10 @@ export default defineConfig({
     // Upstream-only surfaces have been removed from this fork, so no exclusions are needed.
     // The ACP mock and replay agents under scripts/ carry their own suite.
     include: ["apps/server/src/**/*.test.ts", "apps/server/scripts/**/*.test.ts"],
+    // As upstream's apps/server/vite.config.ts: git-heavy server tests (a ref snapshot test takes
+    // about 15 s alone) need more than the root config's 60 s under the parallel pass.
+    hookTimeout: 120_000,
+    testTimeout: 120_000,
     setupFiles: [
       ...(base.test?.setupFiles ?? []),
       NodeURL.fileURLToPath(
