@@ -16,15 +16,16 @@ const setup = (deniedScope?: string, sourceControl?: unknown) => {
   scopes.denied = deniedScope;
   scopes.sourceControl = sourceControl;
 };
-const githubAvailable = {
+// Coder: GitLab is the only registered source-control host.
+const gitlabAvailable = {
   versionControlSystems: [],
   sourceControlProviders: [
     {
-      kind: "github",
-      label: "GitHub",
+      kind: "gitlab",
+      label: "GitLab",
       status: "available",
       version: { _tag: "None" },
-      installHint: "Install GitHub CLI",
+      installHint: "Install GitLab CLI",
       detail: { _tag: "None" },
       auth: {
         status: "authenticated",
@@ -249,9 +250,11 @@ it.each([
 });
 
 it("tells screen readers whether a new project will be published", async () => {
-  setup(undefined, githubAvailable);
+  setup(undefined, gitlabAvailable);
   await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
   await act(() => openCommandPalette({ open: "add-project" }));
+  // Coder: Add project opens the workspace picker first.
+  await page.getByText("Local", { exact: true }).click();
   await page.getByText("New project", { exact: true }).click();
   await page.getByRole("combobox").fill("demo-project");
   const option = page.getByRole("option", { name: /Create private repository/ });

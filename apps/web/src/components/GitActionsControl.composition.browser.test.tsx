@@ -14,11 +14,12 @@ vi.mock("~/state/query", () => ({
       versionControlSystems: [],
       sourceControlProviders: [
         {
-          kind: SourceControlProviderKind.make("github"),
-          label: "GitHub",
+          // Coder: GitLab is the only registered source-control host.
+          kind: SourceControlProviderKind.make("gitlab"),
+          label: "GitLab",
           status: "available",
           version: Option.none(),
-          installHint: "Install gh",
+          installHint: "Install glab",
           detail: Option.none(),
           auth: {
             status: "authenticated",

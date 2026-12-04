@@ -1217,7 +1217,14 @@ checks that every name here still exists and that every modified upstream file i
   the managed-policy settings layer; `useShownThreadRouteTarget.browser` and
   `ThreadRelationshipsControl.remote-parent.browser` reach `/new` by `href` (no Usage page or
   prompt-link route); `DraftHeroHeadline.browser.test.tsx` (#29846) is not carried, since it needs
-  upstream's cut fake environment harness; `pendingUserInput.test.ts` has no preview annotation.
+  upstream's cut fake environment harness; `pendingUserInput.test.ts` has no preview annotation;
+  `useComposerSelection.browser` runs on a Claude instance without #24872's two Cursor catalog-gap
+  cases; the `CommandPalette.composition` publish test and `GitActionsControl.composition` use a
+  GitLab host; `PullRequestWatchService.test.ts` uses GitLab fixtures; `pullRequestWatch.test.ts`
+  and shared `orchestrationV2PendingBackgroundWork.test.ts` expect `!N`; `runtimeLayer.test.ts`'s
+  queued-edit cleanup (#29699) expects the removed attachment to stay; `ProjectionStore.test.ts`
+  guards #36146's VM step count on Node 24; `localApi.test.ts` expects upstream's refusal of
+  non-web links.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,
