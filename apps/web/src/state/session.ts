@@ -32,6 +32,29 @@ export function readEnvironmentScope(
   return true;
 }
 
+/**
+ * Coder: there are no client sessions; the workspace owner is the only person, so workflow
+ * answers carry no answering session and none reads as someone else's.
+ */
+export function useEnvironmentSessionId(_environmentId: EnvironmentId | null): string | null {
+  return null;
+}
+
+/** Coder: no session scopes, so no scope is ever denied (see `useEnvironmentScope`). */
+export function useEnvironmentScopeDenied(
+  _environmentId: EnvironmentId | null,
+  _scope: AuthEnvironmentScope,
+): boolean {
+  return false;
+}
+
+export function readEnvironmentScopeDenied(
+  _environmentId: EnvironmentId,
+  _scope: AuthEnvironmentScope,
+): boolean {
+  return false;
+}
+
 const EMPTY_PREPARED_CONNECTION_ATOM = Atom.make(Option.none()).pipe(
   Atom.withLabel("web-prepared-connection:empty"),
 );

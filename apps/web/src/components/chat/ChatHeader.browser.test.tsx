@@ -20,7 +20,7 @@ vi.mock(import("../../state/use-orchestration-command"), async (importOriginal) 
 // Coder: the header's workspace latency badge reads the Coder context the app shell provides.
 vi.mock(import("../CoderWorkspaceLatency"), () => ({ CoderWorkspaceLatency: () => null }));
 vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
-  useThreadActionMenu: () => ({ openMenu, closeMenu: () => {} }),
+  useThreadActionMenu: () => ({ openMenu, closeMenu: () => {}, readMenu: () => null }),
 }));
 
 import { render, stubGlobal } from "../../../test/render";

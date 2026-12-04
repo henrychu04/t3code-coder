@@ -249,6 +249,47 @@ describe("RepositoryIdentityResolver", () => {
     }).pipe(Effect.provide(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))),
   );
 
+  // Coder: upstream's #41364 case on a GitLab remote; there is no `gh-resolved` mark (#35005).
+  it.effect("keys a remote by its configured URL when insteadOf rewrites it", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-repository-identity-instead-of-test-",
+      });
+
+      yield* git(cwd, ["init"]);
+      yield* git(cwd, ["remote", "add", "origin", "https://gitlab.com/T3Tools/t3code.git"]);
+      yield* git(cwd, ["config", "url.https://proxy.example/.insteadOf", "https://gitlab.com/"]);
+        const remotes = yield* git(cwd, ["remote", "-v"]);
+      expect(remotes.stdout).toContain("https://proxy.example/T3Tools/t3code.git (fetch)");
+
+      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+      const identity = yield* resolver.resolve(cwd);
+
+      expect(identity?.canonicalKey).toBe("gitlab.com/t3tools/t3code");
+      expect(identity?.provider).toBe("gitlab");
+      expect(identity?.displayName).toBe("T3Tools/t3code");
+      expect(identity?.locator).toEqual({
+        source: "git-remote",
+        remoteName: "origin",
+        remoteUrl: "https://gitlab.com/T3Tools/t3code.git",
+      });
+
+      const shorthandCwd = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-repository-identity-instead-of-shorthand-test-",
+      });
+      yield* git(shorthandCwd, ["init"]);
+      yield* git(shorthandCwd, ["remote", "add", "origin", "gl:T3Tools/t3code.git"]);
+      yield* git(shorthandCwd, ["config", "url.https://gitlab.com/.insteadOf", "gl:"]);
+
+      const shorthandIdentity = yield* resolver.resolve(shorthandCwd);
+
+      expect(shorthandIdentity?.canonicalKey).toBe("gitlab.com/t3tools/t3code");
+      expect(shorthandIdentity?.provider).toBe("gitlab");
+      expect(shorthandIdentity?.locator.remoteUrl).toBe("https://gitlab.com/T3Tools/t3code.git");
+    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+  );
+
   // Coder: upstream's partial-clone case on a GitLab remote, mocked like the tests above.
   it.effect("resolves the fetch remote of a partial clone", () =>
     Effect.gen(function* () {
@@ -277,6 +318,36 @@ describe("RepositoryIdentityResolver", () => {
       expect(identity?.locator.remoteUrl).toBe("git@gitlab.com:T3Tools/t3code.git");
       expect(identity?.locator.remoteName).toBe("origin");
     }),
+  );
+
+  // Coder: upstream's credential case on GitLab remotes.
+  it.effect("keeps a login embedded in a remote URL out of the identity", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-repository-identity-credentials-test-",
+      });
+
+      yield* git(cwd, ["init"]);
+      yield* git(cwd, [
+        "remote",
+        "add",
+        "origin",
+        "https://me:origin-secret@gitlab.com/me/t3code.git",
+      ]);
+      yield* git(cwd, [
+        "remote",
+        "add",
+        "upstream",
+        "https://x-access-token:upstream-secret@gitlab.com/T3Tools/t3code.git?token=query-secret",
+      ]);
+
+      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+      const identity = yield* resolver.resolve(cwd);
+      expect(identity?.locator.remoteUrl).toBe("https://gitlab.com/T3Tools/t3code.git");
+      expect(identity?.origin?.remoteUrl).toBe("https://gitlab.com/me/t3code.git");
+      expect(JSON.stringify(identity)).not.toContain("secret");
+    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
   // Coder: upstream's bare-repository cases (#17340) on GitLab remotes, mocked like the tests

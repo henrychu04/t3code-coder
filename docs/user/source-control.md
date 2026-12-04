@@ -41,8 +41,7 @@ committed it, or fixed a conflict in it. Use the branch comparison to review eve
 against your base branch. Restore still returns the complete saved workspace.
 
 In a [project with several repositories](multi-repo-projects.md),
-a turn's changed files are grouped by repository, and the Diff pane shows every repository the
-turn changed. Use the repository picker next to the source picker to narrow the diff to one of
+the Diff pane shows every repository the turn changed. Use the repository picker next to the source picker to narrow the diff to one of
 them. Paths in the diff start at the thread's folder, so the same file name in two repositories
 stays apart. This works when the project folder itself is not a Git repository; the branch
 comparison and uncommitted changes read one repository at a time, chosen from the same picker.
@@ -102,6 +101,11 @@ See label, check, and change-size context on each row. Opening a row seeds the d
 list data immediately while the full GitLab detail loads.
 Command-click (Control-click on Windows and Linux) a merge request number to open it on GitLab
 instead of inside T3 Coder.
+
+A merge or review applies to the commits you opened the merge request on. When someone pushes
+meanwhile, the detail panel offers **Load new commits**; until you do, a merge or review is refused
+and your review draft is kept. Merging from a thread's merge request row, or from the list, lands
+the head that row had when you confirmed.
 
 Save a filter setup with **Views → Save current view** on the Merge requests page. For example,
 choose **Reviewing** and save it as "MRs Requesting My Review". Choose a saved view to restore its
@@ -235,9 +239,10 @@ Choose **Write guide** to have the review guide model from Settings → Source c
 change in a temporary checkout in the workspace; without one set, the source control writer model
 is used. Nothing in the checkout is changed, and a large merge request takes a few minutes; you can
 go elsewhere in the app, and you are told when the guide is ready. Claude Code and Codex can write
-guides; Pi cannot, because it has no read-only mode to read the checkout with, and neither can
-Kilo Code, which does not do T3 Coder's text generation. The guide is kept in
-the workspace for everyone using it. To write it again, for example after a push or after changing
+guides. Claude Code writes them with your user settings, but tool approvals in those settings do
+not apply: it reads files and runs `git diff`, `git log` and `git show`, nothing else. Pi
+cannot, because it has no read-only mode to read the checkout with, and neither can Kilo Code,
+which does not do T3 Coder's text generation. The guide is kept in the workspace for everyone using it. To write it again, for example after a push or after changing
 the model or instructions, choose **Rewrite guide** from the merge request's **⋯** menu.
 
 While reading a stop, select lines in an excerpt to add a comment to your review or ask an agent

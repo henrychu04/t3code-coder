@@ -15,7 +15,7 @@ export interface ContextMenuItem<T extends string = string> {
   readonly children?: readonly ContextMenuItem<T>[];
 }
 
-/** How a context menu was opened, as `contracts/ipc.ts` names it; only a native menu reads it. */
+/** How a context menu was opened, as `contracts/ipc.ts` names it. */
 export type ContextMenuSource = "mouse" | "keyboard";
 
 export type ConfirmDialogVariant = "default" | "destructive";

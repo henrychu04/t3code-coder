@@ -68,6 +68,8 @@ interface ThreadDetailsPanelProps extends Pick<
   gitCwd: string | null;
   workspaceMutationId: string | null;
   isGitRepo: boolean;
+  /** False when no worktree can come from this folder, so it offers no workspace modes. */
+  offersWorkspaceModes: boolean;
   envLocked: boolean;
   availableEnvironments: readonly EnvironmentOption[];
   // Coder: no "Auto balance" run target; upstream's load balancing is not carried.
@@ -217,6 +219,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                           ? { onEnvironmentChange: props.onEnvironmentChange }
                           : {})}
                         {...branchToolbarProps}
+                        // Workspace modes follow the composer's rule, not this folder's own status.
+                        showGitControls={props.offersWorkspaceModes}
                       />
                     ) : null}
 
@@ -226,6 +230,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                         displayMode="panel"
                         scripts={props.activeProjectScripts}
                         fileScripts={fileScripts}
+                        onActionsMenuOpen={projectFile.refresh}
                         preferredScriptId={props.preferredScriptId}
                         onRunScript={props.onRunProjectScript}
                         onAddScript={props.onAddProjectScript}

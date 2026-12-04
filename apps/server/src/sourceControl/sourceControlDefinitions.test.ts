@@ -33,6 +33,7 @@ it.each([
     "group/sub/web",
     "7",
   ],
+  ["https://gitlab.com/acme/web/-/issues/incident/12", "gitlab", "gitlab.com", "acme/web", "12"],
 ] as const)("reads %s as an issue on its host", (url, kind, host, scope, key) => {
   const parsed = sourceControlDefinitions.parseIssueUrl(url);
   expect(parsed?.definition.kind).toBe(kind);
@@ -43,6 +44,7 @@ it.each([
   "https://github.com/acme/web/pull/42",
   "https://example.test/acme/web/issues/42",
   "https://github.com/acme/web/issues/0",
+  "https://gitlab.com/groups/acme/-/work_items/12",
 ])("does not read %s as an issue", (url) => {
   expect(sourceControlDefinitions.parseIssueUrl(url)).toBeNull();
 });

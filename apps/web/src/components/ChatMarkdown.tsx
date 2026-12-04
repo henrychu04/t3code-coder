@@ -1205,6 +1205,22 @@ const CHAT_MARKDOWN_COMPONENTS = {
               openIssueLink(event, href, environmentId ?? undefined);
             }
           }}
+          onAuxClick={(event) => {
+            // A middle-click raises no click event, and the desktop popup handler only passes web links.
+            if (!isElectron || event.button !== 1 || !href || !isLocalEditorFileHref(href)) return;
+            event.preventDefault();
+            void readLocalApi()
+              ?.shell.openExternal(href)
+              .catch((cause) =>
+                reportMarkdownActionFailure(
+                  { operation: "open-link-external", target: href },
+                  cause,
+                ),
+              );
+          }}
+          onKeyDown={(event) => {
+            if (href && faviconHost) openContextMenuFromKeyboard(event);
+          }}
           onContextMenu={(event) => {
             if (!href || !faviconHost) return;
             event.preventDefault();

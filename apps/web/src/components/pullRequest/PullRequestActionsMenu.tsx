@@ -57,6 +57,7 @@ export function PullRequestActionsMenu({
   reference,
   pullRequestKey,
   detail,
+  observedAt,
   terminology,
   threadRef,
   linkThreadRef,

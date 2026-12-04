@@ -211,7 +211,8 @@ const DELETED_PATHS = {
     "patches/@expo__ui@58.0.20.patch",
     "patches/expo-sharing@58.0.19.patch",
     // Mobile-only native module patches (c0b67b7631 sync: Expo SDK 58 and React Native bumps).
-    /^patches\/(?:@clerk__expo-native-components|expo-modules-core|expo-network|expo-sharing|expo-video|expo-widgets|react-native-gesture-handler|react-native-keyboard-controller|react-native-svg|react-native-pdf-jsi|@legendapp__list)@/,
+    // `@legendapp/list` is carried since 3.9.0 (#42513), whose patch covers the web build too.
+    /^patches\/(?:@clerk__expo-native-components|@expo__ui|expo-audio|expo-modules-core|expo-network|expo-sharing|expo-video|expo-widgets|gt-react-native|react-native-gesture-handler|react-native-keyboard-controller|react-native-reanimated|react-native-svg|react-native-pdf-jsi)@/,
   ],
   // Hosted web: no hosted app, cloud accounts, marketing site, or welcome onboarding.
   "hosted web": [

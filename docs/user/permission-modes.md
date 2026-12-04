@@ -28,6 +28,10 @@ Provider policy decides the exact approval boundary.
 **Full access** allows commands and edits without approval prompts. The agent can still stop to ask
 a question.
 
+In **Full access**, commands that Codex's dangerous-command check would ask about run without
+asking. Codex still asks before network access its managed network settings don't allow, unless
+you already allowed commands for the session.
+
 Claude can still ask in **Full access** when its settings disable bypass permissions or require
 approval for an action. Dangerous-removal safety checks in bypass mode reject the command with
 the original warning. Claude can use a safe rewrite when the warning supplies one; otherwise it
