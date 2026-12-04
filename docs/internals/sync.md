@@ -500,8 +500,13 @@ foreground command limit, so run it in the background and read its log. Known re
   `pnpm test:web:coder` until no reload is logged; failures that remain are real.
 - Browser tests time out in large numbers when they share the machine with the unit project
   (15fe283272: 105 failures, all passing alone), so `pnpm test:web:coder` runs the unit and browser
-  projects one after the other. Under other load (parallel agents, a second suite), ClaudeAdapterV2's
-  "persists a todo_list from inline Claude task-tool frames" can still hit its 60-second timeout.
+  projects one after the other. ClaudeAdapterV2's "persists a todo_list from inline Claude
+  task-tool frames" replays a CPU-heavy scenario (about 35 s alone on a laptop, 25 s in upstream's
+  checkout) against the replay harness's own 60-second idle deadline
+  (`OrchestratorScenario.ts`'s `SCENARIO_WAIT_DEADLINE_MS`), so it fails in full `pnpm test:coder`
+  runs whenever the machine is busy: upstream runs server files one at a time
+  (`fileParallelism: false`), `vite.coder.config.ts` runs them in parallel. Rerun the file alone;
+  the abac6837e9 stage saw it fail in every full run on a loaded machine and pass alone each time.
   Rerun failed files alone: `pnpm exec vp test run --project browser <files>` from `apps/web`.
   Failures that repeat across runs are real.
 - On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s
