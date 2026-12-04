@@ -1,0 +1,1 @@
+{"version":3,"file":"index.js","names":[],"sources":["../lib/index.ts"],"sourcesContent":["import { init } from './core.ts';\nimport wasmBytes from './words.wasm.mjs';\n\ninit(new WebAssembly.Module(wasmBytes));\n\nexport * from './core.ts';\n"],"mappings":";;;AAGA,KAAK,IAAI,YAAY,OAAO,SAAS,CAAC"}

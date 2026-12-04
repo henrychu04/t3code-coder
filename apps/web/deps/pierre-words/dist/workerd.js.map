@@ -1,0 +1,1 @@
+{"version":3,"file":"workerd.js","names":[],"sources":["../lib/workerd.ts"],"sourcesContent":["import { init } from './core.ts';\nimport wasmModule from './words.wasm';\n\ninit(wasmModule);\n\nexport * from './core.ts';\n"],"mappings":";;;AAGA,KAAK,UAAU"}
