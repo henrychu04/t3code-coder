@@ -40,7 +40,9 @@ import {
   workflowRunInvolves,
 } from "@t3tools/client-runtime/workflows";
 
-const WORKFLOWS_GUIDE_URL = "https://github.com/pingdotgg/t3code/blob/main/docs/user/workflows.md";
+// Coder: the fork's guide, which has no `t3 workflow` CLI and names the workspace's T3 home.
+const WORKFLOWS_GUIDE_URL =
+  "https://github.com/henrychu04/t3code-coder/blob/coder-only/docs/user/workflows.md";
 const EVERY_WORKFLOW = "";
 // Never a kind: the questions of no kind are filtered by the empty kind.
 const EVERY_KIND = "*";

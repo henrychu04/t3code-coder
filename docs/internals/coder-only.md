@@ -771,7 +771,7 @@ checks that every name here still exists and that every modified upstream file i
   helper has no client sessions to name (#42515). Web `useWorkflowThreadOpen.ts`,
   `WorkflowThreadPane.tsx`, and `WorkflowPane.tsx` open an agent step's thread only through this
   client's own connection (#41614's linked-thread reads are cut with #39406). The user guide is an
-  adapted `docs/user/workflows.md`.
+  adapted `docs/user/workflows.md`, which `WorkflowRunsView.tsx`'s `WORKFLOWS_GUIDE_URL` links to.
 - No managed runtime ceiling (#27197 is cut): `Orchestrator.ts` reads `DispatchModeLimit` without
   `narrowToCeiling` (#41746), `mcp/threadAccess.ts`'s `assertBroadestAccess` compares with full
   access and `McpInvocationContext.ts` has no `runtimeModeCeiling` (#41977), and
