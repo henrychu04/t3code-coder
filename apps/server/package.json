@@ -1,6 +1,6 @@
 {
   "name": "t3",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
+    "@effect/platform-node-shared": "catalog:",
     "@ff-labs/fff-node": "0.11.0",
     "@t3tools/coder-cli": "workspace:*",
     "@t3tools/provider-acp": "workspace:*",

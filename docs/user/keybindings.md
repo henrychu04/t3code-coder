@@ -3,6 +3,9 @@
 Customize shortcuts in **Settings → Keybindings**. That page also lists the command IDs and
 defaults available in your version.
 
+To free a default shortcut for another command, choose **Unassign** from its row's
+actions menu. **Reset to default** brings it back.
+
 ## Composer controls
 
 In **Settings → Chat → Send shortcut**, choose whether Enter sends, requires
@@ -86,8 +89,8 @@ Join modifiers and a key with `+`, such as `mod+shift+d` or `ctrl+l`.
 
 Available context keys are `terminalFocus`, `terminalOpen`, `rightPanelOpen`,
 `modelPickerOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `editableFocus`, `isWeb`,
-and `isDesktop`. `rightPanelOpen` applies only to `rightPanel.new` and is true while the right
-panel is open; the default `mod+t` uses it to open the panel's new-tab menu.
+and `isDesktop`. In a thread, `rightPanelOpen` is true while its right panel is open; the default
+`mod+t` uses it to open the panel's new-tab menu.
 `draftThreadRoute` is true on a draft thread, including a restored draft, until it is first sent.
 `editableFocus` is true while a text field, the composer, or another editor has
 the keyboard. `isWeb` is always true and `isDesktop` always false, because T3 Coder runs in a

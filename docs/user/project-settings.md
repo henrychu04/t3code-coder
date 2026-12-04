@@ -61,7 +61,7 @@ choose **All checkouts** to edit the selected project group.
 The name saves when you leave its field or press Enter. Group edits apply to the selected
 checkouts; all selected workspaces must be connected for name and icon changes. Model, permissions,
 and checkout defaults live in **General**. Automatic pull and merge preferences live in
-**Source control**. Those same controls edit project overrides while a project is selected.
+**Source control & issues**. Those same controls edit project overrides while a project is selected.
 
 ## Default merge method
 
@@ -83,6 +83,15 @@ workspace. If that step is slow because the repository declares many nested subm
 **Top level only** to stop at the ones the repository declares itself, or **Skip** to leave them
 for a setup script. It resolves in the same order: a `"worktreeSubmodules"` value in the `t3.json`
 of the branch being checked out applies when the project and workspace are both on **Inherit**.
+
+New worktrees check out every file. For a large repository, set `"worktreeSparsePatternsPath"` in
+`t3.json` to a repository-relative file of git sparse-checkout patterns in non-cone syntax. New
+worktrees then check out only the matching files, before any other file is written. Both files are
+read from the branch being checked out, so the patterns can leave out `t3.json` and `.gitmodules`.
+If the pattern file is missing, creating the worktree fails instead of checking out everything.
+Submodules still follow **Submodules** above, also under excluded paths; set it to **Skip** to leave
+them empty. The first sparse worktree turns on Git's `extensions.worktreeConfig` for the repository.
+This needs Git 2.35 or newer.
 
 Choose **Monogram** in the icon picker to set one or two letters or numbers and a color.
 
@@ -123,7 +132,7 @@ custom name is invalid or already taken, the temporary branch name remains.
 ## Workspace defaults
 
 Open **Settings → Threads → New threads** to choose the default model and checkout mode.
-**Settings → Source control → Repositories** contains automatic pull. These controls save
+**Settings → Source control & issues → Repositories** contains automatic pull. These controls save
 immediately for the selected scope. **Settings → Projects → Actions** contains the
 workspace's default scripts when All projects is selected. Use **Add action**, or the edit button beside an existing action;
 **Save action** or **Save changes** saves the dialog.

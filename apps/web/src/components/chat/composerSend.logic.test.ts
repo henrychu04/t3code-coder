@@ -1,7 +1,57 @@
 import { describe, expect, it } from "vite-plus/test";
-import { approvalRedirectNotice, multipleModelSendBlock } from "./composerSend.logic";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
+import type { ComposerThreadDraftState } from "../../composerDraftStore";
+import {
+  approvalRedirectNotice,
+  composerDraftContentChanged,
+  multipleModelSendBlock,
+} from "./composerSend.logic";
 
 // Coder: no load-balanced machine choice, so its attached-thread and warning tests are not carried.
+
+const local = EnvironmentId.make("local");
+const localThread = threadContextRecord(scopeThreadRef(local, ThreadId.make("a")), "Local");
+
+it("detects draft edits during upload preparation without treating upload metadata as an edit", () => {
+  const draft: ComposerThreadDraftState = {
+    prompt: "before",
+    images: [],
+    files: [
+      {
+        type: "file",
+        id: "file",
+        name: "a.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 1,
+        file: null,
+      },
+    ],
+    nonPersistedImageIds: [],
+    persistedAttachments: [],
+    terminalContexts: [],
+    reviewComments: [],
+    threadContexts: [],
+    environmentContexts: [],
+    replyTo: null,
+    modelSelectionByProvider: {},
+    activeProvider: null,
+    runtimeMode: null,
+    interactionMode: null,
+  };
+  expect(
+    composerDraftContentChanged(draft, {
+      ...draft,
+      files: [{ ...draft.files[0]!, uploadedAttachmentId: "upload", uploadEnvironmentId: local }],
+    }),
+  ).toBe(false);
+  expect(composerDraftContentChanged(draft, { ...draft, prompt: "after" })).toBe(true);
+  expect(composerDraftContentChanged(draft, { ...draft, files: [] })).toBe(true);
+  expect(composerDraftContentChanged(draft, { ...draft, threadContexts: [localThread] })).toBe(
+    true,
+  );
+});
 
 describe("multipleModelSendBlock", () => {
   const ready = {

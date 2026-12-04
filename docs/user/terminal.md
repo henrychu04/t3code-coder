@@ -1,4 +1,17 @@
-# Terminal history
+# Terminal
+
+## Choose a shell
+
+Set `T3CODE_TERMINAL_SHELL` in the Coder workspace's login environment, for example in
+`~/.profile`, to choose the executable used for new terminals. Use an executable name or its full
+path, without surrounding quotes or command-line arguments. An unset or blank value keeps the
+default. If the executable cannot be started, T3 Coder tries its usual fallback shells.
+
+The T3 Coder helper reads the variable when it starts, so disconnect and reconnect the workspace
+after changing it, then create a new terminal. It does not change provider-run commands or the
+shell used by automatic project setup and settle scripts.
+
+## Terminal history
 
 Each terminal keeps up to 5,000 lines and 8 MiB of scrollback in its workspace. T3 Coder removes the oldest output when either limit is reached. A long
 line can be shortened at the start. New terminal output is not truncated.

@@ -101,6 +101,11 @@ export type Options = {
   readonly title?: string;
   /** Sent in `initialize`, as the SDK does; the CLI then emits `prompt_suggestion` messages. */
   readonly promptSuggestions?: boolean;
+  /**
+   * Callbacks registered in `initialize` under generated ids, as the SDK does; the CLI runs each
+   * through a `hook_callback` control request.
+   */
+  readonly hooks?: NonNullable<Sdk.Options["hooks"]>;
   readonly systemPrompt?: {
     readonly type: "preset";
     readonly preset: "claude_code";
@@ -143,6 +148,7 @@ type ControlRequest = {
     readonly url?: string;
     readonly elicitation_id?: string;
     readonly requested_schema?: Record<string, unknown>;
+    readonly callback_id?: string;
   };
 };
 
@@ -441,6 +447,7 @@ class ClaudeCliQuery implements Query {
   );
   private readonly pendingResponses = new Map<string, PendingControlResponse>();
   private readonly callbackControllers = new Map<string, AbortController>();
+  private readonly hookCallbacks = new Map<string, Sdk.HookCallback>();
   private readonly initialization: Promise<SDKControlInitializeResponse>;
   private readonly abortController: AbortController;
   /** Aborted when the transport stops the process, as the SDK aborts a spawner's signal. */
@@ -528,9 +535,24 @@ class ClaudeCliQuery implements Query {
 
     this.readStdout();
     this.abortController.signal.addEventListener("abort", () => this.close(), { once: true });
+    // As the SDK does: each hook callback is sent as an id the CLI names in `hook_callback`.
+    const hooks: Record<string, unknown> = {};
+    for (const [event, matchers] of Object.entries(options.hooks ?? {})) {
+      if (!matchers || matchers.length === 0) continue;
+      hooks[event] = matchers.map((matcher) => ({
+        matcher: matcher.matcher,
+        hookCallbackIds: matcher.hooks.map((callback) => {
+          const id = `hook_${this.hookCallbacks.size}`;
+          this.hookCallbacks.set(id, callback);
+          return id;
+        }),
+        timeout: matcher.timeout,
+        onFailure: matcher.onFailure,
+      }));
+    }
     this.initialization = this.request({
       subtype: "initialize",
-      hooks: {},
+      hooks,
       ...(options.systemPrompt?.append ? { appendSystemPrompt: options.systemPrompt.append } : {}),
       ...(options.supportedDialogKinds
         ? { supportedDialogKinds: options.supportedDialogKinds }
@@ -776,6 +798,29 @@ class ClaudeCliQuery implements Query {
             subtype: "success",
             request_id: message.request_id,
             response: result,
+          },
+        });
+        return;
+      }
+      if (message.request.subtype === "hook_callback") {
+        const callback =
+          message.request.callback_id === undefined
+            ? undefined
+            : this.hookCallbacks.get(message.request.callback_id);
+        if (!callback) {
+          throw new Error(`No hook callback found for ID: ${String(message.request.callback_id)}`);
+        }
+        const result = await callback(
+          (message.request.input ?? {}) as unknown as Sdk.HookInput,
+          message.request.tool_use_id,
+          { signal: callbackController.signal },
+        );
+        await this.write({
+          type: "control_response",
+          response: {
+            subtype: "success",
+            request_id: message.request_id,
+            response: result as Record<string, unknown>,
           },
         });
         return;

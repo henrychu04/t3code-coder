@@ -28,6 +28,7 @@ import {
   useComposerDraftStore,
 } from "./composerDraftStore";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
+import { startThemeBackground } from "./themeBackground";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import {
   getClientSettings,
@@ -231,6 +232,7 @@ export function startAppServices(): AppRouter {
   startI18n();
   startDocumentTitle(router);
   startEnvironmentThemeRepaint();
+  startThemeBackground();
   startBrowserChromeThemeSync(router);
   startModelPreferencesMigration();
   installChatRouteCommands(router);

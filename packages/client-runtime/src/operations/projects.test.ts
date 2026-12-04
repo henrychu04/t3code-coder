@@ -9,6 +9,7 @@ import {
   getCloneDirectoryLeafName,
   getCloneDirectoryName,
   getCloneDirectoryPath,
+  getAddProjectInitialQuery,
   getDefaultCloneUrl,
   getNewProjectPublishTarget,
   getNewProjectPublishTargets,
@@ -17,6 +18,7 @@ import {
   sortAddProjectProviderSources,
 } from "./projects.ts";
 import type { EnvironmentProject } from "../state/models.ts";
+import { isFilesystemBrowseQuery } from "../state/projects.ts";
 
 describe("add project shared logic", () => {
   // Coder: GitLab, the registry's only host, is the default host, so it is offered until it is

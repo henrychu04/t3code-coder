@@ -13,6 +13,7 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
+import { ClaudeProviderCapabilitiesV2 } from "./Adapters/ClaudeAdapterV2.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import { CursorProviderCapabilitiesV2 } from "./testkit/DormantProviderCapabilities.ts";
 import * as CommandPolicy from "./CommandPolicy.ts";
@@ -213,6 +214,23 @@ it("queues a steer for a provider that cannot steer either way", () => {
 
 // Coder: upstream's Grok follow-up steering test (#27014) is not carried; Grok is a cut provider.
 
+// regression: #37326 a steered Grok follow-up waits for the turn to end instead of interjecting
+it("steers a Grok follow-up into its running turn without restarting it", () => {
+  const grok = makeGrokAcpAdapterFlavor(
+    { makeRuntime: () => Effect.never } as unknown as Parameters<
+      typeof makeGrokAcpAdapterFlavor
+    >[0],
+    "/home/ada",
+  ).capabilities;
+  const mode = CommandPolicy.resolveMessageDispatchIntent(
+    dispatchProjection(grok),
+    { type: "start_immediately" },
+    "steer",
+  );
+  assert.strictEqual(mode.type, "steer_active");
+  assert.isTrue(grok.turns.supportsActiveSteering);
+});
+
 it.each(["/compact", " /LOGOUT "])("queues a steer sent while %s runs", (text) => {
   const projection = dispatchProjection(baseCapabilities);
   const maintenance = {
@@ -282,15 +300,19 @@ layer("CommandPolicyV2", (it) => {
     }),
   );
 
-  it.effect("forks a busy source through portable context", () =>
+  it.effect("forks a busy source natively only where the provider supports it", () =>
     Effect.gen(function* () {
       const policy = yield* CommandPolicy.CommandPolicyV2;
-      const decide = (sourceBusy: boolean) =>
+      const decide = (
+        provider: "codex" | "claudeAgent",
+        capabilities: OrchestrationV2ProviderCapabilities,
+        sourceBusy: boolean,
+      ) =>
         policy.decideForkExecution({
           commandId,
           threadId,
-          providerInstanceId: ProviderInstanceId.make("codex"),
-          capabilities: CodexProviderCapabilitiesV2,
+          providerInstanceId: ProviderInstanceId.make(provider),
+          capabilities,
           sameProvider: true,
           hasStrongNativeSource: true,
           sourceRunStatus: "completed",
@@ -298,8 +320,9 @@ layer("CommandPolicyV2", (it) => {
           sourceBusy,
         });
 
-      assert.equal(yield* decide(false), "native_fork");
-      assert.equal(yield* decide(true), "portable_context");
+      assert.equal(yield* decide("codex", CodexProviderCapabilitiesV2, false), "native_fork");
+      assert.equal(yield* decide("codex", CodexProviderCapabilitiesV2, true), "portable_context");
+      assert.equal(yield* decide("claudeAgent", ClaudeProviderCapabilitiesV2, true), "native_fork");
     }),
   );
 });

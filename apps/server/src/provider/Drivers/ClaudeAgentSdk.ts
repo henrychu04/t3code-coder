@@ -34,6 +34,7 @@ const SUPPORTED_QUERY_OPTIONS: ReadonlySet<string> = new Set([
   "executableArgs",
   "extraArgs",
   "forkSession",
+  "hooks",
   "includePartialMessages",
   "mcpServers",
   "model",
@@ -107,6 +108,7 @@ export function toClaudeCliOptions(options: Sdk.Options): Cli.Options {
     ...(options.executableArgs?.length ? { executableArgs: options.executableArgs } : {}),
     ...(options.extraArgs ? { extraArgs: options.extraArgs } : {}),
     ...(options.forkSession ? { forkSession: true } : {}),
+    ...(options.hooks ? { hooks: options.hooks } : {}),
     ...(options.includePartialMessages ? { includePartialMessages: true } : {}),
     ...(options.mcpServers
       ? {
