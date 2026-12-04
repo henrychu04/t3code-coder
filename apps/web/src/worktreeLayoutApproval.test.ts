@@ -179,9 +179,12 @@ describe("worktree layout approval before a worktree thread starts", () => {
     expect(state.approved).toEqual([]);
   });
 
-  // Coder: no managed policy (#27197), so only the unreadable-commands half of upstream's case.
+  // Coder: no managed policy (#27197), so upstream's case without its policy part.
   it("leaves the answer to the server when the commands cannot be read", async () => {
     state.commands = null;
+    await expect(ensure()).resolves.toEqual({ status: "proceed" });
+    state.commands = [create];
+    state.scopes = new Set([AuthTerminalOperateScope]);
     await expect(ensure()).resolves.toEqual({ status: "proceed" });
     expect(state.approved).toEqual([]);
   });

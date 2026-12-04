@@ -10,8 +10,9 @@ import {
   seedRowsDraft,
 } from "./ProviderSettingsForm";
 
-// Coder: the OpenCode case is omitted because its definition is not carried, and the secret
-// reference case (#27746) because secret providers are not carried.
+// Coder: the OpenCode case is omitted because its definition is not carried, the secret
+// reference case (#27746) because secret providers are not carried, and #40494's `visibleWhen`
+// case because only cut providers' settings use `visibleWhen`.
 describe("ProviderSettingsForm helpers", () => {
   it("keeps every masked field as a stored secret", () => {
     const settingsSchema = makeProviderSettingsSchema({

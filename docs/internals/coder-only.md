@@ -25,7 +25,9 @@ project expansion, order, and scope, thread visit times, and the last merge meth
 (`lib/chunkReloadGuard.ts`). As on main, `worktreeRepositoryChoiceStore.ts` keeps each multi-repo
 project's chosen workspace repositories and base branch (#35925), and
 `connection/threadTriageOutboxStore.ts` keeps settle and snooze requests made while a workspace is
-offline (`t3code:thread-triage-outbox`, #24917) until they reach it. As on main, composer drafts and prompt stashes keep their text,
+offline (`t3code:thread-triage-outbox`, #24917) until they reach it. As on main, merge request
+review comment drafts and summaries (`t3code:pull-request-review-drafts:v1`, #42090) and the
+Workflows question-kind filter (`t3code:workflows:question-kind`) are kept there. As on main, composer drafts and prompt stashes keep their text,
 images, and upload ids in browser storage, and IndexedDB caches each
 environment's shell, settled thread snapshots, server config, and full branch lists so a reload
 renders before the workspace answers; the workspace remains the source of truth. Open Files tabs and

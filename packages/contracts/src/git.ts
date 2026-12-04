@@ -365,7 +365,7 @@ export type VcsPullResult = typeof VcsPullResult.Type;
 // Coder: thread/worktree operations retained alongside upstream Git actions.
 export const VcsRefStatusResult = Schema.Struct({
   isRepo: Schema.Boolean,
-  refName: Schema.NullOr(TrimmedNonEmptyStringSchema),
+  refName: Schema.NullOr(GitRefName),
 });
 export type VcsRefStatusResult = typeof VcsRefStatusResult.Type;
 
@@ -378,14 +378,14 @@ export type VcsRefStatusStreamEvent = typeof VcsRefStatusStreamEvent.Type;
 export const VcsRenameThreadBranchInput = Schema.Struct({
   threadId: ThreadId,
   cwd: TrimmedNonEmptyStringSchema,
-  expectedBranch: TrimmedNonEmptyStringSchema,
-  newBranch: TrimmedNonEmptyStringSchema,
+  expectedBranch: GitRefName,
+  newBranch: GitRefName,
   renameWorktreeFolder: Schema.Boolean,
 });
 export type VcsRenameThreadBranchInput = typeof VcsRenameThreadBranchInput.Type;
 
 export const VcsRenameThreadBranchResult = Schema.Struct({
-  branch: TrimmedNonEmptyStringSchema,
+  branch: GitRefName,
   worktreePath: Schema.NullOr(TrimmedNonEmptyStringSchema),
 });
 export type VcsRenameThreadBranchResult = typeof VcsRenameThreadBranchResult.Type;

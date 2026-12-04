@@ -444,7 +444,8 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   rpcs() { git show "$1:packages/contracts/src/rpc.ts" | sed -n '/^export const WsRpcGroup = /,/^);/p' | grep -oE 'Ws[A-Za-z0-9]+Rpc' | sort -u; }
   comm -13 <(rpcs "$MB") <(rpcs "$SHA")
   ```
-- **Shared contracts.** Never drop a field the fork does not use. For each contract file upstream
+- **Shared contracts.** Never drop a field of a carried surface, even one the fork does not read;
+  a cut commit's own fields go with its cut. For each contract file upstream
   changed (`git diff --name-only "$MB" "$SHA" -- packages/contracts/src`), every hunk of
   `git diff "$SHA" -- <file>` must be a listed Contracts seam. The new hunks are the lines in
   `git diff -U0 "$SHA" -- <file>` that `git diff -U0 "$MB" "$PREV" -- <file>` lacks; a cut commit's
