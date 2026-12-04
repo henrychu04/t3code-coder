@@ -6,16 +6,16 @@ For one prompt on a timer, use a scheduled task. Use a workflow when work has st
 
 ## Turn on workflows
 
-Workflows are a Labs feature, off by default. Turn on **Settings → Labs → Workflows** for the workspace that runs them, or set `"workflowsEnabled": true` in `userdata/settings.json` in the workspace's T3 home (`~/.t3` by default). While off, nothing in the workflows folder runs and an agent's workflow tool says how to turn it on; runs are kept and continue once it is on again.
+Workflows are a Labs feature, off by default. Turn on **Settings → Labs → Workflows** for the workspace that runs them, or set `"workflowsEnabled": true` in `userdata/settings.json` in the workspace's T3 home (`~/.t3-coder` by default). While off, nothing in the workflows folder runs and an agent's workflow tool says how to turn it on; runs are kept and continue once it is on again.
 
 ## Create a workflow
 
-Workflow files live in `~/.t3/workflows/` in the workspace (or wherever `T3CODE_WORKFLOWS` points — a folder or a single file). The server watches the folder and reloads changes without a restart.
+Workflow files live in `~/.t3-coder/workflows/` in the workspace (or wherever `T3CODE_WORKFLOWS` points — a folder or a single file). The server watches the folder and reloads changes without a restart.
 
-- **Edit directly:** edit files in `~/.t3/workflows/`, or use **Definitions** on the Workflows page. Before anything has run, open the page with **Open workflows** in the command palette.
+- **Edit directly:** edit files in `~/.t3-coder/workflows/`, or use **Definitions** on the Workflows page. Before anything has run, open the page with **Open workflows** in the command palette.
 - **Ask an agent:** describe what you want to an agent in a thread in the workspace and point it at this page.
 
-A small workflow, saved as `~/.t3/workflows/release.ts`:
+A small workflow, saved as `~/.t3-coder/workflows/release.ts`:
 
 ```ts
 const { workflow, step, ask, stop, title } = T3;

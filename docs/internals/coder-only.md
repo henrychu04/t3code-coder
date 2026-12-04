@@ -758,7 +758,7 @@ checks that every name here still exists and that every modified upstream file i
   #40261's registry install changes are not carried.
 - From the 30a7aae9a3 sync: durable workflows (#38882 and follow-ups) are carried behind Labs'
   switch, with their files, runs, and state in the workspace's T3 home (`config.ts`'s
-  `workflowsDir`). `coderServer.ts` provides `WorkflowForge.layer` (over the issue, merge request,
+  `workflowsDir`; `Workflows.ts`'s `OFF` message names `~/.t3-coder` and no desktop). `coderServer.ts` provides `WorkflowForge.layer` (over the issue, merge request,
   and project services) and `CoderHub.layer` to the orchestration runtime, `MilestoneHub.layer`
   beside it, and `LayoutCommandApprovalWrites.layer` beside `layerTaskFolders`; `CoderWsRpcGroup`
   serves the `workflows.*` RPCs. There is no `t3 workflow` CLI, eval runner, or `t3-workflows`
