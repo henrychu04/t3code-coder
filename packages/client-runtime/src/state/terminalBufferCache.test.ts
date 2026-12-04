@@ -12,7 +12,7 @@ const input = (threadId: string, terminalId = "terminal-1") => ({
 
 const state = (buffer: string, sequence: number): TerminalBufferState => ({
   ...EMPTY_TERMINAL_BUFFER_STATE,
-  output: resetOutput(EMPTY_TERMINAL_BUFFER_STATE.output, buffer, 1_024),
+  output: resetOutput(EMPTY_TERMINAL_BUFFER_STATE.output, { history: buffer }, 1_024),
   version: 1,
   sequence,
 });

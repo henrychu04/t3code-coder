@@ -8,7 +8,6 @@ import * as SchemaGetter from "effect/SchemaGetter";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import {
-import {
   GitRefName,
   CheckpointId,
   CheckpointRef,

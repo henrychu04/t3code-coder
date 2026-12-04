@@ -342,12 +342,7 @@ export function compactT3McpToolOutput(
   const resolved = resolveT3McpToolId(toolName);
   if (resolved === null) return undefined;
   const compact = compactDynamicToolOutput(value);
-  if (resolved === "preview_recording_stop" && !compact?.isError) {
-    const recordingId = previewRecordingIdFromToolItem({ toolName: resolved, output: value });
-    if (recordingId !== undefined) {
-      return { ...compact, id: recordingId };
-    }
-  }
+  // Coder: no preview recordings, so no `preview_recording_stop` id to keep.
   return compact === undefined ? undefined : { ...compact };
 }
 

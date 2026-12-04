@@ -31,7 +31,9 @@ import { workflowRunRefreshKey } from "../workflows.ts";
 import {
   createAtomCommandScheduler,
   createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
+  createEnvironmentSubscriptionAtomFamily,
   followStreamInEnvironment,
 } from "./runtime.ts";
 import {
