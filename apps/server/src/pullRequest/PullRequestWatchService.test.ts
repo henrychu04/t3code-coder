@@ -31,15 +31,16 @@ const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
 const testCrypto = SecureRandom.make((size) => new Uint8Array(size).fill(7));
 
+// Coder: GitLab fixtures; the GitLab-only registry parses no GitHub URLs.
 function makeProject(
   repositoryIdentity: OrchestrationProjectShell["repositoryIdentity"] = {
-    canonicalKey: "github.com/t3tools/t3code",
+    canonicalKey: "gitlab.com/t3tools/t3code",
     locator: {
       source: "git-remote",
       remoteName: "origin",
-      remoteUrl: "git@github.com:T3Tools/T3Code.git",
+      remoteUrl: "git@gitlab.com:T3Tools/T3Code.git",
     },
-    provider: SourceControlProviderKind.make("github"),
+    provider: SourceControlProviderKind.make("gitlab"),
     displayName: "T3Tools/T3Code",
     owner: "T3Tools",
     name: "T3Code",
@@ -86,10 +87,10 @@ function makeLink(
 ): ThreadPullRequestLink {
   const { headBranch, baseBranch, ...rest } = overrides;
   return {
-    host: "github.com",
+    host: "gitlab.com",
     repository: "t3tools/t3code",
     number,
-    url: `https://github.com/t3tools/t3code/pull/${number}`,
+    url: `https://gitlab.com/t3tools/t3code/-/merge_requests/${number}`,
     source: "manual",
     linkedAt: "2026-08-10T00:00:00.000Z",
     snapshot:
@@ -140,9 +141,9 @@ const makeHarness = Effect.fn("makePullRequestWatchHarness")(function* (
           ? Effect.fail(options.readFailure)
           : Effect.succeed({
               ...input,
-              provider: SourceControlProviderKind.make("github"),
+              provider: SourceControlProviderKind.make("gitlab"),
               title: "Pull request",
-              url: `https://github.com/${input.repository}/pull/${input.number}`,
+              url: `https://gitlab.com/${input.repository}/-/merge_requests/${input.number}`,
               state: options.readState ?? "open",
               headBranch: "feature",
               baseBranch: "main",
@@ -175,7 +176,7 @@ describe("PullRequestWatchService", () => {
       ]) {
         const harness = yield* makeHarness(options);
         const result = yield* harness.setWatching(true, {
-          url: "https://github.com/t3tools/t3code/pull/9",
+          url: "https://gitlab.com/t3tools/t3code/-/merge_requests/9",
         });
         expect(result).toMatchObject({ number: 9, wasWatching: false });
         expect(yield* Ref.get(harness.commands)).toMatchObject([
@@ -183,7 +184,7 @@ describe("PullRequestWatchService", () => {
             type: "thread.pull-request.watch",
             number: 9,
             watching: true,
-            link: { url: "https://github.com/t3tools/t3code/pull/9", source: "agent" },
+            link: { url: "https://gitlab.com/t3tools/t3code/-/merge_requests/9", source: "agent" },
           },
         ]);
       }

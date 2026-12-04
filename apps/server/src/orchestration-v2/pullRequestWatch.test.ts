@@ -745,7 +745,8 @@ describe("evaluatePullRequestWatch", () => {
     assert.deepEqual(wake.notification, {
       source: { kind: "monitor" },
       outcome: "failed",
-      summary: "#1: removed from merge queue",
+      // Coder: merge requests are `!N`.
+      summary: "!1: removed from merge queue",
     });
     assert.deepEqual(evaluatePullRequestWatch(first.next, dropped, noRemarks).changes, []);
     // A read without queue news keeps the removal already told.

@@ -705,7 +705,8 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
         });
         yield* worker.drain();
 
-        assert.isFalse(yield* fileSystem.exists(filePath(dropped)));
+        // Coder: ResourceCleanupService never deletes attachments, so #29699's removed file stays.
+        assert.isTrue(yield* fileSystem.exists(filePath(dropped)));
         assert.equal(yield* fileSystem.readFileString(filePath(shared)), "bytes");
       }).pipe(Effect.provide(NodeServices.layer)),
   );

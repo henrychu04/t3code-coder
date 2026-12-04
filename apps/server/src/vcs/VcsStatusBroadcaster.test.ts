@@ -2060,6 +2060,8 @@ describe("Coder ref status stream", () => {
             currentBranch: () => Effect.sync(() => local.refName),
             invalidateRemoteStatus: () => Effect.void,
             remoteStatus: () => Effect.sync(() => remote),
+            // Upstream's status refresh reads local divergence first; the stream keeps the remote's.
+            upstreamDivergence: () => Effect.succeed(null),
             invalidateLocalStatus: () => Effect.void,
             invalidateStatus: () => Effect.void,
           }),

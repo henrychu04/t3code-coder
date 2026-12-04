@@ -495,7 +495,13 @@ foreground command limit, so run it in the background and read its log. Known re
 - On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s
   `pstack` and `PSTACK`, c0b67b7631) fail on the default case-insensitive volume; skip them there
   with a `Coder:` note. (`VcsStatusBroadcaster.test.ts`'s index.lock retry case no longer needs a
-  macOS skip: since abac6837e9 it drives a fake watch queue.)
+  macOS skip: since abac6837e9 it drives a fake watch queue.) abac6837e9 added three more that fail
+  on macOS in upstream's own unmodified checkout too: `GitVcsDriver.test.ts`'s checkpoint pack
+  tests (#23715), `PortScanner.test.ts`'s job-group stop (#36501), and
+  `ProjectSetupScriptRunner.test.ts`'s syntax-error exit code (zsh exits 1, not 2). To tell such a
+  failure from a merge loss, run the same file in a detached worktree at `$SHA`
+  (`pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm exec vp test run <file>` from
+  `apps/server`); when it fails there too, skip it on macOS with a `Coder:` note.
 - Fork-adapted unit tests that match rendered HTML as strings (`ChatMarkdown.test.tsx`) fail when
   upstream adds an attribute its browser tests never assert (ed3f965e07: #22777's `dir`). Add
   the attribute to the expected string.
