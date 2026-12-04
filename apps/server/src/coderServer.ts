@@ -28,6 +28,7 @@ import * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
 import * as T3ProjectFileLoader from "./project/T3ProjectFileLoader.ts";
 import * as AgentScopeLive from "./process/agentScope.ts";
 import * as NonBlockingSpawner from "./process/NonBlockingSpawner.ts";
+import * as SpawnWorker from "./process/SpawnWorker.ts";
 import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceRegistryHydration.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
@@ -39,6 +40,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as ServerSettings from "./serverSettings.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ProjectAutoPull from "./vcs/projectAutoPull.ts";
+import * as VcsAutomaticFetchInterval from "./vcs/VcsAutomaticFetchInterval.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as CoderRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as CoderWs from "./ws.ts";
@@ -70,12 +72,14 @@ import {
   layerCheckpointStore,
   layerGitWorkflow,
   layerIdleCompactionWorker,
+  layerIssueService,
   layerPortScanner,
   layerPullRequestService,
   layerRepositoryIdentityResolver,
   layerServerSettings,
   layerSourceControlProviderRegistry,
   layerTerminal,
+  layerThreadIssueService,
   layerThreadPullRequestWorker,
   layerThreadSettlementWorker,
   layerVcs,
@@ -193,6 +197,10 @@ const CoderRuntimeCoreLive = Layer.mergeAll(
   DelegatedTaskQuestionWorkerLive,
   layerPullRequestService,
   PullRequestReviewGuideLive,
+  // As upstream's routes: one issue service for the RPC handlers and the bridged issue tools,
+  // and one thread issue service that serves link calls and refreshes snapshots.
+  layerIssueService,
+  layerThreadIssueService,
   CoderLinkedWorkspacesLive,
   // As upstream: catches project provider overrides left behind by a project deleted before
   // ProjectService.delete cleared them, or by a cleanup write that failed.
@@ -253,6 +261,9 @@ const CoderRuntimeDependenciesLive = CoderRuntimeCoreLive.pipe(
   // (`AcpRegistrySupport.layerFromHost`), which the RPC layer does not use.
   Layer.provideMerge(AcpRegistryRuntimeCoordinator.layer),
   Layer.provideMerge(ModelManifest.layerBundled),
+  // As upstream (last in its runtime dependencies): GitVcsDriver.layer is memoized and reads the
+  // fetch interval once, so the interval sits below every layer that builds the driver (#33845).
+  Layer.provideMerge(VcsAutomaticFetchInterval.layer.pipe(Layer.provide(layerServerSettings))),
   Layer.provideMerge(SqlitePersistenceLayerLive),
   // As upstream's runtime: every source control driver is built with an HTTP client, though
   // GitLab's reads go through `glab`.
@@ -384,6 +395,9 @@ export const makeCoderRuntimeLayer = () => {
       DocumentText.layer.pipe(
         Layer.provideMerge(NonBlockingSpawner.layer),
         Layer.provideMerge(NodeCrypto.layer),
+        // As upstream's `layerSpawner`: worker-thread spawns where Linux has no GNU `env -C`
+        // (#32260); Node's own spawner elsewhere.
+        Layer.provideMerge(SpawnWorker.layerServer),
       ),
     ),
   );

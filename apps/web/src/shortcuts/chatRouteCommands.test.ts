@@ -73,3 +73,5 @@ describe("new thread commands", () => {
     }
   });
 });
+
+// Coder: upstream's "preview commands" tests (#35189) are not carried; there is no browser preview.

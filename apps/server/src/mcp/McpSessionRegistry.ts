@@ -166,6 +166,7 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
           "orchestration",
           "worktree",
           "pull-requests",
+          "issues",
           ...(request.capabilities ??
             ((request.browserToolsAvailable ?? true) ? (["preview"] as const) : [])),
         ]),

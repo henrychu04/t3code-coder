@@ -53,7 +53,7 @@ the theme, applies after T3 Coder's own styles, and is included in exports. Use 
 
 Custom CSS cannot load files. `@import`, `image-set()`, and `url()` are ignored, except `url()`
 with a `data:` address or an `#id`. This keeps an imported theme from sending what is on your screen
-to another site.
+to another site. For a full-size image, use a [background image](#background-image).
 
 Class names in the app change between releases. For rules that keep working, target `data-slot`
 and other `data-` attributes, such as `[data-chat-header]` or `[data-slot="button"]`.
@@ -97,3 +97,17 @@ view. An optional `css` string adds [custom CSS](#custom-css).
 
 Write updates to a temporary file and rename it into place so browsers never read a partial theme.
 Invalid files are not published.
+
+### Background image
+
+A published theme can have a full-size background image. Save a JPEG, PNG, or WebP file of up to
+16 MB beside the theme file in the workspace: `nightfall.jpg` beside `nightfall.json`. The browser
+loads it through the workspace connection. The theme's CSS decides where the image shows:
+
+```css
+[data-workspace-area="conversation"] {
+  background: var(--theme-background-image) center / cover no-repeat;
+}
+```
+
+Delete the image file to remove it.

@@ -15,6 +15,9 @@ export interface ContextMenuItem<T extends string = string> {
   readonly children?: readonly ContextMenuItem<T>[];
 }
 
+/** How a context menu was opened, as `contracts/ipc.ts` names it; only a native menu reads it. */
+export type ContextMenuSource = "mouse" | "keyboard";
+
 export type ConfirmDialogVariant = "default" | "destructive";
 export interface ConfirmDialogOptions {
   readonly variant?: ConfirmDialogVariant;
@@ -33,6 +36,7 @@ export interface LocalApi {
     readonly show: <T extends string>(
       items: readonly ContextMenuItem<T>[],
       position?: { readonly x: number; readonly y: number },
+      source?: ContextMenuSource,
     ) => Promise<T | null>;
     readonly close: () => Promise<void>;
   };

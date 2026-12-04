@@ -43,3 +43,26 @@ it("drops JSON noise, merges tagged unions, and keeps null where it is required"
     required: ["beforeRunId", "every"],
   });
 });
+
+it("advertises only string enum values, which Gemini requires", () => {
+  const enumValues: Array<unknown> = [];
+  const collect = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(collect);
+    if (typeof node !== "object" || node === null) return;
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "enum" && Array.isArray(value)) enumValues.push(...value);
+      else collect(value);
+    }
+  };
+  // Coder: upstream reads `t3_theme_set`, whose theme file has a numeric `version` literal; the
+  // agent theme tools are not carried, so a tool of the same shape stands in.
+  const tool = Tool.make("example", {
+    parameters: Schema.Struct({
+      version: Schema.optional(Schema.Literal(1)),
+      appearance: Schema.optional(Schema.Literals(["light", "dark"])),
+    }),
+  });
+  collect(advertisedJsonSchema(tool));
+
+  expect(enumValues.filter((value) => typeof value !== "string")).toEqual([]);
+});

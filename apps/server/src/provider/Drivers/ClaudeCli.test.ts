@@ -561,8 +561,8 @@ it("serves MCP Apps' control requests with the Agent SDK 0.3.316 wire shapes", a
   const directory = await NodeFS.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-claude-mcp-apps-"));
   const executable = NodePath.join(directory, "fake-claude");
   // Answers only the SDK's shapes: mcp_status, mcp_read_resource { serverName, uri }, the raw
-  // mcp_call and list_permission_rules requests, and an initialize that carries the title and
-  // prompt suggestions.
+  // mcp_call, list_permission_rules, and rename_session requests, and an initialize that carries
+  // the title and prompt suggestions.
   await NodeFS.writeFile(
     executable,
     `#!/usr/bin/env node
@@ -587,7 +587,10 @@ createInterface({ input: process.stdin }).on("line", (line) => {
             ? { content: [{ type: "text", text: "shown" }] }
             : request.subtype === "list_permission_rules" && keys === "subtype"
               ? { state: { rules: [] } }
-              : undefined;
+              : request.subtype === "rename_session" && keys === "source,subtype,title" &&
+                  request.title === "Renamed thread" && request.source === "host"
+                ? {}
+                : undefined;
   process.stdout.write(JSON.stringify({
     type: "control_response",
     response: response === undefined
@@ -633,6 +636,14 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     assert.deepEqual(await runtime.rawControlRequest({ subtype: "list_permission_rules" }), {
       state: { rules: [] },
     });
+    assert.deepEqual(
+      await runtime.rawControlRequest({
+        subtype: "rename_session",
+        title: "Renamed thread",
+        source: "host",
+      }),
+      {},
+    );
     await rejects(runtime.rawControlRequest({ subtype: "set_model" }));
   } finally {
     finishPrompt();
@@ -945,6 +956,98 @@ createInterface({ input: process.stdin }).on("line", (line) => {
         request_id: "elicit-1",
         response: { action: "accept", content: {} },
       },
+    ]);
+  } finally {
+    await NodeFS.rm(directory, { force: true, recursive: true });
+  }
+}, 5000);
+
+it("registers hook callbacks in initialize and runs them for hook_callback, as the Agent SDK does", async () => {
+  const directory = await NodeFS.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-claude-hooks-"));
+  const executable = NodePath.join(directory, "fake-claude");
+  // Accepts only an initialize that registers the Stop hook under the SDK's `hook_0` id, then
+  // calls it with the SDK 0.3.321 hook_callback wire shape and reports the answer as a result.
+  await NodeFS.writeFile(
+    executable,
+    `#!/usr/bin/env node
+const { createInterface } = require("node:readline");
+createInterface({ input: process.stdin }).on("line", (line) => {
+  const value = JSON.parse(line);
+  if (value.type === "control_request") {
+    const hooks = value.request.hooks;
+    const registered =
+      value.request.subtype === "initialize" &&
+      JSON.stringify(hooks) === JSON.stringify({ Stop: [{ hookCallbackIds: ["hook_0"] }] });
+    process.stdout.write(JSON.stringify({
+      type: "control_response",
+      response: registered
+        ? { subtype: "success", request_id: value.request_id, response: {} }
+        : { subtype: "error", request_id: value.request_id, error: JSON.stringify(value.request) },
+    }) + "\\n");
+    return;
+  }
+  if (value.type === "user") {
+    process.stdout.write(JSON.stringify({
+      type: "control_request",
+      request_id: "hook-1",
+      request: {
+        subtype: "hook_callback",
+        callback_id: "hook_0",
+        input: { hook_event_name: "Stop", session_id: "s" },
+      },
+    }) + "\\n");
+    return;
+  }
+  if (value.type === "control_response") {
+    process.stdout.write(JSON.stringify({ type: "result", subtype: "success", session_id: "s", is_error: false, answer: value.response }) + "\\n", () => process.exit(0));
+  }
+});
+`,
+    { mode: 0o700 },
+  );
+  const inputs: Array<unknown> = [];
+  const answers: Array<unknown> = [];
+  let resolveAnswered: (() => void) | undefined;
+  const answered = new Promise<void>((resolve) => {
+    resolveAnswered = resolve;
+  });
+  try {
+    const runtime = query({
+      prompt: (async function* (): AsyncGenerator<SDKUserMessage> {
+        yield {
+          type: "user",
+          session_id: "",
+          parent_tool_use_id: null,
+          message: { role: "user", content: "hello" },
+        };
+        // Keep input open until the CLI has reported the answer.
+        await answered;
+      })(),
+      options: {
+        pathToClaudeCodeExecutable: executable,
+        env: process.env,
+        hooks: {
+          Stop: [
+            {
+              hooks: [
+                async (input) => {
+                  inputs.push(input);
+                  return { continue: false };
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    for await (const message of runtime) {
+      if (message.type !== "result") continue;
+      answers.push((message as { answer?: unknown }).answer);
+      resolveAnswered?.();
+    }
+    assert.deepEqual(inputs, [{ hook_event_name: "Stop", session_id: "s" }]);
+    assert.deepEqual(answers, [
+      { subtype: "success", request_id: "hook-1", response: { continue: false } },
     ]);
   } finally {
     await NodeFS.rm(directory, { force: true, recursive: true });

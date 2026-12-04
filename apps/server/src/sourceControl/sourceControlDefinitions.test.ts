@@ -22,3 +22,26 @@ it.each([
 ])("finds no host in %s, which git does not read as SSH", (remoteUrl) => {
   expect(sourceControlDefinitions.recognizeRemote(remoteUrl)).toBeNull();
 });
+
+// Coder: only GitLab's definition is registered, so other hosts' issue URLs are not read.
+it.each([
+  [
+    "https://gitlab.acme.test/group/sub/web/-/issues/7",
+    "gitlab",
+    "gitlab.acme.test",
+    "group/sub/web",
+    "7",
+  ],
+] as const)("reads %s as an issue on its host", (url, kind, host, scope, key) => {
+  const parsed = sourceControlDefinitions.parseIssueUrl(url);
+  expect(parsed?.definition.kind).toBe(kind);
+  expect(parsed?.link).toEqual({ host, scope, key });
+});
+
+it.each([
+  "https://github.com/acme/web/pull/42",
+  "https://example.test/acme/web/issues/42",
+  "https://github.com/acme/web/issues/0",
+])("does not read %s as an issue", (url) => {
+  expect(sourceControlDefinitions.parseIssueUrl(url)).toBeNull();
+});

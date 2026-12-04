@@ -1,5 +1,31 @@
+import type { ComposerThreadDraftState } from "../../composerDraftStore";
+
 // Coder: no load-balanced machine choice, so no send waits on one or reads attached threads
 // for it.
+
+/**
+ * Compare immutable user content without copying image bytes or upload metadata.
+ * Coder: drafts hold no preview annotations.
+ */
+export function composerDraftContentChanged(
+  before: ComposerThreadDraftState | null,
+  after: ComposerThreadDraftState | null,
+): boolean {
+  if (before === after) return false;
+  if (!before || !after) return true;
+  const sameIds = (left: ReadonlyArray<{ id: string }>, right: ReadonlyArray<{ id: string }>) =>
+    left.length === right.length && left.every((item, index) => item.id === right[index]?.id);
+  return (
+    before.prompt !== after.prompt ||
+    !sameIds(before.images, after.images) ||
+    !sameIds(before.files, after.files) ||
+    before.terminalContexts !== after.terminalContexts ||
+    before.reviewComments !== after.reviewComments ||
+    before.threadContexts !== after.threadContexts ||
+    before.environmentContexts !== after.environmentContexts ||
+    before.replyTo !== after.replyTo
+  );
+}
 
 /**
  * Why a multiple-model send cannot start: the server predates worktree bootstrap, or the

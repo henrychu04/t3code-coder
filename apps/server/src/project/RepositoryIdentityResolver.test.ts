@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import { TestClock } from "effect/testing";
 import { ChildProcessSpawner } from "effect/process";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { make } from "./RepositoryIdentityResolver.ts";
@@ -20,6 +21,14 @@ const existingFolders = Layer.merge(
   }),
   Path.layer,
 );
+
+// Windows forbids CR and LF in file names.
+const lineBreakSuffixes = HostProcess.Platform.defaultValue() === "win32" ? [] : ["\r", "\n"];
+const bareLayouts = [
+  "bare clone",
+  "dot-bare",
+  ...lineBreakSuffixes.map((suffix) => `bare clone${suffix}`),
+];
 
 const git = (cwd: string, args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
@@ -51,9 +60,7 @@ describe("RepositoryIdentityResolver", () => {
           Effect.succeed(
             input.args.includes("--show-toplevel")
               ? output("/workspace/project\n")
-              : output(
-                  "origin\thttps://gitlab.example.com/acme/platform/smoke.git (fetch)\n",
-                ),
+              : output("origin\thttps://gitlab.example.com/acme/platform/smoke.git (fetch)\n"),
           ),
       });
       const resolver = yield* make().pipe(
@@ -256,8 +263,8 @@ describe("RepositoryIdentityResolver", () => {
       }),
   );
 
-  it.effect.each(["bare clone", "dot-bare"] as const)(
-    "resolves a %s to its Git directory and the same identity as a checkout",
+  it.effect.each(bareLayouts)(
+    "resolves a %j to its Git directory and the same identity as a checkout",
     (layout) =>
       Effect.gen(function* () {
         const gitDir = layout === "dot-bare" ? "/srv/smoke/.bare" : "/srv/smoke.git";

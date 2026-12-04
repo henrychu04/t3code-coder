@@ -59,6 +59,7 @@ import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
+import * as IssueService from "./issue/IssueService.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
@@ -211,6 +212,7 @@ const harness = (
       stub(GitLabCli.GitLabCli),
       stub(ProjectCloneTracker.ProjectCloneTracker),
       stub(PullRequestService.PullRequestService),
+      stub(IssueService.IssueService),
       stub(PullRequestReviewGuideService.PullRequestReviewGuideService),
       stub(PullRequestSyncReactor.PullRequestSyncReactor),
       stub(RepositoryIdentityResolver.RepositoryIdentityResolver, {

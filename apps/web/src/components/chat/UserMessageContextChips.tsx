@@ -68,6 +68,7 @@ function UserMessageMentionChip(props: {
   copyMarkdown: string;
 }) {
   const ctx = use(TimelineRowCtx);
+  // Coder: no native file drag out of the chip (#37768 and #38096 are desktop-only).
   return (
     <Tooltip>
       <TooltipTrigger

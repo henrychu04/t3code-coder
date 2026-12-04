@@ -88,12 +88,18 @@ list data immediately while the full GitLab detail loads.
 Command-click (Control-click on Windows and Linux) a merge request number to open it on GitLab
 instead of inside T3 Coder.
 
+Save a filter setup with **Views → Save current view** on the Merge requests page. For example,
+choose **Reviewing** and save it as "MRs Requesting My Review". Choose a saved view to restore its
+search, filters, sort order, and workspace/project scope. After changing filters, use **Update saved
+view** to keep the changes, or save another view. You can also rename or delete views from the same
+menu. Saved views stay in the browser where you created them and do not sync across devices.
+
 A link to part of a merge request opens that part: a comment or review is marked in the activity, a
 changed-line link opens the file at those lines, a pipelines link opens the checks, and a commit link
 opens that commit's changes. Hovering a comment or commit link previews it.
 
 Choose how commit messages and merge request titles and descriptions are written in
-**Settings → Source control → Commits & merge requests**. **Repository conventions** uses the
+**Settings → Source control & issues → Commits & merge requests**. **Repository conventions** uses the
 project's instructions and recent commit subjects. **Custom instructions** applies your own
 instructions to commits and merge requests.
 
@@ -185,7 +191,7 @@ When GitLab refuses the workspace's SSH key, T3 Coder clones over HTTPS with Git
 that host instead, and the project's remote uses the HTTPS URL.
 
 GitLab is listed in **Add Project** and **Publish Repository** while its switch under
-**Settings → Source control** is on, which it is until you turn it off.
+**Settings → Source control & issues** is on, which it is until you turn it off.
 
 To lay clones out like [ghq](https://github.com/x-motemen/ghq), turn on **Clone into host folders**
 under **Settings → Threads**. Clones then default to `<host>/<owner>/<repo>` under **Add project
@@ -198,7 +204,7 @@ you can review them again. GitLab authentication continues to use the workspace'
 
 ## Review guides
 
-Review guides are in beta. Turn on **Review guides** in Settings → Source control to add the
+Review guides are in beta. Turn on **Review guides** in Settings → Source control & issues to add the
 **Guide** tab to merge requests in that workspace.
 
 The **Guide** tab gives you a tour of a merge request without reading it line by line: stops
@@ -208,7 +214,7 @@ snapshots are grouped at the end, and every changed file appears somewhere on th
 Conversations already resolved in review are left out. For a merge request in a stack, the guide
 covers that layer only, and may point out what a lower layer introduced or what a higher one uses.
 
-Choose **Write guide** to have the review guide model from Settings → Source control read the
+Choose **Write guide** to have the review guide model from Settings → Source control & issues read the
 change in a temporary checkout in the workspace; without one set, the source control writer model
 is used. Nothing in the checkout is changed, and a large merge request takes a few minutes; you can
 go elsewhere in the app, and you are told when the guide is ready. Claude Code and Codex can write
@@ -225,6 +231,29 @@ are on. **Finish review** on the last stop opens the review with everything you 
 Agents can write guides too: ask one to prepare guides for a set of merge requests, and it starts
 them for you. Each is read through the project whose checkout has that repository.
 
-To shape guides to your taste, write **Review guide instructions** in Settings → Source control,
+To shape guides to your taste, write **Review guide instructions** in Settings → Source control & issues,
 such as what to show first or what to skip; projects can override them. They change emphasis and
 ordering, not the guide's layout or which files it covers.
+
+## Issues
+
+The Issues page lists the issues of every project whose remote is on GitLab, grouped per tracker
+account. Issues are read and written with the workspace's `glab` login, as merge requests are. Open
+the page from the sidebar's utility row or with **Open issues** in the command palette. Filter by
+open or closed, by your involvement (assigned, opened by you, mentioning you), and by label and
+assignee, and sort the list; the search box asks GitLab itself. Press **Load more** at the end of a
+group to read further back. The **Views** menu saves and restores a search, filter, and sort setup,
+as it does for merge requests.
+
+Select an issue to open it beside the list: description, comments, state changes, linked merge
+requests, labels, assignees, and reactions. Linked merge requests open in the same panel. You can
+comment, edit the title and description, change labels and assignees, react, and close or reopen
+when GitLab and your account allow it. An issue read through a project that does not own its
+repository is shown read-only.
+
+An issue can be kept with a thread the way a merge request can: open it beside the thread (issue
+links in the conversation open there) and use **Link to this thread** in its header; **Unlink**
+undoes it. Linked issues are listed in the thread's details beside its merge requests. Agents link
+the issues they work on with the `link_issue` tool.
+
+T3 Coder lists only GitLab issues; other issue trackers, such as Linear or Jira, are not available.

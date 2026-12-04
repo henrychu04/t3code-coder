@@ -1,3 +1,5 @@
+import { isClearComposerCommand, parseSideChatCommand } from "@t3tools/shared/composerTrigger";
+
 export type ComposerDispatchMode = "auto" | "queue" | "steer" | "restart";
 export type ActiveTurnComposerAction = Exclude<ComposerDispatchMode, "auto">;
 
@@ -48,4 +50,19 @@ export function alternateComposerDispatchAction(
     alternateModifier: true,
     ...(activeTurnDefault === undefined ? {} : { activeTurnDefault }),
   }) as ActiveTurnComposerAction;
+}
+
+/**
+ * The composer runs these drafts itself, so they never queue for or steer a running turn.
+ * Coder: no `/usage-limits` or Codex `/feedback` (the usage page and feedback upload are cut).
+ */
+export function composerRunsDraftLocally(input: {
+  readonly text: string;
+  readonly holdsOnlyText: boolean;
+  readonly sideChat: boolean;
+  readonly freshSession: boolean;
+}): boolean {
+  if (input.sideChat && parseSideChatCommand(input.text) !== null) return true;
+  if (!input.holdsOnlyText) return false;
+  return input.freshSession && isClearComposerCommand(input.text);
 }

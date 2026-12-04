@@ -50,6 +50,10 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
   added or modified `*.test.*` in the range and adapt or cut it with a `Coder:` comment.
 - When upstream edits a block the fork moved into a Coder file, apply the edit there; the marker
   and lost-line checks in section 6 do not catch this.
+- Before applying a ledger cut, look for later commits in the range that build on it:
+  `git log --oneline "$MB..$SHA" -S<name>` for each name the cut commit adds. In 724f5c6bec,
+  #37898 implemented the cut #37007 (GitHub only, by the ledger) for GitLab, so the owner
+  carried both; report such a cut to the owner rather than deciding it.
 - An upstream commit for a cut surface can also add hooks to carried files that only the cut
   surface calls (in the dd5c7bd09e sync, `ProviderUpdatesAction`'s `quiet` option and returned
   runs for "Update everything"). Leave those hunks out, mark the file `Coder:`, and list the seam.
@@ -285,7 +289,14 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   a carried declaration only when `coderServer.ts` uses it. A service that gains a requirement
   (758d773f57: `ProviderRegistry` reading `ProviderLatestVersions`) still typechecks in
   `apps/server`, because only the helper entry point launches the composed layer; run
-  `pnpm typecheck:helper` to catch a requirement `coderServer.ts` does not provide.
+  `pnpm typecheck:helper` to catch a requirement `coderServer.ts` does not provide. A
+  `Context.Reference` has a default, so neither typecheck catches one that `server.ts` provides
+  and `coderServer.ts` does not (724f5c6bec: `VcsAutomaticFetchInterval` from server settings);
+  diff the `Layer.provide` lines of both files for every new service in the range. Position
+  matters too: a layer is in context only for the `provideMerge` steps above it in the pipe, and
+  memoized layers built higher up read a reference once, so provide such a reference as low in
+  `CoderRuntimeDependenciesLive` as upstream does in its runtime (the S2 review moved the fetch
+  interval below every layer that builds `GitVcsDriver`).
 - `apps/server/src/ws.ts`: upstream's file minus the cut surfaces, with in-place `Coder:` changes;
   the fork-only methods live in `coderWs.ts`, merged in at the `return` hook. Keep upstream's
   handler and helper order and take upstream's handler edits. Its handler object is typed by
@@ -368,11 +379,17 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   settings files:
   `rg -n -U 'import \{[^}]*\} from "@anthropic-ai/claude-agent-sdk"' apps/server/src -g '!*.test.ts'`
   and read each block for names without `type`.
+  SDK `hooks` (724f5c6bec: the goal Stop hook) reach the CLI in `initialize` as
+  `hookCallbackIds`, and the CLI calls back with `hook_callback` control requests; a new hook
+  event works once `ClaudeCli.ts`'s request schema keeps the fields its callback reads.
 - **Node 24 runtime.** The laptop and the workspaces run Node 24, while upstream develops on
   Node 26 (`engines.node` pinned to `26.12.1` since ed3f965e07). Keep root `engines.node` at the
   fork's `^24.13.1` and the `@types/node` catalog entry on major 24 even when upstream bumps them,
   so typecheck rejects a Node 25 or 26-only API in carried code. If upstream code needs one, stop
   and tell the user. Bumps: `git diff "$MB" "$SHA" -- package.json pnpm-workspace.yaml | grep -E 'engines|"node"|@types/node'`.
+  Upstream tests can use a newer Node API that typecheck accepts (724f5c6bec: `node:sqlite`'s
+  `StatementSync.stat` in `Orchestrator.control-reads.test.ts`); guard only that part with a
+  `Coder:` feature check and an early return, without re-indenting upstream's test.
 - **MCP servers.** T3 tools reach agents over the file bridge, never an MCP server, because work
   Claude Code and Codex policies block custom MCP servers (`AGENTS.md` boundary 6). Carry a new
   upstream toolkit over the bridge and cut any new path that hands a provider T3's MCP endpoint.
@@ -473,7 +490,10 @@ reply.
 
 `pnpm test:coder` exits 0; a failure is real. It stops at the first failing package script, so
 fix and rerun until it completes. A full run takes over ten minutes, longer than an agent's
-foreground command limit, so run it in the background and read its log. Known results:
+foreground command limit, so run it in the background and read its log. If a background run
+ends with exit 143 (SIGTERM) without a failing test, something outside the suite stopped it; run
+its package scripts in the foreground one at a time instead (`test:server` takes about eight
+minutes, under the limit). Known results:
 
 - The suite needs a Node version in the root `engines.node` (the fork's `^24.13.1`). On an
   older Node, three upstream tests fail on unmodified upstream code: ProjectionRecovery's "selects
@@ -506,6 +526,9 @@ foreground command limit, so run it in the background and read its log. Known re
   harness's own 60-second wait (`OrchestratorScenario.ts`'s `SCENARIO_WAIT_DEADLINE_MS`) ran out in
   every parallel run of abac6837e9. Upstream runs every server file one at a time
   (`fileParallelism: false`); that passes too but takes about 15 minutes instead of 4.
+  `VcsStatusBroadcaster.test.ts` runs in the same tail: its HEAD-watch tests wait on a real file
+  rename, and on macOS the parallel pass saturates `fseventsd`, so the event never arrived in
+  two full runs of 724f5c6bec (each time the file passed alone).
   Rerun failed files alone: `pnpm exec vp test run --project browser <files>` from `apps/web`.
   Failures that repeat across runs are real.
 - On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s

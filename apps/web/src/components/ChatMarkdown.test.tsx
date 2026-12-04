@@ -80,10 +80,7 @@ import ChatMarkdown from "./ChatMarkdown";
 
 // Coder: markup without tags, with the quotes the renderer escapes.
 const renderedText = (html: string) => html.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"');
-import {
-  hasMarkdownFilePrimaryAction,
-  shouldUseMarkdownFileBrowserPrimaryAction,
-} from "./chat/MarkdownFileLink.logic";
+import { hasMarkdownFilePrimaryAction } from "./chat/MarkdownFileLink.logic";
 
 import { MarkdownFindContext } from "./chat/markdownFindContext";
 import { countThreadSearchOccurrences } from "@t3tools/shared/threadSearch";
@@ -459,7 +456,8 @@ describe("ChatMarkdown streaming", () => {
       });
       const details = mounted.root.findByProps({ "data-markdown-details": "" });
       expect(details.props["data-markdown-details-open"]).toBe("true");
-      expect(writeText).toHaveBeenCalledWith("First code block\n");
+      // The copy drops the fence's trailing newline (#37284).
+      expect(writeText).toHaveBeenCalledWith("First code block");
       expect(highlight).toHaveBeenCalledTimes(1);
 
       for (let index = 0; index < 10; index += 1) {
@@ -486,7 +484,7 @@ describe("ChatMarkdown streaming", () => {
       await act(async () => {
         copyUpdated.onClick?.({} as Parameters<NonNullable<typeof copyUpdated.onClick>>[0]);
       });
-      expect(writeText).toHaveBeenLastCalledWith("Updated code block\n");
+      expect(writeText).toHaveBeenLastCalledWith("Updated code block");
       expect(highlight).toHaveBeenCalledTimes(2);
     } finally {
       await act(async () => renderer?.unmount());
@@ -907,48 +905,8 @@ describe("ChatMarkdown heading levels", () => {
   });
 });
 
-describe("shouldUseMarkdownFileBrowserPrimaryAction", () => {
-  it("uses the browser when it is the only available primary action", () => {
-    expect(
-      shouldUseMarkdownFileBrowserPrimaryAction({
-        iconPath: "/tmp/report.html",
-        canOpenInEditor: false,
-        canOpenInBrowser: true,
-        canOpenInPanel: false,
-      }),
-    ).toBe(true);
-  });
-
-  it("preserves the normal editor and panel defaults for HTML files", () => {
-    expect(
-      shouldUseMarkdownFileBrowserPrimaryAction({
-        iconPath: "/tmp/report.html",
-        canOpenInEditor: true,
-        canOpenInBrowser: true,
-        canOpenInPanel: false,
-      }),
-    ).toBe(false);
-    expect(
-      shouldUseMarkdownFileBrowserPrimaryAction({
-        iconPath: "/tmp/report.html",
-        canOpenInEditor: false,
-        canOpenInBrowser: true,
-        canOpenInPanel: true,
-      }),
-    ).toBe(false);
-  });
-
-  it("continues to open PDF files in the browser by default", () => {
-    expect(
-      shouldUseMarkdownFileBrowserPrimaryAction({
-        iconPath: "/tmp/report.pdf",
-        canOpenInEditor: true,
-        canOpenInBrowser: true,
-        canOpenInPanel: true,
-      }),
-    ).toBe(true);
-  });
-});
+// Coder: upstream's MarkdownFileLink.logic.test.ts covers the browser primary action since
+// PDF links open in the file viewer (#37064).
 
 describe("ChatMarkdown Windows file links", () => {
   const environmentId = EnvironmentId.make("env-windows");

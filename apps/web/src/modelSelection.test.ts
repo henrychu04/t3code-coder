@@ -217,7 +217,8 @@ describe("scoped default model selections", () => {
   });
 });
 
-// Coder: OpenCode and Antigravity catalog cases are omitted; those drivers are never offered.
+// Coder: OpenCode and Antigravity catalog cases are omitted here and in the catalog-gap rows
+// below; those drivers are never offered.
 describe("instance-scoped model selection", () => {
   it("keeps custom models on the provider instance that declared them", () => {
     const providers = [
@@ -393,6 +394,94 @@ describe("instance-scoped model selection", () => {
     ).toBe("claude-sonnet-4-6");
   });
 
+  // Coder: upstream's OpenCode, Antigravity, and Cursor rows are omitted; those drivers are never
+  // offered.
+  describe.each([
+    {
+      driverName: "pi",
+      availableModel: "default",
+      missingModel: "anthropic/claude-sonnet-4",
+    },
+    {
+      driverName: "acpRegistry",
+      availableModel: "default",
+      missingModel: "gateway/chosen-model",
+    },
+  ])("$driverName catalog gaps", ({ driverName, availableModel, missingModel }) => {
+    it("preserves a selected model when a catalog refresh no longer contains it", () => {
+      const providers = [
+        provider({
+          provider: ProviderDriverKind.make(driverName),
+          instanceId: driverName,
+          models: [availableModel],
+        }),
+      ];
+
+      expect(
+        resolveAppModelSelectionForInstance(
+          ProviderInstanceId.make(driverName),
+          settingsWithProviderInstances(),
+          providers,
+          missingModel,
+          { preserveUnavailableSelection: true },
+        ),
+      ).toBe(missingModel);
+      expect(
+        resolveAppModelSelectionForInstance(
+          ProviderInstanceId.make(driverName),
+          settingsWithProviderInstances(),
+          providers,
+          missingModel,
+        ),
+      ).toBe(availableModel);
+    });
+
+    it("adds the selected missing model as an unavailable option", () => {
+      const providers = [
+        provider({
+          provider: ProviderDriverKind.make(driverName),
+          instanceId: driverName,
+          models: [availableModel],
+        }),
+      ];
+      const entry = deriveProviderInstanceEntries(providers)[0]!;
+
+      expect(
+        getAppModelOptionsForInstance(settingsWithProviderInstances(), entry, missingModel),
+      ).toEqual([
+        expect.objectContaining({ slug: availableModel }),
+        expect.objectContaining({
+          slug: missingModel,
+          name: missingModel,
+          isUnavailable: true,
+        }),
+      ]);
+    });
+
+    it("does not resurrect a hidden model when the raw catalog omits it", () => {
+      const instanceId = ProviderInstanceId.make(driverName);
+      const driver = ProviderDriverKind.make(driverName);
+      const settings: UnifiedSettings = {
+        ...settingsWithProviderInstances(),
+        providerModelPreferences: {
+          [instanceId]: {
+            hiddenModels: [missingModel],
+            modelOrder: [],
+          },
+        },
+      };
+      const providers = [provider({ provider: driver, instanceId, models: [] })];
+      const entry = deriveProviderInstanceEntries(providers)[0]!;
+
+      expect(getAppModelOptionsForInstance(settings, entry, missingModel)).toEqual([]);
+      expect(
+        resolveAppModelSelectionForInstance(instanceId, settings, providers, missingModel, {
+          preserveUnavailableSelection: true,
+        }),
+      ).toBeNull();
+    });
+  });
+
   it("falls back from an explicit non-OpenCode draft with a missing model", () => {
     const instanceId = ProviderInstanceId.make("codex");
     const driver = ProviderDriverKind.make("codex");
@@ -535,6 +624,59 @@ describe("instance-scoped model selection", () => {
     }
   });
 
+  // Coder: upstream's Antigravity case (#27859) is cut; Antigravity is never offered.
+  it.each([{ driver: "acpRegistry", marker: "default", nativeModel: "agent-model" }])(
+    "resolves the $driver default marker without creating an unavailable model",
+    ({ driver, marker, nativeModel }) => {
+      const instanceId = ProviderInstanceId.make(`${driver}_work`);
+      const base = provider({
+        provider: ProviderDriverKind.make(driver),
+        instanceId,
+        models: [nativeModel],
+      });
+      const liveProvider = {
+        ...base,
+        models: base.models.map((model) => ({
+          ...model,
+          isDefault: true,
+          ...(driver === "antigravity" ? { aliases: [marker] } : {}),
+        })),
+      };
+      const settings = settingsWithProviderInstances();
+
+      expect(
+        getAppModelOptionsForInstance(
+          settings,
+          deriveProviderInstanceEntries([liveProvider])[0]!,
+          marker,
+        ).map((model) => model.slug),
+      ).toEqual([nativeModel]);
+      expect(
+        resolveAppModelSelectionForInstance(instanceId, settings, [liveProvider], marker, {
+          preserveUnavailableSelection: true,
+        }),
+      ).toBe(nativeModel);
+
+      const hiddenSettings: UnifiedSettings = {
+        ...settings,
+        providerModelPreferences: {
+          [instanceId]: { hiddenModels: [nativeModel], modelOrder: [] },
+        },
+      };
+      expect(
+        resolveAppModelSelectionForInstance(instanceId, hiddenSettings, [liveProvider], marker, {
+          preserveUnavailableSelection: true,
+        }),
+      ).toBeNull();
+      expect(
+        getAppModelOptionsForInstance(
+          settings,
+          deriveProviderInstanceEntries([{ ...base, models: [] }])[0]!,
+          marker,
+        ),
+      ).toEqual([]);
+    },
+  );
   it("preserves saved options through dispatch when the model is absent from the catalog", () => {
     const instanceId = ProviderInstanceId.make("opencode");
     const driver = ProviderDriverKind.make("opencode");
@@ -673,6 +815,68 @@ describe("instance-scoped model selection", () => {
     expect(
       createModelSelection(instanceId, state.selectedModel, dispatch.modelOptionsForDispatch),
     ).toEqual(createModelSelection(instanceId, "openai/gpt-5.5"));
+  });
+
+  it("keeps a thread's stored options while the draft holds options for another provider", () => {
+    const codex = ProviderInstanceId.make("codex");
+    const claude = ProviderInstanceId.make("claudeAgent");
+    const providers = [
+      provider({ instanceId: "codex", models: ["gpt-5.5", "gpt-5.4"] }),
+      provider({
+        provider: ProviderDriverKind.make("claudeAgent"),
+        instanceId: "claudeAgent",
+        models: ["claude-opus-5-5"],
+      }),
+    ];
+    const stored = createModelSelection(codex, "gpt-5.5", [
+      { id: "reasoningEffort", value: "high" },
+      { id: "fastMode", value: true },
+    ]);
+    const claudePick = createModelSelection(claude, "claude-opus-5-5", [
+      { id: "effort", value: "max" },
+    ]);
+    const optionsFor = (
+      draftSelections: Record<string, ReturnType<typeof createModelSelection>>,
+      threadModelSelection = stored,
+    ) =>
+      deriveEffectiveComposerModelState({
+        threadStarted: true,
+        draft: {
+          activeProvider: codex,
+          modelSelectionByProvider: draftSelections,
+          modelSelectionExplicit: true,
+        },
+        providers,
+        selectedProvider: ProviderDriverKind.make("codex"),
+        selectedInstanceId: codex,
+        requestedInstanceId: claude,
+        threadModelSelection,
+        projectModelSelection: null,
+        settings: DEFAULT_UNIFIED_SETTINGS,
+      }).modelOptions;
+
+    expect(
+      optionsFor({ [claude]: claudePick, [codex]: createModelSelection(codex, "gpt-5.5") }),
+    ).toEqual({ [claude]: claudePick.options, [codex]: stored.options });
+    // Claude turned off after an unsent pick: the composer is back on the thread's instance.
+    expect(optionsFor({ [claude]: claudePick })?.[codex]).toEqual(stored.options);
+    const fastOff = createModelSelection(codex, "gpt-5.5", [
+      { id: "reasoningEffort", value: "high" },
+      { id: "fastMode", value: false },
+    ]);
+    expect(optionsFor({ [claude]: claudePick, [codex]: fastOff })?.[codex]).toEqual(
+      fastOff.options,
+    );
+    // A stored alias of the shown model still counts as that model.
+    const storedAlias = createModelSelection(codex, "gpt-5-codex", stored.options);
+    expect(optionsFor({ [claude]: claudePick }, storedAlias)?.[codex]).toEqual(stored.options);
+    const storedOtherModel = createModelSelection(codex, "gpt-5.4", stored.options);
+    expect(
+      optionsFor(
+        { [claude]: claudePick, [codex]: createModelSelection(codex, "gpt-5.5") },
+        storedOtherModel,
+      )?.[codex],
+    ).toBeUndefined();
   });
 
   // Coder: upstream's OpenCode instances become Claude ones; OpenCode is never offered.
