@@ -79,6 +79,11 @@ import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as WorkspaceEntries from "./workspace/WorkspaceEntries.ts";
 import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
+import * as TaskFolders from "./workspace/TaskFolders.ts";
+import * as WorkspaceFolders from "./workspace/WorkspaceFolders.ts";
+import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
+import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
+import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 
 // Unused services fail loudly if an RPC starts depending on them.
 function stub<I, S extends object>(key: Context.Key<I, S>, overrides: Partial<S> = {}) {
@@ -243,6 +248,12 @@ const harness = (
       stub(ProcessRunner.ProcessRunner),
       stub(AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator),
       stub(AcpRegistrySessions.AcpRegistrySessions),
+      // Upstream's handlers (#35925, #38771, #39502, #39736) capture these; the cases here call none.
+      stub(TaskFolders.TaskFolders),
+      stub(WorkspaceFolders.WorkspaceFolders),
+      stub(ThreadIssueService.ThreadIssueService),
+      stub(ThreadViewers.ThreadViewers),
+      stub(WorkspacePreviewRevisions.WorkspacePreviewRevisions),
       Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
       ServerConfig.layer(config),
       WorkspacePaths.layer,

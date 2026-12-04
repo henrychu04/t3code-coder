@@ -93,6 +93,7 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   threadPullRequestLinking: true,
   // GitLab issues through the workspace's `glab` login; the agent issue tools run over the bridge.
   issues: true,
+  issueLinkedThreads: true,
   linkedThreadRefreshes: true,
   serverResolvedCommandContext: true,
   threadStop: true,
@@ -129,6 +130,9 @@ export const CODER_OMITTED_CAPABILITIES = {
     "No Add to another machine: ignored files such as .env would pass through the laptop browser.",
   ignoredFileSearch: "No Add to another machine, the only reader of ignored-file search.",
   serverUpdateStaging: "No server self-update or Update everything.",
+  linkThreadStream:
+    "Linked threads are read through the gateway hub; no peer-link thread stream (#39406) is served.",
+  issueTrackerAccounts: "No standalone issue trackers or their accounts (#39179); GitLab only.",
   peerLinkPairingCodes:
     "No pairing; workspace links are the gateway's rules, so no automatic pairing code exists.",
   mcpModeLimitHeader:

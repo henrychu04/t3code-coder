@@ -33,6 +33,7 @@ import * as Stream from "effect/Stream";
 import { Readable } from "node:stream";
 
 import type * as AssetSigner from "./assets/AssetSigner.ts";
+import type * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 import type * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import type * as ServerConfig from "./config.ts";
 import { layerAssetRoute, layerAttachmentUploadRoute } from "./http.ts";
@@ -139,6 +140,7 @@ export const makeServeAsset = Effect.gen(function* () {
     | DocumentText.DocumentText
     | BuiltInDrivers.SourceControlDrivers
     | RepositoryIdentityResolver.RepositoryIdentityResolver
+    | WorkspacePreviewRevisions.WorkspacePreviewRevisions
   >();
   const platform = yield* Layer.build(NodeHttpPlatform.layer);
   const serve = (input: CoderServeAssetInput): Stream.Stream<CoderServeAssetPart> =>

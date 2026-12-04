@@ -34,6 +34,8 @@ import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService
 import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as AssetSigner from "../../assets/AssetSigner.ts";
 import * as GitWorkflowService from "../../git/GitWorkflowService.ts";
+import * as GitManager from "../../git/GitManager.ts";
+import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import * as ProjectSetupScriptRunner from "../../project/ProjectSetupScriptRunner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
@@ -156,6 +158,9 @@ const harness = (options: {
       Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({}),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
       Layer.mock(GitVcsDriver.GitVcsDriver)({}),
+      // The merge request tools (#26751) and the worktree tools (#35925) capture these.
+      Layer.mock(GitManager.GitManager)({}),
+      Layer.mock(TaskFolders.TaskFolders)({}),
       McpProviderSessions.layer,
       T3ToolDispatch.layer,
       ServerConfig.layerTest(process.cwd(), { prefix: "t3-tool-bridge-" }).pipe(

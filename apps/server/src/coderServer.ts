@@ -68,6 +68,10 @@ import * as ProviderRuntimeRecovery from "./orchestration-v2/ProviderRuntimeReco
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as RunFinalizationService from "./orchestration-v2/RunFinalizationService.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
+import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
+import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
+import * as MilestoneHub from "./milestones/MilestoneHub.ts";
+import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
 import {
   layerCheckpointStore,
   layerGitWorkflow,
@@ -78,6 +82,7 @@ import {
   layerRepositoryIdentityResolver,
   layerServerSettings,
   layerSourceControlProviderRegistry,
+  layerTaskFolders,
   layerTerminal,
   layerThreadIssueService,
   layerThreadPullRequestWorker,
@@ -85,6 +90,7 @@ import {
   layerVcs,
   layerWorkspaceEntries,
   layerWorkspaceFileSystem,
+  layerWorkspaceFolders,
 } from "./server.ts";
 
 // Coder: no diagnostic provider event log files, so drivers get upstream's no-op loggers.
@@ -124,6 +130,7 @@ const CoderSourceControlDiscoveryLive = SourceControlDiscovery.layer.pipe(
 
 // Coder: no provider turn analytics are recorded (`ProviderTurnAnalytics` keeps its no-op default).
 const CoderOrchestrationRuntimeLive = RuntimeLayer.layerProduction.pipe(
+  Layer.provide(layerTaskFolders),
   Layer.provide(layerCheckpointStore),
   Layer.provide(layerGitWorkflow),
   Layer.provide(
@@ -171,6 +178,13 @@ const DelegatedTaskQuestionWorkerLive = Layer.effectDiscard(
   }),
 ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer));
 
+// Thread, guest, and merge request watch milestones, as upstream; durable workflows read them.
+const OrchestrationMilestonesWorkerLive = Layer.effectDiscard(
+  Effect.gen(function* () {
+    yield* (yield* OrchestrationMilestones.OrchestrationMilestones).start();
+  }),
+).pipe(Layer.provide(OrchestrationMilestones.layer), Layer.provide(ProjectionStoreV2.layer));
+
 // Review guides read through the same merge-request service as every other surface, and are
 // shared by the RPC handlers and the T3 tools.
 const PullRequestReviewGuideLive = PullRequestReviewGuideService.layer.pipe(
@@ -195,6 +209,7 @@ const CoderRuntimeCoreLive = Layer.mergeAll(
   PullRequestSyncWorkerLive,
   PullRequestWatchWorkerLive,
   DelegatedTaskQuestionWorkerLive,
+  OrchestrationMilestonesWorkerLive,
   layerPullRequestService,
   PullRequestReviewGuideLive,
   // As upstream's routes: one issue service for the RPC handlers and the bridged issue tools,
@@ -206,7 +221,10 @@ const CoderRuntimeCoreLive = Layer.mergeAll(
   // ProjectService.delete cleared them, or by a cleanup write that failed.
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
 ).pipe(
+  // One hub, which the feeders above publish to and future consumers read.
+  Layer.provideMerge(MilestoneHub.layer),
   Layer.provideMerge(CoderOrchestrationApplicationLive),
+  Layer.provideMerge(layerTaskFolders),
   Layer.provideMerge(RuntimeLayer.layerEventInfrastructure),
   Layer.provideMerge(Layer.merge(ProjectStore.layer, ThreadSearch.layer)),
   Layer.provideMerge(layerServerSettings),
@@ -217,6 +235,7 @@ const CoderRuntimeCoreLive = Layer.mergeAll(
   Layer.provideMerge(WorkspacePaths.layer),
   Layer.provideMerge(layerWorkspaceEntries),
   Layer.provideMerge(layerWorkspaceFileSystem),
+  Layer.provideMerge(layerWorkspaceFolders),
 );
 
 const CoderRuntimeDependenciesLive = CoderRuntimeCoreLive.pipe(
@@ -234,6 +253,10 @@ const CoderRuntimeDependenciesLive = CoderRuntimeCoreLive.pipe(
   // As upstream's `layerBackground`: periodic merge request discovery asks the (always-allow)
   // background policy before each sweep.
   Layer.provideMerge(BackgroundPolicy.layer),
+  // As upstream: ThreadViewers is the same layer the event sink uses (memoized, so thread
+  // subscriptions and provider batch ranking share it), and the asset route reads unchanged file
+  // preview revisions (#39736).
+  Layer.provideMerge(Layer.merge(ThreadViewers.layer, WorkspacePreviewRevisions.layer)),
   // Linked-workspace forwarding and the hub name this workspace by upstream's identity service,
   // which this layer also provides.
   Layer.provideMerge(CoderEnvironment.layer),
