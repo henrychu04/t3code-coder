@@ -239,8 +239,12 @@ const MAX_TRANSCRIPT_BYTES = 32 * 1024 * 1024;
 const MAX_PROJECT_DIR_NAME_LENGTH = 200;
 const MAX_SUBAGENT_DIRECTORY_DEPTH = 8;
 
-function claudeProjectsRoot(): string {
-  return Path.join(process.env.CLAUDE_CONFIG_DIR ?? Path.join(homedir(), ".claude"), "projects");
+/** `configDir` is the session's CLAUDE_CONFIG_DIR, which an instance's home path sets. */
+function claudeProjectsRoot(configDir?: string): string {
+  return Path.join(
+    configDir ?? process.env.CLAUDE_CONFIG_DIR ?? Path.join(homedir(), ".claude"),
+    "projects",
+  );
 }
 
 function stringHash(value: string): number {
@@ -276,8 +280,9 @@ async function readBoundedFile(path: string): Promise<string | null> {
 async function findSessionTranscriptPath(
   sessionId: string,
   dir: string | undefined,
+  configDir?: string,
 ): Promise<string | null> {
-  const root = claudeProjectsRoot();
+  const root = claudeProjectsRoot(configDir);
   const candidates: string[] = [];
   if (dir !== undefined) {
     const resolved = await realpath(Path.resolve(dir)).catch(() => Path.resolve(dir));
@@ -324,7 +329,14 @@ type TranscriptEntry = Record<string, unknown> & {
   readonly parentUuid?: string | null;
 };
 
-function parseConversationChain(transcript: string): ReadonlyArray<TranscriptEntry> {
+/** The SDK's main-conversation test: no sidechain or team entries, and no meta rows. */
+const isMainConversationEntry = (entry: TranscriptEntry): boolean =>
+  entry.isSidechain !== true && entry.teamName === undefined && entry.isMeta !== true;
+
+function parseConversationChain(
+  transcript: string,
+  mainConversation = false,
+): ReadonlyArray<TranscriptEntry> {
   const entries: TranscriptEntry[] = [];
   for (const line of transcript.split("\n")) {
     if (line.trim().length === 0) continue;
@@ -341,7 +353,10 @@ function parseConversationChain(transcript: string): ReadonlyArray<TranscriptEnt
     }
   }
   const byUuid = new Map(entries.map((entry) => [entry.uuid, entry]));
-  const leaf = entries.findLast((entry) => entry.type === "user" || entry.type === "assistant");
+  const messages = entries.filter((entry) => entry.type === "user" || entry.type === "assistant");
+  // Like the SDK, a session read starts from the newest main-conversation message.
+  const leaf =
+    (mainConversation ? messages.findLast(isMainConversationEntry) : undefined) ?? messages.at(-1);
   const chain: TranscriptEntry[] = [];
   const seen = new Set<string>();
   for (let entry = leaf; entry && !seen.has(entry.uuid);) {
@@ -370,16 +385,22 @@ function pageMessages(
  */
 export async function getSessionMessages(
   sessionId: string,
-  options?: Sdk.GetSessionMessagesOptions,
+  options?: Sdk.GetSessionMessagesOptions & {
+    /** The session's CLAUDE_CONFIG_DIR; the SDK reads it from the calling process's env. */
+    readonly configDir?: string | undefined;
+  },
 ): Promise<Sdk.SessionMessage[]> {
   if (options?.sessionStore !== undefined) throw unsupported("session stores");
   if (!SESSION_ID.test(sessionId)) return [];
-  const sessionPath = await findSessionTranscriptPath(sessionId, options?.dir);
+  const sessionPath = await findSessionTranscriptPath(sessionId, options?.dir, options?.configDir);
   if (sessionPath === null) return [];
   const transcript = await readBoundedFile(sessionPath);
   if (transcript === null) return [];
-  const messages = parseConversationChain(transcript)
-    .filter((entry) => entry.type === "user" || entry.type === "assistant")
+  const messages = parseConversationChain(transcript, true)
+    .filter(
+      (entry) =>
+        (entry.type === "user" || entry.type === "assistant") && isMainConversationEntry(entry),
+    )
     .map((entry): Sdk.SessionMessage => ({
       type: entry.type as "user" | "assistant",
       uuid: entry.uuid,

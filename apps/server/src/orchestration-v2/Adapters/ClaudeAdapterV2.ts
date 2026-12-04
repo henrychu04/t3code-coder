@@ -1362,12 +1362,14 @@ export const layerQueryRunner: Layer.Layer<
           if (input.resume && sdkOptions.resume !== undefined) {
             const sessionId = sdkOptions.resume;
             // Coder: read through the CLI transport's transcript reader; there is no history worker.
+            // Upstream's worker runs with the session's environment, so pass its config dir.
+            const configDir = (sdkOptions.env ?? hostEnvironment).CLAUDE_CONFIG_DIR;
             const messages = yield* Effect.tryPromise({
               try: () =>
-                getSessionMessages(
-                  sessionId,
-                  sdkOptions.cwd === undefined ? {} : { dir: sdkOptions.cwd },
-                ),
+                getSessionMessages(sessionId, {
+                  ...(sdkOptions.cwd === undefined ? {} : { dir: sdkOptions.cwd }),
+                  ...(configDir === undefined ? {} : { configDir }),
+                }),
               catch: (cause) => queryRunnerError(cause, "getSessionMessages"),
             }).pipe(
               Effect.flatMap(decodeClaudeHistoryMessages),
