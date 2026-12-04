@@ -332,8 +332,11 @@ describe("local Coder gateway", () => {
       strictEqual((await freePort(held + 0.5)).statusCode, 400);
       const next = await freePort(held);
       strictEqual(next.statusCode, 200);
-      deepStrictEqual(JSON.parse(next.body), { port: held + 2 });
-      deepStrictEqual(JSON.parse((await freePort(held + 2)).body), { port: held + 2 });
+      // The process and the saved rule hold `held` and `held + 1`; another process on the machine
+      // can hold `held + 2`, so the suggestion is the first port past both that is free.
+      const suggested = (JSON.parse(next.body) as { port: number }).port;
+      strictEqual(suggested > held + 1, true);
+      deepStrictEqual(JSON.parse((await freePort(suggested)).body), { port: suggested });
     } finally {
       occupant.close();
     }

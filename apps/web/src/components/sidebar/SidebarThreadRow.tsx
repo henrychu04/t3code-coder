@@ -810,25 +810,25 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
             : // Coder: no guest "Request" badge; guest sharing is not carried.
               status === "limited"
               ? {
-                  label: gt("Limited", { $context: "thread status: guest request" }),
+                  label: gt("Limited", { $context: "thread status: usage limited" }),
                   icon: "failed" as const,
                   className: "text-warning-foreground",
                 }
               : status === "failed"
                 ? {
-                    label: gt("Failed", { $context: "thread status: usage limited" }),
+                    label: gt("Failed", { $context: "thread status" }),
                     icon: "failed" as const,
                     className: "text-error-foreground",
                   }
                 : isWoke
                   ? {
-                      label: gt("Woke", { $context: "thread status" }),
+                      label: gt("Woke", { $context: "thread status: woke from snooze" }),
                       icon: "woke" as const,
                       className: "text-warning-foreground",
                     }
                   : isUnread
                     ? {
-                        label: gt("Done", { $context: "thread status: woke from snooze" }),
+                        label: gt("Done", { $context: "thread status" }),
                         icon: "done" as const,
                         className: "text-success-foreground",
                       }

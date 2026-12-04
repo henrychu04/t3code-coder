@@ -598,12 +598,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Open merge requests and changes panels proactively"),
     to: "/settings/diffs",
     searchTerms: [
-      "proactive automatically open diff merge request mr right panel agent completion",
+      msg("proactive automatically open diff merge request mr right panel agent completion"),
     ],
   },
   {
     id: "pull-request-links-open-in-app",
-    title: "Open merge requests in T3 Coder",
+    title: msg("Open merge requests in T3 Coder"),
     to: "/settings/diffs",
     searchTerms: [
       msg("mr commit links gitlab browser external click default merge request view panel"),
@@ -887,7 +887,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/connections",
     // Coder: each workspace row's menu holds its icon, as each environment row does upstream.
     targetId: "coder-workspaces",
-    searchTerms: ["machine glyph sidebar mac mini studio laptop desktop server cloud vm"],
+    searchTerms: [msg("machine glyph sidebar mac mini studio laptop desktop server cloud vm")],
   },
   {
     id: "coder-connections",

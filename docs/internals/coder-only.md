@@ -967,7 +967,8 @@ checks that every name here still exists and that every modified upstream file i
   connection errors), and client-runtime and shared code marking strings with `gt-i18n`'s local
   `msg()`/`mFallback`, which make no request. Its `gt` CLI checks (`scripts/i18n-check.ts`,
   `scripts/i18n-untranslated.ts`, the `i18n:untranslated` script), the `t3code/no-untranslated-copy`
-  lint rule, and `docs/internals/i18n.md` (which documents both) are not carried. Without the
+  lint rule are not carried; `docs/internals/i18n.md` is, for its wrapping rules, with a `Coder:`
+  note on the catalog-regeneration section. Without the
   standalone-tracker module, `IssuesPage.tsx` shows the server's tracker line in English. The
   fork's own replacements of upstream code keep upstream's wrapping where they keep its text
   (`useFilesystemReadAccess`'s `resolve`, `fileContextMenu.ts`'s `namedClipboardTarget("path")`,

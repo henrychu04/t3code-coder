@@ -346,7 +346,7 @@ export function createPullRequestDiffFileContentsLoader<E>(
     if (fileDiff.type === "rename-pure") return { oldFile: null, newFile };
     if (!reproducesPatch(fileDiff, contents.oldContents, contents.newContents)) {
       throw new Error(
-        "This file changed since the diff was loaded. Refresh the diff to expand it.",
+        m(msg("This file changed since the diff was loaded. Refresh the diff to expand it.")),
       );
     }
     return {
