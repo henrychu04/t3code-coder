@@ -55,6 +55,7 @@ export * from "./preview.ts";
 export * from "./previewAutomation.ts";
 export * from "./scheduledTask.ts";
 export * from "./milestones.ts";
+export * from "./workflow.ts";
 export * from "./worktreeMcp.ts";
 export * from "./rpc.ts";
 export * from "./worktreeSetup.ts";

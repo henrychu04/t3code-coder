@@ -1,5 +1,6 @@
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 
+import { contextMenuSourceOf } from "./contextMenuSource";
 import { resolveDiffPathForWorkspace } from "./diffFileActions";
 import { namedClipboardTarget, useCopyToClipboard } from "./hooks/useCopyToClipboard";
 import { readLocalApi } from "./localApi";
@@ -62,13 +63,20 @@ export function useFileContextMenuHandler(
   threadRef?: ScopedThreadRef | null,
 ) {
   const contextMenu = useFileContextMenu(environmentId);
-  return (target: FileContextMenuTarget, event?: { clientX: number; clientY: number }) => {
+  return (
+    target: FileContextMenuTarget,
+    event?: Pick<MouseEvent, "type" | "button" | "detail" | "clientX" | "clientY">,
+  ) => {
     const api = readLocalApi();
     const canOpen = threadRef != null && threadRef.environmentId === environmentId;
     const items = buildFileContextMenuItems(target, canOpen);
     if (environmentId === null || items.length === 0 || api === undefined) return;
     void api.contextMenu
-      .show(items, event ? { x: event.clientX, y: event.clientY } : undefined)
+      .show(
+        items,
+        event ? { x: event.clientX, y: event.clientY } : undefined,
+        event ? contextMenuSourceOf(event) : undefined,
+      )
       .then((clicked) => {
         if (clicked === "open" && canOpen) {
           const workspaceFilePath = resolveDiffPathForWorkspace({

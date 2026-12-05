@@ -115,6 +115,7 @@ import {
   type MarkdownFileLinkMeta,
 } from "../markdown-links";
 import { markdownFileCopyPaths, resolveMarkdownFileHostPath } from "../markdownFileHostPath";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../contextMenuSource";
 import { readLocalApi } from "../localApi";
 import { cn } from "../lib/utils";
 import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
@@ -1205,12 +1206,16 @@ const CHAT_MARKDOWN_COMPONENTS = {
               openIssueLink(event, href, environmentId ?? undefined);
             }
           }}
+          onKeyDown={(event) => {
+            if (href && faviconHost) openContextMenuFromKeyboard(event);
+          }}
           onContextMenu={(event) => {
             if (!href || !faviconHost) return;
             event.preventDefault();
             event.stopPropagation();
             const api = readLocalApi();
             if (!api) return;
+            const source = contextMenuSourceOf(event);
             const threadLinkAction = !canOperateHost
               ? undefined
               : linkedThreadPullRequestFor(href) !== null
@@ -1223,7 +1228,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
               canOpenInPreview,
               threadLinkAction,
               position: { x: event.clientX, y: event.clientY },
-              showContextMenu: (items, position) => api.contextMenu.show(items, position),
+              showContextMenu: (items, position) => api.contextMenu.show(items, position, source),
               // Coder: never offered, because `canOpenInPreview` is false.
               openInPreview: async () => undefined,
               openExternal: (target) => api.shell.openExternal(target),

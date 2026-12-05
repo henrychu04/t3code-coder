@@ -23,6 +23,7 @@ the update here.
 - [Visual replies and MCP apps](./user/html-renders.md)
 - [Source control](./user/source-control.md)
 - [Terminal history](./user/terminal.md)
+- [Workflows](./user/workflows.md)
 - [Appearance and themes](./user/appearance.md)
 - [Keyboard shortcuts](./user/keybindings.md)
 - [Open source licenses](./user/open-source-licenses.md)

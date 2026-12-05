@@ -5,6 +5,7 @@ import {
   StoredOrchestrationThreadSnapshot,
   decodeOrDiscardOrchestrationCache,
   Persistence,
+  ThreadTriageOutboxStore,
   makeStoredShellSnapshotEncoder,
   makeStoredThreadSnapshotEncoder,
   makeThreadCacheWriteOrder,
@@ -20,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { m } from "../i18n/messages";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
+import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 
 const DATABASE_NAME = "t3code:connection-runtime";
 const DATABASE_VERSION = 4;
@@ -631,6 +633,8 @@ export const connectionStorageLayer = Layer.effectContext(
       }),
     });
 
-    return Context.make(Persistence.EnvironmentCacheStore, cacheStore);
+    return Context.make(Persistence.EnvironmentCacheStore, cacheStore).pipe(
+      Context.add(ThreadTriageOutboxStore, browserThreadTriageOutboxStore),
+    );
   }),
 );

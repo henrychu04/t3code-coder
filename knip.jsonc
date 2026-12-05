@@ -9,6 +9,15 @@
   // longer reports unused exports.
   "ignoreIssues": {
     "apps/server/src/attachmentStore.ts": ["exports", "nsExports"],
+    // Exports whose only other readers are cut (30a7aae9a3 sync): fx's replay fixture test
+    // (providerRuntimeMode), the workflow webhook route (HOOK_PREFIX), mobile's thread feed and
+    // agent list (viewedImageMarkdownSource, promptTitle), and the desktop keep-awake, pinned
+    // runtime, and legacy server owner (windowsPowerShellPath).
+    "apps/server/src/orchestration-v2/RuntimePolicy.ts": ["exports", "nsExports"],
+    "apps/server/src/workflows/Workflows.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/subagentRuntime.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/work-log/presentation.ts": ["exports", "nsExports"],
+    "packages/shared/src/windowsSystem.ts": ["exports", "nsExports"],
     // Linear's standalone tracker connections (cut) export trackerDetail's other reader.
     "apps/server/src/issue/IssueService.ts": ["exports", "nsExports"],
     // Mobile's Issues screen (cut) sorts with issueOrder; mobile link presentation reads the names.

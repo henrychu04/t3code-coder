@@ -36,6 +36,7 @@ import * as AssetSigner from "../../assets/AssetSigner.ts";
 import * as GitWorkflowService from "../../git/GitWorkflowService.ts";
 import * as GitManager from "../../git/GitManager.ts";
 import * as TaskFolders from "../../workspace/TaskFolders.ts";
+import * as Workflows from "../../workflows/Workflows.ts";
 import * as ProjectSetupScriptRunner from "../../project/ProjectSetupScriptRunner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
@@ -150,8 +151,10 @@ const harness = (options: {
       Layer.mock(AssetSigner.AssetSigner)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
-      // The watch service (#33389) captures it; the link tests here never read it.
-      Layer.mock(PullRequestService.PullRequestService)({}),
+      // The watch service (#33389) captures it; the link tools read the addressed project (#41414).
+      Layer.mock(PullRequestService.PullRequestService)({
+        addressedProject: () => Effect.succeed(project),
+      }),
       // The issue tools (#19270) capture these; the cases here call none.
       Layer.mock(IssueService.IssueService)({}),
       Layer.mock(ThreadIssueService.ThreadIssueService)({}),
@@ -161,6 +164,8 @@ const harness = (options: {
       // The merge request tools (#26751) and the worktree tools (#35925) capture these.
       Layer.mock(GitManager.GitManager)({}),
       Layer.mock(TaskFolders.TaskFolders)({}),
+      // Coder: the bridge carries the workflow tool (#38882), which captures this.
+      Layer.mock(Workflows.Workflows)({}),
       McpProviderSessions.layer,
       T3ToolDispatch.layer,
       ServerConfig.layerTest(process.cwd(), { prefix: "t3-tool-bridge-" }).pipe(

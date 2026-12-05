@@ -81,6 +81,9 @@ import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import * as WorkspaceFolders from "./workspace/WorkspaceFolders.ts";
+import * as LayoutCommandApprovalWrites from "./workspace/LayoutCommandApprovalWrites.ts";
+import * as Workflows from "./workflows/Workflows.ts";
+import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
@@ -195,6 +198,9 @@ const harness = (
           }),
       }),
       WorktreeSetupTracker.layer,
+      Workflows.layerDisabled,
+      stub(WorkflowRuntime.WorkflowDefinitions),
+      stub(LayoutCommandApprovalWrites.LayoutCommandApprovalWrites),
       stub(SourceControlDiscovery.SourceControlDiscovery),
       stub(SourceControlRepositoryService.SourceControlRepositoryService, {
         publishRepository: (input) =>

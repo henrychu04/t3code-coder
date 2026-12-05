@@ -34,12 +34,14 @@ export function resolveChatCanvasLayout({
   container,
   padding = 48,
   maxChatWidth = 768,
+  maxHtmlPreviewWidth = maxChatWidth,
   detailsCard = null,
 }: {
   container: CanvasSize;
   preview?: ChatCanvasPreview | null;
   padding?: number;
   maxChatWidth?: number;
+  maxHtmlPreviewWidth?: number;
   minChatWidth?: number;
   composerHeight?: number;
   detailsCard?: ChatCanvasDetailsCardObstacle;
@@ -58,6 +60,19 @@ export function resolveChatCanvasLayout({
     insetStart: 0,
     insetEnd: Math.max(0, container.width - normalLeft * 2 - normalWidth),
   };
+  // A wider HTML preview stays centered on the chat column while that fits, and clear of the
+  // details card. Coder: no mini player, so the lane ends where the chat lane does.
+  const htmlPreviewWidth = Math.min(maxHtmlPreviewWidth, laneRight - padding);
+  const htmlPreview =
+    htmlPreviewWidth > chat.width
+      ? {
+          left: Math.max(
+            padding,
+            Math.min(chat.left + (chat.width - htmlPreviewWidth) / 2, laneRight - htmlPreviewWidth),
+          ),
+          width: htmlPreviewWidth,
+        }
+      : { left: chat.left, width: chat.width };
   const frame: ChatCanvasFrame | null = null;
-  return { chat, frame, overlapsChat: false, overlapsDetailsCard: false };
+  return { chat, htmlPreview, frame, overlapsChat: false, overlapsDetailsCard: false };
 }

@@ -186,9 +186,7 @@ describe("Coder profile config store", () => {
     deepStrictEqual(
       parseCoderProfileConfig({
         version: 1,
-        deployments: [
-          { id: "acme-us", name: "Acme US", url: "https://coder.example.com" },
-        ],
+        deployments: [{ id: "acme-us", name: "Acme US", url: "https://coder.example.com" }],
         workspaces: [
           {
             id: "equities",
@@ -201,9 +199,7 @@ describe("Coder profile config store", () => {
       }),
       {
         version: 1,
-        deployments: [
-          { id: "acme-us", name: "Acme US", url: "https://coder.example.com" },
-        ],
+        deployments: [{ id: "acme-us", name: "Acme US", url: "https://coder.example.com" }],
         workspaces: [
           {
             id: "equities",
@@ -260,9 +256,7 @@ describe("Coder profile config store", () => {
     throws(() =>
       parseCoderProfileConfig({
         version: 1,
-        deployments: [
-          { id: "acme", name: "Acme", url: "https://coder.example", executable: 42 },
-        ],
+        deployments: [{ id: "acme", name: "Acme", url: "https://coder.example", executable: 42 }],
         workspaces: [],
       }),
     );

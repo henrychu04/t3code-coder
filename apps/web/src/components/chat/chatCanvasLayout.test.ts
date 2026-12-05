@@ -3,6 +3,44 @@ import { resolveChatCanvasLayout } from "./chatCanvasLayout";
 import { resolveThreadDetailsCardLayout } from "./threadDetailsCardLayout";
 
 // Coder: there is no floating preview, so these are upstream's cases without one.
+describe("html preview lane", () => {
+  const wide = (
+    width: number,
+    options: Partial<Parameters<typeof resolveChatCanvasLayout>[0]> = {},
+    maxHtmlPreviewWidth = 1152,
+  ) =>
+    resolveChatCanvasLayout({
+      container: { width, height: 900 },
+      preview: null,
+      maxChatWidth: 736,
+      maxHtmlPreviewWidth,
+      composerHeight: 180,
+      ...options,
+    });
+  it("matches the chat column unless the setting allows more", () => {
+    const result = wide(1600, {}, 736);
+    expect(result.htmlPreview).toEqual({ left: result.chat.left, width: result.chat.width });
+  });
+  it("widens around a chat column that stays where it was", () => {
+    const result = wide(1600);
+    expect(result.chat).toEqual(wide(1600, {}, 736).chat);
+    expect(result.htmlPreview).toEqual({ left: 224, width: 1152 });
+    expect(wide(1200).htmlPreview).toEqual({ left: 48, width: 1104 });
+    expect(wide(1600, {}, 1600).htmlPreview).toEqual({ left: 48, width: 1504 });
+  });
+  it("is never narrower than the chat column", () => {
+    const result = wide(1600, { maxChatWidth: 1600 }, 1152);
+    expect(result.htmlPreview).toEqual({ left: result.chat.left, width: result.chat.width });
+  });
+  it("stops short of the details card", () => {
+    const detailsCard = { left: 1308, right: 1588, bottom: 400 };
+    const result = wide(1600, { detailsCard });
+    expect(result.chat).toEqual(wide(1600, { detailsCard }, 736).chat);
+    expect(result.htmlPreview).toEqual({ left: 124, width: 1152 });
+    expect(wide(1600, { detailsCard }, 1600).htmlPreview).toEqual({ left: 48, width: 1228 });
+  });
+});
+
 describe("workspace card beside chat", () => {
   const withCard = (width: number, maxChatWidth = 736) =>
     resolveChatCanvasLayout({
@@ -63,6 +101,7 @@ describe("workspace card beside chat", () => {
       expect(Math.abs(leftAt(width + 1) - leftAt(width))).toBeLessThanOrEqual(1);
     }
   });
+
   it("stays out of a panel animation that ends or starts too narrow for it", () => {
     const place = (width: number, narrowestWidth: number) =>
       resolveThreadDetailsCardLayout({
