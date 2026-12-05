@@ -1207,7 +1207,7 @@ it.effect(
       const layer = ScheduledTaskService.layer.pipe(
         Layer.provide(
           Layer.mergeAll(
-            ManagedPolicy.layerTest(),
+            // Coder: no managed policy layer (#27197 is cut).
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({
               isNonGitProject: () => Effect.succeed(true),
               launch: (input) =>

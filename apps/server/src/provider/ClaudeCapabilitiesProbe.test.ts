@@ -89,11 +89,12 @@ it.effect("reports a deleted worktree's scan as finished, not pending", () =>
 
 it.effect("keeps the machine's slash commands while a workspace probe fails", () =>
   Effect.gen(function* () {
-    const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(
+    // Coder: the probe's query is the workspace CLI transport's.
+    const query = vi.spyOn(ClaudeCli, "query").mockImplementation(
       () =>
         ({
           initializationResult: () => Promise.reject(new Error("probe timed out")),
-        }) as unknown as ReturnType<typeof ClaudeSdk.query>,
+        }) as unknown as ReturnType<typeof ClaudeCli.query>,
     );
     yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
     const fileSystem = yield* FileSystem.FileSystem;

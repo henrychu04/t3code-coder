@@ -1529,7 +1529,7 @@ const make = Effect.gen(function* () {
         }),
       ),
     updateProjectMcpServer: (projectId, name, server) =>
-      updateAndPersistSettings({}, (current) =>
+      updateAndPersistSettings((current) =>
         Effect.succeed(setProjectMcpServer(current, projectId, name, server)),
       ),
     withSettingsSnapshot,

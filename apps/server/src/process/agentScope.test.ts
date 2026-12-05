@@ -239,7 +239,7 @@ describe("AgentScope service", () => {
           expect(NodePath.basename(launch.command)).toBe("sh");
           expect(launch.command).not.toBe("/bin/sh");
           expect(NodePath.isAbsolute(launch.command)).toBe(true);
-          expect(launch.shell).toBe(launch.command);
+          // Coder: no `shell` field to check (only the cut launcher script reads it).
           expect(NodePath.basename(String(launch.args.at(-1)))).toBe("agent");
           if (noScopes) expect(launch.args).not.toContain("--scope");
         }

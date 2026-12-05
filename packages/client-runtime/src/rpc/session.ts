@@ -277,7 +277,7 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const isInitialConfig =
             event.type === "snapshot" && !Deferred.isDoneUnsafe(initialConfigDeferred);
-          if (isInitialConfig) options.onInitialConfig?.();
+          // Coder: no RpcSessionOptions, so no onInitialConfig hook (#46295 serves mobile).
           const buffered = yield* Ref.modify(serverConfigState, (current) => {
             const projection = applyServerConfigProjection(
               Option.map(current, (state) => state.projection),

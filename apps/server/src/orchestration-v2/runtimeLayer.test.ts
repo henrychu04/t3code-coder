@@ -1,4 +1,5 @@
-import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+// Coder: the environment id comes from `coderEnvironment.ts`.
+import * as ServerEnvironment from "../coderEnvironment.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -12447,7 +12448,7 @@ it.layer(
                     Layer.mock(PeerLinks.PeerLinks)({}),
                     Layer.mock(PeerMcpClient.PeerMcpClient)({}),
                     Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-                    Layer.mock(ServerEnvironment.ServerEnvironment)({
+                    Layer.mock(ServerEnvironment.ServerEnvironmentIdentity)({
                       getEnvironmentId: Effect.succeed(EnvironmentId.make("workflow-deadline")),
                     }),
                     Layer.succeed(WorkflowForge, unavailableForge),

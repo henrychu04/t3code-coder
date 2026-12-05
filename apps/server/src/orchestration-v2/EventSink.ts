@@ -492,7 +492,7 @@ const layerBase: Layer.Layer<
         projectedThreadIds(input.events),
         Effect.gen(function* () {
           if (input.onlyIf !== undefined && !(yield* input.onlyIf)) {
-            return { committed: [], outcomes: [] };
+            return [];
           }
           // Check ownership in the same transaction that claims the native session.
           const imported = input.unlessNativeThreadOwned;

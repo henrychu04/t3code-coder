@@ -2959,9 +2959,6 @@ it.effect("does not report a native ACP session as imported when its history rea
         Layer.mock(AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator)({
           withSessionMutation: (effect) => effect,
         }),
-        Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({
-          enqueueCommand: (effect) => effect,
-        }),
         Layer.mock(AgentSessionImporter.AgentSessionImporter)({
           importNativeHistory: () =>
             Effect.fail(new Cause.TimeoutError("History temporarily unavailable")),

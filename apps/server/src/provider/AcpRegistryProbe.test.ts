@@ -452,12 +452,7 @@ describe("ACP Registry probe", () => {
   it.live("keeps commands an agent advertises a moment after session/new answers", () =>
     Effect.gen(function* () {
       const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
-        search: () => Effect.die("unused search"),
-        prepare: () => Effect.die("unused prepare"),
-        refreshIndex: () => Effect.succeed(false),
-        invalidateIndex: () => Effect.void,
         inspect: () => Effect.die("unused inspect"),
-        uninstallManagedBinary: () => Effect.die("unused uninstall"),
         resolve: () =>
           Effect.succeed({
             distribution: "local" as const,
@@ -475,7 +470,7 @@ describe("ACP Registry probe", () => {
 
       const result = yield* probeAcpRegistryConfiguration({
         instanceId,
-        settings: decodeSettings({ agentId: "mock-agent" }),
+        settings: decodeSettings({}),
         cwd: process.cwd(),
         environment: process.env,
       }).pipe(Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog));

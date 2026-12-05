@@ -1479,7 +1479,7 @@ describe("makeManagedServerProvider", () => {
           yield* provider.applyUsageLimits({
             checkedAt: "2026-04-10T00:05:00.000Z",
             windows: [{ id: "five_hour", kind: "session", label: "Session", usedPercent: 40 }],
-            authLabel: "Pro",
+            // Coder: no usage auth label (c4d445b8c2's account label is not carried).
           });
           yield* Effect.yieldNow;
           // The usage tick must not flush the un-enriched placeholder snapshot early.
@@ -1490,7 +1490,6 @@ describe("makeManagedServerProvider", () => {
           yield* Deferred.await(secondPublished);
 
           assert.strictEqual(refreshed.versionAdvisory?.status, "behind_latest");
-          assert.strictEqual(refreshed.auth.label, "Pro");
           assert.strictEqual(refreshed.usageLimits?.windows[0]?.usedPercent, 40);
           const emitted = yield* Ref.get(published);
           assert.strictEqual(emitted.length, 1);

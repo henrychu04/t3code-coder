@@ -41,8 +41,7 @@ export interface AgentScopeCommand {
   readonly args: ReadonlyArray<string>;
   /** The systemd scope the command runs in, for `stop`. */
   readonly unit?: string | undefined;
-  /** The POSIX shell that runs the launch script; hosts without /bin/sh resolve another. */
-  readonly shell?: string | undefined;
+  // Coder: no `shell` field; only the cut `agentScopeLauncherScript` reads it.
 }
 
 export const AgentScope = Context.Reference<AgentScopeShape>("@t3tools/shared/AgentScope", {
@@ -86,6 +85,8 @@ export interface AgentSystemdScope {
   readonly options: ReadonlyArray<string>;
 }
 
+const DEFAULT_SHELL = "/bin/sh";
+
 // Coder: upstream's `agentScopeLauncherScript` (#27239) serves only the cut preview browser.
 
 /** Exec at every step preserves the agent PID, stdio, and signals; systemd-run places it and descendants in the scope. */
@@ -97,7 +98,7 @@ export function agentScopeCommand(input: {
 }): AgentScopeCommand {
   const { command, args, scope, shell = DEFAULT_SHELL } = input;
   if (scope === undefined) {
-    return { command: shell, args: ["-c", LAUNCH_SCRIPT, "t3-agent", command, ...args], shell };
+    return { command: shell, args: ["-c", LAUNCH_SCRIPT, "t3-agent", command, ...args] };
   }
   return {
     command: shell,
@@ -117,6 +118,5 @@ export function agentScopeCommand(input: {
       command,
       ...args,
     ],
-    shell,
   };
 }
