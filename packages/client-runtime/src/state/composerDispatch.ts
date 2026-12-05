@@ -58,11 +58,14 @@ export function alternateComposerDispatchAction(
  */
 export function composerRunsDraftLocally(input: {
   readonly text: string;
+  /** The text a send reads `/feedback` and `/clear` from, when it strips more than `text`. */
+  readonly commandText?: string;
   readonly holdsOnlyText: boolean;
   readonly sideChat: boolean;
   readonly freshSession: boolean;
 }): boolean {
   if (input.sideChat && parseSideChatCommand(input.text) !== null) return true;
   if (!input.holdsOnlyText) return false;
-  return input.freshSession && isClearComposerCommand(input.text);
+  const commandText = input.commandText ?? input.text;
+  return input.freshSession && isClearComposerCommand(commandText);
 }

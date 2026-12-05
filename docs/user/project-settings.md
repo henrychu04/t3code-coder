@@ -98,6 +98,10 @@ Submodules still follow **Submodules** above, also under excluded paths; set it 
 them empty. The first sparse worktree turns on Git's `extensions.worktreeConfig` for the repository.
 This needs Git 2.35 or newer.
 
+A project folder that sits inside a repository without being committed to it can't start a
+worktree; T3 Coder names that repository's root instead of checking out the whole parent tree. Add
+the repository root as the project, or run `git init` in the folder and create an initial commit.
+
 Choose **Monogram** in the icon picker to set one or two letters or numbers and a color.
 
 When no image is found, web and desktop show a two-character monogram with a color

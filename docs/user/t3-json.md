@@ -71,7 +71,7 @@ Import `t3.json` scripts or define local actions in **Settings → Projects → 
 | `runOnWorktreeCreate` | Runs automatically when a new worktree is created. Skipped for agent-initiated worktrees below **Full access**.                           |
 | `async`               | For `runOnWorktreeCreate` only: `true` (default) starts the agent immediately; `false` waits for the script to finish first.              |
 | `stopOnSettle`        | Stops this action's terminal and child processes when its thread settles.                                                                 |
-| `runOnSettle`         | Runs in the thread's worktree whenever the thread settles (skipped in main checkouts). Terminal closes on success, stays open on failure. |
+| `runOnSettle`         | Runs in the thread's worktree whenever the thread settles (skipped in main checkouts). Settle scripts run one at a time across the workspace. Terminal closes on success, stays open on failure. |
 | `previewUrl`          | Accepted for upstream compatibility and ignored: T3 Coder has no in-app browser.                                                          |
 | `autoOpenPreview`     | Accepted for upstream compatibility and ignored, as `previewUrl` is.                                                                      |
 
