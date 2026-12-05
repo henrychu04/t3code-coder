@@ -790,8 +790,8 @@ checks that every name here still exists and that every modified upstream file i
   `contractLabels.ts`). Worktree layout approvals (#42386) are otherwise carried; `ws.ts` reports
   layout commands as `permitted`, since every scope is granted (#41986).
 - `coderServer.ts` provides upstream's `ProcessLauncher.layerServer` (#31488) in place of the
-  non-blocking spawner, and `apps/coder-helper/src/build.ts` bundles `process-launcher.mjs` beside
-  the helper for it.
+  non-blocking spawner; the helper's Node runs Effect's proxy process from inline source (#44095),
+  so `apps/coder-helper/src/build.ts` bundles no launcher file.
 - `provider/ProviderHostPathWatcher.ts` (#31169: a desktop login-shell PATH that arrives after
   startup) is not carried; `ProviderRegistry.ts`'s `rebuildMissingAndRefresh` stays as upstream's.
 - Kilo Code runs text generation through upstream's explicit ACP text generation (#41289).
