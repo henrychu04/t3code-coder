@@ -192,9 +192,7 @@ export function ReopenClosedViewShortcut() {
       const project = owner
         ? readProject(scopeProjectRef(ref.environmentId, owner.projectId))
         : null;
-      if (
-        !(await reopenClosedView(restore, { workspaceAvailable: project !== null }))
-      ) {
+      if (!(await reopenClosedView(restore, { workspaceAvailable: project !== null }))) {
         useClosedViewStore.getState().defer(restore.id);
         return;
       }

@@ -1134,6 +1134,8 @@ checks that every name here still exists and that every modified upstream file i
   (`useFilesystemReadAccess`'s `resolve`, `fileContextMenu.ts`'s `namedClipboardTarget("path")`,
   client-runtime `connection/compatibility.ts`, `supervisor.ts`, and `rpc/session.ts`'s
   `translatableDetail` without the relay hint).
+- The UI language follows the browser's languages only: `i18n/locales.ts` and `runtime.ts` take no
+  desktop OS language list (#46060).
 - App entry: `main.tsx` renders inside `CoderBootstrap` and installs `consoleDiagnostics`;
   `appInit.tsx` starts no provider auth delivery, Electron service, default-theme adoption,
   agent-opened previews, SSH prompt, host-freeze toast, `PermissionUpdateNotice`, desktop update
@@ -1904,7 +1906,8 @@ them, the file is named here.
 - **Cut in the 83119ae8bd sync** (each reverted whole, in upstream's context, so the carried files
   named keep their form from before it):
   - Agent feedback (#35871: T3-owned problem reports through telemetry): no `feedback/` service,
-    feedback toolkit, `FeedbackRequestCard.tsx`, contracts `agentFeedback.ts`, or Labs toggle;
+    feedback toolkit, `FeedbackRequestCard.tsx`, contracts `agentFeedback.ts`, Labs toggle, or
+    `mcp/ToolFailures.ts` (#46222's failure codes, which `McpToolAccess.ts` does not record);
     migration 108 keeps its ID and creates nothing. `McpInvocationContext.ts`,
     `OrchestratorMcpService.ts`, `ClaudeAdapterV2.ts`, `CodexAdapterV2.ts`, `Orchestrator.ts`,
     `ProviderRuntimeRecoveryService.ts`, `ProviderSessionManager.ts`, `runtimeLayer.ts`,

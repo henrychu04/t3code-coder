@@ -785,7 +785,8 @@ const DELETED_PATHS = {
   // Features cut in the 1e6e7d745a sync: the host freeze notice (#45273), Open VSX themes,
   // upstream's t3.json defaults module that the fork's project-config hook replaces, upstream's
   // knip runner and CLI test-file lists (the fork's own Vite config and knip checks stay), and a
-  // sidebar folder row browser test that needs the fake app environment (#46765).
+  // sidebar folder row browser test that needs the fake app environment (#46765), and the tool
+  // failure codes that only agent feedback reads (#46222).
   "1e6e7d745a cuts": [
     "packages/client-runtime/src/connection/hostFreeze.ts",
     "apps/web/src/openVsxThemes.ts",
@@ -793,6 +794,7 @@ const DELETED_PATHS = {
     "scripts/knip-check.ts",
     "scripts/lib/cli-test-files.ts",
     "apps/web/src/components/Sidebar.folderRow.browser.test.tsx",
+    "apps/server/src/mcp/ToolFailures.ts",
   ],
   // Upstream repository tooling: vendored sources, CI, hooks, editor and agent configuration,
   // and operations docs. The fork's .github/ keeps only SECURITY.md.

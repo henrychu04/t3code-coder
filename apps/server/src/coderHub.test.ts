@@ -118,14 +118,23 @@ it.effect("lends a transfer's bytes to the gateway in chunks until it answers", 
     const gateway = yield* subscribe(hub);
     const bytes = new Uint8Array(CODER_HUB_TRANSFER_CHUNK_BYTES * 2 + 5).map((_, i) => i % 251);
     const transfer = yield* hub
-      .transfer({ environmentId: target, name: "a.bundle", mimeType: "application/x-git-bundle", bytes })
+      .transfer({
+        environmentId: target,
+        name: "a.bundle",
+        mimeType: "application/x-git-bundle",
+        bytes,
+      })
       .pipe(Effect.forkChild);
     const sent = yield* Queue.take(gateway);
     assert.deepStrictEqual(sent, {
       _tag: "Transfer",
       id: sent.id,
       environmentId: target,
-      upload: { name: "a.bundle", mimeType: "application/x-git-bundle", sizeBytes: bytes.byteLength },
+      upload: {
+        name: "a.bundle",
+        mimeType: "application/x-git-bundle",
+        sizeBytes: bytes.byteLength,
+      },
     });
     const chunks = yield* Stream.runCollect(hub.transferRead(sent.id));
     assert.strictEqual(chunks.length, 3);
@@ -150,7 +159,12 @@ it.effect("refuses an empty or oversized transfer before asking the gateway", ()
     const gateway = yield* subscribe(hub);
     for (const size of [0, CODER_HUB_TRANSFER_MAX_BYTES + 1]) {
       const failure = yield* hub
-        .transfer({ environmentId: target, name: "a", mimeType: "x/y", bytes: new Uint8Array(size) })
+        .transfer({
+          environmentId: target,
+          name: "a",
+          mimeType: "x/y",
+          bytes: new Uint8Array(size),
+        })
         .pipe(Effect.flip);
       assert.strictEqual(failure.code, "orchestration_error");
     }

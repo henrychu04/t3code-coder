@@ -1351,7 +1351,10 @@ const make = Effect.gen(function* () {
               settings: next,
               parseFailure: Option.none(),
             });
-            materialized = { source: next, value: resolveTextGenerationProvider(materializedExit.value) };
+            materialized = {
+              source: next,
+              value: resolveTextGenerationProvider(materializedExit.value),
+            };
             return materialized.value;
           }).pipe(Effect.ensuring(bumpSecretWriteGeneration)),
         );

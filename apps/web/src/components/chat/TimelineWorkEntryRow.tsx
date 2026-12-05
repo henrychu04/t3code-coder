@@ -192,15 +192,16 @@ export function ThreadReadLabel({
   };
   // Coder: no linked-thread route (#39406 is cut), so a thread in a workspace this browser is not
   // connected to shows as text.
-  const title = !linked || label.checkLinkedRoute ? (
-    <span className="min-w-0 truncate">{label.title}</span>
-  ) : (
-    <Link
-      {...linkProps}
-      to="/$environmentId/$threadId"
-      params={{ environmentId: label.environmentId, threadId: label.threadId }}
-    />
-  );
+  const title =
+    !linked || label.checkLinkedRoute ? (
+      <span className="min-w-0 truncate">{label.title}</span>
+    ) : (
+      <Link
+        {...linkProps}
+        to="/$environmentId/$threadId"
+        params={{ environmentId: label.environmentId, threadId: label.threadId }}
+      />
+    );
   return (
     <span className="flex min-w-0">
       {label.status === "completed" ? (

@@ -50,7 +50,9 @@ export interface HubTransferInput {
  * next, so at most one chunk is in gateway memory and nothing is staged on disk. Settles with
  * the pending attachment's id there, or the failure the source's agent sees.
  */
-export async function transferBetweenHelpers(input: HubTransferInput): Promise<CoderHubCallOutcome> {
+export async function transferBetweenHelpers(
+  input: HubTransferInput,
+): Promise<CoderHubCallOutcome> {
   const { source, target, upload, targetName, signal } = input;
   if (signal.aborted) return failed(`Workspace ${targetName} disconnected.`);
 

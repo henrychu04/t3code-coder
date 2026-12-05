@@ -23,8 +23,9 @@ export const threadHandoffEnvironment = createThreadHandoffEnvironmentAtoms(conn
 export const canMoveThreadsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make(
     (get) =>
-      offersLinkedEnvironments(get(environmentPresentations.serverConfigsAtom).get(environmentId)) &&
-      get(threadHandoffEnvironment.start.permissionAtom(environmentId)),
+      offersLinkedEnvironments(
+        get(environmentPresentations.serverConfigsAtom).get(environmentId),
+      ) && get(threadHandoffEnvironment.start.permissionAtom(environmentId)),
   ).pipe(Atom.withLabel(`thread-handoff:available:${environmentId}`)),
 );
 

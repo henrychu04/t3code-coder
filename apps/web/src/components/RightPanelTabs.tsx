@@ -1280,163 +1280,163 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         data-right-panel-tabbar
       >
         <div ref={attachTabStrip} className="flex h-full min-w-0 flex-1 items-center gap-1">
-        <ScrollArea
-          radius="none"
-          hideScrollbars
-          scrollFade
-          className="min-w-0 flex-1"
-          data-right-panel-tab-list
-          onKeyDown={(event) => {
-            if (!hasSelection || event.key !== "Escape" || event.defaultPrevented) return;
-            event.preventDefault();
-            event.stopPropagation();
-            clearSelection();
-          }}
-        >
-          <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
-            <SortableTabList
-              key={props.selectionScope}
-              surfaces={props.surfaces}
-              selectedIds={selectedIds}
-              onClearSelection={clearSelection}
-              onMove={props.onMoveSurfaces}
-            >
-              {props.surfaces.map((surface) => {
-                const active = surface.id === props.activeSurfaceId;
-                const pending = props.pendingSurfaceIds.has(surface.id);
-                const selected = selectedIds.includes(surface.id);
-                const title = surfaceTitle(surface, props.terminalLabelsById);
-                return (
-                  <SortableTab
-                    key={surface.id}
-                    surfaceId={surface.id}
-                    disabled={!props.onMoveSurfaces}
-                    selected={selected}
-                    tabListRef={tabListRef}
-                    data-active-tab={active}
-                    onClick={(event) => {
-                      if (event.target === event.currentTarget) {
-                        onActivateTab(surface, event.shiftKey);
-                      }
-                    }}
-                    onMouseDown={preventTabMiddleButtonDefault}
-                    onMouseUp={preventTabMiddleButtonDefault}
-                    onAuxClick={(event) => handleTabAuxClick(event, surface)}
-                    onContextMenu={(event) => void handleTabContextMenu(event, surface)}
-                    className={cn(
-                      "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
-                      ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
-                      active
-                        ? "bg-accent text-foreground"
-                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                    )}
-                  >
-                    <RightPanelTabContent
-                      surface={surface}
-                      title={title}
-                      active={active}
-                      selected={selected}
-                      pending={pending}
-                      theme={resolvedTheme}
-                      environmentId={props.environmentId}
-                      pullRequestStatusSeeds={props.pullRequestStatusSeeds}
-                      onActivate={onActivateTab}
-                      onClose={props.onCloseSurface}
-                    />
-                  </SortableTab>
-                );
-              })}
-            </SortableTabList>
-            {props.open !== false && canAddSurface ? (
-              <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
-                <MenuTrigger
-                  ref={addSurfaceTriggerRef}
-                  render={
-                    <Button
-                      aria-label={gt("Add panel surface")}
-                      className="shrink-0"
-                      size="icon-xs"
-                      variant="ghost-muted"
-                    />
-                  }
-                >
-                  <Plus className="size-3.5" />
-                </MenuTrigger>
-                <MenuPopup
-                  align="start"
-                  side="bottom"
-                  sideOffset={6}
-                  onKeyDownCapture={handleAddSurfaceMenuKeyDown}
-                >
-                  {addSurfaceActions.map((action) => {
-                    const Icon = action.icon;
-
-                    return (
-                      <SurfaceMenuItem
-                        key={action.label}
-                        available={action.available}
-                        disabledReason={action.disabledReason}
-                        shortcut={action.shortcut}
-                        onClick={action.onClick}
-                      >
-                        <Icon />
-                        {messages(action.label)}
-                      </SurfaceMenuItem>
-                    );
-                  })}
-                </MenuPopup>
-              </Menu>
-            ) : null}
-          </div>
-        </ScrollArea>
-        {tabScrollState.hasOverflow ? (
-          <div
-            className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
-            role="group"
-            aria-label={gt("Scroll panel tabs")}
+          <ScrollArea
+            radius="none"
+            hideScrollbars
+            scrollFade
+            className="min-w-0 flex-1"
+            data-right-panel-tab-list
+            onKeyDown={(event) => {
+              if (!hasSelection || event.key !== "Escape" || event.defaultPrevented) return;
+              event.preventDefault();
+              event.stopPropagation();
+              clearSelection();
+            }}
           >
-            <SharedTooltipTrigger
-              render={
-                <span className="inline-flex">
-                  <Button
-                    aria-label={gt("Scroll tabs left")}
-                    disabled={!tabScrollState.canScrollLeft}
-                    onClick={() => scrollTabs(-1)}
-                    size="icon-xs"
-                    variant="ghost"
+            <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
+              <SortableTabList
+                key={props.selectionScope}
+                surfaces={props.surfaces}
+                selectedIds={selectedIds}
+                onClearSelection={clearSelection}
+                onMove={props.onMoveSurfaces}
+              >
+                {props.surfaces.map((surface) => {
+                  const active = surface.id === props.activeSurfaceId;
+                  const pending = props.pendingSurfaceIds.has(surface.id);
+                  const selected = selectedIds.includes(surface.id);
+                  const title = surfaceTitle(surface, props.terminalLabelsById);
+                  return (
+                    <SortableTab
+                      key={surface.id}
+                      surfaceId={surface.id}
+                      disabled={!props.onMoveSurfaces}
+                      selected={selected}
+                      tabListRef={tabListRef}
+                      data-active-tab={active}
+                      onClick={(event) => {
+                        if (event.target === event.currentTarget) {
+                          onActivateTab(surface, event.shiftKey);
+                        }
+                      }}
+                      onMouseDown={preventTabMiddleButtonDefault}
+                      onMouseUp={preventTabMiddleButtonDefault}
+                      onAuxClick={(event) => handleTabAuxClick(event, surface)}
+                      onContextMenu={(event) => void handleTabContextMenu(event, surface)}
+                      className={cn(
+                        "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+                        ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
+                        active
+                          ? "bg-accent text-foreground"
+                          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                      )}
+                    >
+                      <RightPanelTabContent
+                        surface={surface}
+                        title={title}
+                        active={active}
+                        selected={selected}
+                        pending={pending}
+                        theme={resolvedTheme}
+                        environmentId={props.environmentId}
+                        pullRequestStatusSeeds={props.pullRequestStatusSeeds}
+                        onActivate={onActivateTab}
+                        onClose={props.onCloseSurface}
+                      />
+                    </SortableTab>
+                  );
+                })}
+              </SortableTabList>
+              {props.open !== false && canAddSurface ? (
+                <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
+                  <MenuTrigger
+                    ref={addSurfaceTriggerRef}
+                    render={
+                      <Button
+                        aria-label={gt("Add panel surface")}
+                        className="shrink-0"
+                        size="icon-xs"
+                        variant="ghost-muted"
+                      />
+                    }
                   >
-                    <ChevronLeft />
-                  </Button>
-                </span>
-              }
-              label={
-                <>
-                  <T>Scroll tabs left</T>
-                </>
-              }
-            />
-            <SharedTooltipTrigger
-              render={
-                <span className="inline-flex">
-                  <Button
-                    aria-label={gt("Scroll tabs right")}
-                    disabled={!tabScrollState.canScrollRight}
-                    onClick={() => scrollTabs(1)}
-                    size="icon-xs"
-                    variant="ghost"
+                    <Plus className="size-3.5" />
+                  </MenuTrigger>
+                  <MenuPopup
+                    align="start"
+                    side="bottom"
+                    sideOffset={6}
+                    onKeyDownCapture={handleAddSurfaceMenuKeyDown}
                   >
-                    <ChevronRight />
-                  </Button>
-                </span>
-              }
-              label={
-                <>
-                  <T>Scroll tabs right</T>
-                </>
-              }
-            />
-          </div>
-        ) : null}
+                    {addSurfaceActions.map((action) => {
+                      const Icon = action.icon;
+
+                      return (
+                        <SurfaceMenuItem
+                          key={action.label}
+                          available={action.available}
+                          disabledReason={action.disabledReason}
+                          shortcut={action.shortcut}
+                          onClick={action.onClick}
+                        >
+                          <Icon />
+                          {messages(action.label)}
+                        </SurfaceMenuItem>
+                      );
+                    })}
+                  </MenuPopup>
+                </Menu>
+              ) : null}
+            </div>
+          </ScrollArea>
+          {tabScrollState.hasOverflow ? (
+            <div
+              className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
+              role="group"
+              aria-label={gt("Scroll panel tabs")}
+            >
+              <SharedTooltipTrigger
+                render={
+                  <span className="inline-flex">
+                    <Button
+                      aria-label={gt("Scroll tabs left")}
+                      disabled={!tabScrollState.canScrollLeft}
+                      onClick={() => scrollTabs(-1)}
+                      size="icon-xs"
+                      variant="ghost"
+                    >
+                      <ChevronLeft />
+                    </Button>
+                  </span>
+                }
+                label={
+                  <>
+                    <T>Scroll tabs left</T>
+                  </>
+                }
+              />
+              <SharedTooltipTrigger
+                render={
+                  <span className="inline-flex">
+                    <Button
+                      aria-label={gt("Scroll tabs right")}
+                      disabled={!tabScrollState.canScrollRight}
+                      onClick={() => scrollTabs(1)}
+                      size="icon-xs"
+                      variant="ghost"
+                    >
+                      <ChevronRight />
+                    </Button>
+                  </span>
+                }
+                label={
+                  <>
+                    <T>Scroll tabs right</T>
+                  </>
+                }
+              />
+            </div>
+          ) : null}
         </div>
         {props.layoutControls}
         {ownsDesktopTitleBar && !props.layoutControls ? (

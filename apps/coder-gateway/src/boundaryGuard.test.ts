@@ -42,7 +42,10 @@ const ALLOWED_URL_PREFIXES = [
 const ALLOWED_EXECUTABLES = ["coder", "open", "xdg-open", "explorer.exe"];
 const ALLOWED_SPAWN_TARGETS = ["invocation.executable", "browser.executable"];
 // `config.json` (written to a temporary name, then renamed over it) and `gateway-port`.
-const ALLOWED_FILE_WRITERS = ["packages/coder-cli/src/configStore.ts", "apps/coder-gateway/src/savedPort.ts"];
+const ALLOWED_FILE_WRITERS = [
+  "packages/coder-cli/src/configStore.ts",
+  "apps/coder-gateway/src/savedPort.ts",
+];
 
 describe("laptop boundary guard", () => {
   it("scans the gateway and coder-cli sources", () => {

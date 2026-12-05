@@ -5,6 +5,7 @@ import gtConfig from "../../gt.config.json";
 export const DEFAULT_LOCALE = gtConfig.defaultLocale;
 export const SUPPORTED_LOCALES: ReadonlyArray<string> = [DEFAULT_LOCALE, ...gtConfig.locales];
 
+// Coder: no desktop app, so no OS language list (#46060); the browser's languages decide.
 export function resolveWebLocaleSelection(language: string, browserLocales: ReadonlyArray<string>) {
   const catalogLocale = resolveLocale(language, browserLocales, SUPPORTED_LOCALES, DEFAULT_LOCALE);
   // Undefined formats with the host locale: "system", and English over a regional English browser.

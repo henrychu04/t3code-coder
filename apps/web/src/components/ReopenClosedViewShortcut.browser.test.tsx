@@ -531,8 +531,8 @@ describe("root reopen shortcut", () => {
         state.workflowIds = ["remote"];
         state.shellLive = true;
         await act(() => {
-        press();
-      });
+          press();
+        });
         expect(state.navigate).toHaveBeenLastCalledWith(
           expect.objectContaining({ to: "/workflows", search: { env: "remote", run: "run-1" } }),
         );

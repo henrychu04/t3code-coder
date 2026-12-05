@@ -2013,22 +2013,16 @@ describe("AssetAccess", () => {
       upstream.current = new Response("Not found", { status: 404 });
       expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, no-store");
       upstream.current = image("private, max-age=60");
-      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe(
-        "private, max-age=60",
-      );
+      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, max-age=60");
       upstream.current = image();
       expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, no-store");
       // Bytes that sat in a shared cache upstream are that much closer to stale.
       upstream.current = image("max-age=60", "55");
-      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe(
-        "private, max-age=5",
-      );
+      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, max-age=5");
       // So are bytes from a slow upstream; one that outlives the signed URL is not cached at all.
       upstream.millis = 20_000;
       upstream.current = image("max-age=60");
-      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe(
-        "private, max-age=40",
-      );
+      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, max-age=40");
       upstream.millis = 3_600_000;
       upstream.current = image("max-age=7200");
       expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, no-store");

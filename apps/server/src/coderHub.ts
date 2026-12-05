@@ -390,19 +390,15 @@ export const makeHandlers = Effect.gen(function* () {
     }
     return yield* issueAttachmentUploadUrl({ type: "file", ...input.upload }).pipe(
       Effect.provideContext(uploadServices),
-      Effect.map(
-        ({ attachmentId, relativeUrl }): CoderHubReceiveOutcome => ({
-          _tag: "Success",
-          attachmentId,
-          relativeUrl,
-        }),
-      ),
-      Effect.orElseSucceed(
-        (): CoderHubReceiveOutcome => ({
-          _tag: "Failure",
-          failure: hubFailure("The linked workspace could not accept the file."),
-        }),
-      ),
+      Effect.map(({ attachmentId, relativeUrl }): CoderHubReceiveOutcome => ({
+        _tag: "Success",
+        attachmentId,
+        relativeUrl,
+      })),
+      Effect.orElseSucceed((): CoderHubReceiveOutcome => ({
+        _tag: "Failure",
+        failure: hubFailure("The linked workspace could not accept the file."),
+      })),
     );
   });
 
