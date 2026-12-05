@@ -438,6 +438,9 @@ const DELETED_PATHS = {
     "apps/server/src/peer/PeerLinkRequests.ts",
     "apps/server/src/peer/PeerLinks.test.ts",
     "apps/server/src/peer/handoff/ThreadHandoff.test.ts",
+    "apps/server/src/peer/handoff/ThreadHandoff.testkit.ts",
+    // Shared by the peer tests above and MCP tests the fork does not carry.
+    "apps/server/src/orchestration-v2/testkit/CapturingCodexAdapter.ts",
   ],
   // Guest sharing: no guest share links, guest page, or guest HTTP routes.
   "guest sharing": [
@@ -792,6 +795,7 @@ const DELETED_PATHS = {
     "apps/web/src/openVsxThemes.ts",
     "apps/web/src/lib/t3ProjectFileDefaults.ts",
     "scripts/knip-check.ts",
+    "patches/knip@6.34.0.patch",
     "scripts/lib/cli-test-files.ts",
     "apps/web/src/components/Sidebar.folderRow.browser.test.tsx",
     "apps/server/src/mcp/ToolFailures.ts",

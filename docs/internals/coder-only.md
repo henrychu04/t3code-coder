@@ -1428,7 +1428,10 @@ checks that every name here still exists and that every modified upstream file i
   packages ship native binaries. The root `typecheck:*` scripts are the fork's and run the same
   command per app; `typescript-legacy` sits in the root devDependencies, because knip's
   `scripts/knip-schemas.ts` preprocessor needs the JavaScript compiler API (upstream keeps it in the
-  uncarried `scripts/package.json`). `.vscode/` is not carried, including its `tsdk/tsgo`
+  uncarried `scripts/package.json`). Upstream's cached knip runner (#46016: `scripts/knip-check.ts`,
+  `patches/knip@6.34.0.patch` for `knip --cache`, and the preprocessor's verdict cache, which
+  needs `scripts/package.json`'s Effect packages) is not carried; `knip:check` stays the fork's two
+  uncached passes. `.vscode/` is not carried, including its `tsdk/tsgo`
   launcher, a tracked shell script (see "No tracked shell scripts"). Root `engines.node` stays
   `^24.13.1`.
 - Package manifests (`package.json`) and `tsconfig.json` files drop dependencies, scripts, exports,
@@ -1731,7 +1734,8 @@ them, the file is named here.
   (`TimelineV2EventRow.tsx`, `session-logic.ts`), and the `t3_environment_link`/`unlink` tool
   presentations (`t3McpToolPresentation.ts`, `t3ToolSummary.ts`) are cut. The peer tests that pair two HTTP servers
   (`PeerForwarding.test.ts`, `RemoteDelegation.test.ts`, `linkOrigin.test.ts`,
-  `PeerLinks.testkit.ts`, `PeerMcpClient.test.ts`, `handoff/ThreadHandoff.test.ts`) are not carried; `coderHub.test.ts` and the
+  `PeerLinks.testkit.ts`, `PeerMcpClient.test.ts`, `handoff/ThreadHandoff.test.ts` and its
+  `ThreadHandoff.testkit.ts`, and their `CapturingCodexAdapter.ts`) are not carried; `coderHub.test.ts` and the
   gateway's `hub.test.ts` test the transport.
 - **Guest sharing** (#24104). `appInit.tsx`'s window title (#18442) has no guest-page case. Guest routes, pages, share controls, the "share-guest" thread action
   (`threadActionMenu.logic.ts`, `useThreadActionMenu.ts`, `Sidebar.tsx`, `contextMenuFallback.ts`),
