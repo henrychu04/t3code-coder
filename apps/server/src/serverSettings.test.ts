@@ -1830,6 +1830,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
               url: "https://mcp.linear.app/mcp",
               headers: { Authorization: "Bearer hand-edited" },
             },
+            // Coder: without #46510's `oauth`, which is not carried.
+            gmail: { serverUrl: "https://gmailmcp.googleapis.com/mcp/v1" },
             docs: {
               command: "npx",
               args: ["-y", "docs-mcp"],
@@ -1853,6 +1855,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
               type: "http",
               url: "https://mcp.linear.app/mcp",
               headers: [{ name: "Authorization", value: "Bearer hand-edited", sensitive: false }],
+            },
+          },
+          gmail: {
+            enabled: true,
+            transport: {
+              type: "http",
+              url: "https://gmailmcp.googleapis.com/mcp/v1",
+              headers: [],
             },
           },
           docs: {

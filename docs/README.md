@@ -29,6 +29,7 @@ New to T3 Coder? Start with the **[user guide and index](./user/README.md)**.
 - [Source control](./user/source-control.md)
 - [Terminal history](./user/terminal.md)
 - [Workflows](./user/workflows.md)
+- [MCP servers and skills](./user/tools.md)
 - [Appearance and themes](./user/appearance.md)
 - [Keyboard shortcuts](./user/keybindings.md)
 - [Open source licenses](./user/open-source-licenses.md)

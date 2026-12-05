@@ -66,6 +66,7 @@ T3 Coder gives the coding agents installed in your Linux Coder workspaces one fa
 - [Project configuration (`t3.json`) and actions](./t3-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
 - [Projects with several repositories](./multi-repo-projects.md) — Multi-repo folders, external folders, submodules, and custom worktree layouts.
 - [Workflows](./workflows.md) — Durable multi-stage TypeScript workflows (Labs) with schedules, GitLab triggers, and approvals.
+- [MCP servers and skills](./tools.md) — Adding MCP servers to agent sessions and hiding skills, in the workspace's `settings.json`.
 - [Appearance and themes](./appearance.md) — Built-in themes, custom palettes/CSS, background images, LaTeX math, and workspace themes.
 - [Keybindings](./keybindings.md) — Shortcuts, `keybindings.json` syntax, and `when` conditions.
 - [Keyboard focus](./keyboard-focus.md) — Full keyboard workspace navigation (`F6`, sidebar, and settings).

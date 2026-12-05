@@ -2781,6 +2781,7 @@ export const CoderWsRpcGroup = RpcGroup.make(
   WsCoderWriteRequestBodyRpc,
   WsCoderWorkspaceResourceUsageRpc,
   WsServerRefreshProvidersRpc,
+  WsToolsListRpc,
   WsServerUpdateProviderRpc,
   WsServerDiscoverSourceControlRpc,
   WsServerListAcpRegistrySessionsRpc,

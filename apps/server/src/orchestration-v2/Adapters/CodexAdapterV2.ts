@@ -1725,7 +1725,7 @@ export function codexThreadRuntimeParams(input: {
   readonly model?: string;
   readonly config: Readonly<Record<string, Schema.Json>>;
 } {
-  // Coder: T3 tools reach Codex over the workspace file bridge, so no MCP server is configured.
+  const { mcpSession } = input;
   const tools = mcpSession?.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
   return {
     ...(input.runtimePolicy?.cwd == null ? {} : { cwd: input.runtimePolicy.cwd }),
@@ -1748,6 +1748,10 @@ export function codexThreadRuntimeParams(input: {
               ]),
             ),
           }),
+      // Coder: T3 tools reach Codex over the workspace file bridge, so no T3 MCP server is
+      // configured. The user's servers go in as upstream's do, one key each, so
+      // launch-argument MCP servers survive.
+      ...codexUserMcpServers(tools.servers),
       // Thread config is Codex's session-flags layer, which its skill rules
       // read alongside the user's config.toml; a later name rule wins.
       ...(tools.disabledSkills.length === 0
@@ -1774,7 +1778,8 @@ function codexUserMcpServers(
             args: [...server.transport.args],
             env: mcpServerVariableRecord(server.transport.env),
           }
-        : {
+        : // Coder: no OAuth client; #46510's OAuth is not carried.
+          {
             url: server.transport.url,
             http_headers: mcpServerVariableRecord(server.transport.headers),
           },

@@ -630,12 +630,24 @@ checks that every name here still exists and that every modified upstream file i
   (the per-thread cap counts running tasks and is checked before a call starts; a finished result
   stays until its reply is published), and prints `advertisedJsonSchema` for `--schema`.
 - `toolkits/environment/` reads the `CoderEnvironment` descriptor in place of `ServerEnvironment`.
+- The user's MCP servers and skill switches (#45175, #45306, #45362) are carried and stay in the
+  workspace (`settings.json` and its secret store). `ClaudeAdapterV2.ts`'s `claudeMcpQueryOverrides`
+  passes them as `mcpServers` (the CLI transport's `--mcp-config`) beside the bridge command, which
+  the query options name field by field so the thread's skill settings stay merged with the
+  launch `--settings`; `CLAUDE_T3_MCP_SERVER` is kept for upstream's instructions check, though no
+  session registers it. `CodexAdapterV2.ts` adds `codexUserMcpServers` as above. provider-acp's
+  `acpUserMcpServers` passes only stdio servers (HTTP MCP is cut, as below). #46510's registered
+  OAuth client is not carried (MCP sign-in is cut): `claudeUserMcpServers`,
+  `codexUserMcpServers`, contracts `agentTools.ts`, `serverSettings.ts`, `mcpServerSecrets.ts`,
+  `mcpEnvironmentReferences.ts`, and the environment toolkit have no `oauth`; its `serverUrl`
+  alias is carried. `CoderWsRpcGroup` carries `tools.list`.
 - provider-core's `server/t3ToolBridgeInstructions.ts` reuses upstream's orchestration sections
   (`t3CodeOrchestrationSections()`), rewriting "`html_preview`, then `html_render`" to
   "`html_render`" and dropping the `preview_*` bullet; its test fails if upstream rewords them.
-- `CodexAdapterV2.ts` configures no `mcp_servers` (neither `t3-code` nor the direct-only
+- `CodexAdapterV2.ts` configures no T3 `mcp_servers` (neither `t3-code` nor the direct-only
   `t3-code-direct` server for `t3_thread_wait`, #29026 and #29068; `codexThreadRuntimeParams` adds
-  only upstream's per-thread `T3CODE_THREAD_ID`), attaches T3 context only when the bridge exists,
+  upstream's per-thread `T3CODE_THREAD_ID` and the user's servers, outside upstream's T3-server
+  branch), attaches T3 context only when the bridge exists,
   and takes the bridge text as `t3ToolBridgeSections` (one context entry per section, under
   `CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES`); `CodexDeveloperInstructions.ts` and
   `ClaudeAdapterV2.ts` describe the bridge command, and Claude pre-approves it as a Bash prefix

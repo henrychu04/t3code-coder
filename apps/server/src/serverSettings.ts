@@ -455,8 +455,11 @@ function readMcpServerSnippet(entry: unknown): unknown {
     const transport = { type: "stdio", command: entry.command, args, env: variables(env) };
     return { ...enabled, transport: withoutUndefined(transport) };
   }
-  if (typeof entry.url === "string") {
-    const transport = { type: "http", url: entry.url, headers: variables(entry.headers) };
+  // Google's docs and some editors write `serverUrl`.
+  const url = typeof entry.url === "string" ? entry.url : entry.serverUrl;
+  if (typeof url === "string") {
+    // Coder: no `oauth`; #46510's registered OAuth client is not carried.
+    const transport = { type: "http", url, headers: variables(entry.headers) };
     return { ...enabled, transport: withoutUndefined(transport) };
   }
   return entry;

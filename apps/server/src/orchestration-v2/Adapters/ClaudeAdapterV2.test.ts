@@ -830,6 +830,7 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
     });
   });
 
+  // Coder: next to the T3 tool bridge, not a t3-code server.
   it("adds the user's servers and skill switches next to t3-code, and reopens when they change", () => {
     const threadId = ThreadId.make("thread-claude-user-tools");
     const mcpSession: McpProviderSession.McpProviderSessionConfig = {
@@ -863,7 +864,7 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
     });
     assert.deepEqual(overrides, {
       // Its tools go through the session's approval like any other tool.
-      allowedTools: [ClaudeAdapterV2.CLAUDE_T3_MCP_TOOL_WILDCARD],
+      allowedTools: [`Bash(${TOOL_COMMAND}:*)`],
       mcpServers: {
         supabase: {
           type: "stdio",
@@ -871,8 +872,8 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
           args: ["-y", "@supabase/mcp-server-supabase"],
           env: { SUPABASE_ACCESS_TOKEN: "token" },
         },
-        ...T3_MCP_SERVERS,
       },
+      t3ToolCommand: TOOL_COMMAND,
       sdkSettings: { skillOverrides: { "grill-me": "off" } },
     });
 
@@ -11491,11 +11492,12 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         id: ChatAttachmentId.make("suggested-prompt-screenshot"),
         name: "screenshot.png",
         mimeType: "image/png",
-        sizeBytes: 4,
+        sizeBytes: 12,
       });
+      // Coder: image reads check the content's signature.
       yield* fs.writeFile(
         path.join(harness.attachmentsDir, attachmentRelativePath(screenshot)!),
-        Uint8Array.from([1, 2, 3, 4]),
+        Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]),
       );
       const input = makeClaudeTestTurnInput({
         threadId: harness.threadId,

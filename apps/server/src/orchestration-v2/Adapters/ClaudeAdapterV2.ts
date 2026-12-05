@@ -1585,6 +1585,7 @@ export const layerQueryRunner: Layer.Layer<
   ClaudeAgentSdkQueryRunner,
   Effect.gen(function* () {
     const random = yield* SecureRandom.SecureRandom;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const { native: nativeEventLogger } = yield* ProviderEventLoggers.ProviderEventLoggers;
     const agentScope = yield* AgentScope;
     const providerProcesses = yield* ProviderProcesses.ProviderProcesses;
@@ -2758,6 +2759,10 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__t3_submit_output",
 ];
 
+// The name this adapter registers T3's MCP server under, and so the one Claude gives for it.
+// Coder: no session registers it; T3 tools run over the workspace file bridge.
+const CLAUDE_T3_MCP_SERVER = "t3-code";
+
 // request_secret can wait an hour; exceed Claude's default 60 s timeout.
 export const CLAUDE_T3_MCP_TOOL_TIMEOUT_MS = 65 * 60 * 1_000;
 
@@ -2775,22 +2780,28 @@ export function claudeMcpQueryOverrides(input: {
   readonly sdkSettings?: ClaudeSdkSettings;
 } {
   const session = input.mcpSession;
-  // Coder: T3 tools run over the workspace file bridge instead of an MCP server. Its command is
-  // pre-approved as upstream pre-approves the MCP tools: read-only sandboxes get only the
-  // read-only tools.
-  if (session?.toolCommand === undefined) {
+  if (session === undefined) {
     return input.allowedTools === undefined ? {} : { allowedTools: input.allowedTools };
   }
   const tools = session.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
+  // Coder: T3 tools run over the workspace file bridge instead of an MCP server. Its command is
+  // pre-approved as upstream pre-approves the MCP tools: read-only sandboxes get only the
+  // read-only tools. The user's servers still go to the CLI's `--mcp-config`.
   const command = session.toolCommand;
-  const bridgeAllowedTools = input.readOnlySandbox
-    ? CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS.map(
-        (tool) => `Bash(${command} ${tool.replace(/^mcp__t3-code__/u, "")}:*)`,
-      )
-    : [`Bash(${command}:*)`];
+  const bridgeAllowedTools =
+    command === undefined
+      ? []
+      : input.readOnlySandbox
+        ? CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS.map(
+            (tool) => `Bash(${command} ${tool.replace(/^mcp__t3-code__/u, "")}:*)`,
+          )
+        : [`Bash(${command}:*)`];
+  // The user's servers are not pre-approved: full access already skips the
+  // prompt, so an allow rule would only bypass the modes that ask to approve.
   return {
     allowedTools: Array.from(new Set([...(input.allowedTools ?? []), ...bridgeAllowedTools])),
-    t3ToolCommand: command,
+    ...(tools.servers.length === 0 ? {} : { mcpServers: claudeUserMcpServers(tools.servers) }),
+    ...(command === undefined ? {} : { t3ToolCommand: command }),
     ...(tools.disabledSkills.length === 0
       ? {}
       : {
@@ -2819,7 +2830,8 @@ function claudeUserMcpServers(
             args: [...server.transport.args],
             env: mcpServerVariableRecord(server.transport.env),
           }
-        : {
+        : // Coder: no OAuth client; #46510's OAuth is not carried.
+          {
             type: "http" as const,
             url: server.transport.url,
             headers: mcpServerVariableRecord(server.transport.headers),
@@ -14209,7 +14221,16 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               shouldResume,
             ),
             tools: queryPolicy.tools ?? CLAUDE_CODE_PRESET_TOOLS,
-            ...mcpOverrides,
+            ...(mcpOverrides.allowedTools === undefined
+              ? {}
+              : { allowedTools: mcpOverrides.allowedTools }),
+            ...(mcpOverrides.mcpServers === undefined
+              ? {}
+              : { mcpServers: mcpOverrides.mcpServers }),
+            // Coder: the T3 tool bridge's command, in place of a device-tools flag (no devices).
+            ...(mcpOverrides.t3ToolCommand === undefined
+              ? {}
+              : { t3ToolCommand: mcpOverrides.t3ToolCommand }),
             permissionMode: queryPolicy.permissionMode,
             ...(queryPolicy.allowDangerouslySkipPermissions === undefined
               ? {}

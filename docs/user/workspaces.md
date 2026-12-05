@@ -94,6 +94,34 @@ To point an agent at a linked workspace in a message, type `@` and part of the w
 the composer and pick it. The list shows the connected workspaces the current one links to, once
 **Linked environments** is turned on in **Settings → Labs** for the current workspace.
 
+### Moving a thread to a linked workspace
+
+A thread can move to a workspace its workspace links to, with its conversation and its code:
+commits you have not pushed, uncommitted edits and new files. Choose **Continue on another
+machine…** from the thread's menu or the command palette, then pick the workspace. The thread has
+to be idle, and both workspaces have to be connected.
+
+You can also tell the agent to move it. The agent can only ask: a card in the thread lets you pick
+the workspace and confirm, or decline. Once you accept, the agent finishes its reply, then the
+thread moves and picks up where it said it would. Sending a message before then cancels the move.
+
+The thread continues there in a new worktree of the project with the same repository, and the copy
+here becomes read-only with a way to open it there. The project has to exist in the other workspace
+already. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the
+branch first. A long conversation arrives with its most recent messages. Thread moves require a
+repository without Git submodules. If the other workspace's branch has commits this one lacks, the
+move is refused and nothing changes on either side. Repositories with Git LFS files stay where they
+are.
+
+The code travels as a Git bundle through T3 Coder on your computer, in memory and one piece at a
+time; nothing is written to disk on the way. A move needs a link from this workspace to the other
+one, and a **Read only** link cannot take one.
+
+Over a link with less than full access, the thread arrives limited the way that link's delegated
+work is: it runs at most in the link's mode, and its agent cannot change your other threads there or
+use that workspace's links. T3 Coder lifts this right after the move, since it is connected to both
+workspaces. If that step fails, open the thread there and choose **Make it a normal thread**.
+
 ## Data ownership
 
 Repositories, prompts, responses, provider sessions, terminals, checkpoints, project records, and
