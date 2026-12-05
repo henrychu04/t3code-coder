@@ -1611,13 +1611,14 @@ function ComposerPromptEditorTiptapInner(
         },
         handlePaste: (view, event) => {
           const clipboardData = event.clipboardData;
-          // Coder: pasted files are never a copied SnapShot's context (#37771 is cut).
-          if (!clipboardData || clipboardData.files.length > 0) return false;
+          if (!clipboardData) return false;
           const captured = capturedPastes.current.get(event);
           capturedPastes.current.delete(event);
           const paste =
             captured ??
             readPastedComposerClipboard(clipboardData, literalText || isInCodeBlock(view));
+          // Coder: pasted files are never a copied SnapShot's context (#37771 is cut).
+          if (!captured && clipboardData.files.length > 0) return false;
           if (!insertClipboardText(view, paste)) return false;
           event.preventDefault();
           return true;
