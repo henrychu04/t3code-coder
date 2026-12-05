@@ -1596,7 +1596,13 @@ checks that every name here still exists and that every modified upstream file i
   case). `modelSelection.test.ts` runs
   upstream's OpenCode instance cases on Claude instances and drops the Antigravity alias case
   (#27859). The fork-only `hooks/useThreadActionMenu.test.tsx`
-  keeps upstream's deleted hook test.
+  keeps upstream's deleted hook test. The 1e6e7d745a sync's tests drop Azure DevOps, Bitbucket,
+  Jira, Antigravity, voice, relay-target, and `/linked/` route cases (`handlers.test.ts`,
+  `pullRequestLinkInput.test.ts`, `pullRequests.test.ts`, `IssueDetailPanel.browser`,
+  `ThreadRelationshipsControl.browser`, `settingsSearch.test.ts`, `shell-sync.test.ts`,
+  `MessagesTimeline.browser`); `ThreadDetailsBlocks.browser` drags version control blocks, as there
+  is no "openIn" block; `ChatMarkdown.test.tsx` mocks `useDiffThemeName` (#46111) for its static
+  renders; and the fork-only `projectAutoPull.test.ts` mocks #45904's remote and local status reads.
 
 ## Cut surfaces
 
