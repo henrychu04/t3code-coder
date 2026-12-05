@@ -5,7 +5,7 @@
  *
  * @module t3ToolBridgeInstructions
  */
-import { T3_CODE_ORCHESTRATION_SECTIONS } from "./orchestrationInstructions.ts";
+import { t3CodeOrchestrationSections } from "./orchestrationInstructions.ts";
 
 // `html_preview` and the `preview_*` browser are not carried; pages publish with `html_render` alone.
 const UPSTREAM_HTML_PREVIEW_STEP =
@@ -13,7 +13,7 @@ const UPSTREAM_HTML_PREVIEW_STEP =
 const UPSTREAM_PREVIEW_TOOLS = /^- Never use `preview_\*`[^\n]*\n?/mu;
 
 /** Upstream's orchestration sections without the steps that use the uncarried browser tools. */
-const T3_BRIDGE_ORCHESTRATION_SECTIONS: ReadonlyArray<string> = T3_CODE_ORCHESTRATION_SECTIONS.map(
+const T3_BRIDGE_ORCHESTRATION_SECTIONS: ReadonlyArray<string> = t3CodeOrchestrationSections().map(
   (section) =>
     section
       .replace(UPSTREAM_HTML_PREVIEW_STEP, "pass an HTML file path or inline HTML to `html_render`")
