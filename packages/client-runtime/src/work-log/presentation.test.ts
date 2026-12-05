@@ -162,6 +162,7 @@ describe("resolveWorkEntryToolPresentation", () => {
     ).toEqual({ displayName: "Taking a snapshot of the preview page", icon: "browser" });
   });
 
+  // Coder: merge request wording, and no `ci_rerun` cases (the CI tools, #26752, are cut).
   it("names the reported outcome when it contradicts the row's verb", () => {
     const row = (tool: string, output: unknown) =>
       resolveWorkEntryToolPresentation({
@@ -170,17 +171,13 @@ describe("resolveWorkEntryToolPresentation", () => {
         toolData: { output: compactT3McpToolOutput(`t3-code.${tool}`, output) },
       })?.displayName;
     expect(row("pull_request_create", { number: 470, created: false })).toBe(
-      "Found 1 open pull request",
+      "Found 1 open merge request",
     );
     expect(row("pull_request_create", { number: 470, created: true })).toBe(
-      "Opened a pull request",
-    );
-    expect(row("ci_rerun", { number: 883, checks: [] })).toBe("Found no failed checks to re-run");
-    expect(row("ci_rerun", { number: 883, checks: [{ name: "ci", rerun: true }] })).toBe(
-      "Re-ran CI",
+      "Opened a merge request",
     );
     expect(row("pull_request_merge", { number: 1, state: "open" })).toBe(
-      "Queued 1 pull request to merge",
+      "Queued 1 merge request to merge",
     );
   });
 

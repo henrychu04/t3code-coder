@@ -1452,8 +1452,8 @@ checks that every name here still exists and that every modified upstream file i
   case stays cut); `useRenderedSettingsPathname.browser` lazy-loads Appearance in place of the cut
   Voice page; `settingsSearch.test.ts` drops the secret-provider nav case and the access and voice
   dictionary rows; `useHandleNewThread.test.ts` takes only #43401's machine-move case;
-  client-runtime `t3ToolSummary.test.ts` drops #43308's `ci_rerun` outcome and expects merge
-  request wording; `issueLinks.test.ts` drops #43211's Linear host case; and
+  client-runtime `t3ToolSummary.test.ts` and `work-log/presentation.test.ts` drop #43308's
+  `ci_rerun` outcome and expect merge request wording; `issueLinks.test.ts` drops #43211's Linear host case; and
   `ClaudeAdapterV2.test.ts`'s auto-mode settings case passes no `customHome`;
   `CodexAdapterV2.test.ts`'s kept-context compaction case (#43771) gives the session a bridge
   command and builds its turn without the browser section. The fork-only
