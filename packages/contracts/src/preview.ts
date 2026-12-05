@@ -406,3 +406,17 @@ export const PreviewError = Schema.Union([
   PreviewControlRequiredError,
 ]);
 export type PreviewError = typeof PreviewError.Type;
+
+// Coder: upstream keeps these in `ipc.ts`, which is not carried; the image annotation Draw tool
+// (#44657) uses only their shapes.
+export interface PreviewAnnotationRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PreviewAnnotationPoint {
+  x: number;
+  y: number;
+}

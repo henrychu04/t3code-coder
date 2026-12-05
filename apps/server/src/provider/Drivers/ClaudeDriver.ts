@@ -1,6 +1,7 @@
-import { ClaudeSettings, ProviderDriverKind } from "@t3tools/contracts";
+import { ClaudeSettings, ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
 import * as Cache from "effect/Cache";
 import type * as Cause from "effect/Cause";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -13,6 +14,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { HttpClient } from "effect/http";
 import { ChildProcessSpawner } from "effect/process";
+import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 
 import { makeClaudeTextGeneration } from "../../textGeneration/ClaudeTextGeneration.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
@@ -26,7 +28,7 @@ import {
   type ClaudeAdapterV2DriverEnv,
 } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { ProviderDriverError } from "../Errors.ts";
-import { makeClaudeScopedLimitNames } from "../claudeUsageLimits.ts";
+import { makeClaudeScopedLimitNames, recordClaudeUsageResponse } from "../claudeUsageLimits.ts";
 import {
   checkClaudeProviderStatus,
   makePendingClaudeProvider,
@@ -117,7 +119,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const modelCatalog = catalogService
       .current(DRIVER_KIND)
       .pipe(Effect.map(resolveClaudeModelCatalog));
-    const processEnv = yield* mergeClaudeProcessEnvironment(config, environment, process.env);
+    const processEnv = yield* mergeClaudeProcessEnvironment(
+      { ...config, enabled },
+      environment,
+      process.env,
+    );
     const fallbackContinuationIdentity = defaultProviderContinuationIdentity({
       driverKind: DRIVER_KIND,
       instanceId,
@@ -282,6 +288,49 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       Effect.provideService(Path.Path, path),
     );
 
+    let readCurrentSnapshot: Effect.Effect<ServerProvider | undefined> = Effect.undefined;
+    const checkUsageLimits = Effect.gen(function* () {
+      if (!effectiveConfig.enabled) return undefined;
+      const current = yield* readCurrentSnapshot;
+      const checkedAt = DateTime.formatIso(yield* DateTime.now);
+      const probed = yield* probeClaudeCapabilities(
+        effectiveConfig,
+        processEnv,
+        stateDir,
+        "usageOnly",
+      ).pipe(Effect.result);
+      if (probed._tag === "Failure") {
+        return makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" });
+      }
+      const capabilities = probed.success;
+      // Coder: no organization id or reset credits; reading them needs the CLI's OAuth credentials,
+      // so the account is the email alone.
+      const auth = capabilities.email ? { email: capabilities.email } : undefined;
+      const switchedAccount =
+        capabilities.email !== undefined &&
+        current?.auth.email !== undefined &&
+        capabilities.email.toLowerCase() !== current.auth.email.toLowerCase();
+      if (switchedAccount) {
+        yield* Ref.set(lastGoodCapabilities, undefined);
+        yield* Cache.invalidateAll(capabilitiesProbeCache);
+      }
+      if (!capabilities.usage) {
+        return {
+          usageLimits: makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" }),
+          ...(auth ? { auth } : {}),
+        };
+      }
+      const usageLimits = yield* recordClaudeUsageResponse(scopedLimitNames, {
+        response: capabilities.usage,
+        checkedAt: capabilities.usageCheckedAt ?? checkedAt,
+      });
+      return { usageLimits, ...(auth ? { auth } : {}) };
+    }).pipe(
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<ClaudeSettings>>({
       resolveMaintenance,
@@ -294,6 +343,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           Effect.map(stampIdentity),
         ),
       checkProvider,
+      checkUsageLimits,
       invalidateUsageCache: Cache.invalidateAll(capabilitiesProbeCache),
       enrichSnapshot: ({ settings, snapshot, publishSnapshot }) =>
         resolveMaintenance().pipe(
@@ -324,6 +374,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
           }),
       ),
     );
+    readCurrentSnapshot = snapshot.getSnapshot;
 
     // Coder: reset-credit redemption is subscription account management, which this fork
     // does not offer.

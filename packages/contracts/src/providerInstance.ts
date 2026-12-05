@@ -71,6 +71,8 @@ export type ResolvedProviderInstanceEnvironment = ReadonlyArray<
   Omit<ProviderInstanceEnvironmentVariable, "value"> & { readonly value: string }
 >;
 
+// Coder: no `usageAccess` field, `ProviderUsageAccess`, or `withProviderUsageAccess`; usage-history
+// and sign-in consent belongs to the cut usage page (#43948).
 /** Drivers decode their own config; unknown-driver envelopes round-trip verbatim across versions. */
 export const ProviderInstanceConfig = Schema.Struct({
   driver: ProviderDriverKind,

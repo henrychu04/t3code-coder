@@ -448,6 +448,26 @@ describe("RpcSessionFactory", () => {
     }),
   );
 
+  it.effect("awaits a reply from a request until the next inbound frame", () =>
+    Effect.gen(function* () {
+      const { factory, sockets } = yield* makeFactory();
+      const session = yield* factory.connect(PREPARED);
+      const readyFiber = yield* Effect.forkChild(session.ready);
+      const socket = yield* awaitSocket(sockets);
+      socket.open();
+      yield* completeInitialConfig(socket);
+      yield* Fiber.join(readyFiber);
+      expect(yield* session.awaitingReply).toBe(false);
+
+      yield* Effect.forkChild(session.probe);
+      yield* awaitRequest(socket, 1);
+      expect(yield* session.awaitingReply).toBe(true);
+
+      socket.serverMessage(encodeJson({ _tag: "Pong" }));
+      expect(yield* session.awaitingReply).toBe(false);
+    }),
+  );
+
   it.effect("reads the host clock from each connection's config, dropping it when absent", () =>
     Effect.gen(function* () {
       const { factory, sockets } = yield* makeFactory();

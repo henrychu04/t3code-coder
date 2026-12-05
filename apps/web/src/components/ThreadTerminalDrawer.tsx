@@ -81,6 +81,7 @@ import { useLocalStorage } from "../hooks/useLocalStorage";
 import { attachedTerminalSessionAtom } from "../state/terminalSessions";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { terminalEnvironment } from "../state/terminal";
+import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
 import { terminalInputWriter } from "./terminal/terminalInputWriter";
 import { useAtomCommand } from "../state/use-atom-command";
 import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
@@ -629,6 +630,8 @@ function TerminalSessionViewport({
       if (version > 0) synchronizedStatusRef.current = status;
     },
   );
+  const openInSystemBrowser = useOpenInSystemBrowser(environmentId);
+  const openLinkInSystemBrowser = useEffectEvent((url: string) => openInSystemBrowser(url));
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sets the terminal input's readOnly from the operate grant and consumes a pending focus request
   useLayoutEffect(() => {
@@ -1051,12 +1054,22 @@ function TerminalSessionViewport({
         return false;
       }
 
-      // Coder: terminal links never open; there is no editor or preview surface, and URLs must
-      // not open from terminal output.
+      // Coder: a URL opens in the system browser as on upstream when the preview is unavailable,
+      // a workspace's localhost URL through a saved port forward. A path never opens; there is no
+      // editor or preview surface.
       function handleLinkActivate(text: string, event: MouseEvent): void {
         if (!isTerminalLinkActivation(event)) return;
         const latestTerminal = terminalRef.current;
         if (!latestTerminal) return;
+        if (isTerminalUrl(text)) {
+          void openLinkInSystemBrowser(text).catch((error: unknown) => {
+            writeSystemMessage(
+              latestTerminal,
+              thrownErrorMessage(error, m) ?? m(msg("Unable to open link")),
+            );
+          });
+          return;
+        }
         writeSystemMessage(latestTerminal, `Link opening is disabled: ${text}`);
       }
 

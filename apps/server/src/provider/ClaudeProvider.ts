@@ -507,8 +507,10 @@ const probeClaudeCapabilities = (
   claudeSettings: ClaudeSettings,
   environment?: NodeJS.ProcessEnv,
   cwd?: string,
-  includeStatus = true,
+  includeStatus: boolean | "usageOnly" = true,
 ) => {
+  const includeUsage = includeStatus !== false;
+  const includeSettings = includeStatus === true;
   const abort = new AbortController();
   const abortProbe = Effect.sync(() => {
     if (!abort.signal.aborted) abort.abort();
@@ -517,8 +519,8 @@ const probeClaudeCapabilities = (
     const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
     const executablePath = claudeSettings.binaryPath;
     const managedMcpConfig = yield* hasClaudeManagedMcpConfig();
-    // Workspace probes (no usage) discard models; the machine probe refreshes the shared cache.
-    const graceMs = includeStatus
+    // Workspace and usage-only probes discard models; the machine probe refreshes the shared cache.
+    const graceMs = includeSettings
       ? claudeGatewayDiscoveryGraceMs({
           ...claudeEnvironment,
           ...(yield* readClaudeSettingsEnv(claudeSettings, cwd, claudeEnvironment)),
@@ -568,7 +570,7 @@ const probeClaudeCapabilities = (
         // Only the rate limits are read, so skip the local transcript scan that fills
         // `behaviors`: with a few GB of transcripts it outlasts the deadline.
         const usageCheckedAt = DateTime.formatIso(yield* DateTime.now);
-        const usageResult = includeStatus
+        const usageResult = includeUsage
           ? yield* Effect.tryPromise({
               // Coder: the workspace CLI transport answers the SDK's usage control request.
               try: () =>
@@ -579,9 +581,10 @@ const probeClaudeCapabilities = (
             }).pipe(Effect.timeout(DEFAULT_TIMEOUT_MS), Effect.result)
           : undefined;
         // Coder: the effort caps come from the permission-policy settings read above, not a parallel
-        // read under the usage deadline; workspace probes skip both.
+        // read under the usage deadline; workspace probes skip both and usage-only probes skip
+        // the caps.
         const settingsResult =
-          includeStatus && Option.isSome(settings) ? Result.succeed(settings.value) : undefined;
+          includeSettings && Option.isSome(settings) ? Result.succeed(settings.value) : undefined;
         const usage =
           usageResult && Result.isSuccess(usageResult)
             ? {
@@ -822,7 +825,8 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
       fullAccess: capabilities !== undefined && !capabilities.bypassPermissionsDisabled,
     }),
   };
-  const skills = yield* discoverClaudeSkills(claudeSettings, cwd, resolvedEnvironment);
+  // Skills are scanned per project when a composer asks (probeClaudeWorkspaceSnapshot), not at startup.
+  const skills: ServerProvider["skills"] = [];
   const slashCommands = [COMPACT_SLASH_COMMAND, ...(capabilities?.slashCommands ?? [])];
   const dedupedSlashCommands = dedupeSlashCommands(slashCommands);
 

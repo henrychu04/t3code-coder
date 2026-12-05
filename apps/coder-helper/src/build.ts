@@ -7,11 +7,6 @@ import * as NodePath from "node:path";
 import { fileURLToPath } from "node:url";
 
 const entryPoint = fileURLToPath(new URL("./bin.ts", import.meta.url));
-// Upstream's Linux process launcher (#31488) runs beside the helper as `process-launcher.mjs`,
-// which `ProcessLauncher.ts` finds next to the bundle it was built into.
-const processLauncherEntryPoint = fileURLToPath(
-  new URL("../../server/src/process-launcher.ts", import.meta.url),
-);
 const defaultOutputDirectory = fileURLToPath(new URL("../dist/workspace-helper", import.meta.url));
 type HelperNativeTarget = "darwin-arm64" | "darwin-x64" | "linux-x64-gnu" | "win32-x64";
 
@@ -112,14 +107,6 @@ export async function buildCoderHelper(
     NodePath.join(outputDirectory, "build-info.json"),
     JSON.stringify({ version }),
   );
-  await build({
-    entryPoints: [processLauncherEntryPoint],
-    outfile: NodePath.join(outputDirectory, "process-launcher.mjs"),
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    target: "node24",
-  });
   await build({
     define: { "process.env.T3_CODER_BUILD_VERSION": JSON.stringify(version) },
     entryPoints: [entryPoint],

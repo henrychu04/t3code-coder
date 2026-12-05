@@ -47,10 +47,10 @@ const DELETED_PATHS = {
     "packages/shared/src/oauthScope.ts",
   ],
   // Preview and browser: no in-app browser, preview panel, or headless browser automation.
-  // web's browser/ keeps only useOpenLink.ts and webUrl.ts (#36392), and components/preview/ only
-  // the panel shell, the resize handle, and thumb-button handling (#30882). The server's preview/
-  // keeps PortScanner.ts for port discovery, and the preview state modules keep only its atoms and
-  // loopback checks.
+  // web's browser/ keeps only useOpenInSystemBrowser.ts (#44452), useOpenLink.ts, and webUrl.ts
+  // (#36392), and components/preview/ only the panel shell, the resize handle, and thumb-button
+  // handling (#30882). The server's preview/ keeps PortScanner.ts for port discovery, and the
+  // preview state modules keep only its atoms and loopback checks.
   "preview and browser": [
     "apps/server/src/mcp/PreviewAutomationBroker.ts",
     "apps/server/src/htmlRender/headlessChrome.ts",
@@ -58,7 +58,7 @@ const DELETED_PATHS = {
     "apps/server/src/mcp/toolkits/preview/",
     "apps/server/src/mcp/toolkits/previewControls/",
     /^apps\/server\/src\/preview\/(?!PortScanner\.)/,
-    /^apps\/web\/src\/browser\/(?!useOpenLink\.ts$|webUrl\.ts$)/,
+    /^apps\/web\/src\/browser\/(?!useOpenInSystemBrowser\.ts$|useOpenLink\.ts$|webUrl\.ts$)/,
     "apps/web/src/components/preview/",
     "apps/web/src/components/settings/IntegrationsSettings.tsx",
     "apps/web/src/previewMiniPlayerStore.ts",
@@ -755,6 +755,32 @@ const DELETED_PATHS = {
     "apps/server/src/observability/Metrics.test.ts",
     "apps/server/src/provider/Drivers/AntigravityRuntimeHealth.test.ts",
     "apps/web/src/components/chat/ComposerSpeechButton.test.ts",
+  ],
+  // Features cut in the 72d700a78c sync: upstream files for surfaces the fork had already removed
+  // (run metrics, bounded snapshot transport, OpenCode, managed policy, onboarding, connection
+  // presentation, pull request stats persistence, the draft machine picker's browser test, and
+  // the source-control account section with its browser test, #41180), the peer-link reachability
+  // migration (#45137), upstream's effect patch (only the cut MCP events, #40774), a mobile
+  // worklets patch, and a sidebar search browser test that needs the fake app environment (#30278).
+  "72d700a78c cuts": [
+    // Rotating log writer: its users (event NDJSON logs, event-loop monitor, managed endpoints)
+    // are cut.
+    "packages/shared/src/logging.ts",
+    "packages/shared/src/logging.test.ts",
+    "packages/shared/src/logging.rotation.test.ts",
+    "apps/server/src/orchestration-v2/boundedSnapshotTransport.test.ts",
+    "apps/server/src/orchestration-v2/RunMetrics.test.ts",
+    "apps/server/src/orchestration-v2/OpenCode2OrchestratorV2.integration.test.ts",
+    "apps/web/src/state/managedPolicy.ts",
+    "packages/client-runtime/src/connection/onboarding.ts",
+    "packages/client-runtime/src/connection/presentation.test.ts",
+    "packages/client-runtime/src/state/pullRequestStatsPersistence.ts",
+    "apps/web/src/components/chat/useDraftEnvironmentRouting.browser.test.tsx",
+    "apps/web/src/components/settings/SourceControlAccountSettings.tsx",
+    "apps/server/src/persistence/Migrations/120_PeerLinkReachabilityErrors.ts",
+    /^patches\/effect@/,
+    /^patches\/react-native-worklets@/,
+    "apps/web/src/components/Sidebar.search.browser.test.tsx",
   ],
   // Upstream repository tooling: vendored sources, CI, hooks, editor and agent configuration,
   // and operations docs. The fork's .github/ keeps only SECURITY.md.

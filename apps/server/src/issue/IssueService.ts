@@ -18,6 +18,7 @@ import {
   type IssueTrackerAccountId,
   SourceControlProviderKind,
   type IssueCandidates,
+  type IssueCandidatesInput,
   type IssueCommentInput,
   type IssueCommentsPage,
   type IssueCommentsPageInput,
@@ -184,7 +185,9 @@ export class IssueService extends Context.Service<
       input: IssueCommentsPageInput,
     ) => Effect.Effect<IssueCommentsPage, IssueError>;
     readonly templates: (input: IssueScopeRef) => Effect.Effect<IssueTemplateList, IssueError>;
-    readonly candidates: (input: IssueScopeRef) => Effect.Effect<IssueCandidates, IssueError>;
+    readonly candidates: (
+      input: IssueCandidatesInput,
+    ) => Effect.Effect<IssueCandidates, IssueError>;
     readonly create: (input: IssueCreateInput) => Effect.Effect<IssueCreateResult, IssueError>;
     readonly comment: (input: IssueCommentInput) => Effect.Effect<void, IssueError>;
     readonly update: (input: IssueUpdateInput) => Effect.Effect<void, IssueError>;
@@ -314,6 +317,7 @@ const make = Effect.gen(function* () {
     listProjects({ projectId: ref.projectId }).pipe(
       Effect.flatMap(({ supported }) => {
         const host = ref.host?.trim().toLowerCase();
+        // Coder: no standalone trackers, so a project serves only its own bindings (#39938 cut).
         const onHost = supported.filter(
           (candidate) =>
             candidate.tracker === ref.tracker && (host === undefined || candidate.host === host),
@@ -613,6 +617,7 @@ const make = Effect.gen(function* () {
                 cwd: project.project.workspaceRoot,
                 host: project.host,
                 scope: project.scope,
+                ...(input.query?.trim() ? { query: input.query.trim() } : {}),
               })
               .pipe(Effect.mapError(toIssueError("candidates"))),
       ),

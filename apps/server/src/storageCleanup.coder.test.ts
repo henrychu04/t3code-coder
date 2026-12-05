@@ -23,6 +23,7 @@ import * as Workflow from "./git/GitManager.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
+import * as PendingSettleScripts from "./orchestration-v2/PendingSettleScripts.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
@@ -83,6 +84,11 @@ function fixtures(snapshot: Snapshot = emptySnapshot) {
     Layer.mock(TaskFolders.TaskFolders)({
       find: () => Effect.succeed(null),
       remove: () => Effect.succeed({ removed: [], kept: [] }),
+    }),
+    // Upstream's cleanup keeps a thread's worktree while a settle script is queued for it.
+    Layer.succeed(PendingSettleScripts.PendingSettleScripts, {
+      has: () => false,
+      track: () => (effect) => effect,
     }),
     SqlitePersistence.layerMemory,
   );

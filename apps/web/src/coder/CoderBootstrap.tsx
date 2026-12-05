@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -35,8 +34,9 @@ import {
   type CoderWorkspaceNetworkState,
 } from "./workspaceNetwork";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import { CoderContext, CoderForwardsContext, type CoderForwardsValue } from "./coderContext";
 
-interface CoderContextValue {
+export interface CoderContextValue {
   readonly config: CoderProfileConfig;
   readonly connectionErrors: Readonly<Record<string, string>>;
   readonly workspaceRuntime: Readonly<Record<string, CoderWorkspaceRuntimeStatus>>;
@@ -58,8 +58,6 @@ const STABLE_RUNTIME_REFRESH_MS = 60_000;
 export function workspaceRuntimeRetryDelayMs(retryCount: number): number {
   return [2_000, 4_000, 8_000, 16_000, 30_000][Math.min(Math.max(0, retryCount), 4)]!;
 }
-
-const CoderContext = createContext<CoderContextValue | null>(null);
 
 export async function readWorkspaceRuntime(
   config: CoderProfileConfig,
@@ -486,6 +484,11 @@ export function CoderBootstrap({ app }: { readonly app: ReactNode }) {
     ],
   );
 
+  const forwardsValue = useMemo<CoderForwardsValue | null>(
+    () => (config === null ? null : { config, saveConfig }),
+    [config, saveConfig],
+  );
+
   if (value === null) {
     return (
       <main className="grid min-h-screen place-items-center bg-background p-6 text-foreground">
@@ -505,5 +508,9 @@ export function CoderBootstrap({ app }: { readonly app: ReactNode }) {
     );
   }
 
-  return <CoderContext.Provider value={value}>{app}</CoderContext.Provider>;
+  return (
+    <CoderContext.Provider value={value}>
+      <CoderForwardsContext.Provider value={forwardsValue}>{app}</CoderForwardsContext.Provider>
+    </CoderContext.Provider>
+  );
 }

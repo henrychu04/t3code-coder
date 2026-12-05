@@ -1,15 +1,12 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { useCallback } from "react";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
 
-import { readLocalApi } from "~/localApi";
+import { useOpenInSystemBrowser } from "./useOpenInSystemBrowser";
 
 /**
  * Coder: upstream's link opener without the in-app browser preview, which Coder omits. Every link
- * goes to the system browser through the validated HTTP(S)-only `shell.openExternal`.
+ * goes to the system browser, a workspace's localhost link through a saved port forward.
  */
-export function useOpenLink(_threadRef: ScopedThreadRef | null | undefined): (
+export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
   url: string,
   options?: {
     readonly event?: {
@@ -20,9 +17,8 @@ export function useOpenLink(_threadRef: ScopedThreadRef | null | undefined): (
     readonly threadRef?: ScopedThreadRef | undefined;
   },
 ) => Promise<void> {
-  return useCallback(async (url) => {
-    const api = readLocalApi();
-    if (!api) throw new Error(m(msg("Link opening is unavailable.")));
-    await api.shell.openExternal(url);
-  }, []);
+  const openInSystemBrowser = useOpenInSystemBrowser(threadRef?.environmentId ?? null);
+  return async (url) => {
+    await openInSystemBrowser(url);
+  };
 }

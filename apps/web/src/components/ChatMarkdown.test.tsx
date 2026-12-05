@@ -55,7 +55,22 @@ vi.mock("../assets/assetUrls", () => ({
   useAssetUrlState: () => ({ _tag: "Loading" }),
   useAssetUrlRefresh: () => async () => null,
 }));
-vi.mock("../state/environments", () => ({ useConnectedEnvironmentIds: () => [] }));
+vi.mock("../state/environments", () => ({
+  useConnectedEnvironmentIds: () => [],
+  // Coder: a workspace's localhost link forwards only while the workspace is connected.
+  useEnvironment: (environmentId: unknown) =>
+    environmentId === null ? null : { connection: { phase: "connected" } },
+}));
+vi.mock(import("../coder/environmentStore"), async (original) => ({
+  ...(await original()),
+  coderWorkspaceIdForEnvironment: () => "workspace-1",
+}));
+const forwards = vi.hoisted(() => ({ forwardServer: vi.fn(), readyServerForward: vi.fn() }));
+vi.mock(import("../coder/serverForwards"), async (original) => ({
+  ...(await original()),
+  forwardServer: forwards.forwardServer,
+  readyServerForward: forwards.readyServerForward,
+}));
 vi.mock("../state/use-atom-query-runner", () => ({ useAtomQueryRunner: () => vi.fn() }));
 vi.mock("../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 vi.mock("../state/entities", () => ({
@@ -79,6 +94,7 @@ vi.mock("~/lib/openPullRequestLink", () => ({
 }));
 
 import ChatMarkdown from "./ChatMarkdown";
+import { CoderForwardsContext } from "../coder/coderContext";
 
 // Coder: markup without tags, with the quotes the renderer escapes.
 const renderedText = (html: string) => html.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"');
@@ -1387,4 +1403,83 @@ describe("ChatMarkdown in-page links", () => {
       }
     },
   );
+});
+
+// Coder: stands in for upstream's `ChatMarkdown.permissions.browser` localhost case (#44452), with
+// the workspace's saved Coder port forward in place of the desktop forward. The link avoids port
+// 3000, jsdom's page port, which stands for the gateway's own.
+describe("ChatMarkdown localhost links", () => {
+  const environmentId = EnvironmentId.make("env-workspace");
+  const rule = {
+    id: "port-forward-1",
+    workspaceId: "workspace-1",
+    protocol: "tcp" as const,
+    localPort: 45000,
+    remotePort: 4000,
+  };
+
+  async function clickLink(portForwards: ReadonlyArray<typeof rule>) {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const { createRoot } = await import("react-dom/client");
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const coder = {
+      config: { deployments: [], workspaces: [], portForwards, workspaceLinks: [] },
+      saveConfig: vi.fn(),
+    };
+    try {
+      await act(async () => {
+        root.render(
+          <CoderForwardsContext.Provider value={coder as never}>
+            <ChatMarkdown
+              cwd="/workspace"
+              environmentId={environmentId}
+              text="[App](http://localhost:4000/docs?x=1#top)"
+            />
+          </CoderForwardsContext.Provider>,
+        );
+      });
+      const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+      await act(async () => {
+        container.querySelector("a")!.dispatchEvent(click);
+      });
+      return click;
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  }
+
+  it("opens through the saved forward once it runs, keeping the path, query and hash", async () => {
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as never);
+    forwards.readyServerForward.mockResolvedValueOnce(undefined);
+    try {
+      const click = await clickLink([rule]);
+      expect(click.defaultPrevented).toBe(true);
+      await vi.waitFor(() => expect(tab.location.href).toBe("http://127.0.0.1:45000/docs?x=1#top"));
+      expect(forwards.readyServerForward).toHaveBeenCalledWith(rule);
+      expect(forwards.forwardServer).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+    }
+  });
+
+  it("forwards a port with no saved rule, then points the tab it opened at the forward", async () => {
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as never);
+    forwards.forwardServer.mockResolvedValueOnce(rule);
+    try {
+      await clickLink([]);
+      await vi.waitFor(() => expect(tab.location.href).toBe("http://127.0.0.1:45000/docs?x=1#top"));
+      expect(open).toHaveBeenCalledWith("", "_blank");
+      expect(tab.opener).toBeNull();
+      expect(forwards.forwardServer).toHaveBeenCalledWith(
+        expect.objectContaining({ workspaceId: "workspace-1", remotePort: 4000 }),
+      );
+    } finally {
+      open.mockRestore();
+    }
+  });
 });

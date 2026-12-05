@@ -22,12 +22,13 @@ vi.mock("./WorkflowThreadPane", () => ({
   useOpenThreadPage: () => state.openThreadPage,
 }));
 
-const pane = (env: string | undefined) => (
+const pane = (env: string | undefined, electron = false) => (
   <WorkflowPane
     environmentId={environmentId}
     runId={null}
     state={{ pane: [{ thread: "thread-2", ...(env === undefined ? {} : { env }) }] }}
     onChange={vi.fn()}
+    electron={electron}
   />
 );
 
@@ -50,4 +51,6 @@ describe("WorkflowPane", () => {
       .element(screen.getByRole("button", { name: "Open as a full thread" }))
       .not.toBeInTheDocument();
   });
+
+  // Coder: no Windows window-controls case (#44873); there is no Electron or `wco` variant.
 });

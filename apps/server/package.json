@@ -20,6 +20,7 @@
     "@t3tools/source-control-definitions": "workspace:*",
     "@t3tools/source-control-gitlab": "workspace:*",
     "character-entities": "2.0.2",
+    "character-entities-legacy": "3.0.0",
     "diff": "8.0.3",
     "effect": "catalog:",
     "node-pty": "1.2.0-beta.15",

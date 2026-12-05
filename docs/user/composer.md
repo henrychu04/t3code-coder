@@ -42,7 +42,8 @@ to remove the style, or change `**` to `*` for italic. The style updates when yo
 Some styled text containing or touching literal Markdown characters, such as a bold `path\` or
 `2*3`, keeps its styling without showing markers; use formatting shortcuts or turn off rich text to
 edit those ranges. Turn off **Rich text composer** in **Settings → Chat** to show formatting
-markers literally. File mentions, skills, images, terminal context, and review comments remain
+markers literally; that also turns off list continuation and nesting and the wrapping of selected
+text. File mentions, skills, images, terminal context, and review comments remain
 editable context chips in either mode.
 
 In a new draft, select multiple models to send the same prompt to separate background threads.

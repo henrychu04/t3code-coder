@@ -2187,6 +2187,39 @@ describe("PullRequestSyncReactor", () => {
       output: "https://gitlab.com/owner/repository/-/merge_requests/124",
       linked: [124],
     },
+    // Coder: #44728's cases run GitLab's commands and URLs, as GitLab is the only host definition.
+    {
+      name: "a create after quoted heredoc text",
+      input: "echo '<<EOF'; glab mr create --fill\ntrue",
+      output: "<<EOF\nhttps://gitlab.com/owner/repository/-/merge_requests/31",
+      linked: [31],
+    },
+    {
+      name: "a create after a comment mentioning a heredoc",
+      input: "# <<EOF\nglab mr create --fill\ntrue",
+      output: "https://gitlab.com/owner/repository/-/merge_requests/32",
+      linked: [32],
+    },
+    {
+      name: "a create whose quoted heredoc body has a lone quote and mentions a listing command",
+      input:
+        'glab mr create --title "x" --body "$(cat <<\'EOF\'\nA 5" margin; see glab mr list\nuses glab api\nEOF\n)"',
+      output: "https://gitlab.com/owner/repository/-/merge_requests/42",
+      linked: [42],
+    },
+    {
+      name: "a create whose multiline quoted heredoc body has a lone quote and mentions a listing command",
+      input:
+        'glab mr create --title "x" --body "$(\ncat <<\'EOF\'\nA 5" margin; see glab mr list\nuses glab api\nEOF\n)"',
+      output: "https://gitlab.com/owner/repository/-/merge_requests/42",
+      linked: [42],
+    },
+    {
+      name: "a create whose body quote never closes around repeated heredoc substitutions",
+      input: `glab mr create --body "${"$(<<A\nA\n".repeat(200)}`,
+      output: "https://gitlab.com/owner/repository/-/merge_requests/42",
+      linked: [42],
+    },
     {
       name: "a read with no create",
       input: "glab mr view 124 --json url --jq .url",
@@ -2218,6 +2251,39 @@ describe("PullRequestSyncReactor", () => {
       input:
         "cat > notes.md <<'EOF'\nOpen it with glab mr create.\nEOF\nglab mr list --json url --jq '.[].url'",
       output: "https://gitlab.com/owner/repository/-/merge_requests/124",
+      linked: [],
+    },
+    {
+      name: "a create command in heredoc text beside escaped quotes",
+      input: "echo \\' <<EOF \\'\nglab mr create --fill\nEOF\nglab mr view --json url --jq .url",
+      output: "' '\nhttps://gitlab.com/owner/repository/-/merge_requests/31",
+      linked: [],
+    },
+    {
+      name: "a create command in heredoc text after an ANSI-C quote",
+      input:
+        "printf '%s\\n' $'it\\'s'; cat <<EOF\n'\nglab mr create --fill\nEOF\nglab mr view --json url --jq .url",
+      output: "it's\nhttps://gitlab.com/owner/repository/-/merge_requests/124",
+      linked: [],
+    },
+    {
+      name: "a create command in heredoc text after an escaped space before #",
+      input: "echo \\ # <<EOF\nglab mr create --fill\nEOF\nglab mr view --json url --jq .url",
+      output: " #\nhttps://gitlab.com/owner/repository/-/merge_requests/124",
+      linked: [],
+    },
+    {
+      name: "a create beside a named read after a comment with an apostrophe",
+      input:
+        "# don't treat <<EOF as code\nglab mr create --fill >/dev/null\nglab mr view 31 --json url --jq .url",
+      output: "https://gitlab.com/owner/repository/-/merge_requests/31",
+      linked: [],
+    },
+    {
+      name: "a create beside a named read after heredoc text with an apostrophe",
+      input:
+        "echo '<<FAKE'; cat <<EOF\n'\nEOF\nglab mr create --fill >/dev/null\nglab mr view 31 --json url --jq .url",
+      output: "<<FAKE\n'\nhttps://gitlab.com/owner/repository/-/merge_requests/31",
       linked: [],
     },
     {
