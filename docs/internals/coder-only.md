@@ -77,8 +77,9 @@ Restored data stays in `synchronizing` state until the marker arrives, except fo
 resume behavior: a recently viewed live thread renders its retained snapshot immediately and only
 shows synchronization progress if replay changes its contents. The marker follows buffered live
 events accumulated during snapshot or replay loading. The browser and helper are built from the
-same checkout; helper protocol version 3 remains the transport compatibility fence (version 3 adds
-the gateway hub methods; see the linked-environments entry).
+same checkout, and the gateway requires the helper's exact protocol version
+(`CODER_HELPER_PROTOCOL_VERSION`; version 3 adds the gateway hub methods and version 5 its
+transfers; see the linked-environments entry).
 
 Live shell and thread subscriptions are bounded (`LiveStreamBudget.ts`), including batches awaiting
 an RPC acknowledgement; overflow detaches that live source, and reconnect uses the existing
@@ -296,7 +297,8 @@ staged on local disk.
 `apps/coder-gateway/src/boundaryGuard.test.ts` reads the gateway and coder-cli sources as text and
 fails on any non-loopback URL literal, `fetch(`, outbound `node:net`/`tls`/`https` use, child
 process import other than `spawn`, spawn target other than an invocation's executable, executable
-literal other than `coder`, `open`, `xdg-open`, or `explorer.exe`, or `shell: true`.
+literal other than `coder`, `open`, `xdg-open`, or `explorer.exe`, `shell: true`, or file write
+other than `config.json` and `gateway-port`.
 
 Provider version checks are workspace-originated network requests: the helper asks the
 workspace's own `npm view` (its configured registry, #27847) and otherwise `registry.npmjs.org`
@@ -541,6 +543,30 @@ checks that every name here still exists and that every modified upstream file i
   (`state/peerLinks.ts`, cut), and `useComposerMenuItems.ts` offers only those environments.
   Shared `composerContextReferences.ts` tells the agent to ask for a link in the Links settings in
   place of calling `t3_environment_link`.
+- Moving a thread to a linked workspace (#44773, #44774, #44775, the handoff part of #46853, and
+  `0be7a2acfc`) is carried; its git bundle goes through the gateway hub instead of an HTTP POST to
+  the other server's signed upload route. `ThreadHandoff.ts`'s `upload` calls `CoderHub.transfer`
+  (and reads its environment id from `coderEnvironment.ts`). Helper protocol v5 adds the hub's
+  `Transfer` request and reply and two gateway-only methods in `packages/coder-cli/src/rpc.ts`:
+  the target's `coder.hub.receive` checks the Labs switch and refuses a read-only link, then mints
+  upstream's attachment upload URL, and the source's `coder.hub.transferRead` streams the bytes it
+  holds for that request. The gateway (`hubTransfer.ts`) checks the link rule and that the target
+  is connected, posts to the target's upload route through `coder.serveAsset`, and writes each
+  `CODER_HUB_TRANSFER_CHUNK_BYTES` chunk with `coder.writeRequestBody` before acknowledging the
+  next, so at most one chunk sits in gateway memory and nothing is staged on disk;
+  `CODER_HUB_TRANSFER_MAX_BYTES` is the composer file cap, which upstream's
+  `MAX_HANDOFF_BUNDLE_BYTES` matches. A transfer waits `CODER_HUB_TRANSFER_TIMEOUT`.
+  `coderServer.ts` provides `ThreadHandoff`, `HandoffImport`, and `HandoffGit` beside the linked
+  workspace layers and starts `ThreadHandoff.start_` after `RemoteDelegation.start`;
+  `coderEnvironment.ts` advertises `threadImport`; `CoderWsRpcGroup` carries the
+  `threadHandoff.*` methods. Client-runtime `state/peerLinks.ts` keeps only upstream's handoff
+  atoms and helpers; `handoffRequest.ts` has no link candidates or default link access, and web
+  `HandoffRequestCard.tsx` no "Link and move", since links are the gateway's rules.
+  `ThreadHandoffBanner.tsx` opens or follows the moved thread only over this browser's own
+  connection to that workspace (no linked-thread view). `useHandoffProject.tsx`,
+  `ThreadHandoffDialog.tsx`, and `HandoffRequestCard.tsx` have no "Add project and move" (Add to
+  another machine is cut). `state/threadHandoff.ts` inlines upstream's `offersLinkedEnvironments`.
+  `threadOverlayRetention.test.ts` checks only the handoff dialog (no guest share dialog).
 - The `@` picker lists no threads on linked machines (#26201): `composerThreadItems.ts`, shared
   `composerContextReferences.ts` (`threadContextsOutsideEnvironment`), and the composer hooks keep
   the same-server rules.
@@ -1691,7 +1717,7 @@ them, the file is named here.
   (`TimelineV2EventRow.tsx`, `session-logic.ts`), and the `t3_environment_link`/`unlink` tool
   presentations (`t3McpToolPresentation.ts`, `t3ToolSummary.ts`) are cut. The peer tests that pair two HTTP servers
   (`PeerForwarding.test.ts`, `RemoteDelegation.test.ts`, `linkOrigin.test.ts`,
-  `PeerLinks.testkit.ts`, `PeerMcpClient.test.ts`) are not carried; `coderHub.test.ts` and the
+  `PeerLinks.testkit.ts`, `PeerMcpClient.test.ts`, `handoff/ThreadHandoff.test.ts`) are not carried; `coderHub.test.ts` and the
   gateway's `hub.test.ts` test the transport.
 - **Guest sharing** (#24104). `appInit.tsx`'s window title (#18442) has no guest-page case. Guest routes, pages, share controls, the "share-guest" thread action
   (`threadActionMenu.logic.ts`, `useThreadActionMenu.ts`, `Sidebar.tsx`, `contextMenuFallback.ts`),

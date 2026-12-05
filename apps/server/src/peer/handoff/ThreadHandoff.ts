@@ -25,17 +25,14 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import * as HttpBody from "effect/http/HttpBody";
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
+import * as CoderHub from "../../coderHub.ts";
+import { ServerEnvironmentIdentity } from "../../coderEnvironment.ts";
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
-import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
-import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../../serverActivation.ts";
@@ -125,10 +122,10 @@ const make = Effect.gen(function* () {
   const forwarding = yield* PeerForwarding.PeerForwarding;
   const links = yield* PeerLinks.PeerLinks;
   const git = yield* HandoffGit.HandoffGit;
-  const httpClient = yield* HttpClient.HttpClient;
+  const hub = yield* CoderHub.CoderHub;
   const fileSystem = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
-  const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
+  const hereId = yield* ServerEnvironmentIdentity.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
 
@@ -299,29 +296,15 @@ const make = Effect.gen(function* () {
         ),
       );
 
-  /** Uploads the bundle there through its signed upload route. */
+  /**
+   * Coder: upstream uploads the bundle to the linked server's signed upload route over HTTP. Here
+   * the gateway hub carries it to the linked workspace's upload route (`coderHub.ts` transfer),
+   * so it lands there as the same pending attachment.
+   */
   const upload = Effect.fn("ThreadHandoff.upload")(function* (
-    scope: McpInvocationContext.McpThreadInvocationScope,
     environmentId: EnvironmentId,
     packed: HandoffGit.HandoffPackage,
   ) {
-    const prepared = yield* forwarding
-      .call(scope, AttachmentToolkit.tools.t3_attachment_prepare_upload, environmentId, {
-        upload: {
-          type: "file",
-          name: `${packed.snapshot.slice(0, 12)}.bundle`,
-          mimeType: "application/x-git-bundle",
-          sizeBytes: packed.bundleBytes,
-        },
-      })
-      .pipe(Effect.mapError(fromRemote));
-    const resolved = yield* links
-      .resolve(environmentId)
-      .pipe(
-        Effect.mapError(
-          (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
-        ),
-      );
     const bytes = yield* fileSystem.readFile(packed.bundlePath).pipe(
       Effect.mapError(
         () =>
@@ -331,32 +314,14 @@ const make = Effect.gen(function* () {
           }),
       ),
     );
-    const response = yield* httpClient
-      .execute(
-        HttpClientRequest.post(`${resolved.url}${prepared.relativeUrl}`).pipe(
-          HttpClientRequest.setBody(HttpBody.uint8Array(bytes, "application/x-git-bundle")),
-        ),
-      )
-      .pipe(
-        Effect.mapError(
-          () =>
-            new ThreadHandoffError({
-              reason: "failed",
-              message: "The linked environment stopped answering mid-upload.",
-            }),
-        ),
-      );
-    if (response.status !== 204) {
-      // The route answers a refusal with its reason as text.
-      const detail = (yield* response.text.pipe(Effect.orElseSucceed(() => ""))).trim();
-      return yield* new ThreadHandoffError({
-        reason: "failed",
-        message: `The linked environment refused the upload (HTTP ${response.status})${
-          detail === "" ? "." : `: ${detail.slice(0, 300)}`
-        }`,
-      });
-    }
-    return prepared.attachmentId;
+    return yield* hub
+      .transfer({
+        environmentId,
+        name: `${packed.snapshot.slice(0, 12)}.bundle`,
+        mimeType: "application/x-git-bundle",
+        bytes,
+      })
+      .pipe(Effect.mapError(fromRemote));
   });
 
   /** The move itself, from `departing`: package, send, import, then mark departed. */
@@ -406,7 +371,7 @@ const make = Effect.gen(function* () {
               ),
             );
       const attachmentId =
-        packed === undefined ? undefined : yield* upload(scope, handoff.environmentId, packed);
+        packed === undefined ? undefined : yield* upload(handoff.environmentId, packed);
       const importThere = forwarding.call(
         scope,
         ProjectToolkit.tools.t3_thread_import,

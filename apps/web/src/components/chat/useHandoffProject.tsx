@@ -7,10 +7,7 @@ import type {
 import { useGT } from "gt-react";
 import { useState } from "react";
 
-import { useAddProjectTargets } from "~/hooks/useAddProjectTargets";
-import { useLogicalProjectEnvironments } from "~/hooks/useLogicalProjectEnvironments";
 import { useProject, useProjects, useThreadShell } from "~/state/entities";
-import { openAddProjectToMachine } from "../AddProjectToMachineDialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 
 export function useHandoffProject(
@@ -26,7 +23,6 @@ export function useHandoffProject(
     thread ? { environmentId: threadRef.environmentId, projectId: thread.projectId } : null,
   );
   const projects = useProjects();
-  const cloneTargets = useAddProjectTargets(source, useLogicalProjectEnvironments(source, false));
   const [picked, setPicked] = useState<{ environmentId: EnvironmentId; projectId: ProjectId }>();
   const synced = needsProject
     ? projects.filter((project) => project.environmentId === targetId)
@@ -48,23 +44,9 @@ export function useHandoffProject(
       (candidate) => picked?.environmentId === targetId && picked?.projectId === candidate.id,
     ) ?? (matches.length === 1 ? matches[0] : undefined);
 
-  const clone =
-    needsProject &&
-    project === undefined &&
-    source !== null &&
-    cloneTargets.some((target) => target.environmentId === targetId) &&
-    targetId !== undefined
-      ? (onReady: (projectId: ProjectId) => void) =>
-          openAddProjectToMachine({
-            projectRef: { projectId: source.id, environmentId: source.environmentId },
-            targetEnvironmentId: targetId,
-            onReady: (target) => onReady(target.projectId),
-          })
-      : undefined;
-
+  // Coder: no `clone` (add the project there, then move): Add to another machine is cut.
   return {
     projectId: project?.id,
-    clone,
     picker:
       needsProject && candidates.length > 0 ? (
         <Select

@@ -1,7 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off
 // A mechanical check of the laptop boundary in AGENTS.md: the gateway and coder-cli sources may
-// reach only loopback, and may spawn only the Coder CLI or the OS browser opener. It reads the
-// sources as text, so it stays fast and catches a change before anything is built.
+// reach only loopback, may spawn only the Coder CLI or the OS browser opener, and write no file
+// but the T3 Coder config and the saved port. It reads the sources as text, so it stays fast and
+// catches a change before anything is built.
 import { deepStrictEqual } from "node:assert";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -40,6 +41,8 @@ const ALLOWED_URL_PREFIXES = [
 // The configured deployment executable is validated to be `coder` or `coder.exe` (profile.ts).
 const ALLOWED_EXECUTABLES = ["coder", "open", "xdg-open", "explorer.exe"];
 const ALLOWED_SPAWN_TARGETS = ["invocation.executable", "browser.executable"];
+// `config.json` (written to a temporary name, then renamed over it) and `gateway-port`.
+const ALLOWED_FILE_WRITERS = ["packages/coder-cli/src/configStore.ts", "apps/coder-gateway/src/savedPort.ts"];
 
 describe("laptop boundary guard", () => {
   it("scans the gateway and coder-cli sources", () => {
@@ -64,6 +67,15 @@ describe("laptop boundary guard", () => {
     deepStrictEqual(findAll(/\bfetch\(|\bnet\.connect\b|\bcreateConnection\(/g), []);
     deepStrictEqual(findAll(/"node:(?:net|tls|dgram|https|http2)"/g), []);
     deepStrictEqual(findAll(/\b(?:NodeHttp|http)\.(?:request|get)\(/g), []);
+  });
+
+  it("writes no file but its config and saved port, so uploads and hub transfers stay in memory", () => {
+    deepStrictEqual(
+      findAll(
+        /\b(?:writeFile|writeFileSync|appendFile|createWriteStream|mkdtemp|copyFile|rename|makeTempDirectory\w*|writeFileString)\(/g,
+      ).filter((found) => !ALLOWED_FILE_WRITERS.some((path) => found.startsWith(`${path}:`))),
+      [],
+    );
   });
 
   it("spawns only the Coder CLI or the OS browser opener, never through a shell", () => {

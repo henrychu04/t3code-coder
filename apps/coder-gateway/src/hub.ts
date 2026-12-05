@@ -8,10 +8,16 @@ import {
   CoderHubRequest,
   type CoderHubLink,
 } from "@t3tools/coder-cli/rpc";
-import { type CoderProfileConfig, OrchestratorMcpFailure } from "@t3tools/contracts";
+import {
+  type CoderProfileConfig,
+  type CoderWorkspaceLinkProfile,
+  OrchestratorMcpFailure,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
+
+import { transferBetweenHelpers } from "./hubTransfer.ts";
 
 /** The first helper protocol that serves the hub methods. */
 const HUB_PROTOCOL_VERSION = 3;
@@ -21,6 +27,7 @@ const decodeOutcome = Schema.decodeUnknownSync(CoderHubCallOutcome);
 const encodeReply = Schema.encodeSync(CoderHubReply);
 
 type CallRequest = Extract<CoderHubRequest, { readonly _tag: "Call" }>;
+type TransferRequest = Extract<CoderHubRequest, { readonly _tag: "Transfer" }>;
 type CallOutcome = CoderHubCallOutcome;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -57,8 +64,9 @@ export interface CoderHubOptions {
  * Coder: routes T3 tool calls between two workspace helpers the gateway holds. A helper asks
  * through its `coder.hub.outbox` stream; the gateway checks the workspace link rule, runs the call
  * on the other helper with `coder.hub.invoke` as that link's caller, and answers with
- * `coder.hub.reply`. Both helpers are local `coder ssh` children, so nothing here listens or
- * leaves the laptop; a workspace that is not connected is unreachable.
+ * `coder.hub.reply`. A `Transfer` request carries a file the same way (`hubTransfer.ts`). Both
+ * helpers are local `coder ssh` children, so nothing here listens or leaves the laptop; a
+ * workspace that is not connected is unreachable.
  */
 export function makeCoderHub(options: CoderHubOptions): CoderHub {
   let nextRequestId = 0;
@@ -153,16 +161,21 @@ export function makeCoderHub(options: CoderHubOptions): CoderHub {
     });
   };
 
-  const handleCall = async (requester: Attached, request: CallRequest): Promise<void> => {
+  /** The connected target and link rule for a request, or the failure that answers it. */
+  const route = (
+    requester: Attached,
+    environmentId: string,
+  ):
+    | { readonly target: Attached; readonly rule: CoderWorkspaceLinkProfile }
+    | { readonly refused: CallOutcome } => {
     const config = options.config();
-    const targetWorkspaceId = workspaceByEnvironment.get(request.environmentId);
+    const targetWorkspaceId = workspaceByEnvironment.get(environmentId);
     const rule =
       targetWorkspaceId === undefined
         ? undefined
         : config.workspaceLinks?.find(
             (entry) => entry.from === requester.workspaceId && entry.to === targetWorkspaceId,
           );
-    let outcome: CallOutcome | undefined;
     if (
       targetWorkspaceId === undefined &&
       (config.workspaceLinks ?? []).some(
@@ -171,36 +184,87 @@ export function makeCoderHub(options: CoderHubOptions): CoderHub {
     ) {
       // A linked workspace that has not connected since the gateway started has no known
       // environment id yet; it may be the target, so the caller retries instead of failing.
-      outcome = failed(
-        "orchestration_error",
-        "That workspace has not connected to T3 Coder yet. Retry once it is connected.",
-      );
-    } else if (targetWorkspaceId === undefined || rule === undefined) {
-      outcome = failed(
-        "capability_denied",
-        "This workspace is not linked to that one. Add a link in T3 Coder's workspace Links settings.",
-      );
-    } else {
-      const target = attached.get(targetWorkspaceId);
-      if (target === undefined) {
-        outcome = failed(
+      return {
+        refused: failed(
+          "orchestration_error",
+          "That workspace has not connected to T3 Coder yet. Retry once it is connected.",
+        ),
+      };
+    }
+    if (targetWorkspaceId === undefined || rule === undefined) {
+      return {
+        refused: failed(
+          "capability_denied",
+          "This workspace is not linked to that one. Add a link in T3 Coder's workspace Links settings.",
+        ),
+      };
+    }
+    const target = attached.get(targetWorkspaceId);
+    if (target === undefined) {
+      return {
+        refused: failed(
           "orchestration_error",
           `Workspace ${workspaceName(targetWorkspaceId)} is not connected.`,
-        );
-      } else {
-        outcome = await invoke(requester, target, request, {
-          id: rule.id,
-          label: workspaceName(requester.workspaceId),
-          access: rule.access,
-        });
-      }
+        ),
+      };
     }
+    return { target, rule };
+  };
+
+  const linkFor = (requester: Attached, rule: CoderWorkspaceLinkProfile) => ({
+    id: rule.id,
+    label: workspaceName(requester.workspaceId),
+    access: rule.access,
+  });
+
+  const handleCall = async (requester: Attached, request: CallRequest): Promise<void> => {
+    const routed = route(requester, request.environmentId);
+    const outcome =
+      "refused" in routed
+        ? routed.refused
+        : await invoke(requester, routed.target, request, linkFor(requester, routed.rule));
     if (outcome === undefined) return;
     reply(requester, {
       _tag: "Call",
       id: request.id,
       outcome,
     });
+  };
+
+  const handleTransfer = async (requester: Attached, request: TransferRequest): Promise<void> => {
+    const routed = route(requester, request.environmentId);
+    let outcome: CallOutcome;
+    if ("refused" in routed) {
+      outcome = routed.refused;
+    } else {
+      const { target, rule } = routed;
+      const gone = new AbortController();
+      let requesterGone = false;
+      const onTargetDetach = () => gone.abort();
+      // The requester is gone, so nobody reads the answer; the transfer stops on both sides.
+      const onRequesterDetach = () => {
+        requesterGone = true;
+        gone.abort();
+      };
+      target.onDetach.add(onTargetDetach);
+      requester.onDetach.add(onRequesterDetach);
+      try {
+        outcome = await transferBetweenHelpers({
+          source: requester.connection,
+          target: target.connection,
+          transferId: request.id,
+          upload: request.upload,
+          link: linkFor(requester, rule),
+          targetName: workspaceName(target.workspaceId),
+          signal: gone.signal,
+        });
+      } finally {
+        target.onDetach.delete(onTargetDetach);
+        requester.onDetach.delete(onRequesterDetach);
+      }
+      if (requesterGone) return;
+    }
+    reply(requester, { _tag: "Transfer", id: request.id, outcome });
   };
 
   const listLinks = (requester: Attached): ReadonlyArray<CoderHubLink> =>
@@ -244,7 +308,7 @@ export function makeCoderHub(options: CoderHubOptions): CoderHub {
           // Answer what can be answered, so the caller fails now rather than at its timeout.
           if (isRecord(value) && typeof value.id === "string") {
             reply(entry, {
-              _tag: "Call",
+              _tag: value._tag === "Transfer" ? "Transfer" : "Call",
               id: value.id,
               outcome: failed(
                 "orchestration_error",
@@ -256,6 +320,8 @@ export function makeCoderHub(options: CoderHubOptions): CoderHub {
         }
         if (request._tag === "ListLinks") {
           reply(entry, { _tag: "ListLinks", id: request.id, links: listLinks(entry) });
+        } else if (request._tag === "Transfer") {
+          void handleTransfer(entry, request);
         } else {
           void handleCall(entry, request);
         }

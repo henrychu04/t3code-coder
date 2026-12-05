@@ -1,7 +1,6 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { createThreadHandoffEnvironmentAtoms } from "@t3tools/client-runtime/state/peerLinks";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef, ServerConfig } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
 import { registerThreadOverlay } from "../components/chat/threadOverlayRetention";
@@ -9,15 +8,23 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";
 
+/**
+ * Coder: upstream's `offersLinkedEnvironments` (`client-runtime/linkRequest.ts`, not carried):
+ * the environment supports links and its Linked environments beta is on.
+ */
+const offersLinkedEnvironments = (
+  config: Pick<ServerConfig, "environment" | "settings"> | null | undefined,
+): boolean =>
+  config?.environment.capabilities.peerLinks === true && config.settings.linkedEnvironmentsEnabled;
+
 export const threadHandoffEnvironment = createThreadHandoffEnvironmentAtoms(connectionAtomRuntime);
 
 /** Whether `environmentId` offers links and this client may move its threads over one. */
 export const canMoveThreadsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make(
     (get) =>
-      offersLinkedEnvironments(
-        get(environmentPresentations.serverConfigsAtom).get(environmentId),
-      ) && get(threadHandoffEnvironment.start.permissionAtom(environmentId)),
+      offersLinkedEnvironments(get(environmentPresentations.serverConfigsAtom).get(environmentId)) &&
+      get(threadHandoffEnvironment.start.permissionAtom(environmentId)),
   ).pipe(Atom.withLabel(`thread-handoff:available:${environmentId}`)),
 );
 

@@ -109,6 +109,8 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   // Links are the gateway's workspace link rules; calls between workspaces go through its hub.
   peerLinks: true,
   linkFence: true,
+  // A handoff's bundle arrives through the gateway hub's transfer (`coderHub.ts`).
+  threadImport: true,
 } satisfies ExecutionEnvironmentCapabilities;
 
 export const CODER_OMITTED_CAPABILITIES = {

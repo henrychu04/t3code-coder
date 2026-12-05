@@ -1,12 +1,6 @@
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
-import type {
-  AuthMcpClientAccess,
-  EnvironmentId,
-  OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
-
-import type { LinkableMachine } from "./linkRequest.ts";
+import type { EnvironmentId, OrchestrationV2TurnItem } from "@t3tools/contracts";
 
 export type HandoffRequestItem = Extract<
   OrchestrationV2TurnItem,
@@ -45,18 +39,8 @@ export function handoffRequestDisplay(
   }
 }
 
-/** What a link made from the move card lets agents here do there, until the user picks. */
-export const HANDOFF_LINK_DEFAULT_ACCESS: AuthMcpClientAccess = "approval-required";
-
-/**
- * Machines the thread's environment has no link to yet, which this client is connected to and
- * knows an address for: it can link them and then move the thread there. Whether its session
- * there may create the link is the caller's check.
- */
-export const handoffLinkCandidates = (
-  machines: ReadonlyArray<LinkableMachine>,
-): ReadonlyArray<LinkableMachine> =>
-  machines.filter((machine) => !machine.linked && machine.connected && machine.urls.length > 0);
+// Coder: no link-and-move from the card (`HANDOFF_LINK_DEFAULT_ACCESS`, `handoffLinkCandidates`):
+// links are the gateway's workspace link rules, so there is no unlinked machine to pair here.
 
 /**
  * The machine the card starts on: the user's pick, else the agent's suggestion, while it can

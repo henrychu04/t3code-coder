@@ -24,7 +24,6 @@ import {
   threadHandoffEnvironment,
 } from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -47,9 +46,9 @@ export function threadHandoffSendBlockReason(
 }
 
 /**
- * Takes the client to where a moved thread continues, so the conversation reads as one thread:
- * its own connection to that machine when it has one, else a view over the link that pairs
- * with the machine by itself.
+ * Takes the client to where a moved thread continues, so the conversation reads as one thread.
+ * Coder: only over its own connection to that workspace; there is no linked-thread view (#39406
+ * is cut), so without one the read-only copy stays open.
  */
 export function ThreadHandoffFollower({
   shell,
@@ -62,14 +61,7 @@ export function ThreadHandoffFollower({
   const there = scopeThreadRef(handoff.environmentId, handoff.threadId);
   return connected.includes(handoff.environmentId) ? (
     <Navigate to="/$environmentId/$threadId" params={buildThreadRouteParams(there)} replace />
-  ) : (
-    <Navigate
-      to="/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId"
-      params={linkedThreadRouteParams({ viaEnvironmentId: shell.environmentId, ...there })}
-      search={{ connect: true }}
-      replace
-    />
-  );
+  ) : null;
 }
 
 /**
@@ -189,30 +181,27 @@ export function useThreadHandoffBannerItem(
         icon,
         title: gt("This thread continues on {machine}", { machine }),
         description: gt("This copy is read-only."),
-        actions: (
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() =>
-              // Without a connection to that machine, this one reads the thread over its link.
-              void (connected.includes(handoff.environmentId)
-                ? navigate({
-                    to: "/$environmentId/$threadId",
-                    params: buildThreadRouteParams(there),
-                  })
-                : navigate({
-                    to: "/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
-                    params: linkedThreadRouteParams({
-                      viaEnvironmentId: shell.environmentId,
-                      ...there,
-                    }),
-                  }))
+        // Coder: opens only over this browser's own connection to that workspace (no linked-thread
+        // view, #39406 is cut).
+        ...(connected.includes(handoff.environmentId)
+          ? {
+              actions: (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() =>
+                    void navigate({
+                      to: "/$environmentId/$threadId",
+                      params: buildThreadRouteParams(there),
+                    })
+                  }
+                >
+                  {gt("Open on {machine}", { machine })}
+                  <ArrowUpRightIcon />
+                </Button>
+              ),
             }
-          >
-            {gt("Open on {machine}", { machine })}
-            <ArrowUpRightIcon />
-          </Button>
-        ),
+          : {}),
       };
     }
     case "failed":

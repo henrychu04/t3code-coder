@@ -62,6 +62,9 @@ import * as LegacyV1ThreadImporter from "./orchestration-v2/legacy/LegacyV1Threa
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ProjectionStoreV2 from "./orchestration-v2/ProjectionStore.ts";
 import * as CoderHub from "./coderHub.ts";
+import * as HandoffGit from "./peer/handoff/HandoffGit.ts";
+import * as HandoffImport from "./peer/handoff/HandoffImport.ts";
+import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
@@ -210,8 +213,15 @@ const PullRequestReviewGuideLive = PullRequestReviewGuideService.layer.pipe(
 
 // Coder: upstream's linked-environment forwarding and delegated tasks, over the gateway hub
 // instead of HTTP `/mcp` (`coderHub.ts`, `peer/PeerMcpClient.ts`, `peer/PeerLinks.ts`).
-const CoderLinkedWorkspacesLive = RemoteDelegation.layer.pipe(
-  Layer.provide(ProjectionStoreV2.layer),
+const CoderLinkedWorkspacesLive = Layer.mergeAll(
+  RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+  // As upstream: moving a thread to a linked workspace, from Settings, menus and agents, and
+  // applying one moved here (t3_thread_import). Its bundle goes through the hub's transfer.
+  Layer.merge(
+    ThreadHandoff.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+    HandoffImport.layer,
+  ).pipe(Layer.provideMerge(HandoffGit.layer)),
+).pipe(
   Layer.provideMerge(PeerForwarding.layer),
   Layer.provideMerge(PeerMcpClient.layer),
   Layer.provideMerge(PeerLinks.layer),
@@ -327,6 +337,7 @@ const CoderRuntimeStartupLive = Layer.effect(
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const t3Tools = yield* T3ToolDispatch.T3ToolDispatch;
     const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
+    const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const runtimeScope = yield* Scope.make("sequential");
     const effectWorkerContext =
       yield* Effect.context<Effect.Services<typeof EffectWorker.runDaemon>>();
@@ -366,6 +377,9 @@ const CoderRuntimeStartupLive = Layer.effect(
     // Follows delegated tasks running in linked workspaces, including after a restart, as
     // upstream's routes layer does.
     yield* remoteDelegation.start().pipe(Scope.provide(runtimeScope));
+    // As upstream's routes layer: runs moves that waited for a turn to end, and settles any a
+    // restart cut short.
+    yield* threadHandoff.start_().pipe(Scope.provide(runtimeScope));
     const effectWorker: Fiber.Fiber<void, never> = yield* EffectWorker.runDaemon.pipe(
       Effect.provide(effectWorkerContext),
       Effect.forkIn(runtimeScope),

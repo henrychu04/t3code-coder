@@ -432,12 +432,12 @@ const DELETED_PATHS = {
   "peer links": [
     "packages/client-runtime/src/state/peerPairingCode.ts",
     "apps/web/src/components/chat/LinkRequestCard.tsx",
-    "packages/client-runtime/src/state/peerLinks.ts",
     "apps/server/src/mcp/linkOrigin.test.ts",
     "apps/server/src/peer/PeerForwarding.test.ts",
     "apps/server/src/peer/RemoteDelegation.test.ts",
     "apps/server/src/peer/PeerLinkRequests.ts",
     "apps/server/src/peer/PeerLinks.test.ts",
+    "apps/server/src/peer/handoff/ThreadHandoff.test.ts",
   ],
   // Guest sharing: no guest share links, guest page, or guest HTTP routes.
   "guest sharing": [

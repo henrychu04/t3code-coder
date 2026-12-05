@@ -172,19 +172,13 @@ function ThreadHandoffDialog({
           </Button>
           <Button
             size="sm"
-            onClick={() => {
-              if (project.clone) project.clone(move);
-              else move(project.projectId);
-            }}
-            disabled={
-              chosen === undefined || (needsProject && !project.projectId && !project.clone)
-            }
+            // Coder: no "Add project and move"; Add to another machine is cut.
+            onClick={() => move(project.projectId)}
+            disabled={chosen === undefined || (needsProject && !project.projectId)}
           >
-            {project.clone
-              ? gt("Add project and move")
-              : chosen === undefined
-                ? gt("Move thread")
-                : gt("Move to {machine}", { machine: chosen.label })}
+            {chosen === undefined
+              ? gt("Move thread")
+              : gt("Move to {machine}", { machine: chosen.label })}
           </Button>
         </DialogFooter>
       </DialogPopup>
