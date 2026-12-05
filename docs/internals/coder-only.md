@@ -1495,7 +1495,9 @@ checks that every name here still exists and that every modified upstream file i
   re-import case (#44863) mocks no `ServerRuntimeStartup`, which the fork's `AcpRegistrySessions`
   does not read; `PullRequestService.test.ts`'s multi-repository cases (#44399) pass the fork
   helper's typed provider kind; `PullRequestSyncReactor.test.ts`'s heredoc cases (#44728) run
-  `glab mr` commands with GitLab URLs; `storageCleanup.coder.test.ts` provides `PendingSettleScripts`;
+  `glab mr` commands with GitLab URLs; `pullRequestMarkdown.test.ts`'s new video, line-break,
+  list-fence, and comment cases (#44620, #44726, #44798, #44887, #44658) expect the fork's
+  `hostLabel`; `storageCleanup.coder.test.ts` provides `PendingSettleScripts`;
   `BackgroundWorkDetails.browser` mocks `coder/remoteThreadOpener.ts` for #44393's remote subagent
   case; `WorkflowPane.browser`'s window-controls case (#44873) sets no linked environments;
   `composerCommandKey.test.ts` and `useComposerStash.browser` pass no preview annotations;

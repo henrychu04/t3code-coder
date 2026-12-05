@@ -123,6 +123,7 @@ describe("pull request body segmentation", () => {
           id: "attachment:0",
           kind: "attachment",
           url: "https://example.org/right.mp4",
+          hostLabel: "example.org",
           media: "video",
         },
       ]);
@@ -132,6 +133,7 @@ describe("pull request body segmentation", () => {
         id: "attachment:0",
         kind: "attachment",
         url: "https://example.org/demo.mp4?token=abc",
+        hostLabel: "example.org",
         media: "video",
       },
     ]);
@@ -154,6 +156,7 @@ describe("pull request body segmentation", () => {
           id: "attachment:0",
           kind: "attachment",
           url,
+          hostLabel: "example.org",
           media: "video",
         },
       ]);
@@ -217,6 +220,7 @@ describe("pull request body segmentation", () => {
         id: "attachment:1",
         kind: "attachment",
         url: "https://example.com/actual.mp4",
+        hostLabel: "example.com",
         media: "video",
       },
       {
@@ -233,6 +237,7 @@ describe("pull request body segmentation", () => {
       id: "attachment:1",
       kind: "attachment",
       url: "https://example.com/actual.mp4",
+      hostLabel: "example.com",
       media: "video",
     };
     const listCode = "- ```text\n  https://example.com/sample.mp4\n  ```";
@@ -359,6 +364,7 @@ describe("pull request body segmentation", () => {
       id: "attachment:1",
       kind: "attachment",
       url: "https://example.org/visible.mp4",
+      hostLabel: "example.org",
       media: "video",
     };
     // A fence inside a comment is hidden too, so it must not open a code block.
