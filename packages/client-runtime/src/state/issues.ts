@@ -4,7 +4,6 @@ import {
   type IssueAssigneeCandidate,
   type IssueCandidates,
   type IssueComment,
-  type IssueCommentAudience,
   type IssueCommentsPage,
   type IssueDetail,
   type IssueLabelCandidate,
@@ -32,20 +31,20 @@ import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { request } from "../rpc/client.ts";
 
+// Coder: no comment audience; GitLab issues have no internal notes (dcac7cfed6 is cut).
 type IssueCommentDraft = {
   readonly body: string;
-  readonly audience: IssueCommentAudience;
   readonly posting: boolean;
 };
 
-const emptyCommentDraft: IssueCommentDraft = { body: "", audience: "internal", posting: false };
+const emptyCommentDraft: IssueCommentDraft = { body: "", posting: false };
 const commentDrafts = Atom.make(new Map<string, IssueCommentDraft>()).pipe(Atom.keepAlive);
 const commentDraftFamily = Atom.family((key: string) =>
   Atom.writable(
     (get) => get(commentDrafts).get(key) ?? emptyCommentDraft,
     (context, draft: IssueCommentDraft) => {
       const drafts = new Map(context.get(commentDrafts));
-      if (draft.body === "" && draft.audience === "internal" && !draft.posting) {
+      if (draft.body === "" && !draft.posting) {
         drafts.delete(key);
       } else {
         drafts.set(key, draft);
@@ -78,7 +77,7 @@ type IssueCommentDraftAtom = ReturnType<typeof issueCommentDraftAtom>;
 export function editIssueCommentDraft(
   registry: AtomRegistry.AtomRegistry,
   atom: IssueCommentDraftAtom,
-  changes: Partial<Pick<IssueCommentDraft, "body" | "audience">>,
+  changes: Partial<Pick<IssueCommentDraft, "body">>,
 ) {
   const draft = registry.get(atom);
   if (!draft.posting) registry.set(atom, { ...draft, ...changes });

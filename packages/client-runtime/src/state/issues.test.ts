@@ -24,7 +24,7 @@ import { describe, expect, it } from "@effect/vitest";
 
 import {
   AVAILABLE_CONNECTION_STATE,
-  PrimaryConnectionTarget,
+  ConnectionTarget,
   type PreparedConnection,
   type SupervisorConnectionState,
 } from "../connection/model.ts";
@@ -61,14 +61,15 @@ describe("issue comment drafts", () => {
       );
       const otherEnvironment = issueCommentDraftAtom(otherEnvironmentId, firstUrl);
       try {
-        editIssueCommentDraft(registry, draft, { body: "Original reply", audience: "public" });
+        // Coder: no comment audience (dcac7cfed6 is cut).
+        editIssueCommentDraft(registry, draft, { body: "Original reply" });
         editIssueCommentDraft(registry, otherIssue, { body: "Another issue" });
         editIssueCommentDraft(registry, otherEnvironment, { body: "Another environment" });
         const oldPost = beginIssueCommentPost(registry, draft)!;
 
         clearIssueCommentDraftsEnvironment(registry, environmentId);
 
-        expect(registry.get(draft)).toEqual({ body: "", audience: "internal", posting: false });
+        expect(registry.get(draft)).toEqual({ body: "", posting: false });
         expect(registry.get(otherIssue).body).toBe("");
         expect(registry.get(otherEnvironment).body).toBe("Another environment");
 
@@ -419,7 +420,8 @@ describe("createIssueEnvironmentAtoms", () => {
     Effect.scoped(
       Effect.gen(function* () {
         const environmentId = EnvironmentId.make("env");
-        const target = new PrimaryConnectionTarget({
+        // Coder: the one gateway connection target.
+        const target = new ConnectionTarget({
           environmentId,
           label: "Test environment",
           httpBaseUrl: "https://issues.example.test",

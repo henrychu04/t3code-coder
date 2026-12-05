@@ -10,7 +10,7 @@ import * as Queue from "effect/Queue";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { Atom, AtomRegistry } from "effect/reactivity";
 
-import { AVAILABLE_CONNECTION_STATE, BearerConnectionTarget } from "../connection/model.ts";
+import { AVAILABLE_CONNECTION_STATE, ConnectionTarget } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import {
@@ -48,10 +48,12 @@ describe("thread placement while reconnecting", () => {
         const replacement = socket("replacement");
         const session = yield* SubscriptionRef.make(Option.some(first));
         const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
-          target: new BearerConnectionTarget({
+          // Coder: the one gateway connection target.
+          target: new ConnectionTarget({
             environmentId,
             label: "Test",
-            connectionId: "test",
+            httpBaseUrl: "https://environment.example.test",
+            wsBaseUrl: "wss://environment.example.test",
           }),
           state: yield* SubscriptionRef.make({ ...AVAILABLE_CONNECTION_STATE, phase: "connected" }),
           session,
