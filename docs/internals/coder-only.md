@@ -1456,8 +1456,12 @@ checks that every name here still exists and that every modified upstream file i
   `ci_rerun` outcome and expect merge request wording; `issueLinks.test.ts` drops #43211's Linear host case; and
   `ClaudeAdapterV2.test.ts`'s auto-mode settings case passes no `customHome`;
   `CodexAdapterV2.test.ts`'s kept-context compaction case (#43771) gives the session a bridge
-  command and builds its turn without the browser section. The fork-only
-  `RightPanelTabs.test.tsx` passes #43946's `onCloseSelectedSurfaces`.
+  command and builds its turn without the browser section; `KeybindingsSettings.logic.test.ts`'s
+  every-command-labelled case (#43657) skips the Usage metric and period commands, which have no
+  labels without a Usage page; and shared `threadLinks.test.ts` runs #44213's deeply-nested-quotes
+  case only on Node 26 or later, since the tree walk overflows Node 24's stack there (#323). The
+  fork-only `RightPanelTabs.test.tsx` passes #43946's `onCloseSelectedSurfaces`, and the fork-only
+  `SettingsSidebarNav.test.tsx` mocks #42567's section prefetch hook.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,

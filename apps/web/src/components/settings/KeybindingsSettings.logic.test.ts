@@ -109,7 +109,9 @@ describe("KeybindingsSettings.logic", () => {
     const translated = (() => "translated") as unknown as MessageResolver;
     expect(
       STATIC_KEYBINDING_COMMANDS.filter(
-        (command) => commandLabel(command, translated) !== "translated",
+        // Coder: no Usage page, so its metric and period commands have no labels.
+        (command) =>
+          !/^usage\.(?!open$)/u.test(command) && commandLabel(command, translated) !== "translated",
       ),
     ).toEqual([]);
   });
