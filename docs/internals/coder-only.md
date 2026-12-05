@@ -957,7 +957,9 @@ checks that every name here still exists and that every modified upstream file i
 - GitLab's definition (`source-control-gitlab/src/shared/definition.ts`) keeps upstream's author
   links and reference autolinks (#30418, #30524, which replaced the fork's own); `mediaUrl`
   (`shared/gitLabMedia.ts`) claims
-  Markdown uploads and maps them to the projects uploads API, which the driver's `fetchMedia`
+  Markdown uploads, marks them `immutable` (an upload path carries its own secret and never
+  changes, so #46476's response keeps them for the signed URL's life as upstream's commit files),
+  and maps them to the projects uploads API, which the driver's `fetchMedia`
   (`server/GitLabMediaFetch.ts`) reads with `glab api` in the minted `cwd` (no `--hostname`),
   buffering at most `GITLAB_MEDIA_MAX_BYTES`. The package also exports `server/GitLabCli`, which
   `ws.projects.test.ts` stubs.
@@ -1019,7 +1021,9 @@ checks that every name here still exists and that every modified upstream file i
 - GitHub emoji shortcodes (#39315) are carried as upstream's, which turns them on only for GitHub
   changes (upstream keeps GitLab comments literal), so they never run here;
   `pullRequestMarkdown.logic.test.ts` drops the GitHub case. Cutting them would add seams to three
-  carried files for no visible change.
+  carried files for no visible change. Likewise `2576936451`'s retired-Grok messages in
+  `ProviderAdapterRegistry.ts` and `ProviderInstanceRegistry.ts` are carried as upstream's,
+  unreachable because no Grok driver is carried.
 - Too-large files (#37007, #37898) load their diff on demand as upstream's do. A withheld file's
   section in `GitLabPullRequestCli.ts` larger than `DIFF_MAX_OUTPUT_BYTES` is refused as too
   large, since it reaches the browser in one RPC frame (`CODER_RPC_FRAME_MAX_BYTES`).
@@ -1406,7 +1410,9 @@ checks that every name here still exists and that every modified upstream file i
   `pullRequest.copyNumber` label, and client-runtime `t3ToolSentences.ts`, which is keyed by the
   fork's merge-request tool labels and has no rows for the cut environment-link and theme tools.
   `composerContextRecords.ts`'s `reviewCommentSectionText` matches the fork's `MR !123 review`
-  titles. A reworded sentence has no translation and renders English.
+  titles. A reworded sentence has no translation and renders English. Settings'
+  `sidebarRowPreviewThreads.ts` samples GitLab merge requests and issues, so its preview shows a
+  row's real badges.
 
 ### Build tooling and tests
 
@@ -1433,7 +1439,8 @@ checks that every name here still exists and that every modified upstream file i
   packages ship native binaries. The root `typecheck:*` scripts are the fork's and run the same
   command per app; `typescript-legacy` sits in the root devDependencies, because knip's
   `scripts/knip-schemas.ts` preprocessor needs the JavaScript compiler API (upstream keeps it in the
-  uncarried `scripts/package.json`). Upstream's cached knip runner (#46016: `scripts/knip-check.ts`,
+  uncarried `scripts/package.json`, so `scripts/knip-schemas.test.ts` makes its disposable
+  project under `packages/shared`). Upstream's cached knip runner (#46016: `scripts/knip-check.ts`,
   `patches/knip@6.34.0.patch` for `knip --cache`, and the preprocessor's verdict cache, which
   needs `scripts/package.json`'s Effect packages) is not carried; `knip:check` stays the fork's two
   uncached passes. `.vscode/` is not carried, including its `tsdk/tsgo`
@@ -1496,8 +1503,7 @@ checks that every name here still exists and that every modified upstream file i
   place of upstream's primary target; `ChatView.logic.test.ts` drops preview annotations,
   `useThreadActions.permissions.test.ts` the mini-player state, `mediaContent.test.ts` the desktop
   media read, and `settingsSearch.test.ts` the browser search row.
-  From abac6837e9: `CommandPolicy.test.ts` drops Grok's follow-up steering test (#27014);
-  `PullRequestService.test.ts` keeps the single-host check-cache test (#31146's Azure cases are
+  From abac6837e9: `PullRequestService.test.ts` keeps the single-host check-cache test (#31146's Azure cases are
   cut); provider-acp-registry's `driver.test.ts` runs #35458's learned-models test on a local Kilo
   Code command; shared `serverSettings.test.ts` checks #35489's object-key guard without voice;
   client-runtime `pullRequests.test.ts`'s linked-thread refresh test (#35865) reads its config

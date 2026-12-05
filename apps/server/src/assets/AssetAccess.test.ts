@@ -1992,7 +1992,8 @@ describe("AssetAccess", () => {
       expect(result.relativeUrl).toMatch(/\/v[0-9a-f]{64}-saved\.svg$/);
     }).pipe(Effect.provide(layerTest)),
   );
-  // Coder: on GitLab uploads, which no host marks immutable, so the commit-file cases are not carried.
+  // Coder: on GitLab uploads, whose bytes never change like upstream's commit files, so the
+  // branch-file cases are not carried.
   it.effect("caches proxied media no longer than the upstream allows, and never a failure", () => {
     const upstream = { current: new Response(null, { status: 404 }), millis: 0 };
     const mediaResponse = (url: string) =>
@@ -2001,30 +2002,24 @@ describe("AssetAccess", () => {
         {},
       );
     const upload = `https://gitlab.com/owner/repo/uploads/${"a".repeat(32)}/shot.png`;
-    const image = (cacheControl?: string, age?: string) =>
+    const image = (cacheControl?: string) =>
       new Response("png", {
         headers: {
           "content-type": "image/png",
           ...(cacheControl ? { "cache-control": cacheControl } : {}),
-          ...(age ? { age } : {}),
         },
       });
     return Effect.gen(function* () {
       upstream.current = new Response("Not found", { status: 404 });
       expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, no-store");
-      upstream.current = image("private, max-age=60");
-      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, max-age=60");
-      upstream.current = image();
+      // Bytes at an upload never change, so they keep the signed URL's lifetime.
+      upstream.current = image("max-age=300");
+      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, max-age=3600");
+      upstream.current = image("no-store");
       expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, no-store");
-      // Bytes that sat in a shared cache upstream are that much closer to stale.
-      upstream.current = image("max-age=60", "55");
-      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, max-age=5");
-      // So are bytes from a slow upstream; one that outlives the signed URL is not cached at all.
-      upstream.millis = 20_000;
-      upstream.current = image("max-age=60");
-      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, max-age=40");
+      // One that outlives the signed URL is not cached at all.
       upstream.millis = 3_600_000;
-      upstream.current = image("max-age=7200");
+      upstream.current = image("max-age=300");
       expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, no-store");
     }).pipe(
       Effect.provide(

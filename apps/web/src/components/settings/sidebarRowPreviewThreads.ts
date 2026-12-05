@@ -307,13 +307,14 @@ function previewThread(
     settledAt: null,
     lastVisitedAt: unseen ? at(spec.minutesAgo + 5) : at(Math.max(0, spec.minutesAgo - 1)),
     deletedAt: null,
+    // Coder: GitLab samples, so the preview shows the merge request and issue badges a row does.
     pullRequests: spec.pullRequest
       ? [
           {
-            host: "github.com",
+            host: "gitlab.com",
             repository: "pingdotgg/t3code",
             number: spec.pullRequest.number,
-            url: `https://github.com/pingdotgg/t3code/pull/${spec.pullRequest.number}`,
+            url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${spec.pullRequest.number}`,
             source: "manual",
             linkedAt: iso(now, spec.minutesAgo),
             snapshot: {
@@ -330,12 +331,12 @@ function previewThread(
         ]
       : [],
     issues: Array.from({ length: spec.issues }, (_, issue) => ({
-      tracker: IssueTrackerKind.make("github"),
-      host: "github.com",
+      tracker: IssueTrackerKind.make("gitlab"),
+      host: "gitlab.com",
       scope: "pingdotgg/t3code",
       key: String(41 + issue),
       projectId: project.id,
-      url: `https://github.com/pingdotgg/t3code/issues/${41 + issue}`,
+      url: `https://gitlab.com/pingdotgg/t3code/-/issues/${41 + issue}`,
       source: "manual" as const,
       linkedAt: iso(now, spec.minutesAgo),
       displayKey: `#${41 + issue}`,

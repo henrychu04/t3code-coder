@@ -11,7 +11,8 @@ const cli = NodePath.join(NodePath.dirname(require.resolve("knip")), "cli.js");
 const preprocessor = NodePath.join(import.meta.dirname, "knip-schemas.ts");
 
 it("allows types and schemas through the real Knip CLI without hiding runtime or file findings", () => {
-  // Keeping the disposable project here gives it the same Effect installation as the shared package.
+  // Coder: `scripts/package.json` is not carried, so the disposable project sits in the shared
+  // package, which has the same Effect installation.
   const cwd = NodeFS.mkdtempSync(
     NodePath.join(import.meta.dirname, "../packages/shared/.knip-test-"),
   );

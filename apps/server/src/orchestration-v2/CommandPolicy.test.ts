@@ -212,9 +212,6 @@ it("queues a steer for a provider that cannot steer either way", () => {
   );
 });
 
-// Coder: upstream's Grok follow-up steering tests (#27014, #37326) are not carried; Grok is a cut
-// provider.
-
 // regression: #32606 a slash command steered into a running turn replaced the task
 it.each([
   ["/compact", { type: "queue_after_active" }],

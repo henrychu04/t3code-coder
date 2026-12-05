@@ -333,6 +333,10 @@ must be connected. The transcript includes the visible history and saved text co
 of the drop; later messages and the contents of attached files are not copied. The agent can read
 the saved transcript after the source disconnects. Normal file attachment limits apply.
 
+Type `@` and part of a project name to insert its folder path. Projects in the thread's workspace
+appear with their full paths, even outside the current one. This references the folder without
+changing the thread's workspace; the agent's file access rules still apply.
+
 Type `@` and part of a model or provider name, such as `@opus`, to name that model for the
 agent, for example when delegating. It does not change the thread's model. Join words with
 `:`, `/` or `-`, as in `@opus:codex`.

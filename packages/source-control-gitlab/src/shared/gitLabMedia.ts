@@ -41,6 +41,8 @@ export function gitLabMediaUrl(url: URL): SourceControlMediaUrl | null {
   return {
     fetchUrl: `${url.protocol}//${url.host}/api/v4/projects/${project}/uploads/${match[2]}/${match[3]}`,
     fileName: fileName(match[3]!),
+    // An upload path carries its own secret and never changes, so the browser may keep it.
+    immutable: true,
   };
 }
 
