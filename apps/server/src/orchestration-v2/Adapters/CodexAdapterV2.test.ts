@@ -4504,12 +4504,16 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     Effect.gen(function* () {
       const nativeThreadId = "kept-context-thread";
       const nativeTurnId = "kept-context-turn";
+      const TOOL_COMMAND = "/nix/store/node/bin/node /tmp/t3-tools-codex/t3.mjs";
       const params = yield* CodexAdapterV2.buildCodexTurnStartParams({
         nativeThreadId,
         codexInput: [{ type: "text", text: "work" }],
         runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
         modelSelection: CODEX_TEST_MODEL_SELECTION,
         hasT3Mcp: true,
+        // Coder: no `preview_*` browser section; T3 tools run over the workspace file bridge command.
+        browserToolsAvailable: false,
+        t3ToolCommand: TOOL_COMMAND,
       });
       const entries = codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt: "work" }).map(
         (entry) =>
@@ -4575,6 +4579,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         endpoint: "http://127.0.0.1:43123/mcp",
         authorizationHeader: "Bearer test",
         browserToolsAvailable: true,
+        // Coder: T3 context is attached only when the session has a bridge command.
+        toolCommand: TOOL_COMMAND,
       });
       yield* harness.runtime.startTurn(
         makeCodexTestTurnInput({

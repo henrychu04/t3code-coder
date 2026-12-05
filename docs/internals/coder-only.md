@@ -1454,7 +1454,9 @@ checks that every name here still exists and that every modified upstream file i
   dictionary rows; `useHandleNewThread.test.ts` takes only #43401's machine-move case;
   client-runtime `t3ToolSummary.test.ts` drops #43308's `ci_rerun` outcome and expects merge
   request wording; `issueLinks.test.ts` drops #43211's Linear host case; and
-  `ClaudeAdapterV2.test.ts`'s auto-mode settings case passes no `customHome`. The fork-only
+  `ClaudeAdapterV2.test.ts`'s auto-mode settings case passes no `customHome`;
+  `CodexAdapterV2.test.ts`'s kept-context compaction case (#43771) gives the session a bridge
+  command and builds its turn without the browser section. The fork-only
   `RightPanelTabs.test.tsx` passes #43946's `onCloseSelectedSurfaces`.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
