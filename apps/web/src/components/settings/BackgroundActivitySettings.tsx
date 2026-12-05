@@ -24,7 +24,6 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
 import {
   backgroundActivityOverrideSettings,
   backgroundActivitySharedPolicySettings,
