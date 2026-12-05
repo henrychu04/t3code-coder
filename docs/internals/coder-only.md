@@ -1494,7 +1494,8 @@ checks that every name here still exists and that every modified upstream file i
   the workspace first and looks up a GitLab repository; `ThreadLaunchService.test.ts`'s ACP
   re-import case (#44863) mocks no `ServerRuntimeStartup`, which the fork's `AcpRegistrySessions`
   does not read; `PullRequestService.test.ts`'s multi-repository cases (#44399) pass the fork
-  helper's typed provider kind; `storageCleanup.coder.test.ts` provides `PendingSettleScripts`;
+  helper's typed provider kind; `PullRequestSyncReactor.test.ts`'s heredoc cases (#44728) run
+  `glab mr` commands with GitLab URLs; `storageCleanup.coder.test.ts` provides `PendingSettleScripts`;
   `BackgroundWorkDetails.browser` mocks `coder/remoteThreadOpener.ts` for #44393's remote subagent
   case; `WorkflowPane.browser`'s window-controls case (#44873) sets no linked environments;
   `composerCommandKey.test.ts` and `useComposerStash.browser` pass no preview annotations;
