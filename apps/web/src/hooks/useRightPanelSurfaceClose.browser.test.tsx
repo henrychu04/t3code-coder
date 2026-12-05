@@ -161,36 +161,7 @@ it.each([
   },
 );
 
-it("reopens the active browser first after closing every browser tab", async () => {
-  fixture.allowed = new Set(["environment-a"]);
-  const ref: ScopedThreadRef = {
-    environmentId: EnvironmentId.make("environment-a"),
-    threadId: ThreadId.make("thread-browsers"),
-  };
-  fixture.previewSessions = Object.fromEntries(
-    ["tab-a", "tab-b"].map((tabId) => [tabId, { tabId, navStatus: { _tag: "Idle" } }]),
-  );
-  useRightPanelStore.setState({ byThreadKey: {} });
-  useClosedViewStore.setState({ entries: [] });
-  useRightPanelStore.getState().openBrowser(ref, "tab-a");
-  useRightPanelStore.getState().openBrowser(ref, "tab-b");
-  useRightPanelStore.getState().activateSurface(ref, "browser:tab-a");
-  function Harness() {
-    const { closeAllSurfaces } = useRightPanelSurfaceClose({
-      threadRef: ref,
-      terminalLabelsById: new Map(),
-    });
-    return <button onClick={() => closeAllSurfaces()}>Close all</button>;
-  }
-  await using screen = await render(<Harness />);
-  await screen.getByRole("button").click();
-  await vi.waitFor(() => expect(useClosedViewStore.getState().entries).toHaveLength(2));
-  expect(
-    useClosedViewStore
-      .getState()
-      .entries.map((entry) => (entry.kind === "browser" ? entry.snapshot.tabId : null)),
-  ).toEqual(["tab-a", "tab-b"]);
-});
+// Coder: #43965's browser-tab reopen-order case is not carried; there are no browser surfaces.
 
 it("does not offer a side chat for reopen once closing it deleted it", async () => {
   fixture.allowed = new Set(["environment-a"]);

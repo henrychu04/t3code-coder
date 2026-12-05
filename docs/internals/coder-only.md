@@ -1459,7 +1459,13 @@ checks that every name here still exists and that every modified upstream file i
   command and builds its turn without the browser section; `KeybindingsSettings.logic.test.ts`'s
   every-command-labelled case (#43657) skips the Usage metric and period commands, which have no
   labels without a Usage page; and shared `threadLinks.test.ts` runs #44213's deeply-nested-quotes
-  case only on Node 26 or later, since the tree walk overflows Node 24's stack there (#323). The
+  case only on Node 26 or later, since the tree walk overflows Node 24's stack there (#323);
+  `tablePng.browser.test.ts`'s cross-origin image case (#43435) skips the page's own hostname and
+  falls back to `localhost`, because the fork's Vite server binds 127.0.0.1;
+  `PullRequestTitleEditor.browser.test.tsx` (#43220) edits a GitLab merge request;
+  `LinkPullRequestDialog.browser.test.tsx` drops #44188's German number-error case, whose merge
+  request wording has no catalog translation; and `useRightPanelSurfaceClose.browser.test.tsx`
+  drops #43965's browser-tab reopen-order case (no browser surfaces). The
   fork-only `RightPanelTabs.test.tsx` passes #43946's `onCloseSelectedSurfaces`, and the fork-only
   `SettingsSidebarNav.test.tsx` mocks #42567's section prefetch hook.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;

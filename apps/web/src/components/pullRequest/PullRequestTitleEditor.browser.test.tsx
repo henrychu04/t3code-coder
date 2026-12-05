@@ -11,8 +11,9 @@ import { act, render } from "../../../test/render";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { PullRequestTitleEditor } from "./PullRequestTitleEditor";
 
+// Coder: GitLab is the only registered host, so the title reads "Merge request".
 const detail: PullRequestDetail = {
-  provider: SourceControlProviderKind.make("github"),
+  provider: SourceControlProviderKind.make("gitlab"),
   projectId: ProjectId.make("project"),
   projectTitle: "Project",
   workspaceRoot: "/workspace",
@@ -20,7 +21,7 @@ const detail: PullRequestDetail = {
   number: 1,
   title: "Test pull request",
   body: "",
-  url: "https://github.com/owner/repo/pull/1",
+  url: "https://gitlab.com/owner/repo/-/merge_requests/1",
   author: { login: "author", name: null, avatarUrl: null },
   viewer: "author",
   state: "open",
@@ -74,7 +75,7 @@ it("Escape cancels the title edit without closing the right panel sheet", async 
   await act(() =>
     (page.getByRole("button", { name: "Edit title" }).element() as HTMLElement).click(),
   );
-  const input = page.getByRole("textbox", { name: "Pull request title" });
+  const input = page.getByRole("textbox", { name: "Merge request title" });
   await expect.element(input).toHaveFocus();
 
   await userEvent.keyboard("{Escape}");
