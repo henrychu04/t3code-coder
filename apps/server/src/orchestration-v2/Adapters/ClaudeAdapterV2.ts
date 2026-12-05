@@ -3809,8 +3809,7 @@ export const resolveClaudeModeAvailability = Effect.fn("ClaudeAdapterV2.resolveM
   function* (input: {
     readonly settings: ClaudeSettings;
     readonly homePath: string;
-    /** The SDK's user source is the host's home, so a custom one is read here. */
-    readonly customHome: boolean;
+    // Coder: no `customHome`; the home's settings file is read directly whether or not it is custom.
     readonly cwd: string | null;
     readonly fileSystem: FileSystem.FileSystem;
     readonly path: Path.Path;
@@ -6052,7 +6051,6 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
     resolveClaudeModeAvailability({
       settings: adapterOptions.settings,
       homePath,
-      customHome,
       cwd,
       fileSystem,
       path,

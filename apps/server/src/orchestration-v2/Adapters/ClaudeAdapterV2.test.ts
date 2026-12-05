@@ -5048,7 +5048,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           const availability = yield* ClaudeAdapterV2.resolveClaudeModeAvailability({
             settings: DEFAULT_CLAUDE_SETTINGS,
             homePath: home,
-            customHome: true,
             cwd,
             fileSystem,
             path,

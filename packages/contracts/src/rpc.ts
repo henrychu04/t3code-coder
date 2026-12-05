@@ -2687,6 +2687,7 @@ export const CoderWsRpcGroup = RpcGroup.make(
   WsServerDiscoverSourceControlRpc,
   WsServerListAcpRegistrySessionsRpc,
   WsServerImportAcpRegistrySessionRpc,
+  WsServerGetProviderRuntimeModeLimitsRpc,
   WsSourceControlLookupRepositoryRpc,
   WsSourceControlCloneRepositoryRpc,
   WsSourceControlPublishRepositoryRpc,
