@@ -19,8 +19,9 @@ vi.mock("../state/entities", () => ({
       id: ProjectId.make("project"),
       environmentId,
       repositoryIdentity: {
-        canonicalKey: "github.com/owner/repo",
-        provider: SourceControlProviderKind.make("github"),
+        // Coder: upstream's GitHub fixture on GitLab, the only registered host.
+        canonicalKey: "gitlab.com/owner/repo",
+        provider: SourceControlProviderKind.make("gitlab"),
         displayName: "owner/repo",
         owner: "owner",
         name: "repo",
@@ -33,7 +34,7 @@ vi.mock("../state/entities", () => ({
 
 const { useOpenIssueLink } = await import("./openIssueLink");
 
-const url = "https://github.com/owner/repo/issues/1";
+const url = "https://gitlab.com/owner/repo/-/issues/1";
 const threadRef = { environmentId, threadId: ThreadId.make("thread") };
 
 function setup() {
@@ -58,7 +59,7 @@ describe("useOpenIssueLink", () => {
     expect(event.preventDefault).toHaveBeenCalled();
     expect(state.openIssue).toHaveBeenCalledWith(
       threadRef,
-      expect.objectContaining({ tracker: "github", scope: "owner/repo", key: "1" }),
+      expect.objectContaining({ tracker: "gitlab", scope: "owner/repo", key: "1" }),
     );
   });
 

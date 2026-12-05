@@ -8,8 +8,6 @@ import { UNKNOWN_SOURCE_CONTROL_CLIENT } from "@t3tools/client-runtime/source-co
 import * as Schema from "effect/Schema";
 import { decodeMsg } from "gt-react";
 
-import ja from "../../i18n/translations/ja.json";
-
 import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
@@ -228,21 +226,7 @@ describe("searchSettings", () => {
     }
   });
 
-  it("finds the shared dictionary by its displayed Japanese heading", () => {
-    const japanese: Record<string, string> = {
-      "Shared dictionary": ja["1d6e4f086f8f60d5"],
-      "speech voice transcription vocabulary shared dictionary team environment glossary":
-        ja["8b5e3daa380995f3"],
-    };
-
-    expect(
-      searchSettings(
-        "共有辞書",
-        SETTINGS_SEARCH_ITEMS,
-        (message) => japanese[message] ?? message,
-      ).map((item) => item.id),
-    ).toContain("speech-project-dictionary");
-  });
+  // Coder: no voice settings, so upstream's Japanese shared-dictionary case is not carried.
 
   it("finds the project page for its Pin switch", () => {
     for (const query of ["pin", "pin project", "pinned projects"]) {
