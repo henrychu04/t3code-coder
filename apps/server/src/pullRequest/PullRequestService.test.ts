@@ -285,6 +285,7 @@ function makeService(input: {
   readonly projects: ReadonlyArray<OrchestrationProjectShell>;
   readonly providers: ReadonlyArray<PullRequestProviderApi>;
   readonly resolveHandle?: SourceControlProviderRegistry.SourceControlProviderRegistry["Service"]["resolveHandle"];
+  readonly resolveRepositoryIdentity?: RepositoryIdentityResolver.RepositoryIdentityResolver["Service"]["resolve"];
   readonly onProjectRead?: () => void;
 }) {
   // Build in the test scope; per-call Effect.provide would close the marks database on service acquisition.
@@ -316,7 +317,7 @@ function makeService(input: {
             }),
         }),
         Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
-          resolve: () => Effect.succeed(null),
+          resolve: input.resolveRepositoryIdentity ?? (() => Effect.succeed(null)),
         }),
         SourceControlRateLimit.layer,
         ServerSettings.layerTest(input.settings),
@@ -423,7 +424,7 @@ it.effect("keeps a repository's line counts apart from its mirror on another hos
         title: "x",
         workspaceRoot: "/x",
         repository: "acme/api",
-        provider: "gitlab",
+        provider: SourceControlProviderKind.make("gitlab"),
       }).repositoryIdentity,
     };
     const statsFrom = (additions: number) => ({

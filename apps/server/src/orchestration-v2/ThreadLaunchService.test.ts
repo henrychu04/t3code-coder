@@ -85,7 +85,6 @@ import * as AcpRegistrySessions from "../provider/AcpRegistrySessions.ts";
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AgentSessionImporter from "../project/AgentSessionImporter.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
-import * as ServerRuntimeStartup from "../serverRuntimeStartup.ts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 
 // Coder: claims verify an image signature, so staged images start with PNG's magic bytes.
@@ -2816,9 +2815,6 @@ it.effect("imports a native ACP session again after its T3 thread is deleted", (
         }),
         Layer.mock(AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator)({
           withSessionMutation: (effect) => effect,
-        }),
-        Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({
-          enqueueCommand: (effect) => effect,
         }),
         Layer.mock(AgentSessionImporter.AgentSessionImporter)({
           importNativeHistory: () => Effect.succeed(1),

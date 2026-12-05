@@ -1675,13 +1675,8 @@ const layerWsRpc = () =>
               return { providers: [] };
             }
             if (input.limitsOnly === true) {
-              yield* Effect.all(
-                [
-                  input.instanceId === undefined ? usageLimitSources.refresh : Effect.void,
-                  providerRegistry.refreshUsageLimits(input.instanceId),
-                ],
-                { concurrency: "unbounded", discard: true },
-              );
+              // Coder: no usage-limit sources to refresh beside the providers (API usage only).
+              yield* providerRegistry.refreshUsageLimits(input.instanceId);
               return { providers: [] };
             }
             if (input.refreshModels) {

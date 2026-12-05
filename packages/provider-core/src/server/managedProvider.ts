@@ -377,15 +377,13 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
         nextAuth === baseAuth ? state.snapshot : { ...state.snapshot, auth: nextAuth },
         usageLimits,
       );
-      const usageAuthLabel = probedSwitched
-        ? undefined
-        : (probedAuth?.label ?? state.usageAuthLabel);
-      if (Equal.equals(state.snapshot, snapshot) && usageAuthLabel === state.usageAuthLabel) {
+      // Coder: no plan label is kept across probes (usage labels are cut).
+      if (Equal.equals(state.snapshot, snapshot)) {
         return [null, state] as const;
       }
       // Enrichment still running for the previous account must not republish its auth.
       const enrichmentGeneration = state.enrichmentGeneration + (probedSwitched ? 1 : 0);
-      return [snapshot, { ...state, snapshot, usageAuthLabel, enrichmentGeneration }] as const;
+      return [snapshot, { ...state, snapshot, enrichmentGeneration }] as const;
     });
     if (next !== null) {
       yield* PubSub.publish(changesPubSub, next);
