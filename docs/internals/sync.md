@@ -559,7 +559,10 @@ Then start up a real instance with mocks and do a simple test. The local live ha
 fails with "startLocalCoderGateway is not a function". Its template workspace has no provider: a
 fake `kilo` that answers ACP `initialize`, `session/new`, and `session/prompt` (copied in with
 `docker cp`), enabled through Settings → Providers → Add provider → Kilo Code, gives a thread a
-reply.
+reply. A session reused after `stop` starts its Coder server on a new port, while the
+workspace container's agent script still names the old one, so `serve` waits on `coder ssh --wait`
+forever (72d700a78c); `coder restart <workspace> --yes` with the session's `--global-config`
+rebuilds the container, after which `serve` runs again.
 
 `pnpm test:coder` exits 0; a failure is real. It stops at the first failing package script, so
 fix and rerun until it completes. A full run takes over ten minutes, longer than an agent's
