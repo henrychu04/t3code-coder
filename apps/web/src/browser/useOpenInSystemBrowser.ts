@@ -9,10 +9,15 @@ import { useEnvironmentScope } from "~/state/session";
 // Coder: a workspace's loopback reaches this computer only through a saved `coder port-forward`
 // rule, the one the Servers panel's Forward button saves. There is no desktop forward and no
 // private address to open instead.
-import { useOptionalCoder } from "~/coder/coderContext";
+import { useOptionalCoderForwards } from "~/coder/coderContext";
 import type { CoderPortForwardProfile } from "~/coder/api";
 import { coderWorkspaceIdForEnvironment } from "~/coder/environmentStore";
-import { findServerForward, forwardedServerUrl, forwardServer } from "~/coder/serverForwards";
+import {
+  findServerForward,
+  forwardedServerUrl,
+  forwardServer,
+  readyServerForward,
+} from "~/coder/serverForwards";
 
 /** The port of an http(s) URL on localhost, 127.0.0.1 or ::1; null for any other URL. */
 export function loopbackWebPort(url: string): number | null {
@@ -34,7 +39,7 @@ export function useOpenInSystemBrowser(
   environmentId: EnvironmentId | null,
 ): (url: string) => Promise<void> {
   const environment = useEnvironment(environmentId);
-  const coder = useOptionalCoder();
+  const coder = useOptionalCoderForwards();
   const forwardable =
     useEnvironmentScope(environmentId, AuthTerminalOperateScope) &&
     environment?.connection.phase === "connected" &&
@@ -44,6 +49,12 @@ export function useOpenInSystemBrowser(
     if (!api) throw new Error(m(msg("Link opening is unavailable.")));
     const port = loopbackWebPort(url);
     if (environmentId === null || port === null) {
+      await api.shell.openExternal(url);
+      return;
+    }
+    // Coder: this computer's loopback port that serves T3 Coder (a copied thread link) is already
+    // reachable; it is never a workspace port.
+    if (port === gatewayPort()) {
       await api.shell.openExternal(url);
       return;
     }
@@ -57,33 +68,52 @@ export function useOpenInSystemBrowser(
         ),
       );
     // Coder: every environment is a workspace on another machine. Its saved forward for the port
-    // is reused; otherwise Forward's persistent rule is saved and opened once Coder reports it
-    // ready, keeping the link's path, query and hash.
+    // is reused once Coder reports it running (a stopped or failed one is started again);
+    // otherwise Forward's persistent rule is saved and opened once ready, keeping the link's path,
+    // query and hash.
     const workspaceId = coderWorkspaceIdForEnvironment(environmentId);
     if (!forwardable || coder === null || workspaceId === null) throw unreachable();
-    const existing = findServerForward(coder.config, workspaceId, port);
-    if (existing !== undefined) {
-      await api.shell.openExternal(forwardedServerUrl(existing, url));
-      return;
-    }
     // Opened during the click, which a later window.open would lose, as Forward does.
     const tab = window.open("", "_blank");
     if (tab) tab.opener = null;
     let forward: CoderPortForwardProfile;
     try {
-      forward = await forwardServer({
-        workspaceId,
-        remotePort: port,
-        updateConfig: async (update) => {
-          await coder.saveConfig(await update(coder.config));
-        },
-      });
-    } catch {
+      const existing = findServerForward(coder.config, workspaceId, port);
+      if (existing !== undefined) {
+        await readyServerForward(existing);
+        forward = existing;
+      } else {
+        forward = await forwardServer({
+          workspaceId,
+          remotePort: port,
+          updateConfig: async (update) => {
+            await coder.saveConfig(await update(coder.config));
+          },
+        });
+      }
+    } catch (cause) {
       tab?.close();
-      throw unreachable();
+      throw cause instanceof Error ? cause : unreachable();
     }
     const target = forwardedServerUrl(forward, url);
-    if (tab) tab.location.href = target;
-    else await api.shell.openExternal(target);
+    if (tab) {
+      tab.location.href = target;
+      return;
+    }
+    // The browser blocked the tab; the forward is saved, so say where it is.
+    throw new Error(
+      m(
+        msg("The browser blocked the new tab. localhost:{port} is forwarded to {target}.", {
+          port,
+          target,
+        }),
+      ),
+    );
   };
+}
+
+/** Coder: the loopback port this page is served from. */
+function gatewayPort(): number {
+  const { port, protocol } = window.location;
+  return Number(port || (protocol === "https:" ? 443 : 80));
 }

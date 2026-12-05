@@ -34,7 +34,7 @@ import {
   type CoderWorkspaceNetworkState,
 } from "./workspaceNetwork";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
-import { CoderContext } from "./coderContext";
+import { CoderContext, CoderForwardsContext, type CoderForwardsValue } from "./coderContext";
 
 export interface CoderContextValue {
   readonly config: CoderProfileConfig;
@@ -484,6 +484,11 @@ export function CoderBootstrap({ app }: { readonly app: ReactNode }) {
     ],
   );
 
+  const forwardsValue = useMemo<CoderForwardsValue | null>(
+    () => (config === null ? null : { config, saveConfig }),
+    [config, saveConfig],
+  );
+
   if (value === null) {
     return (
       <main className="grid min-h-screen place-items-center bg-background p-6 text-foreground">
@@ -503,5 +508,9 @@ export function CoderBootstrap({ app }: { readonly app: ReactNode }) {
     );
   }
 
-  return <CoderContext.Provider value={value}>{app}</CoderContext.Provider>;
+  return (
+    <CoderContext.Provider value={value}>
+      <CoderForwardsContext.Provider value={forwardsValue}>{app}</CoderForwardsContext.Provider>
+    </CoderContext.Provider>
+  );
 }

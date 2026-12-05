@@ -68,10 +68,10 @@ A dev server a thread started can also be forwarded from the thread details card
 section, which saves the same kind of TCP rule (see [Thread sidebar](thread-sidebar.md)).
 
 Links to `localhost`, `127.0.0.1`, or `::1` in agent replies and terminals point at the workspace,
-not this computer. Opening one uses the workspace's saved TCP rule for that port, or saves one the
-same way and opens it once the forward is ready, keeping the link's path and query. If the
-workspace is not connected or the forward cannot start, T3 Coder says the address runs on another
-machine instead of opening it.
+not this computer. Opening one uses the workspace's saved TCP rule for that port, starting it again
+if it stopped, or saves one the same way, and opens it once the forward is ready, keeping the
+link's path and query. If the workspace is not connected, T3 Coder says the address runs on another
+machine instead of opening it; if the forward cannot start, it shows why.
 
 ## Linked workspaces
 

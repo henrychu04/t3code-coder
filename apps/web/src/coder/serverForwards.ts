@@ -12,6 +12,7 @@ import {
   findFreeCoderForwardPort,
   loadCoderConfig,
   loadCoderPortForwardStatuses,
+  restartCoderPortForward,
   type CoderPortForwardProfile,
   type CoderProfileConfig,
 } from "./api";
@@ -100,20 +101,37 @@ export async function forwardServer(input: {
     }
     return addServerForward(current, rule);
   });
+  try {
+    await waitForServerForward(forwarded.id);
+  } catch (cause) {
+    // A forward this click added and that never ran is not kept, so Settings shows no rule to
+    // explain; a rule another tab added stays.
+    if (forwarded === rule) {
+      await updateConfig(async () => removeServerForward(await latestConfig(), rule.id));
+    }
+    throw cause;
+  }
+  return forwarded;
+}
+
+/** Starts a saved forward again unless it is running or starting, then waits for it to be ready. */
+export async function readyServerForward(rule: CoderPortForwardProfile): Promise<void> {
+  const status = (await loadCoderPortForwardStatuses()).find((entry) => entry.id === rule.id);
+  if (status?.status !== "running" && status?.status !== "starting") {
+    await restartCoderPortForward(rule.id);
+  }
+  await waitForServerForward(rule.id);
+}
+
+/** Resolves once Coder reports the forward ready; throws its error once it stops or fails. */
+async function waitForServerForward(ruleId: string): Promise<void> {
   const deadline = Date.now() + FORWARD_READY_TIMEOUT_MS;
   for (;;) {
-    const status = (await loadCoderPortForwardStatuses()).find(
-      (entry) => entry.id === forwarded.id,
-    );
+    const status = (await loadCoderPortForwardStatuses()).find((entry) => entry.id === ruleId);
     const expired = Date.now() >= deadline;
     // Coder versions that never print `Ready!` still open once the wait runs out.
-    if (status?.status === "running" && (status.ready === true || expired)) return forwarded;
+    if (status?.status === "running" && (status.ready === true || expired)) return;
     if (status?.status !== "running" && (status?.status !== "starting" || expired)) {
-      // A forward this click added and that never ran is not kept, so Settings shows no rule to
-      // explain; a rule another tab added stays.
-      if (forwarded === rule) {
-        await updateConfig(async () => removeServerForward(await latestConfig(), rule.id));
-      }
       throw new Error(status?.error ?? "The port forward did not start.");
     }
     await new Promise((resolve) => setTimeout(resolve, FORWARD_READY_POLL_MS));

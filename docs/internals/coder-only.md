@@ -1200,13 +1200,16 @@ checks that every name here still exists and that every modified upstream file i
   `browser/useOpenInSystemBrowser.ts` (from `useOpenLink.ts`, `ChatMarkdown.tsx`, and
   `ThreadTerminalDrawer.tsx`), whose forward step is Forward's: an http(s) link to localhost,
   127.0.0.1, or ::1 in a connected workspace reuses that workspace's saved TCP rule for the port
-  (`findServerForward`) or saves Forward's rule and waits for it (`forwardServer`, with a tab
-  opened during the click), then opens `forwardedServerUrl` with the link's path, query, and
-  hash. Other links open directly; a disconnected workspace or a failed forward shows upstream's
-  "runs on another machine" error. There is no desktop forward or private-address fallback
-  (`browserTargetResolver.ts`, `state/portForwards.ts`). `useOpenInSystemBrowser` reads the Coder
-  context through `coder/coderContext.ts`'s `useOptionalCoder`, so components rendered outside
-  `CoderBootstrap` never forward. Chat anchors keep the native `_blank` for every other link and
+  once Coder reports it running, starting a stopped or failed one again (`findServerForward`,
+  `readyServerForward`), or saves Forward's rule and waits for it (`forwardServer`), with a tab
+  opened during the click, then opens `forwardedServerUrl` with the link's path, query, and
+  hash. A link to the gateway's own port (a copied thread link) and other links open directly;
+  a disconnected workspace shows upstream's "runs on another machine" error, a failed forward
+  its own error, and a blocked tab the forwarded address. There is no desktop forward or
+  private-address fallback (`browserTargetResolver.ts`, `state/portForwards.ts`).
+  `useOpenInSystemBrowser` reads `coder/coderContext.ts`'s `CoderForwardsContext` (only the saved
+  configuration and its save, so link handlers do not re-render on each latency probe), and
+  components rendered outside `CoderBootstrap` never forward. Chat anchors keep the native `_blank` for every other link and
   add upstream's localhost click and middle-click handling; the terminal opens URL links only.
 - The worktree setup card says "Use project checkout"; `ChatComposer.tsx`'s `addComposerFolders`
   always takes the remote-environment branch and its toast.
