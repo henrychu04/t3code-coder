@@ -28,6 +28,7 @@ import { createFileBridge, type FileBridge } from "./bridge/FileBridge.ts";
 import * as T3ToolDispatch from "./bridge/T3ToolDispatch.ts";
 import type * as McpInvocationContext from "./McpInvocationContext.ts";
 import type * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
+import { routineSpan } from "@t3tools/shared/observability";
 
 export interface McpCredentialRequest {
   readonly threadId: ThreadId;
@@ -223,23 +224,23 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
     },
   );
 
-  const resolve: McpSessionRegistryShape["resolve"] = Effect.fn("McpSessionRegistry.resolve")(
-    function* (rawToken) {
-      if (rawToken.length === 0) return undefined;
-      const alive = yield* currentAliveMark;
-      return yield* SynchronizedRef.modify(state, (records) => {
-        const record = records.get(rawToken);
-        if (record === undefined || record.expired) return [undefined, records] as const;
-        if (idleMs(record.lastAlive, alive) > livenessWindowMs) {
-          return [undefined, new Map(records).set(rawToken, { ...record, expired: true })] as const;
-        }
-        return [
-          record.scope,
-          new Map(records).set(rawToken, { ...record, lastAlive: alive }),
-        ] as const;
-      });
-    },
-  );
+  const resolve: McpSessionRegistryShape["resolve"] = Effect.fn("McpSessionRegistry.resolve", {
+    attributes: routineSpan,
+  })(function* (rawToken) {
+    if (rawToken.length === 0) return undefined;
+    const alive = yield* currentAliveMark;
+    return yield* SynchronizedRef.modify(state, (records) => {
+      const record = records.get(rawToken);
+      if (record === undefined || record.expired) return [undefined, records] as const;
+      if (idleMs(record.lastAlive, alive) > livenessWindowMs) {
+        return [undefined, new Map(records).set(rawToken, { ...record, expired: true })] as const;
+      }
+      return [
+        record.scope,
+        new Map(records).set(rawToken, { ...record, lastAlive: alive }),
+      ] as const;
+    });
+  });
 
   const touch: McpSessionRegistryShape["touch"] = Effect.fn("McpSessionRegistry.touch")(
     function* (threadId) {

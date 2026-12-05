@@ -64,6 +64,8 @@ The menu shows only the modes the selected provider supports. For Claude and Cod
 the workspace's policy: Claude's settings can disable **Auto** and **Full access**, and Codex's
 configuration requirements can rule out any mode. If T3 Coder cannot read the policy, it offers only
 **Supervised** and **Auto-accept edits**.
+A mode the provider cannot run in the current folder, such as **Auto** when the project's Claude
+settings turn auto mode off, stays in the menu but disabled, with the reason.
 
 If a selected mode is not supported, the thread runs in the closest supported mode below it (for
 example, **Full access** becomes **Auto** when policy disables bypass permissions), and the

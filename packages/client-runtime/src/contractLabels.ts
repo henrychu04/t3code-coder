@@ -5,6 +5,7 @@
 import {
   type ProjectCloneSnapshot,
   type ProjectCloneStage,
+  type ProviderRuntimeModeLimit,
   type WorktreeSetupStageId,
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
 } from "@t3tools/contracts";
@@ -61,6 +62,28 @@ export function projectCloneProgressSummary(
 
 // Coder: no managed policy (#27197), so no managed updates, runtime-mode ceiling, or capability
 // denial labels.
+
+/** Why a provider cannot run `mode` in the current folder, or undefined when it can. */
+export function providerRuntimeModeLimitMessage(
+  limits: ReadonlyArray<ProviderRuntimeModeLimit> | undefined,
+  mode: RuntimeMode,
+  resolve: MFunctionType = mFallback,
+): string | undefined {
+  const limit = limits?.find((candidate) => candidate.mode === mode);
+  if (limit === undefined) return undefined;
+  // Only Claude's auto mode reports limits today.
+  switch (limit.reason) {
+    case "managed-settings":
+      return resolve(msg("Your organization's Claude settings turn auto mode off."));
+    case "user-settings":
+      return resolve(msg("Your Claude settings turn auto mode off."));
+    case "project-settings":
+      return resolve(msg("This project's Claude settings turn auto mode off."));
+    case "settings":
+      return resolve(msg("Claude's settings turn auto mode off."));
+  }
+}
+
 const IDLE_COMPACTION_MODE_LABELS: Record<IdleCompactionMode | "default", string> = {
   default: msg("Use default"),
   onReturn: msg("When you return"),

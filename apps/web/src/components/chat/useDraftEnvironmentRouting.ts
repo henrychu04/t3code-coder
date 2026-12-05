@@ -10,14 +10,16 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { useLayoutEffect, useRef, useState } from "react";
+import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   deriveLogicalProjectKeyFromSettings,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
 import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
-import { useProjects } from "../../state/entities";
+import { readProjects, subscribeProjects, useProjects } from "../../state/entities";
 import type { DraftSessionState } from "../../composerDraftStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
 
@@ -70,6 +72,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   // A change in flight belongs to the draft and project it started on.
   const environmentChangeScope = `${draftId ?? ""}:${activeProjectKey ?? ""}`;
   const environmentChangeRef = useRef<{
+    readonly controller: AbortController;
     readonly environmentId: EnvironmentId;
     readonly scope: string;
   } | null>(null);
@@ -83,6 +86,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   useLayoutEffect(
     () => () => {
       if (environmentChangeRef.current?.scope === environmentChangeScope) {
+        environmentChangeRef.current.controller.abort();
         environmentChangeRef.current = null;
       }
     },
@@ -108,10 +112,15 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       (env) => env.environmentId === nextEnvironmentId,
     );
     if (!target) return;
-    const request = { environmentId: target.environmentId, scope: environmentChangeScope };
+    environmentChangeRef.current?.controller.abort();
+    const request = {
+      controller: new AbortController(),
+      environmentId: target.environmentId,
+      scope: environmentChangeScope,
+    };
     environmentChangeRef.current = request;
     setBusyEnvironmentChange(null);
-    const retarget = (project: (typeof allProjects)[number]) => {
+    const readSwitchingDraft = () => {
       const currentDraft = getDraftSession(draftId);
       if (
         environmentChangeRef.current !== request ||
@@ -122,21 +131,68 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         currentDraft.environmentId !== originalDraft.environmentId ||
         currentDraft.projectId !== originalDraft.projectId
       )
-        return;
-      carryFanoutSelections(currentDraft, target.environmentId);
+        return null;
+      return currentDraft;
+    };
+    const retarget = async (project: (typeof allProjects)[number]): Promise<void> => {
+      const draft = readSwitchingDraft();
+      if (!draft) return;
       const projectRef = scopeProjectRef(target.environmentId, project.id);
+      // Use the catalog-backed list: an unpaired machine can still have a cached project snapshot.
+      const findDestination = (projects: typeof allProjects) =>
+        projects.find(
+          (candidate) =>
+            candidate.environmentId === projectRef.environmentId &&
+            candidate.id === projectRef.projectId,
+        );
+      const workspaceRoot = findDestination(readProjects())?.workspaceRoot;
+      const controller = new AbortController();
+      const unsubscribe = subscribeProjects((projects) => {
+        if (findDestination(projects)?.workspaceRoot !== workspaceRoot) controller.abort();
+      });
+      const workspaceRead =
+        workspaceRoot === undefined
+          ? Promise.resolve({})
+          : retargetDraftWorkspace(
+              draft,
+              projectRef,
+              AbortSignal.any([request.controller.signal, controller.signal]),
+            );
+      const defaultWorkspace = await workspaceRead.finally(unsubscribe);
+      const currentDraft = readSwitchingDraft();
+      if (!currentDraft) return;
+      const destination = findDestination(readProjects());
+      if (!destination) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: m(msg("Could not switch machine")),
+            description: m(msg("This project is no longer available.")),
+          }),
+        );
+        return;
+      }
+      if (controller.signal.aborted || destination.workspaceRoot !== workspaceRoot) {
+        return retarget(destination);
+      }
+      const workspace =
+        currentDraft.workspaceExplicit || currentDraft.worktreePath !== null
+          ? {}
+          : defaultWorkspace;
+      carryFanoutSelections(currentDraft, target.environmentId);
       if (activeProjectIsScratch) {
         setLogicalProjectDraftThreadId(
-          deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings),
+          deriveLogicalProjectKeyFromSettings(destination, projectGroupingSettings),
           projectRef,
           draftId,
-          { environmentSelection: "manual", loadBalancedEnvironmentId: null },
+          { environmentSelection: "manual", loadBalancedEnvironmentId: null, ...workspace },
         );
       } else {
         setDraftThreadContext(draftId, {
           projectRef,
           environmentSelection: "manual",
           loadBalancedEnvironmentId: null,
+          ...workspace,
         });
       }
       seedDraftModelSelection(draftId, projectRef);
@@ -145,21 +201,23 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       if (environmentChangeRef.current === request) environmentChangeRef.current = null;
       setBusyEnvironmentChange((busy) => (busy === request ? null : busy));
     };
-    if (target.projectId !== null) {
-      const project = allProjects.find(
-        (project) =>
-          project.environmentId === target.environmentId && project.id === target.projectId,
-      );
-      if (project) retarget(project);
+    const knownProject = allProjects.find(
+      (project) =>
+        project.environmentId === target.environmentId && project.id === target.projectId,
+    );
+    if (target.projectId !== null && !knownProject) {
       finish();
       return;
     }
+    // Coder: no triage session follows the switch (triage is not carried).
+    const switchMachine = async () => {
+      const project =
+        knownProject ??
+        (await openScratchProject(target.environmentId, m(msg("Could not switch machine"))));
+      if (project) await retarget(project);
+    };
     setBusyEnvironmentChange(request);
-    void openScratchProject(target.environmentId, m(msg("Could not switch machine")))
-      .then((project) => {
-        if (project) retarget(project);
-      })
-      .finally(finish);
+    void switchMachine().finally(finish);
   };
   const onEnvironmentChangeStable = useStableCallback(onEnvironmentChange);
 

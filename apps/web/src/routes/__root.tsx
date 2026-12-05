@@ -25,6 +25,7 @@ import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoo
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { Button } from "../components/ui/button";
 import { StandalonePage, StandalonePageHeader } from "../components/ui/standalone-page";
+import { SharedTooltipProvider } from "../components/ui/shared-tooltip";
 import { AnchoredToastProvider, ToastProvider } from "../components/ui/toast";
 import { useClientSettings } from "../hooks/useSettings";
 import {
@@ -81,14 +82,18 @@ function RootRouteView() {
   return (
     <ToastProvider>
       <AnchoredToastProvider>
-        <ReopenClosedViewShortcut />
-        <ConfirmDialogHost />
-        <WorktreeLayoutApprovalDialogHost />
-        <CustomSnoozeDialogHost />
-        <ProjectCloneToastCoordinator />
-        <EventRouter />
-        {appShell}
-        <ThemeEditorHost />
+        {/* One tooltip for every trigger in the app: mounting a tooltip per trigger made opening a
+            thread, panel or message pay for tooltips nobody hovers. */}
+        <SharedTooltipProvider>
+          <ReopenClosedViewShortcut />
+          <ConfirmDialogHost />
+          <WorktreeLayoutApprovalDialogHost />
+          <CustomSnoozeDialogHost />
+          <ProjectCloneToastCoordinator />
+          <EventRouter />
+          {appShell}
+          <ThemeEditorHost />
+        </SharedTooltipProvider>
       </AnchoredToastProvider>
     </ToastProvider>
   );

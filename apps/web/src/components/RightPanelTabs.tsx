@@ -38,7 +38,12 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { restrictToFirstScrollableAncestor, restrictToHorizontalAxis } from "@dnd-kit/modifiers";
-import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
+import {
+  horizontalListSortingStrategy,
+  SortableContext,
+  type SortingStrategy,
+  useSortable,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
   Bot,
@@ -59,8 +64,12 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactElement,
   type ReactNode,
+  type Ref,
+  type RefObject,
   useEffect,
   useEffectEvent,
+  useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -74,7 +83,6 @@ import { issueEnvironment } from "~/state/issues";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import { readLocalApi } from "~/localApi";
 import { Button } from "~/components/ui/button";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { Kbd } from "~/components/ui/kbd";
 import { Menu, MenuItem, MenuPopup, MenuShortcut, MenuTrigger } from "~/components/ui/menu";
 import { ScrollArea } from "~/components/ui/scroll-area";
@@ -96,8 +104,15 @@ import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+
+export interface RightPanelTabsHandle {
+  closeSelectedTabs: () => boolean;
+}
 
 export interface RightPanelTabsProps {
+  ref?: Ref<RightPanelTabsHandle>;
   mode: PreviewPanelMode;
   maximized?: boolean;
   open?: boolean;
@@ -107,6 +122,7 @@ export interface RightPanelTabsProps {
   defaultWidth?: number;
   inlineSize?: PreviewPanelInlineSize;
   layoutControls?: ReactNode;
+  selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
   activeSurfaceId: string | null;
@@ -114,12 +130,13 @@ export interface RightPanelTabsProps {
   terminalLabelsById: ReadonlyMap<string, string>;
   onActivate: (surface: RightPanelSurface) => void;
   onCloseSurface: (surface: RightPanelSurface) => void;
+  onCloseSelectedSurfaces: (surfaces: readonly RightPanelSurface[]) => void;
   /** Moves a subagent or side chat tab to the main screen. Coder: no linked-thread tabs. */
   onOpenInMainView?: (surface: Extract<RightPanelSurface, { kind: "thread" }>) => void;
   onCloseOtherSurfaces: (surface: RightPanelSurface) => void;
   onCloseSurfacesToRight: (surface: RightPanelSurface) => void;
   onCloseAllSurfaces: () => void;
-  onMoveSurface?: (surfaceId: string, toIndex: number) => void;
+  onMoveSurfaces?: (surfaceIds: readonly string[], targetId: string) => void;
   onCopyFilePath: (relativePath: string) => void;
   onAddTerminal: () => void;
   onAddDiff: () => void;
@@ -187,6 +204,7 @@ type TabContextMenuAction =
   | "open-in-main-view"
   | "copy-path"
   | "close"
+  | "close-selected"
   | "close-others"
   | "close-to-right"
   | "close-all";
@@ -226,12 +244,7 @@ export function surfaceShortcutTargetsTypingContext(
 }
 
 function DisabledReasonTooltip(props: { reason: string; trigger: ReactElement }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger render={props.trigger} />
-      <TooltipPopup side="top">{props.reason}</TooltipPopup>
-    </Tooltip>
-  );
+  return <SharedTooltipTrigger render={props.trigger} label={props.reason} />;
 }
 
 function SurfaceMenuItem(props: {
@@ -594,11 +607,13 @@ function SideChatTabIcon(props: { environmentId: EnvironmentId | null; threadId:
 function RightPanelTabContent(props: {
   surface: RightPanelSurface;
   title: string;
+  active: boolean;
+  selected: boolean;
   pending: boolean;
   theme: "light" | "dark";
   environmentId: EnvironmentId | null;
   pullRequestStatusSeeds: Readonly<Record<string, PullRequestTabStatusSeed>> | undefined;
-  onActivate: (surface: RightPanelSurface) => void;
+  onActivate: (surface: RightPanelSurface, extendSelection: boolean) => void;
   onClose: (surface: RightPanelSurface) => void;
 }) {
   const gt = useGT();
@@ -635,28 +650,27 @@ function RightPanelTabContent(props: {
           />
         ) : null}
       </PanelTabCloseButton>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              type="button"
-              className="cursor-pointer flex min-w-0 items-center"
-              aria-label={
-                sideChatState === null
-                  ? undefined
-                  : gt("{title}, {state}", {
-                      title,
-                      state: messages(SIDE_CHAT_STATE_LABELS[sideChatState]),
-                    })
-              }
-              onClick={() => props.onActivate(surface)}
-            >
-              <span className="truncate">{title}</span>
-            </button>
-          }
-        />
-        <TooltipPopup>{title}</TooltipPopup>
-      </Tooltip>
+      <SharedTooltipTrigger
+        render={
+          <button
+            type="button"
+            className="cursor-pointer flex min-w-0 items-center"
+            aria-pressed={props.active || props.selected}
+            aria-label={
+              sideChatState === null
+                ? undefined
+                : gt("{title}, {state}", {
+                    title,
+                    state: messages(SIDE_CHAT_STATE_LABELS[sideChatState]),
+                  })
+            }
+            onClick={(event) => props.onActivate(surface, event.shiftKey)}
+          >
+            <span className="truncate">{title}</span>
+          </button>
+        }
+        label={title}
+      />
     </>
   );
 }
@@ -784,27 +798,61 @@ function PullRequestSurfaceIcon({
   return <presentation.Icon className={cn("size-3 shrink-0", presentation.toneClassName)} />;
 }
 
+function tabSortingStrategy(selectionStart: number, selectionLength: number): SortingStrategy {
+  if (selectionLength < 2) return horizontalListSortingStrategy;
+  const selectionEnd = selectionStart + selectionLength - 1;
+  return (input) => {
+    const { activeIndex, overIndex, index, rects } = input;
+    if (activeIndex < selectionStart || activeIndex > selectionEnd) {
+      return horizontalListSortingStrategy(input);
+    }
+    const first = rects[selectionStart];
+    const last = rects[selectionEnd];
+    const second = rects[selectionStart + 1];
+    if (!first || !last || !second) return null;
+    const stride = last.right - first.left + (second.left - first.right);
+    if (index > selectionEnd && index <= overIndex) {
+      return { x: -stride, y: 0, scaleX: 1, scaleY: 1 };
+    }
+    if (index < selectionStart && index >= overIndex) {
+      return { x: stride, y: 0, scaleX: 1, scaleY: 1 };
+    }
+    return null;
+  };
+}
+
 function SortableTabList(props: {
   surfaces: readonly RightPanelSurface[];
-  onMove: ((surfaceId: string, toIndex: number) => void) | undefined;
+  selectedIds: readonly string[];
+  onClearSelection: () => void;
+  onMove: RightPanelTabsProps["onMoveSurfaces"];
   children: ReactNode;
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const surfaceIds = props.surfaces.map((surface) => surface.id);
-  const { onMove, surfaces } = props;
+  const { onMove, selectedIds } = props;
+  const strategy = tabSortingStrategy(
+    surfaceIds.findIndex((id) => id === selectedIds[0]),
+    selectedIds.length,
+  );
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    const toIndex = surfaces.findIndex((surface) => surface.id === over.id);
-    if (toIndex >= 0) onMove?.(String(active.id), toIndex);
+    if (!over) return;
+    const activeId = String(active.id);
+    const targetId = String(over.id);
+    const movingIds = selectedIds.includes(activeId) ? selectedIds : [activeId];
+    if (!movingIds.includes(targetId)) onMove?.(movingIds, targetId);
   };
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={TAB_DRAG_MODIFIERS}
+      onDragStart={({ active }) => {
+        if (!selectedIds.includes(String(active.id))) props.onClearSelection();
+      }}
       onDragEnd={handleDragEnd}
     >
-      <SortableContext items={surfaceIds} strategy={horizontalListSortingStrategy}>
+      <SortableContext items={surfaceIds} strategy={strategy}>
         {props.children}
       </SortableContext>
     </DndContext>
@@ -814,25 +862,55 @@ function SortableTabList(props: {
 function SortableTab({
   surfaceId,
   disabled,
+  selected,
+  tabListRef,
   className,
   ...props
-}: ComponentProps<"div"> & { surfaceId: string; disabled: boolean }) {
+}: ComponentProps<"div"> & {
+  surfaceId: string;
+  disabled: boolean;
+  selected: boolean;
+  tabListRef: RefObject<HTMLDivElement | null>;
+}) {
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: surfaceId,
     disabled,
   });
+  const translation = CSS.Translate.toString(transform);
+  const groupTranslation = selected && isDragging ? translation : undefined;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shares the applied drag transform with selected peers before paint, including during autoscroll
+  useLayoutEffect(() => {
+    if (groupTranslation === undefined) return;
+    const strip = tabListRef.current;
+    if (!strip) return;
+    strip.setAttribute("data-dragging-selection", "");
+    strip.style.setProperty("--selected-tab-drag-transform", groupTranslation);
+    return () => {
+      strip.removeAttribute("data-dragging-selection");
+      strip.style.removeProperty("--selected-tab-drag-transform");
+    };
+  }, [groupTranslation, tabListRef]);
   return (
     <div
+      data-selected-tab={selected || undefined}
       {...props}
       {...listeners}
       ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn(className, isDragging && "relative z-10")}
+      style={{ transform: translation, transition }}
+      className={cn(
+        className,
+        selected &&
+          "bg-primary/15 text-foreground ring-1 ring-inset ring-primary/50 hover:bg-primary/20",
+        selected &&
+          !isDragging &&
+          "in-data-dragging-selection:relative in-data-dragging-selection:z-10 in-data-dragging-selection:transform-(--selected-tab-drag-transform)! in-data-dragging-selection:transition-none!",
+        isDragging && "relative z-10",
+      )}
     />
   );
 }
 
-export function RightPanelTabs(props: RightPanelTabsProps) {
+export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
@@ -840,12 +918,43 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
   const addSurfaceTriggerRef = useRef<HTMLButtonElement>(null);
+  const [selection, setSelection] = useState<{
+    scope: RightPanelTabsProps["selectionScope"];
+    anchorId: string;
+    endId: string;
+  } | null>(null);
   const [addSurfaceMenuOpen, setAddSurfaceMenuOpen] = useState(false);
   const [tabScrollState, setTabScrollState] = useState({
     hasOverflow: false,
     canScrollLeft: false,
     canScrollRight: false,
   });
+  const anchorIndex = selection
+    ? props.surfaces.findIndex((surface) => surface.id === selection.anchorId)
+    : -1;
+  const endIndex = selection
+    ? props.surfaces.findIndex((surface) => surface.id === selection.endId)
+    : -1;
+  const hasSelection =
+    selection !== null &&
+    props.open !== false &&
+    selection.scope === props.selectionScope &&
+    selection.anchorId === props.activeSurfaceId &&
+    anchorIndex >= 0 &&
+    endIndex >= 0;
+  if (selection !== null && !hasSelection) setSelection(null);
+  const selectedSurfaces = hasSelection
+    ? props.surfaces.slice(Math.min(anchorIndex, endIndex), Math.max(anchorIndex, endIndex) + 1)
+    : [];
+  const selectedIds = selectedSurfaces.map((surface) => surface.id);
+  const clearSelection = useStableCallback(() => setSelection(null));
+  useImperativeHandle(ref, () => ({
+    closeSelectedTabs: () => {
+      if (!hasSelection) return false;
+      props.onCloseSelectedSurfaces(selectedSurfaces);
+      return true;
+    },
+  }));
 
   const updateTabScrollState = (viewport: HTMLDivElement) => {
     const hasOverflow = viewport.scrollWidth - viewport.clientWidth > TAB_SCROLL_EDGE_TOLERANCE;
@@ -990,7 +1099,9 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
     }
 
     items.push(
-      { id: "close", label: gt("Close") },
+      selectedIds.includes(surface.id)
+        ? { id: "close-selected", label: gt("Close selected tabs") }
+        : { id: "close", label: gt("Close") },
       {
         id: "close-others",
         label: gt("Close others"),
@@ -1025,6 +1136,9 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       case "close":
         props.onCloseSurface(surface);
         break;
+      case "close-selected":
+        props.onCloseSelectedSurfaces(selectedSurfaces);
+        break;
       case "close-others":
         props.onCloseOtherSurfaces(surface);
         break;
@@ -1049,6 +1163,20 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
     event.stopPropagation();
     props.onCloseSurface(surface);
   };
+  const onActivateTab = useStableCallback(
+    (surface: RightPanelSurface, extendSelection: boolean) => {
+      if (extendSelection && focusedSurface) {
+        setSelection(
+          surface.id === focusedSurface.id
+            ? null
+            : { scope: props.selectionScope, anchorId: focusedSurface.id, endId: surface.id },
+        );
+        return;
+      }
+      setSelection(null);
+      props.onActivate(surface);
+    },
+  );
 
   // A newly active tab, or tabs that start overflowing, can sit outside the scrolled strip.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the active tab DOM node into view after it changes or the tab strip starts overflowing
@@ -1134,19 +1262,38 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             ownsDesktopTitleBar && tabScrollState.hasOverflow && "[-webkit-app-region:no-drag]",
           )}
           data-right-panel-tab-list
+          onKeyDown={(event) => {
+            if (!hasSelection || event.key !== "Escape" || event.defaultPrevented) return;
+            event.preventDefault();
+            event.stopPropagation();
+            clearSelection();
+          }}
         >
-          <div className="flex h-full w-max min-w-full items-center gap-1">
-            <SortableTabList surfaces={props.surfaces} onMove={props.onMoveSurface}>
+          <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
+            <SortableTabList
+              surfaces={props.surfaces}
+              selectedIds={selectedIds}
+              onClearSelection={clearSelection}
+              onMove={props.onMoveSurfaces}
+            >
               {props.surfaces.map((surface) => {
                 const active = surface.id === props.activeSurfaceId;
                 const pending = props.pendingSurfaceIds.has(surface.id);
+                const selected = selectedIds.includes(surface.id);
                 const title = surfaceTitle(surface, props.terminalLabelsById);
                 return (
                   <SortableTab
                     key={surface.id}
                     surfaceId={surface.id}
-                    disabled={!props.onMoveSurface}
+                    disabled={!props.onMoveSurfaces}
+                    selected={selected}
+                    tabListRef={tabListRef}
                     data-active-tab={active}
+                    onClick={(event) => {
+                      if (event.target === event.currentTarget) {
+                        onActivateTab(surface, event.shiftKey);
+                      }
+                    }}
                     onMouseDown={preventTabMiddleButtonDefault}
                     onMouseUp={preventTabMiddleButtonDefault}
                     onAuxClick={(event) => handleTabAuxClick(event, surface)}
@@ -1162,11 +1309,13 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                     <RightPanelTabContent
                       surface={surface}
                       title={title}
+                      active={active}
+                      selected={selected}
                       pending={pending}
                       theme={resolvedTheme}
                       environmentId={props.environmentId}
                       pullRequestStatusSeeds={props.pullRequestStatusSeeds}
-                      onActivate={props.onActivate}
+                      onActivate={onActivateTab}
                       onClose={props.onCloseSurface}
                     />
                   </SortableTab>
@@ -1221,46 +1370,46 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             role="group"
             aria-label={gt("Scroll panel tabs")}
           >
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <span className="inline-flex">
-                    <Button
-                      aria-label={gt("Scroll tabs left")}
-                      disabled={!tabScrollState.canScrollLeft}
-                      onClick={() => scrollTabs(-1)}
-                      size="icon-xs"
-                      variant="ghost"
-                    >
-                      <ChevronLeft />
-                    </Button>
-                  </span>
-                }
-              />
-              <TooltipPopup>
-                <T>Scroll tabs left</T>
-              </TooltipPopup>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <span className="inline-flex">
-                    <Button
-                      aria-label={gt("Scroll tabs right")}
-                      disabled={!tabScrollState.canScrollRight}
-                      onClick={() => scrollTabs(1)}
-                      size="icon-xs"
-                      variant="ghost"
-                    >
-                      <ChevronRight />
-                    </Button>
-                  </span>
-                }
-              />
-              <TooltipPopup>
-                <T>Scroll tabs right</T>
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={
+                <span className="inline-flex">
+                  <Button
+                    aria-label={gt("Scroll tabs left")}
+                    disabled={!tabScrollState.canScrollLeft}
+                    onClick={() => scrollTabs(-1)}
+                    size="icon-xs"
+                    variant="ghost"
+                  >
+                    <ChevronLeft />
+                  </Button>
+                </span>
+              }
+              label={
+                <>
+                  <T>Scroll tabs left</T>
+                </>
+              }
+            />
+            <SharedTooltipTrigger
+              render={
+                <span className="inline-flex">
+                  <Button
+                    aria-label={gt("Scroll tabs right")}
+                    disabled={!tabScrollState.canScrollRight}
+                    onClick={() => scrollTabs(1)}
+                    size="icon-xs"
+                    variant="ghost"
+                  >
+                    <ChevronRight />
+                  </Button>
+                </span>
+              }
+              label={
+                <>
+                  <T>Scroll tabs right</T>
+                </>
+              }
+            />
           </div>
         ) : null}
         {props.layoutControls}

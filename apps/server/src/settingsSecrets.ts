@@ -4,13 +4,16 @@ import {
   CodexSettings,
   EasDeviceHostConfig,
   type ProviderInstanceConfig,
+  type ProviderInstanceId,
   type ServerSettings,
   type SettingsSecretValue,
   SimlockDeviceHostConfig,
   UsageLimitSourceConfig,
+  type UsageLimitSourceId,
   isSecretReference,
   secretSettingsFields,
 } from "@t3tools/contracts";
+import * as Predicate from "effect/Predicate";
 import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
 import { piClient } from "@t3tools/provider-pi/client";
 import {

@@ -31,6 +31,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import { lock } from "proper-lockfile";
 
 import * as ServerConfig from "./config.ts";
 import { watchDirectoryPath } from "./watchDirectoryReplacements.ts";

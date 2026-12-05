@@ -1,64 +1,44 @@
 # Keybindings
 
-Customize shortcuts in **Settings → Keybindings**. That page also lists the command IDs and
-defaults available in your version.
+Customize keyboard shortcuts in **Settings → Keybindings**. That page lists every available command ID and default binding.
 
-To free a default shortcut for another command, choose **Unassign** from its row's
-actions menu. **Reset to default** brings it back.
+To free a default shortcut, choose **Unassign** from its row menu (**Reset to default** restores it).
 
-## Composer controls
+> Note: `mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux. These shortcuts run inside the focused browser tab. The browser may claim some shortcuts before T3 Coder sees them; choose another binding in Settings if one does not reach the app.
 
-In **Settings → Chat → Send shortcut**, choose whether Enter sends, requires
-`mod+Enter` for multiline prompts, or always requires `mod+Enter`. `Shift+Enter`
-inserts a new line. This applies to the composer at desktop widths.
+## Common composer shortcuts
 
-**Follow-up behavior** chooses Queue or Steer while the agent runs. Use
-`mod+Enter` to do the opposite for one message, even when the send shortcut
-requires a modifier. `mod+Alt+Enter` sends, keeps that thread running in the
-background, and opens a fresh new-thread composer. In a new thread, `mod+Enter`
-does the same. Change these shortcuts in **Settings → Keybindings** under
-**Composer: Opposite Queue or Steer Action**, **Composer: Start in Background**,
-or **Composer: Send and Start New Thread**. These bindings take priority over the
-send shortcut. Click the send button to use the configured follow-up behavior.
+| Action                      | Default           | Notes                                                              |
+| --------------------------- | ----------------- | ------------------------------------------------------------------ |
+| Opposite queue/steer action | `mod+Enter`       | Uses the non-default follow-up behavior while a turn runs.         |
+| Start thread in background  | `mod+Alt+Enter`   | Also `mod+Enter` in a new thread; opens a fresh draft immediately. |
+| Send first queued message   | `mod+Shift+Enter` | Steers if running, or starts a turn if stopped.                    |
+| Pick model                  | `mod+shift+m`     | `mod+shift+up/down` switches providers inside the picker.          |
+| Pick Coder workspace        | `mod+shift+h`     | Bind **Composer: Cycle Host** to step without a menu.              |
+| Pick effort                 | `mod+shift+e`     | Bind **Increase/Decrease Effort** to step without a menu.          |
+| Pick permissions            | `mod+shift+a`     |                                                                    |
+| Pick checkout mode          | `mod+shift+x`     | `mod+shift+l` reuses the previous worktree directly.               |
+| Pick Git branch             | `mod+shift+g`     |                                                                    |
 
-When a thread has queued messages, `mod+Shift+Enter` sends the first one as a steer
-while a turn is running, or as a new turn when the thread is stopped. Change it under
-**Queue: Send First Queued Message** in Keybindings.
+Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat → Send shortcut** (`Shift+Enter` always inserts a newline).
 
-Use `mod+shift+m` to choose a model and `mod+shift+h` to choose a Coder workspace.
-Use `mod+shift+e` for effort, `mod+shift+a` for permissions, `mod+shift+x` for the
-checkout, and `mod+shift+g` for the Git branch. The checkout menu includes the
-current checkout, a new worktree, and the previous worktree when available.
-Use `mod+shift+l` to reuse the previous worktree directly.
+In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right` to return to search or move into effort levels, and `Up`/`Down`/`Enter` to select.
 
-To change effort one step without opening the picker, bind
-**Composer: Increase Effort** and **Composer: Decrease Effort** in Keybindings.
-Both are unbound by default. Increase wraps from the highest level to the
-lowest, and decrease wraps from the lowest level to the highest.
+## Copy merge request and thread references
 
-In the model picker, press Left in an empty search field or Shift+Tab to reach
-the provider list. Use Up/Down to move and Enter to choose. Right returns to
-model search. Right at the end of the search moves to the highlighted model's effort
-levels, and Left comes back. Choosing a model keeps the picker open on its effort. `mod+shift+up` and `mod+shift+down` switch providers directly and clear the
-search. These provider shortcuts can also be changed in Settings.
+- `mod+shift+c`: Copies the open merge request's URL (or copies a thread chip link when no merge request is open).
+- `mod+shift+k`: Copies the open merge request's `!number`.
 
-These shortcuts run inside the focused browser tab. `mod` uses Command on macOS and Ctrl on
-Windows and Linux. The browser may claim some shortcuts before T3 Coder sees them; choose another
-binding in Settings if one does not reach the app.
+Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybindings**.
 
-## Copy merge request references
+## Find
 
-With a merge request open in the right panel or on the Merge requests page, use `mod+shift+c`
-to copy its URL and `mod+shift+k` to copy its number with a `!` prefix.
-Both shortcuts can be changed in Settings. Search for “Copy Link or Thread”
-or “Copy Number”. They copy the selected merge request and leave terminal input alone.
-Without a merge request, `mod+shift+c` copies the thread itself, which pastes into a
-composer as a thread chip.
+- **Current thread** (`chat.find`, default `mod+f` outside terminals): Searches all messages and plans in the thread. Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.
+- **Diffs** (`mod+f` inside a diff or a merge request's Code tab): Searches all loaded files in the diff, unfolding matching files. Not configurable. Very large uncommitted diffs only search files loaded so far.
 
 ## Edit the configuration file
 
-Keybindings live in the Coder workspace, in `~/.t3-coder/userdata/keybindings.json`. You can
-edit this file directly from a workspace terminal. It is a JSON array of rules:
+Keybindings are stored in the Coder workspace at `~/.t3-coder/userdata/keybindings.json`, which you can edit from a workspace terminal. It is a JSON array:
 
 ```json
 [
@@ -67,87 +47,42 @@ edit this file directly from a workspace terminal. It is a JSON array of rules:
 ]
 ```
 
-T3 Coder creates the file with its defaults and adds new defaults on later startups.
-New defaults do not replace commands you customized. If a new default overlaps one
-of your shortcuts, [rule order](#precedence) decides which runs.
-Invalid rules are ignored; if the file cannot be parsed, T3 Coder uses defaults.
+New default bindings are added on startup without overwriting customized commands. Invalid rules are ignored; an unparseable file falls back to defaults.
 
-## Rule shape
+### Rule shape and key syntax
 
-Each rule requires a `key` shortcut and a `command` ID. An optional `when`
-expression restricts when it runs.
+Each rule requires `key` and `command`, plus an optional `when` condition. Project scripts use `script.{id}.run` (e.g. `script.test.run`).
 
-Project scripts use `script.{id}.run`, such as `script.test.run`.
+Join modifiers and keys with `+` (`mod`, `cmd`/`meta`, `ctrl`/`control`, `alt`/`option`, `shift`).
 
-## Key syntax
+### When conditions
 
-Join modifiers and a key with `+`, such as `mod+shift+d` or `ctrl+l`.
-`mod` means Command on macOS and Control elsewhere. Other modifiers are
-`cmd` / `meta`, `ctrl` / `control`, `alt` / `option`, and `shift`.
+Available context keys: `terminalFocus`, `terminalOpen`, `rightPanelOpen`, `modelPickerOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`, `editableFocus`, `isWeb`, `isDesktop`. `isWeb` is always true and `isDesktop` always false, because T3 Coder runs in a browser. Unknown keys evaluate to `false`.
 
-## When conditions
-
-Available context keys are `terminalFocus`, `terminalOpen`, `rightPanelOpen`,
-`modelPickerOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`,
-`editableFocus`, `isWeb`, and `isDesktop`. In a thread, `rightPanelOpen` is true while its right panel is open; the default
-`mod+t` uses it to open the panel's new-tab menu.
-`draftThreadRoute` is true on a draft thread, including a restored draft, until it is first sent.
-`composerEmpty` is true while the composer has no text, attachments, or context, and is not
-editing a queued message or answering a question.
-`editableFocus` is true while a text field, the composer, or another editor has
-the keyboard. `isWeb` is always true and `isDesktop` always false, because T3 Coder runs in a
-browser. Unknown keys evaluate to `false`.
-
-`mod+1` through `mod+9` jump to the first nine threads, and to models while the
-model picker is open. The thread jumps do not run while the model picker is open.
-Those defaults use `isDesktop` so they do not steal the
-browser's tab-switch shortcuts. Remove that condition in Settings if you want
-the same jumps in the browser.
-
-Combine keys with `!` for not, `&&` for and, `||` for or, and parentheses:
+Combine with `!`, `&&`, `||`, and parentheses:
 
 ```json
 { "key": "mod+j", "command": "terminal.toggle", "when": "terminalOpen && !terminalFocus" }
 ```
 
+> Tip: `mod+1`–`mod+9` default to `isDesktop` so they don't hijack browser tabs. Remove that condition in Settings if you want the same jumps in the browser.
+
 ## Precedence
 
-The last rule whose key and condition both match wins, even if it belongs to a
-different command. Put a more specific rule after a general one when they share
-a shortcut.
+The last matching rule in `keybindings.json` wins, even across different commands. Place more specific rules after general ones.
 
 ## Commands with special behavior
 
-`thread.stop` interrupts the running turn in the focused thread. It has no default
-shortcut; assign one in **Settings → Keybindings**.
-
-`thread.regenerateTitle` generates a new title for the focused thread, like
-**Regenerate title** in the thread menu. It has no default shortcut.
-
-`thread.undo` (`mod+z` by default) reverses the actions shown in the notice at the
-bottom of the sidebar, such as unpin, settle, snooze, or archive. Consecutive
-actions of the same kind undo together. The notice remains available for five
-seconds after the latest action. Right after an action, the shortcut works even
-in a text field such as the composer. Once you type or press another key, the
-field gets its own undo back. Terminals always keep their native shortcut.
-
-`navigation.back` (`mod+[` by default) and `navigation.forward` (`mod+]`) move
-through the pages you have visited, like a browser's back and forward buttons.
-
-`chat.new` may ask you to choose a project when there is more than one.
-`chat.newLocal` skips that chooser. Both use your
-[new-thread defaults](./projects-and-threads.md#new-threads). `chat.newWithoutProject`
-(`mod+alt+n`) starts a thread [without a project](./projects-and-threads.md#start-without-a-project).
+- `thread.stop`: Interrupts the running turn (unbound by default).
+- `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).
+- `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, settle, snooze, archive) within 5 seconds, including consecutive actions of the same kind.
+- `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
+- `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./projects-and-threads.md#new-threads) or [without a project](./projects-and-threads.md#start-without-a-project).
 
 ## Reserved shortcuts
 
-In a browser, `mod+w` closes the browser tab; rebind `rightPanel.close` and `terminal.close` to
-an available shortcut such as `alt+w`.
+- In a browser, `mod+w` closes the browser tab. Rebind `rightPanel.close` and `terminal.close` to a shortcut such as `alt+w`.
+- `mod+shift+t`: Reopens the last closed panel tab (files, diffs, merge requests) in order. Rebind it if your browser intercepts it.
+- Keep `!terminalFocus` when remapping shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS).
 
-Many defaults include `!terminalFocus` so they do not intercept terminal input.
-Keep that condition when remapping them if you want the same behavior.
-`sidebar.toggle` never takes a Ctrl chord from a focused terminal, so tmux's `Ctrl+B`
-prefix reaches it. On macOS, `Cmd+B` still toggles the sidebar there.
-
-See [Keyboard focus](./keyboard-focus.md) for how focus moves between workspace areas (`F6`)
-and through the sidebar.
+See [Keyboard focus](./keyboard-focus.md) for how focus moves between workspace areas (`F6`) and through the sidebar.

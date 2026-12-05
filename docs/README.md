@@ -7,6 +7,8 @@ the update here.
 
 ## Using T3 Coder
 
+New to T3 Coder? Start with the **[user guide and index](./user/README.md)**.
+
 - [Install and first run](./user/getting-started.md)
 - [Codex, Claude Code, Pi, and Kilo Code](./user/providers.md)
 - [Pi](./user/providers-pi.md)
@@ -16,8 +18,11 @@ the update here.
 - [Working with threads](./user/thread-sidebar.md)
 - [Project settings](./user/project-settings.md)
 - [Projects with several repositories](./user/multi-repo-projects.md)
+- [Project configuration (`t3.json`)](./user/t3-json.md)
 - [Permission modes](./user/permission-modes.md)
 - [Message composer](./user/composer.md)
+- [Diffs and workspace files](./user/diffs.md)
+- [Subagents and delegation](./user/subagents.md)
 - [Files and search](./user/files-and-search.md)
 - [Images and screenshots](./user/images-and-screenshots.md)
 - [Visual replies and MCP apps](./user/html-renders.md)
