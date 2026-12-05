@@ -76,8 +76,9 @@ function fixtures(snapshot: Snapshot = emptySnapshot) {
     Layer.mock(Workflow.GitManager)({
       invalidateStatus: () => Effect.void,
     }),
+    // Cleanup reads the live terminals once per sweep (#45506); none run here.
     Layer.mock(Terminals.TerminalManager)({
-      subscribeMetadata: () => Effect.succeed(() => {}),
+      listMetadata: Effect.succeed([]),
     }),
     // Upstream's worktree cleanup reads task folders (#35925); no worktree here is one, as in
     // upstream's own cleanup fixture.

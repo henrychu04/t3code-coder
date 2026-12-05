@@ -5926,15 +5926,16 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           body: "Body",
         }),
       );
+      // Coder: merge-request wording.
       expect(yield* createLimited).toMatchObject({
         _tag: "GitPullRequestNotOpenedError",
         message:
-          "Pushed feature/unpushed to origin/feature/unpushed, but could not open the pull request.",
+          "Pushed feature/unpushed to origin/feature/unpushed, but could not open the merge request.",
         cause: { operation: "listChangeRequests" },
       });
       expect(yield* remoteHead("feature/unpushed")).toBe(yield* localHead());
       expect(yield* createLimited).toMatchObject({
-        message: "feature/unpushed needed no push, but could not open the pull request.",
+        message: "feature/unpushed needed no push, but could not open the merge request.",
       });
     }),
   );

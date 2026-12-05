@@ -8,7 +8,12 @@ import {
 describe("T3 tool bridge instructions", () => {
   // Fails when upstream rewords a transport or browser step, so the replacement is revisited.
   it("removes every upstream MCP, ACP, and browser preview step", () => {
-    expect(T3_BRIDGE_ORCHESTRATION_INSTRUCTIONS).not.toMatch(/MCP|ACP|acp-mcp-call/u);
+    // The user's own MCP servers (#45306) are carried; only T3's MCP transport is not.
+    const withoutUserServers = T3_BRIDGE_ORCHESTRATION_INSTRUCTIONS.replace(
+      "Adding or changing an MCP server for T3 Code's agents",
+      "",
+    );
+    expect(withoutUserServers).not.toMatch(/MCP|ACP|acp-mcp-call/u);
     expect(T3_BRIDGE_ORCHESTRATION_INSTRUCTIONS).toContain("Use `delegate_task`");
     // Coder: html_preview and the preview browser are not carried.
     expect(T3_BRIDGE_ORCHESTRATION_INSTRUCTIONS).not.toMatch(/html_preview|preview_/u);

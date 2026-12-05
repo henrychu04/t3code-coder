@@ -299,7 +299,7 @@ describe("RepositoryIdentityResolver", () => {
           const rewritten = yield* git(shorthandCwd, ["remote", "-v"]);
           expect(rewritten.stdout).toContain(`${target}T3Tools/t3code.git (fetch)`);
 
-          const shorthandIdentity = yield* resolver.resolve(shorthandCwd);
+          const shorthandIdentity = yield* resolver.resolve(shorthandCwd, { refresh: true });
 
           expect(shorthandIdentity?.canonicalKey).toBe(canonicalKey);
           expect(shorthandIdentity?.provider).toBe(provider);
