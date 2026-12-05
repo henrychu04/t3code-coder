@@ -69,11 +69,7 @@ async function seedRepository(root) {
   run("git", ["add", "src/greeting.ts"], repository);
   run("git", ["commit", "-m", "Restore GitLab merge request detail panel"], repository);
   const head = run("git", ["rev-parse", "HEAD"], repository);
-  run(
-    "git",
-    ["remote", "add", "origin", "https://gitlab.example.com/acme/smoke.git"],
-    repository,
-  );
+  run("git", ["remote", "add", "origin", "https://gitlab.example.com/acme/smoke.git"], repository);
   run("git", ["update-ref", "refs/remotes/origin/main", base], repository);
   run("git", ["update-ref", "refs/remotes/origin/feature/smoke", head], repository);
   run("git", ["config", "branch.feature/smoke.remote", "origin"], repository);
