@@ -1991,7 +1991,9 @@ them, the file is named here.
   part is named):
   - Host pressure (#44713): no sidebar memory, disk, or load warnings, `hostPressure` config event
     or capability, or machine load in the environment T3 tool; they read the cut resource
-    telemetry. The server's `process/agentScope.ts` lists no `controlGroups`.
+    telemetry. Contracts have no `hostPressure` subscription option (`environment.ts`, `rpc.ts`)
+    or `hostPressureUpdated` config event (`server.ts`), shared `AgentScope.ts` has no
+    `controlGroups` or `AgentControlGroups`, and the server's `process/agentScope.ts` lists none.
   - Thread details machine load (#44714): no `ThreadDetailsMachineLoad` or `machineLoad` item; the
     workspace header's health card shows `coder stat` CPU, memory, and disk instead.
   - Jira Service Management's internal note or customer reply (#39942), with Jira.
