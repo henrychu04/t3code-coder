@@ -62,14 +62,7 @@ const encodeRotationPlan = Schema.encodeEffect(RotationPlan);
 
 const ROTATION_SUFFIX = ".rotating";
 
-export function rotationSidecarBase(fileName: string): string | undefined {
-  const index = fileName.lastIndexOf(ROTATION_SUFFIX);
-  if (index < 0) return undefined;
-  const suffix = fileName.slice(index + ROTATION_SUFFIX.length);
-  if (suffix === "" || suffix === ".oldest" || suffix === ".json" || suffix === ".json.tmp") {
-    return fileName.slice(0, index);
-  }
-}
+// Coder: no `rotationSidecarBase`; only the provider event log sweep reads it (#44546, #45058).
 
 function makeRotation<E>(fs: RotationFileSystem<E>, filePath: string, maxFiles: number) {
   const backup = (index: number) => `${filePath}.${index}`;

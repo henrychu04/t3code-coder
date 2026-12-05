@@ -721,7 +721,8 @@ checks that every name here still exists and that every modified upstream file i
   `ProviderTurnStartService.ts`, and `RunExecutionService.ts` call, with no analytics layer or
   request ledger; the token usage counts those turns carry are upstream's. `EventNdjsonLogger` and
   `ProviderEventLoggers` keep only the no-op service, so `storageCleanup.ts` sweeps no deleted
-  thread's provider event log (#45058). provider-core's `maintenanceResolver.ts` and
+  thread's provider event log (#45058) and shared `logging.ts` has no `rotationSidecarBase`
+  (#44546). provider-core's `maintenanceResolver.ts` and
   `providerStatusCache.ts` log the first cause tag in place of the omitted observability helper.
 - No `lastErrorCode`: the server's `threadErrorSummary`, `ProjectionStore.ts`'s shell state,
   client-runtime's `ThreadRuntimeSummary` and `state/models.ts` drop it (the contract field stays).
