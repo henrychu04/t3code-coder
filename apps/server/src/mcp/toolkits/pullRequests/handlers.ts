@@ -268,6 +268,11 @@ function projectForPullRequest(
   return projects.find(matches);
 }
 
+const isPullRequestNotOpened = Schema.is(GitManager.GitPullRequestNotOpenedError);
+
+const LABELS_NOT_ADDED =
+  "Its labels could not be added. Add them with pull_request_update, which says why if it fails.";
+
 const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
@@ -561,16 +566,20 @@ const make = Effect.gen(function* () {
 
   const readSections = Effect.fn("PullRequestsToolkit.readSections")(function* (
     ref: PullRequestRef,
+    cwd: string,
     sections: ReadonlyArray<PullRequestReadSection>,
     includeResolved: boolean,
     cursor: ReadCursor | undefined,
   ) {
     const wants = (section: PullRequestReadSection) => sections.includes(section);
     const diffCursor = cursor !== undefined && "diff" in cursor ? cursor.diff : undefined;
-    const [detail, activity, diff] = yield* Effect.all(
+    // Detail first: when the checkout's own push left its cached head behind, the read that
+    // refreshes it also clears the activity and diff read after it.
+    const detail = yield* git
+      .pullRequestDetail({ cwd, reference: ref })
+      .pipe(Effect.mapError(forgeFailure));
+    const [activity, diff] = yield* Effect.all(
       [
-        // Agents pin merges to this headSha, so it must not come from a stale snapshot.
-        pullRequests.detail({ ...ref, allowStale: false }),
         pullRequests.activity(ref),
         wants("diff")
           ? pullRequests
@@ -961,7 +970,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const cursor =
           input.cursor === undefined ? undefined : yield* readCursors.decode(input.cursor);
-        const { target, ref } = yield* locate(input);
+        const { thread, project, target, ref } = yield* locate(input);
         // A cursor continues the one section it came from, with that read's options.
         const sections: ReadonlyArray<PullRequestReadSection> =
           cursor === undefined
@@ -978,7 +987,13 @@ const make = Effect.gen(function* () {
             : input.includeResolved === true;
         return {
           ...identityOf(target),
-          ...(yield* readSections(ref, sections, includeResolved, cursor)),
+          ...(yield* readSections(
+            ref,
+            thread.worktreePath ?? project.workspaceRoot,
+            sections,
+            includeResolved,
+            cursor,
+          )),
         };
       }),
     ),
@@ -1033,24 +1048,44 @@ const make = Effect.gen(function* () {
         const created = yield* git
           .createPullRequest({
             cwd: thread.worktreePath ?? project.workspaceRoot,
+            headBranch: input.head,
             projectId: project.id,
             title: input.title,
             body: input.body,
             baseBranch: input.base,
             draft: input.draft,
+            labels: input.labels,
           })
-          .pipe(Effect.mapError(forgeFailure));
+          .pipe(
+            Effect.mapError((error) =>
+              isPullRequestNotOpened(error)
+                ? new PullRequestForgeError({
+                    detail: `${error.message} ${error.cause.message}`,
+                    cause: error,
+                  })
+                : forgeFailure(error),
+            ),
+          );
         if (created.url === undefined) {
           return yield* new PullRequestForgeError({
-            detail:
-              "The host accepted the MR but does not list it yet. Find it with pull_request_list.",
+            detail: `The host accepted the MR but does not list it yet. Find it with pull_request_list.${created.notDrafted === undefined ? "" : " It was not made a draft."}`,
           });
         }
         const target = yield* resolveTarget({ url: created.url }, project);
         yield* linkToThread(thread, target);
+        const notes = [
+          ...(created.labelsAdded === false ? [LABELS_NOT_ADDED] : []),
+          ...(created.notDrafted === undefined
+            ? []
+            : [
+                `It is open, and was not made a draft: ${created.notDrafted} Say so, and leave it open.`,
+              ]),
+        ];
         return {
           ...identityOf(target),
+          headBranch: created.headBranch,
           created: created.status === "created",
+          ...(notes.length === 0 ? {} : { note: notes.join(" ") }),
           ...(thread.lineage.relationshipToParent === "subagent"
             ? { next: CHILD_PULL_REQUEST_REPORT_NEXT }
             : {}),

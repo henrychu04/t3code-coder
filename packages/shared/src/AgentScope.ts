@@ -41,6 +41,8 @@ export interface AgentScopeCommand {
   readonly args: ReadonlyArray<string>;
   /** The systemd scope the command runs in, for `stop`. */
   readonly unit?: string | undefined;
+  /** The POSIX shell that runs the launch script; hosts without /bin/sh resolve another. */
+  readonly shell?: string | undefined;
 }
 
 export const AgentScope = Context.Reference<AgentScopeShape>("@t3tools/shared/AgentScope", {
@@ -58,7 +60,10 @@ export const AgentScopeThreadId = Context.Reference<string | undefined>(
   { defaultValue: () => undefined },
 );
 
-export const AGENT_OOM_SCORE_ADJ = 800;
+// Above the user manager's default (200) so agents die before the session, but close
+// to it: jobs agents detach with `systemd-run --user` get that default, so a detached
+// job using most of memory dies before an agent does.
+export const AGENT_OOM_SCORE_ADJ = 300;
 
 export const RAISE_OOM_SCORE_LINE = `{ echo ${AGENT_OOM_SCORE_ADJ} >/proc/self/oom_score_adj; } 2>/dev/null`;
 
@@ -90,9 +95,9 @@ export function agentScopeCommand(input: {
   readonly scope?: AgentSystemdScope | undefined;
   readonly shell?: string | undefined;
 }): AgentScopeCommand {
-  const { command, args, scope, shell = "/bin/sh" } = input;
+  const { command, args, scope, shell = DEFAULT_SHELL } = input;
   if (scope === undefined) {
-    return { command: shell, args: ["-c", LAUNCH_SCRIPT, "t3-agent", command, ...args] };
+    return { command: shell, args: ["-c", LAUNCH_SCRIPT, "t3-agent", command, ...args], shell };
   }
   return {
     command: shell,
@@ -112,5 +117,6 @@ export function agentScopeCommand(input: {
       command,
       ...args,
     ],
+    shell,
   };
 }

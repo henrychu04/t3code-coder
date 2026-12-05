@@ -3,7 +3,7 @@ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environ
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 // Coder: the menu source type lives in the browser-only local API.
 import type { ContextMenuSource } from "../../localApiTypes";
-import { ChevronDownIcon, SquarePenIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo } from "react";
 
@@ -147,7 +147,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             </>
           }
         >
-          <SquarePenIcon aria-hidden />
+          <PlusIcon aria-hidden />
         </SharedTooltipTrigger>
       </span>
     </li>

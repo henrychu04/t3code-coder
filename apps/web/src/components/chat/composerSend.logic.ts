@@ -6,7 +6,7 @@ import type { ComposerThreadDraftState } from "../../composerDraftStore";
 // for it.
 
 /**
- * Compare immutable user content without copying image bytes or upload metadata.
+ * Compare user content, including edited image bytes, without treating upload metadata as an edit.
  * Coder: drafts hold no preview annotations.
  */
 export function composerDraftContentChanged(
@@ -20,6 +20,7 @@ export function composerDraftContentChanged(
   return (
     before.prompt !== after.prompt ||
     !sameIds(before.images, after.images) ||
+    before.images.some((image, index) => image.file !== after.images[index]?.file) ||
     !sameIds(before.files, after.files) ||
     before.terminalContexts !== after.terminalContexts ||
     before.reviewComments !== after.reviewComments ||

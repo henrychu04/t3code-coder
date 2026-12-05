@@ -54,7 +54,7 @@ export const ENVIRONMENT_MACHINE_KIND_LABELS: Record<EnvironmentMachineKind, str
   cloud: msg("Cloud VM"),
   // Coder: workspaces are Linux; WSL is not supported.
   linux: msg("Linux"),
-  desktop: msg("Desktop"),
+  desktop: msg("Desktop", { $context: "machine type" }),
   laptop: msg("Laptop"),
   "mac-mini": msg("Mini PC"),
   "mac-studio": msg("Workstation"),

@@ -27,6 +27,7 @@ import { resolveAttachmentRelativePath } from "../attachmentPaths.ts";
 import { createAttachmentId } from "../attachmentStore.ts";
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import * as ServerConfig from "../config.ts";
+import { decodeHtmlAttribute } from "../project/ProjectFaviconResolver.ts";
 
 const MIB = 1024 * 1024;
 const MAX_IMAGE_BYTES = 10 * MIB;
@@ -208,8 +209,11 @@ const HTML_COMMENT_CONTEXT = new RegExp(
   "gi",
 );
 
-const findLocalImages = (html: string) =>
-  Array.from(
+// A path in text content between tags is visible text, never an image reference.
+const findLocalImages = (html: string) => {
+  const contexts = html.matchAll(HTML_COMMENT_CONTEXT);
+  let context = contexts.next().value;
+  return Array.from(
     // Preserve raw text and quoted attributes; blank only comments without shifting offsets.
     html
       .replace(HTML_COMMENT_CONTEXT, (source) =>
@@ -220,8 +224,21 @@ const findLocalImages = (html: string) =>
       .matchAll(LOCAL_IMAGE_PATTERN),
   ).flatMap((match) => {
     const span = match.indices?.[2] ?? match.indices?.[3];
-    return span ? [{ start: span[0], end: span[1], path: html.slice(span[0], span[1]) }] : [];
+    if (!span) return [];
+    const [start, end] = span;
+    const rawPath = html.slice(start, end);
+    while (context && context.index + context[0].length <= start) context = contexts.next().value;
+    if (!context || start < context.index) return [];
+    const [source, rawText] = context;
+    const path =
+      !rawText &&
+      /^<(?!plaintext(?=[\s/>]))[a-z]/i.test(source) &&
+      end <= context.index + source.length
+        ? decodeHtmlAttribute(rawPath, true)
+        : rawPath;
+    return path !== rawPath && isNetworkPath(path) ? [] : [{ start, end, path }];
   });
+};
 
 // Inside a JS string literal a Windows path's backslashes are escaped.
 const filePathFor = (reference: string) =>
@@ -327,7 +344,7 @@ const inlineLocalImages = Effect.fn("HtmlRender.inlineLocalImages")(function* (h
       : total +
           dataUriPrefix(reference.path).length +
           Math.ceil(size / 3) * 4 -
-          Buffer.byteLength(reference.path);
+          Buffer.byteLength(html.slice(reference.start, reference.end));
   }, Buffer.byteLength(html));
   if (pageBytes > MAX_PAGE_BYTES) {
     return yield* new HtmlRenderPageTooLargeError({ sizeBytes: pageBytes });
