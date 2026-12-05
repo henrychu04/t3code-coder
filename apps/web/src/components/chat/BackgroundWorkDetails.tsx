@@ -2,17 +2,15 @@ import {
   type EnvironmentId,
   type OrchestrationV2PendingBackgroundTask,
   type OrchestrationV2RemoteTaskChild,
-  type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 
+import { useRemoteThreadOpener } from "../../coder/remoteThreadOpener";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
-import { useLinkedThreadOpener } from "../../state/linkedThreadView";
 import { Button, InlineButton } from "../ui/button";
 import {
   Dialog,
@@ -26,12 +24,11 @@ import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPa
 import { ShellCommandBlock } from "./ShellCommandBlock";
 
 function RemoteSubagentOpenButton(props: {
-  readonly parentRef: ScopedThreadRef;
   readonly remoteChild: OrchestrationV2RemoteTaskChild;
-  readonly title: string;
   readonly onOpened: () => void;
 }) {
-  const opener = useLinkedThreadOpener(props.parentRef, props.remoteChild, props.title);
+  // Coder: no read-only linked-thread view (#39406); the task opens where it runs, when connected.
+  const opener = useRemoteThreadOpener(props.remoteChild);
   const trigger = useSideThreadTrigger();
   if (!opener) return null;
   return (
@@ -39,9 +36,9 @@ function RemoteSubagentOpenButton(props: {
       size="sm"
       variant="outline"
       {...trigger(
-        (intent) => {
+        () => {
           props.onOpened();
-          opener.open(intent);
+          opener.open();
         },
         { panel: opener.mode === "linked" },
       )}
@@ -75,7 +72,6 @@ export function BackgroundWorkDetails(props: {
   };
   const [open, setOpen] = useState(false);
   const streamsOutput = useCommandOutputStreaming(props.environmentId);
-  const parentRef = scopeThreadRef(props.environmentId, props.threadId);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<InlineButton />}>
@@ -149,9 +145,7 @@ export function BackgroundWorkDetails(props: {
                     </Button>
                   ) : remoteChild ? (
                     <RemoteSubagentOpenButton
-                      parentRef={parentRef}
                       remoteChild={remoteChild}
-                      title={title}
                       onOpened={() => setOpen(false)}
                     />
                   ) : null}

@@ -14,6 +14,11 @@ vi.mock(import("./CommandOutputPanel"), () => ({
   useCommandOutputStreaming: () => true,
   CommandOutputPanel: () => <div>Command output stream</div>,
 }));
+// Coder: a linked workspace's task opens only while that workspace is connected here.
+vi.mock(import("../../coder/remoteThreadOpener"), () => ({
+  useRemoteThreadOpener: (thread) =>
+    thread === undefined ? null : { mode: "direct" as const, open: () => undefined },
+}));
 
 import { render } from "../../../test/render";
 import { backgroundWorkNowItem } from "./ThreadActivityBanners";

@@ -171,7 +171,6 @@ function queuedEditInput(
     prompt: promptRef.current,
     composerMenuOpen: false,
     isComposerCollapsedMobile: false,
-    composerPreviewAnnotations: [],
     composerReviewComments: [],
     composerThreadContexts: [],
     attachmentTargetKey: target,

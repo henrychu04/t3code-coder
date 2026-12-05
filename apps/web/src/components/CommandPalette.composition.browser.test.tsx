@@ -552,12 +552,13 @@ it("keeps the source list visible after a dismissed repository lookup succeeds",
 });
 
 it("looks up a corrected repository name after the pending reply for the old one", async () => {
-  setup(undefined, githubAvailable);
+  // Coder: GitLab is the only hosted provider, and Add project opens the workspace picker first.
+  setup(undefined, gitlabAvailable);
   const repository = AsyncResult.success({
-    provider: "github",
+    provider: "gitlab",
     nameWithOwner: "example/slow",
-    url: "https://github.com/example/slow",
-    sshUrl: "git@github.com:example/slow.git",
+    url: "https://gitlab.com/example/slow",
+    sshUrl: "git@gitlab.com:example/slow.git",
   });
   const lookup = Promise.withResolvers<typeof repository>();
   scopes.lookupRepository
@@ -566,7 +567,8 @@ it("looks up a corrected repository name after the pending reply for the old one
     .mockReturnValueOnce(Promise.withResolvers<typeof repository>().promise);
   await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
   await act(() => openCommandPalette({ open: "add-project" }));
-  await page.getByRole("option", { name: /^GitHub repository/ }).click();
+  await page.getByText("Local", { exact: true }).click();
+  await page.getByRole("option", { name: /^GitLab repository/ }).click();
   const input = page.getByRole("combobox");
   await input.fill("example/slow");
   await userEvent.keyboard("{Enter}");
@@ -580,6 +582,6 @@ it("looks up a corrected repository name after the pending reply for the old one
   expect(input.element()).toHaveValue("example/corrected");
   await userEvent.keyboard("{Enter}");
   expect(scopes.lookupRepository).toHaveBeenLastCalledWith(
-    expect.objectContaining({ input: { provider: "github", repository: "example/corrected" } }),
+    expect.objectContaining({ input: { provider: "gitlab", repository: "example/corrected" } }),
   );
 });

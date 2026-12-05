@@ -33,7 +33,6 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
     composerImagesRef: { current: [] },
     composerFilesRef: { current: [] },
     composerTerminalContextsRef: { current: [] },
-    composerPreviewAnnotations: [],
     composerReviewComments: [],
     composerEditorRef: {
       current: {

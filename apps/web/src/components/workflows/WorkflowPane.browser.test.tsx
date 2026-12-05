@@ -53,7 +53,6 @@ describe("WorkflowPane", () => {
   });
 
   it("keeps its header buttons clear of Windows window controls in Electron", async () => {
-    state.linked = [];
     state.openThreadPage = vi.fn();
     document.documentElement.classList.add("wco");
     document.documentElement.style.setProperty("--workspace-native-controls-inset", "140px");
