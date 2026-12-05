@@ -2686,6 +2686,11 @@ const WsOrchestrationGetThreadHistoryPageRpc = Rpc.make(
       throughEntryId: Schema.optional(TrimmedNonEmptyString),
       view: Schema.optional(Schema.Literals(["conversation", "activity", "work"])),
       deferWork: Schema.optionalKey(Schema.Boolean),
+      /**
+       * With `throughEntryId`: the client can hold a page that does not reach `cursor`, so a
+       * target far back comes as the page around it, marked `detached`.
+       */
+      detach: Schema.optionalKey(Schema.Boolean),
     }),
     success: OrchestrationV2ThreadHistoryPage,
     error: OrchestrationV2GetThreadProjectionError,
