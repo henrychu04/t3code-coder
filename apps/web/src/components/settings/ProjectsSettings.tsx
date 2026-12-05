@@ -39,6 +39,7 @@ export function ProjectsSettings() {
       (scope.reason === "project-missing" || scope.reason === "checkout-missing"));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {/* Coder: no "Import projects and their threads" row; it opens the cut Welcome page (#44662). */}
       {value.project && projectScope ? (
         <ProjectSettingsPanel
           projectKey={value.project}
