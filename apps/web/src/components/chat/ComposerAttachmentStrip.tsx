@@ -183,7 +183,9 @@ export function ComposerAttachmentMediaRow({
                 }
                 label={
                   <>
-                    <T>Draft attachment could not be saved locally and may be lost on navigation.</T>
+                    <T>
+                      Draft attachment could not be saved locally and may be lost on navigation.
+                    </T>
                   </>
                 }
               />

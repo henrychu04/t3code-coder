@@ -63,7 +63,6 @@ You can also use a minimal palette format—T3 Coder generates the remaining tok
 }
 ```
 
-
 Include an optional `css` string for [custom CSS](#custom-css). Write updates atomically (temp file + rename) so browsers never read a partial file.
 
 ### Background image
@@ -75,6 +74,5 @@ Place a JPEG, PNG, or WebP file (up to 16 MB) in the workspace next to a publish
   background: var(--theme-background-image) center / cover no-repeat;
 }
 ```
-
 
 Delete the image file to remove it.
