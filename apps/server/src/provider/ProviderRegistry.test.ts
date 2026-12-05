@@ -289,7 +289,6 @@ type TestClaudeCapabilities = {
   readonly tokenSource: string | undefined;
   readonly apiKeySource: string | undefined;
   readonly apiProvider: string | undefined;
-  readonly autoModeDisabled: boolean;
   readonly bypassPermissionsDisabled: boolean;
   readonly slashCommands: ReadonlyArray<ServerProviderSlashCommand>;
   readonly models?: ReadonlyArray<ModelInfo>;
@@ -303,7 +302,6 @@ function claudeCapabilities(overrides: Partial<TestClaudeCapabilities> = {}) {
       tokenSource: undefined,
       apiKeySource: undefined,
       apiProvider: undefined,
-      autoModeDisabled: false,
       bypassPermissionsDisabled: false,
       slashCommands: [],
       ...overrides,
@@ -4764,12 +4762,6 @@ it.layer(
 
         const open = yield* checkClaudeProviderStatus(settings, claudeCapabilities());
         expectModes(open, [...safe, "auto", "full-access"]);
-
-        const locked = yield* checkClaudeProviderStatus(
-          settings,
-          claudeCapabilities({ autoModeDisabled: true, bypassPermissionsDisabled: true }),
-        );
-        expectModes(locked, safe);
 
         const unread = yield* checkClaudeProviderStatus(settings, noClaudeCapabilities);
         expectModes(unread, safe);

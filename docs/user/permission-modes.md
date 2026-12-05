@@ -61,8 +61,8 @@ T3 Coder maps these product modes to each provider's own approval and sandbox co
 describe the user experience; the provider-specific implementation can differ.
 
 The menu shows only the modes the selected provider supports. For Claude and Codex, that follows
-the workspace's policy: Claude's settings can disable **Auto** and **Full access**, and Codex's
-configuration requirements can rule out any mode. If T3 Coder cannot read the policy, it offers only
+the workspace's policy: Claude's settings can disable **Full access**, and Codex's configuration
+requirements can rule out any mode. If T3 Coder cannot read the policy, it offers only
 **Supervised** and **Auto-accept edits**.
 A mode the provider cannot run in the current folder, such as **Auto** when the project's Claude
 settings turn auto mode off, stays in the menu but disabled, with the reason.

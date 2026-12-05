@@ -705,8 +705,8 @@ checks that every name here still exists and that every modified upstream file i
   (`ws.ts`'s `modelCatalogOnly` branch, `ProviderRegistry.refreshModelCatalog`,
   `ModelManifest.refreshOnDemand`); against the bundled manifest it would return at once.
 - Runtime modes: Claude and Codex fill upstream's provider-level `supportedRuntimeModes` from
-  workspace policy (Claude's `disableAutoMode`/`disableBypassPermissionsMode` through `ClaudeCli`,
-  Codex's `configRequirements/read`), reporting the safe modes until the first probe and on failure
+  workspace policy (Claude's `disableBypassPermissionsMode` through `ClaudeCli`, Codex's
+  `configRequirements/read`), reporting the safe modes until the first probe and on failure
   (`provider/runtimeModeCapabilities.ts`, `provider/CodexRuntimeModes.ts`). A mode the provider does
   not offer steps down to the broadest offered mode below it in `runtimeModeConfig.ts`'s
   `resolveCompatibleRuntimeMode` and `RuntimePolicy.providerRuntimeMode`, as
@@ -801,7 +801,8 @@ checks that every name here still exists and that every modified upstream file i
   (#41552).
 - From the 99582d429f sync: `ClaudeAdapterV2.ts`'s descendant poll always reads `ps` (#43212's
   macOS resource monitor table is cut with resource telemetry). Claude's Auto availability (#43162)
-  is carried: `resolveClaudeModeAvailability` takes no `customHome`, since the fork reads the
+  is carried, so Claude's provider-level modes no longer drop Auto for `disableAutoMode`; the
+  per-folder limits list it disabled with the reason. `resolveClaudeModeAvailability` takes no `customHome`, since the fork reads the
   home's settings file directly, and `ClaudeDriver.ts`'s `runtimeModeLimitsForCwd` passes it the
   provider environment and upstream's `configDir`; `CoderWsRpcGroup` serves
   `server.getProviderRuntimeModeLimits`. The `claude_auto_mode_unavailable` fixture does not

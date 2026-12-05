@@ -379,10 +379,10 @@ const CoderRuntimeStartupLive = Layer.effect(
         Effect.logWarning("Failed to load projects for automatic pull", { cause }),
       ),
     );
-    yield* autoPullEnabledProjects;
     // As upstream's startup (#43077): status subscriptions only poll roots someone views, so
-    // unviewed roots are pulled on the fetch interval here.
-    yield* Effect.gen(function* () {
+    // unviewed roots are pulled on the fetch interval here, after the first pull, off the
+    // startup path.
+    const autoPullOnFetchInterval = Effect.gen(function* () {
       const interval = yield* automaticFetchInterval;
       yield* Effect.sleep(
         Duration.isZero(interval) ? DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL : interval,
@@ -390,7 +390,11 @@ const CoderRuntimeStartupLive = Layer.effect(
       if (!Duration.isZero(interval) && (yield* backgroundPolicy.shouldRunHostWork)) {
         yield* autoPullEnabledProjects;
       }
-    }).pipe(Effect.forever, Effect.forkIn(runtimeScope));
+    }).pipe(Effect.forever);
+    yield* autoPullEnabledProjects.pipe(
+      Effect.andThen(autoPullOnFetchInterval),
+      Effect.forkIn(runtimeScope),
+    );
     yield* legacyV1ThreadImporter.importPendingTranscripts.pipe(
       Effect.andThen(
         legacyMigrationThreadCount > 0

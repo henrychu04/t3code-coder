@@ -323,8 +323,7 @@ export type ClaudeCapabilitiesProbe = {
   readonly apiKeySource: string | undefined;
   /** OAuth applies only to firstParty; Bedrock uses external AWS credentials and omits subscription/token fields. */
   readonly apiProvider: string | undefined;
-  /** Coder: the permission policy the CLI reports, for runtime modes. */
-  readonly autoModeDisabled: boolean;
+  /** Coder: the bypass-permissions policy the CLI reports, for runtime modes. */
   readonly bypassPermissionsDisabled: boolean;
   readonly slashCommands: ReadonlyArray<ServerProviderSlashCommand>;
   readonly models?: ReadonlyArray<ClaudeModelInfo>;
@@ -338,7 +337,7 @@ export type ClaudeCapabilitiesProbe = {
 // Coder: runtime modes follow the workspace's effective Claude permission policy.
 function readClaudePermissionModeDisabled(
   settings: Record<string, unknown>,
-  key: "disableAutoMode" | "disableBypassPermissionsMode",
+  key: "disableBypassPermissionsMode",
 ): boolean {
   const effective = settings.effective;
   if (!effective || typeof effective !== "object") return false;
@@ -608,9 +607,6 @@ const probeClaudeCapabilities = (
           tokenSource: account?.tokenSource,
           apiKeySource: account?.apiKeySource,
           apiProvider: account?.apiProvider,
-          autoModeDisabled:
-            Option.isNone(settings) ||
-            readClaudePermissionModeDisabled(settings.value, "disableAutoMode"),
           bypassPermissionsDisabled:
             Option.isNone(settings) ||
             readClaudePermissionModeDisabled(settings.value, "disableBypassPermissionsMode"),
@@ -816,12 +812,13 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     ),
     capabilities?.effortCapSources ?? [],
   );
-  // Coder: runtime modes follow the workspace's Claude permission policy, failing closed when
-  // it could not be read.
+  // Coder: Full access follows the workspace's Claude bypass policy, and every mode beyond the
+  // safe ones waits for the probe. A folder whose settings turn Auto off is answered by
+  // upstream's runtime-mode limits (#43162), which keep Auto listed but disabled.
   const presentation = {
     ...CLAUDE_PRESENTATION,
     supportedRuntimeModes: buildSupportedRuntimeModes({
-      auto: capabilities !== undefined && !capabilities.autoModeDisabled,
+      auto: capabilities !== undefined,
       fullAccess: capabilities !== undefined && !capabilities.bypassPermissionsDisabled,
     }),
   };
