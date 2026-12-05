@@ -55,7 +55,8 @@ describe("draftRuntimeModeLimitsInstance", () => {
 
 describe("resolveRuntimeModeOptions", () => {
   it("keeps a mode the provider cannot run in this folder listed, disabled with the reason", () => {
-    const options = resolveRuntimeModeOptions(runtimeModeOptions, undefined, undefined, [
+    // Coder: no managed policy argument (#27197).
+    const options = resolveRuntimeModeOptions(runtimeModeOptions, undefined, [
       { mode: "auto", reason: "project-settings" },
     ]);
     expect(options.map((option) => [option.mode, option.disabledReason])).toEqual([

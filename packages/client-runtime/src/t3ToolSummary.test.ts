@@ -85,18 +85,18 @@ describe("summarizeT3ToolCalls", () => {
     );
   });
 
-  it("preserves pull request summary outcomes after MCP tool output compaction", () => {
+  it("preserves merge request summary outcomes after MCP tool output compaction", () => {
     const createExisting = completed(
       { title: "t" },
       compactT3McpToolOutput("t3-code.pull_request_create", {
         number: 1,
         repository: "o/r",
-        url: "https://github.com/o/r/pull/1",
+        url: "https://gitlab.com/o/r/-/merge_requests/1",
         created: false,
       }),
     );
     expect(summarizeT3ToolCalls("create-pr", [createExisting]).label).toBe(
-      "Found 1 open pull request",
+      "Found 1 open merge request",
     );
 
     const mergeQueued = completed(
@@ -108,9 +108,9 @@ describe("summarizeT3ToolCalls", () => {
       compactT3McpToolOutput("t3-code.pull_request_merge", { number: 2, state: "merged" }),
     );
     expect(summarizeT3ToolCalls("merge-pr", [mergeQueued]).label).toBe(
-      "Queued 1 pull request to merge",
+      "Queued 1 merge request to merge",
     );
-    expect(summarizeT3ToolCalls("merge-pr", [mergeLanded]).label).toBe("Merged 1 pull request");
+    expect(summarizeT3ToolCalls("merge-pr", [mergeLanded]).label).toBe("Merged 1 merge request");
 
     const guidesMixed = completed(
       {},
@@ -126,23 +126,7 @@ describe("summarizeT3ToolCalls", () => {
       failedCount: 1,
     });
 
-    const rerunMixed = completed(
-      {},
-      compactT3McpToolOutput("t3-code.ci_rerun", {
-        checks: [
-          { name: "test", rerun: true, detail: null },
-          { name: "external", rerun: false, detail: "Cannot rerun" },
-        ],
-      }),
-    );
-    const rerunEmpty = completed({}, compactT3McpToolOutput("t3-code.ci_rerun", { checks: [] }));
-    expect(summarizeT3ToolCalls("ci-rerun", [rerunMixed])).toEqual({
-      label: "Re-ran 1 check, 1 refused",
-      failedCount: 1,
-    });
-    expect(summarizeT3ToolCalls("ci-rerun", [rerunEmpty]).label).toBe(
-      "Found no failed checks to re-run",
-    );
+    // Coder: no `ci_rerun` tool; the CI log and re-run tools (#26752) are GitHub-only and cut.
   });
 
   it("excludes failed and unfinished sends even if the provider reports completed", () => {

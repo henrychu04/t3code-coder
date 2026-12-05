@@ -76,12 +76,8 @@ export function t3ToolOutcomeLabel(
   call: T3ToolSummaryCall,
   resolve: MFunctionType = mFallback,
 ): string | undefined {
-  if (
-    action !== "create-pr" &&
-    action !== "merge-pr" &&
-    action !== "write-pr-guides" &&
-    action !== "ci-rerun"
-  ) {
+  // Coder: no `ci-rerun` outcome; the CI log and re-run tools (#26752) are GitHub-only and cut.
+  if (action !== "create-pr" && action !== "merge-pr" && action !== "write-pr-guides") {
     return undefined;
   }
   const output = readResult(call.output).data;
@@ -92,12 +88,8 @@ export function t3ToolOutcomeLabel(
         ? output?.state === undefined
           ? readInput(call.input)?.auto === true
           : output.state !== "merged"
-        : action === "write-pr-guides"
-          ? Array.isArray(output?.guides) &&
-            output.guides.some((guide) => asRecord(guide)?.outcome === "failed")
-          : Array.isArray(output?.checks) &&
-            (output.checks.length === 0 ||
-              output.checks.some((check) => asRecord(check)?.rerun !== true));
+        : Array.isArray(output?.guides) &&
+          output.guides.some((guide) => asRecord(guide)?.outcome === "failed");
   return contradicted ? summarizeT3ToolCalls(action, [call], resolve).label : undefined;
 }
 

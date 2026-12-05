@@ -25,7 +25,11 @@ export function useT3ProjectFile(
       : Option.getOrNull(AsyncResult.value(result));
   return { status: data?.status ?? "loading", file: data?.file ?? null, refresh };
 }
-export async function getT3ProjectFile(environmentId: EnvironmentId, projectId: ProjectId) {
+export async function getT3ProjectFile(
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+  signal?: AbortSignal,
+) {
   const result = await executeAtomQuery(
     appAtomRegistry,
     projectEnvironment.getConfig({ environmentId, input: { projectId } }),
@@ -34,7 +38,9 @@ export async function getT3ProjectFile(environmentId: EnvironmentId, projectId: 
       reportDefect: false,
       reportFailure: false,
       // Optional repository metadata must not block draft creation during reconnect.
-      signal: AbortSignal.timeout(5_000),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(5_000)])
+        : AbortSignal.timeout(5_000),
     },
   );
   return result._tag === "Success" && result.value.status === "valid" ? result.value.file : null;

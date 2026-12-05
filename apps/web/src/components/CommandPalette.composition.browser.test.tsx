@@ -271,18 +271,20 @@ it("tells screen readers whether a new project will be published", async () => {
 });
 
 it("keeps the source list visible after a dismissed repository lookup succeeds", async () => {
-  setup(undefined, githubAvailable);
+  setup(undefined, gitlabAvailable);
   const repository = AsyncResult.success({
-    provider: "github",
+    provider: "gitlab",
     nameWithOwner: "example/slow",
-    url: "https://github.com/example/slow",
-    sshUrl: "git@github.com:example/slow.git",
+    url: "https://gitlab.com/example/slow",
+    sshUrl: "git@gitlab.com:example/slow.git",
   });
   const lookup = Promise.withResolvers<typeof repository>();
   scopes.lookupRepository.mockReset().mockReturnValue(lookup.promise);
   await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
   await act(() => openCommandPalette({ open: "add-project" }));
-  await page.getByRole("option", { name: /^GitHub repository/ }).click();
+  // Coder: Add project opens the workspace picker first.
+  await page.getByText("Local", { exact: true }).click();
+  await page.getByRole("option", { name: /^GitLab repository/ }).click();
   await page.getByRole("combobox").fill("example/slow");
   await userEvent.keyboard("{Enter}");
   expect(scopes.lookupRepository).toHaveBeenCalledOnce();

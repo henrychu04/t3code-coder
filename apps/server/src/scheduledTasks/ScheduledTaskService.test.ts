@@ -826,7 +826,7 @@ it.effect("an unbound task's launch carries its name as a chosen title", () =>
     const layer = ScheduledTaskService.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
-          ManagedPolicy.layerTest(),
+          // Coder: no managed policy layer (#27197 is cut).
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
             launch: (input) =>
               Ref.update(launchInputs, (all) => [

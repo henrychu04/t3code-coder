@@ -106,8 +106,11 @@ export function mergeAcpChangedPaths(
   return merged.length > MAX_ACP_CHANGED_PATHS ? "unknown" : merged;
 }
 
-/** The keys of a tool call's raw input that name a file it changes. */
-export const ACP_RAW_INPUT_PATH_KEYS = ["path", "filePath", "file_path"] as const;
+/**
+ * The keys of a tool call's raw input that name a file it changes.
+ * Coder: not exported; upstream also reads it in the Antigravity driver, which is not carried.
+ */
+const ACP_RAW_INPUT_PATH_KEYS = ["path", "filePath", "file_path"] as const;
 
 /**
  * The one reading of which files a tool call changes, for a permission request and for every
