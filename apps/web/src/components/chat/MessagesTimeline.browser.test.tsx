@@ -280,11 +280,8 @@ const AUTOMATION_PROMPT = "Triage the inbox\n\nLabel every new issue and close d
 describe("MessagesTimeline work rows", () => {
   it.each([
     { targetEnvironment: ENVIRONMENT_ID, href: `/${ENVIRONMENT_ID}/older-thread`, refresh: true },
-    {
-      targetEnvironment: "linked-machine",
-      href: `/linked/${ENVIRONMENT_ID}/linked-machine/older-thread`,
-      refresh: false,
-    },
+    // Coder: no `/linked/` thread route; a linked workspace's thread opens through the gateway
+    // hub, so upstream's linked-machine case is not carried.
     {
       targetEnvironment: "paired-machine",
       href: "/paired-machine/older-thread",

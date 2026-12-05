@@ -236,7 +236,8 @@ it("keeps focus in the dialog when the branch selector opens it", async () => {
 
   const searchInput = page.getByPlaceholder("Search refs...");
   await userEvent.fill(searchInput, "#123");
-  await userEvent.click(page.getByRole("option", { name: /Checkout pull request/ }));
+  // Coder: merge request wording.
+  await userEvent.click(page.getByRole("option", { name: /Checkout merge request/ }));
 
   const dialog = page.getByRole("dialog");
   await expect.element(dialog).toBeVisible();

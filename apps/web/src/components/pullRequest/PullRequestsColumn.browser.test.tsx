@@ -328,7 +328,8 @@ describe("PullRequestsPage shortcuts", () => {
       );
     await vi.waitFor(() => expect(panelState().isOpen).toBe(true));
 
-    await userEvent.click(screen.getByRole("button", { name: /^Sort pull requests:/ }));
+    // Coder: merge request wording.
+    await userEvent.click(screen.getByRole("button", { name: /^Sort merge requests:/ }));
     const menu = page.getByRole("menu");
     await expect.element(menu).toBeVisible();
 

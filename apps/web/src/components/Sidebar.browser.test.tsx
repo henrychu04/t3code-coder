@@ -1276,12 +1276,13 @@ describe("sidebar thread card layout", () => {
           },
         }),
         ...(state === "linked" && {
+          // Coder: a GitLab merge request, the only carried host.
           pullRequests: [
             {
-              host: "github.com",
+              host: "gitlab.com",
               repository: "pingdotgg/t3code",
               number: 4242,
-              url: "https://github.com/pingdotgg/t3code/pull/4242",
+              url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/4242",
               source: "manual" as const,
               linkedAt: "2026-01-01T00:00:00.000Z",
               snapshot: null,
@@ -1344,7 +1345,7 @@ describe("sidebar thread card layout", () => {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
     if (!("hidden" in layout && layout.hidden.includes("pullRequest"))) {
-      await expect.element(screen.getByRole("link", { name: /PR #4242/ })).toBeInTheDocument();
+      await expect.element(screen.getByRole("link", { name: /MR !4242/ })).toBeInTheDocument();
     }
     for (const [index, state] of states.entries()) {
       const item = screen.container.querySelector<HTMLElement>(

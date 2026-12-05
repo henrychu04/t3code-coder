@@ -343,7 +343,8 @@ it("leaves the copy-number shortcut alone in background threads and keybinding c
 
   await userEvent.click(outside);
   await userEvent.keyboard(shortcut);
-  await vi.waitFor(() => expect(write).toHaveBeenCalledWith("#1"));
+  // Coder: merge requests are numbered `!1`.
+  await vi.waitFor(() => expect(write).toHaveBeenCalledWith("!1"));
   expect(received).toEqual([]);
 
   write.mockClear();
@@ -404,16 +405,17 @@ it("closes the pull request composer when a command dialog opens and keeps the d
   );
   await using screen = await render(view(false));
 
-  const trigger = page.getByRole("button", { name: "Comment on pull request" });
+  // Coder: GitHub is not a registered host, so this detail gets the generic "change request".
+  const trigger = page.getByRole("button", { name: "Comment on change request" });
   await userEvent.click(trigger);
-  const commentField = page.getByLabelText("Comment on this pull request");
+  const commentField = page.getByLabelText("Comment on this change request");
   await expect.element(commentField).toBeVisible();
   await userEvent.type(commentField, "Draft comment check");
   await expect.element(commentField).toHaveValue("Draft comment check");
 
   await screen.rerender(view(true));
   await vi.waitFor(() => {
-    const composer = document.querySelector('[aria-label="Pull request composer"]');
+    const composer = document.querySelector('[aria-label="Change request composer"]');
     expect(composer).not.toBeNull();
     expect(composer).not.toHaveAttribute("data-open");
   });
@@ -453,12 +455,13 @@ it("stops a detail-panel checkout handoff when its loading toast is dismissed", 
   await using screen = await render(<ToastProvider>{panel()}</ToastProvider>);
   const resolve = screen.getByRole("button", { name: "Resolve conflicts" });
   await userEvent.click(resolve);
-  const toast = page.getByRole("dialog", { name: "Preparing the pull request checkout..." });
+  // Coder: the generic "change request", as above.
+  const toast = page.getByRole("dialog", { name: "Preparing the change request checkout..." });
   await expect.element(toast).toBeVisible();
   await vi.waitFor(() => {
     expect(prepareThread).toHaveBeenCalledTimes(1);
   });
-  await userEvent.click(toast.getByText("Preparing the pull request checkout..."));
+  await userEvent.click(toast.getByText("Preparing the change request checkout..."));
   await expect.element(toast).toHaveFocus();
   await userEvent.keyboard("{Escape}");
   await expect.element(toast).not.toBeInTheDocument();
