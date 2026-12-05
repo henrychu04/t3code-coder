@@ -763,6 +763,11 @@ const DELETED_PATHS = {
   // migration (#45137), upstream's effect patch (only the cut MCP events, #40774), a mobile
   // worklets patch, and a sidebar search browser test that needs the fake app environment (#30278).
   "72d700a78c cuts": [
+    // Rotating log writer: its users (event NDJSON logs, event-loop monitor, managed endpoints)
+    // are cut.
+    "packages/shared/src/logging.ts",
+    "packages/shared/src/logging.test.ts",
+    "packages/shared/src/logging.rotation.test.ts",
     "apps/server/src/orchestration-v2/boundedSnapshotTransport.test.ts",
     "apps/server/src/orchestration-v2/RunMetrics.test.ts",
     "apps/server/src/orchestration-v2/OpenCode2OrchestratorV2.integration.test.ts",

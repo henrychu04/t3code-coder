@@ -582,7 +582,8 @@ checks that every name here still exists and that every modified upstream file i
   `--resume --fork-session --resume-session-at --session-id`. Fork-head capture (#21188,
   `forkHeadMessageId`) is not carried. Forks also carry `claudeAttachmentBudget`.
 - `ClaudeAdapterV2.ts`: pasted images go through `resolvePastedImageAttachments`, counted toward
-  the PDF and attachment budget by `sizeBytes`; bridge sessions get
+  the PDF and attachment budget by `sizeBytes`, whose signature check already refuses bytes that
+  are not the declared type, so #44902's media-type sniff is not taken; bridge sessions get
   `CLAUDE_BRIDGE_BACKGROUND_WAIT_INSTRUCTIONS` (no ToolSearch sentence); no `deviceToolsAvailable`
   input or `SubagentStart` device hook; `resolveBypassAvailability` reads the settings files (cached
   remote, user, project, local, managed) where upstream calls the SDK's `resolveSettings`, and
@@ -721,8 +722,8 @@ checks that every name here still exists and that every modified upstream file i
   `ProviderTurnStartService.ts`, and `RunExecutionService.ts` call, with no analytics layer or
   request ledger; the token usage counts those turns carry are upstream's. `EventNdjsonLogger` and
   `ProviderEventLoggers` keep only the no-op service, so `storageCleanup.ts` sweeps no deleted
-  thread's provider event log (#45058) and shared `logging.ts` has no `rotationSidecarBase`
-  (#44546). provider-core's `maintenanceResolver.ts` and
+  thread's provider event log (#45058), and upstream's shared `logging.ts` rotating writer
+  (with #44546) is not carried, since every user of it is cut. provider-core's `maintenanceResolver.ts` and
   `providerStatusCache.ts` log the first cause tag in place of the omitted observability helper.
 - No `lastErrorCode`: the server's `threadErrorSummary`, `ProjectionStore.ts`'s shell state,
   client-runtime's `ThreadRuntimeSummary` and `state/models.ts` drop it (the contract field stays).
@@ -791,13 +792,18 @@ checks that every name here still exists and that every modified upstream file i
   layout commands as `permitted`, since every scope is granted (#41986).
 - `coderServer.ts` provides upstream's `ProcessLauncher.layerServer` (#31488) in place of the
   non-blocking spawner; the helper's Node runs Effect's proxy process from inline source (#44095),
-  so `apps/coder-helper/src/build.ts` bundles no launcher file.
+  so `apps/coder-helper/src/build.ts` bundles no launcher file. The proxy is spawned with stdin,
+  stdout and stderr ignored (`patches/@effect__platform-node-shared@4.1.6.patch`): the helper's
+  stdio is its RPC transport, which an inherited fd would turn blocking and a command inheriting
+  stdin would read. Upstream's #47067 (bba81027ff, taken early) ignores stdout and stderr only.
 - `provider/ProviderHostPathWatcher.ts` (#31169: a desktop login-shell PATH that arrives after
   startup) is not carried; `ProviderRegistry.ts`'s `rebuildMissingAndRefresh` stays as upstream's.
 - Kilo Code runs text generation through upstream's explicit ACP text generation (#41289).
   `learnedModelOptions.ts` keys its cache on `commandPath` and `commandArgs` only, and #42456's
   registry-index refresh is cut (its live-revision supersede is carried; `driver.test.ts` has no
   index-refresh case).
+- `CodexAdapterV2.ts` keeps each MCP startup failure as its message only (no sign-in flag, #39921
+  cut); #45152's once-per-thread notice compares that message.
 - `ClaudeAdapterV2.ts` announces no MCP sign-in (#42263 builds on cut #39921) and asks no push-hook
   approval (#42535, cut). Shared `relaySigning.ts` keeps only `stableStringify`, which provider-core's
   `McpProviderSessions.ts` imports; shared `toolOutput.ts` has no `preview_recording_stop` branch
@@ -1620,10 +1626,12 @@ them, the file is named here.
   cut with the OpenCode driver; contracts `providerUsageLimits.ts`'s optional `modelIds` and
   `providerIds` and provider-core `usageLimits.ts`'s comparison of them stay upstream's. #34106's Fable reset options reach only the contracts and provider-core
   `driver.ts`'s `consumeResetCredit` signature, which no driver implements: `ClaudeDriver.ts` and
-  `ws.ts` redeem no resets. #41726's usage-only refresh (`limitsOnly`) is carried: its
-  `managedProvider.ts` probe keeps no `usageAuthLabel` (plan labels are cut), `ClaudeDriver.ts`'s
-  `checkUsageLimits` reads no organization ID or reset credits and names the account by email, and
-  `ws.ts` refreshes no usage-limit sources. #43948's usage-history and sign-in consent is cut with
+  `ws.ts` redeem no resets. #41726's usage probes are carried (its
+  `managedProvider.ts` probe keeps no `usageAuthLabel`, since plan labels are cut, and
+  `ClaudeDriver.ts`'s `checkUsageLimits` reads no organization ID or reset credits and names the
+  account by email), but its request path is not: only the cut usage page sends `limitsOnly`, so
+  the contracts field, `ws.ts`'s branch, client-runtime's key part and
+  `ProviderRegistry.refreshUsageLimits` are cut. #43948's usage-history and sign-in consent is cut with
   the usage page; its skipped startup skill scan (`ClaudeProvider.ts`) and its `ClaudeHome.ts`
   guard that a turned-off Claude reads no settings are carried.
 - **Server self-update and CLI.** No npm release check (`cloud/npmRelease.ts`), "Update

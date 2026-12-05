@@ -1674,11 +1674,6 @@ const layerWsRpc = () =>
               yield* providerRegistry.refreshModelCatalog;
               return { providers: [] };
             }
-            if (input.limitsOnly === true) {
-              // Coder: no usage-limit sources to refresh beside the providers (API usage only).
-              yield* providerRegistry.refreshUsageLimits(input.instanceId);
-              return { providers: [] };
-            }
             if (input.refreshModels) {
               yield* providerRegistry.invalidateModelCaches({
                 instanceId: input.instanceId,

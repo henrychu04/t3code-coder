@@ -56,10 +56,6 @@
       "types": "./src/sourceControl.ts",
       "import": "./src/sourceControl.ts"
     },
-    "./logging": {
-      "types": "./src/logging.ts",
-      "import": "./src/logging.ts"
-    },
     "./observability": {
       "types": "./src/observability.ts",
       "import": "./src/observability.ts"
