@@ -1838,7 +1838,6 @@ describe("environment shell cold start", () => {
         const makeOpeningHarness = Effect.fn("test.makeOpeningHarness")(function* (
           initialConfig: RpcSession.RpcSession["initialConfig"],
           options?: {
-            readonly relay?: boolean;
             readonly holdEarlyLoad?: boolean;
           },
         ) {
@@ -1867,14 +1866,6 @@ describe("environment shell cold start", () => {
           const prepared = yield* SubscriptionRef.make<Option.Option<PreparedConnection>>(
             Option.some({
               ...PREPARED,
-              ...(options?.relay === true
-                ? {
-                    target: {
-                      ...PREPARED.target,
-                      _tag: "RelayConnectionTarget",
-                    } as unknown as PreparedConnection["target"],
-                  }
-                : {}),
               descriptor: FAMILY_DESCRIPTOR,
             }),
           );
@@ -1948,38 +1939,8 @@ describe("environment shell cold start", () => {
         expect((yield* SubscriptionRef.get(wrong.shellState)).snapshot).toEqual(Option.none());
         expect(yield* Queue.size(wrong.saved)).toBe(0);
 
-        // 2. Descriptor/config mismatch resolved while awaitEarlyLoad is suspended uses live flags.
-        const mismatchConfig = yield* Deferred.make<never>();
-        const preMismatch = yield* makeOpeningHarness(Deferred.await(mismatchConfig) as never, {
-          relay: true,
-          holdEarlyLoad: true,
-        });
-        yield* TestClock.adjust("1 millis");
-        yield* Deferred.succeed(mismatchConfig, {
-          ...FAMILY_CONFIG,
-          environment: {
-            ...FAMILY_CONFIG.environment,
-            environmentId: TARGET.environmentId,
-          },
-          shellThreadFamilies: false,
-          shellOlderSettled: false,
-        } as never);
-        yield* TestClock.adjust("1 millis");
-        yield* Deferred.succeed(preMismatch.releaseLoad, undefined);
-        const liveSub = yield* Queue.take(preMismatch.subscriptions);
-        expect(liveSub.input).toEqual({ requestCompletionMarker: true });
-        yield* Queue.offerAll(liveSub.events, [
-          { kind: "snapshot", snapshot: { ...v2ShellSnapshot, snapshotSequence: 42 } },
-          { kind: "synchronized" },
-        ]);
-        yield* SubscriptionRef.changes(preMismatch.shellState).pipe(
-          Stream.filter(
-            (state) =>
-              state.status === "live" &&
-              Option.exists(state.snapshot, (snapshot) => snapshot.snapshotSequence === 42),
-          ),
-          Stream.runHead,
-        );
+        // 2. Coder: upstream's relay-target case is cut; every route is the gateway's direct
+        // socket, which always pipelines (see shell.ts), so case 3 covers the mismatch.
 
         // 3. Descriptor/config mismatch resolved after registration discards stale items and reloads.
         const lateMismatchConfig = yield* Deferred.make<never>();

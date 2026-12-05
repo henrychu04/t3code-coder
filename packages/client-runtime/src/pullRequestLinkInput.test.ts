@@ -110,10 +110,7 @@ describe("parsePullRequestReference", () => {
     expect(parsePullRequestReference("#42")).toBe("42");
   });
 
-  it("accepts an Azure DevOps pull request URL pasted with spaces in the project and repository", () => {
-    const url = "https://dev.azure.com/Example/Sample (Beta)/_git/Sample (Beta)/pullrequest/7";
-    expect(parsePullRequestReference(url)).toBe(url);
-  });
+  // Coder: Azure DevOps is not a carried host, so upstream's spaced Azure URL case is not carried.
 
   it.each([
     "https://code.example.com/group/project/-/merge_requests/42",
