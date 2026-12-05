@@ -1483,8 +1483,8 @@ checks that every name here still exists and that every modified upstream file i
   case stays cut); `useRenderedSettingsPathname.browser` lazy-loads Appearance in place of the cut
   Voice page; `settingsSearch.test.ts` drops the secret-provider nav case and the access and voice
   dictionary rows; `useHandleNewThread.test.ts` takes only #43401's machine-move case;
-  client-runtime `t3ToolSummary.test.ts` and `work-log/presentation.test.ts` drop #43308's
-  `ci_rerun` outcome and expect merge request wording; `issueLinks.test.ts` drops #43211's Linear host case; and
+  client-runtime `t3ToolSummary.test.ts` and `work-log/presentation.test.ts` expect merge request
+  wording; `issueLinks.test.ts` drops #43211's Linear host case; and
   `ClaudeAdapterV2.test.ts`'s auto-mode settings case passes no `customHome`;
   `CodexAdapterV2.test.ts`'s kept-context compaction case (#43771) gives the session a bridge
   command and builds its turn without the browser section; `KeybindingsSettings.logic.test.ts`'s
@@ -1877,10 +1877,9 @@ them, the file is named here.
     adapters, `runtimeLayer.ts`, `ws.ts`, `TimelineWorkEntryRow.tsx`, client-runtime
     `threadCommands.ts`, contracts `clientRpcPermissions.ts`, `orchestrationV2.ts`, `provider.ts`,
     `providerSetup.ts`, and `rpc.ts`, and provider-core `ProviderAdapter.ts`.
-  - Agents' CI log and re-run tools (#26752) and stack merge (#38973), GitHub-only: pull request
-    `handlers.ts` and `tools.ts`, `PullRequestService.ts`, source-control-core
-    `PullRequestProvider.ts`, client-runtime `t3ToolSummary.ts`, shared `t3McpToolPresentation.ts`,
-    and provider-core `runtimeInstructions.ts`.
+  - Stack merge (#38973), GitHub-only: pull request `handlers.ts` and `tools.ts` and
+    `PullRequestService.ts`. Agents' CI log and re-run tools (#26752) are carried since #45027 gave
+    GitLab pipelines their logs and retries; their descriptions say MR.
   - TanStack Source (#40207, #40741): no `@t3tools/source-control-tanstack-source` or private pull
     requests (`visibility`, `privateChangeRequestRemote`); `GitManager.ts`, pull request
     `handlers.ts` and `tools.ts`, `PullRequestService.ts`, `SourceControlProviderRegistry.ts`,
@@ -1994,8 +1993,8 @@ them, the file is named here.
     mobile TextDecoder; its GB18030 fallback is carried), #44008's Hermes-only `@zip.js/zip.js`
     patch (the password unlock is carried), and the desktop's history buttons in
     `SidebarChrome.tsx`.
-  - Later commits on cut surfaces: #43212's macOS resource monitor (resource telemetry), #43308's
-    `ci_rerun` outcome (#26752's CI tools), #42567's peer-link prefetch, #43211's Linear host
+  - Later commits on cut surfaces: #43212's macOS resource monitor (resource telemetry), #42567's
+    peer-link prefetch, #43211's Linear host
     check, #43401's auto-balanced draft move (load balancing; its shared draft workspace default
     is carried), #44176's theme publish lock in `environmentTheme.ts` (the `t3 theme` CLI), #43043's
     redirected-secret guard (secret providers and the uncarried provider clients), #43782's hub

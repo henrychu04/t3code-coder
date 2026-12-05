@@ -557,6 +557,19 @@ export interface PullRequestProviderApi {
     },
   ) => Effect.Effect<ProviderChangeRequestSummary | void, PullRequestProviderError>;
 
+  /** Tails of the named checks' logs. A check the host holds no log for gets a `detail`. */
+  readonly getCheckLogs?: (
+    input: ProviderRepositoryRef & {
+      readonly checks: ReadonlyArray<ProviderCheckReference>;
+      readonly tailLines: number;
+    },
+  ) => Effect.Effect<ReadonlyArray<ProviderCheckLog>, PullRequestProviderError>;
+
+  /** Re-runs the named checks' jobs. A check the host cannot re-run gets a `detail`. */
+  readonly rerunChecks?: (
+    input: ProviderRepositoryRef & { readonly checks: ReadonlyArray<ProviderCheckReference> },
+  ) => Effect.Effect<ReadonlyArray<ProviderCheckRerun>, PullRequestProviderError>;
+
   /** Requires edit capability and at least one field. */
   readonly updateChangeRequest?: (
     input: ProviderRepositoryRef & {

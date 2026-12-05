@@ -85,6 +85,29 @@ describe("summarizeT3ToolCalls", () => {
     );
   });
 
+  it("counts the checks a CI rerun restarted, and the ones the host refused", () => {
+    const rerun = (...outcomes: boolean[]) =>
+      completed(
+        {},
+        { checks: outcomes.map((outcome, index) => ({ name: `c${index}`, rerun: outcome })) },
+      );
+    expect(summarizeT3ToolCalls("ci-rerun", [rerun(true, true)])).toEqual({
+      label: "Re-ran 2 checks",
+      failedCount: 0,
+    });
+    expect(summarizeT3ToolCalls("ci-rerun", [rerun(true, false)])).toEqual({
+      label: "Re-ran 1 check, 1 refused",
+      failedCount: 1,
+    });
+    expect(summarizeT3ToolCalls("ci-rerun", [rerun(false)])).toEqual({
+      label: "Could not re-run 1 check",
+      failedCount: 1,
+    });
+    expect(summarizeT3ToolCalls("ci-rerun", [rerun()]).label).toBe(
+      "Found no failed checks to re-run",
+    );
+  });
+
   it("preserves merge request summary outcomes after MCP tool output compaction", () => {
     const createExisting = completed(
       { title: "t" },
@@ -126,7 +149,23 @@ describe("summarizeT3ToolCalls", () => {
       failedCount: 1,
     });
 
-    // Coder: no `ci_rerun` tool; the CI log and re-run tools (#26752) are GitHub-only and cut.
+    const rerunMixed = completed(
+      {},
+      compactT3McpToolOutput("t3-code.ci_rerun", {
+        checks: [
+          { name: "test", rerun: true, detail: null },
+          { name: "external", rerun: false, detail: "Cannot rerun" },
+        ],
+      }),
+    );
+    const rerunEmpty = completed({}, compactT3McpToolOutput("t3-code.ci_rerun", { checks: [] }));
+    expect(summarizeT3ToolCalls("ci-rerun", [rerunMixed])).toEqual({
+      label: "Re-ran 1 check, 1 refused",
+      failedCount: 1,
+    });
+    expect(summarizeT3ToolCalls("ci-rerun", [rerunEmpty]).label).toBe(
+      "Found no failed checks to re-run",
+    );
   });
 
   it("excludes failed and unfinished sends even if the provider reports completed", () => {

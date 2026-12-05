@@ -163,7 +163,7 @@ describe("resolveWorkEntryToolPresentation", () => {
     ).toEqual({ displayName: "Taking a snapshot of the preview page", icon: "browser" });
   });
 
-  // Coder: merge request wording, and no `ci_rerun` cases (the CI tools, #26752, are cut).
+  // Coder: merge request wording.
   it("names the reported outcome when it contradicts the row's verb", () => {
     const row = (tool: string, output: unknown) =>
       resolveWorkEntryToolPresentation({
@@ -176,6 +176,10 @@ describe("resolveWorkEntryToolPresentation", () => {
     );
     expect(row("pull_request_create", { number: 470, created: true })).toBe(
       "Opened a merge request",
+    );
+    expect(row("ci_rerun", { number: 883, checks: [] })).toBe("Found no failed checks to re-run");
+    expect(row("ci_rerun", { number: 883, checks: [{ name: "ci", rerun: true }] })).toBe(
+      "Re-ran CI",
     );
     expect(row("pull_request_merge", { number: 1, state: "open" })).toBe(
       "Queued 1 merge request to merge",
