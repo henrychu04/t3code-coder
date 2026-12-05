@@ -19,6 +19,13 @@ Each terminal retains up to **5,000 lines** and **8 MiB** of scrollback in its w
 | Select all retained output | `Cmd+A`                            | `Ctrl+Shift+A` (`Ctrl+A` stays shell home) |
 | Next / previous terminal   | `Cmd+Shift+]` / `Cmd+Shift+[`      | `Ctrl+Alt+]` / `Ctrl+Alt+[`                |
 
+## Links
+
+`Cmd`+click (macOS) or `Ctrl`+click (Windows / Linux) a web address in a terminal to open it in a
+new browser tab. A `localhost`, `127.0.0.1`, or `::1` address points at the workspace, so it opens
+through a port forward to `127.0.0.1` on this computer (see
+[Coder workspaces](workspaces.md#port-forwards)). File paths in terminal output do not open.
+
 ## fish shell
 
 T3 Coder launches `fish` with `no-query-term` to avoid startup delays, which overrides universal `fish_features`. To keep custom flags or re-enable `query-term`, export `fish_features` in the workspace environment that T3 Coder's helper starts in.

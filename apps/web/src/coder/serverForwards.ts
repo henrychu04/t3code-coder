@@ -63,8 +63,16 @@ export function removeServerForward(
   };
 }
 
-export const forwardedServerUrl = (rule: Pick<CoderPortForwardProfile, "localPort">) =>
-  `http://127.0.0.1:${rule.localPort}/`;
+/** Where the forward reaches the server on this computer; a link keeps its path, query and hash. */
+export function forwardedServerUrl(
+  rule: Pick<CoderPortForwardProfile, "localPort">,
+  url = "http://127.0.0.1/",
+): string {
+  const local = new URL(url);
+  local.hostname = "127.0.0.1";
+  local.port = String(rule.localPort);
+  return local.toString();
+}
 
 /** Saves and starts a forward of `remotePort`, then resolves once Coder reports it ready. */
 export async function forwardServer(input: {

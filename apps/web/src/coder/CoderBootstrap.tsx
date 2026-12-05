@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -35,8 +34,9 @@ import {
   type CoderWorkspaceNetworkState,
 } from "./workspaceNetwork";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import { CoderContext } from "./coderContext";
 
-interface CoderContextValue {
+export interface CoderContextValue {
   readonly config: CoderProfileConfig;
   readonly connectionErrors: Readonly<Record<string, string>>;
   readonly workspaceRuntime: Readonly<Record<string, CoderWorkspaceRuntimeStatus>>;
@@ -58,8 +58,6 @@ const STABLE_RUNTIME_REFRESH_MS = 60_000;
 export function workspaceRuntimeRetryDelayMs(retryCount: number): number {
   return [2_000, 4_000, 8_000, 16_000, 30_000][Math.min(Math.max(0, retryCount), 4)]!;
 }
-
-const CoderContext = createContext<CoderContextValue | null>(null);
 
 export async function readWorkspaceRuntime(
   config: CoderProfileConfig,
