@@ -186,6 +186,7 @@ describe("resolveWorkEntryToolPresentation", () => {
     );
   });
 
+  // Coder: merge request wording.
   it("distinguishes pull request searches from unqueried lists in rows and groups", () => {
     const list: WorkLogPresentationEntry = {
       id: "pull-request-list",
@@ -201,22 +202,22 @@ describe("resolveWorkEntryToolPresentation", () => {
       id: "pull-request-search",
       toolData: { input: { query: "is:pr is:open gitlab" }, output: { pullRequests: [] } },
     };
-    expect(resolveWorkEntryToolPresentation(list)?.displayName).toBe("Listed pull requests");
-    expect(resolveWorkEntryToolPresentation(search)?.displayName).toBe("Searched pull requests");
+    expect(resolveWorkEntryToolPresentation(list)?.displayName).toBe("Listed merge requests");
+    expect(resolveWorkEntryToolPresentation(search)?.displayName).toBe("Searched merge requests");
     expect(
       resolveWorkEntryToolPresentation({
         ...search,
         toolData: { input: { args: search.toolData.input } },
       })?.displayName,
-    ).toBe("Searched pull requests");
+    ).toBe("Searched merge requests");
     expect(
       resolveWorkEntryToolPresentation({
         ...search,
         toolLifecycleStatus: "failed",
       })?.displayName,
-    ).toBe("Failed to search pull requests");
+    ).toBe("Failed to search merge requests");
     expect(summarizeToolGroup([search, { ...search, id: "second-query" }]).summary).toBe(
-      "Searched pull requests 2 times",
+      "Searched merge requests 2 times",
     );
   });
 

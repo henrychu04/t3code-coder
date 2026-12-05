@@ -113,7 +113,7 @@ const T3_MCP_SERVER_ALIASES = new Set([
 ]);
 
 const PULL_REQUEST_SEARCH = tool(
-  ["Search", "Searching", "Searched", "pull requests"],
+  ["Search", "Searching", "Searched", "merge requests"],
   "search-repo-prs",
   "pull-request",
 );

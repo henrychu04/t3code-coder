@@ -11,7 +11,7 @@ export const SIDEBAR_ROW_ITEMS = [
   { id: "environment", label: msg("Environment") },
   { id: "branch", label: msg("Branch and worktree") },
   { id: "terminals", label: msg("Running terminals") },
-  { id: "pullRequest", label: msg("Pull request") },
+  { id: "pullRequest", label: msg("Merge request") },
   { id: "issues", label: msg("Linked issues") },
   // Stored as "agents" from before it was named; it is the provider running the thread.
   {

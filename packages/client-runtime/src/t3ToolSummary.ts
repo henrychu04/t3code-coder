@@ -1585,13 +1585,13 @@ export function summarizeT3ToolCalls(
       label = done
         ? resolve(
             msg(
-              "{count, plural, =1 {Searched pull requests} other {Searched pull requests {count} times}}",
+              "{count, plural, =1 {Searched merge requests} other {Searched merge requests {count} times}}",
               { count },
             ),
           )
         : resolve(
             msg(
-              "{count, plural, =1 {Tried to search pull requests} other {Tried to search pull requests {count} times}}",
+              "{count, plural, =1 {Tried to search merge requests} other {Tried to search merge requests {count} times}}",
               { count },
             ),
           );
