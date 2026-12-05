@@ -27,6 +27,12 @@ vi.mock("../../coder/CoderBootstrap", () => ({
   }),
 }));
 
+// Coder: rows open through a forward, so they are enabled only on a known workspace.
+vi.mock(import("../../coder/environmentStore"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  coderWorkspaceIdForEnvironment: () => "workspace-1",
+}));
+
 import { act, fakeTimers, render } from "../../../test/render";
 import { ThreadServersPanel } from "./ThreadServersPanel";
 

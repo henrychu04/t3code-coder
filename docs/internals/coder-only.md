@@ -1497,7 +1497,11 @@ checks that every name here still exists and that every modified upstream file i
   helper's typed provider kind; `PullRequestSyncReactor.test.ts`'s heredoc cases (#44728) run
   `glab mr` commands with GitLab URLs; `pullRequestMarkdown.test.ts`'s new video, line-break,
   list-fence, and comment cases (#44620, #44726, #44798, #44887, #44658) expect the fork's
-  `hostLabel`; `storageCleanup.coder.test.ts` provides `PendingSettleScripts`;
+  `hostLabel`; `CommandPalette.composition`'s Tab and late project-add cases (#32468, #44530, #44930) pick
+  the workspace first and drop the late desktop folder pick case; `PullRequestThreadDialog.browser`'s
+  stale-error case (#45095) reads "Resolving merge request..."; `WorkflowPane.browser` has no
+  Windows window-controls case (#44873); `ThreadServersPanel.browser`'s shared hover delay case
+  (#45113) maps its environment to a workspace so the rows are enabled; `storageCleanup.coder.test.ts` provides `PendingSettleScripts`;
   `BackgroundWorkDetails.browser` mocks `coder/remoteThreadOpener.ts` for #44393's remote subagent
   case; `WorkflowPane.browser`'s window-controls case (#44873) sets no linked environments;
   `composerCommandKey.test.ts` and `useComposerStash.browser` pass no preview annotations;

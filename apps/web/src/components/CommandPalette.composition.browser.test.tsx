@@ -10,7 +10,7 @@ import {
 } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { act, render, stubGlobal } from "../../test/render";
+import { act, render } from "../../test/render";
 import { CommandPalette } from "./CommandPalette";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
@@ -229,6 +229,8 @@ it.each([
     setup(undefined, undefined, isBrowsePending);
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
     await act(() => openCommandPalette({ open: "add-project" }));
+    // Coder: Add project opens the workspace picker first.
+    await page.getByText("Local", { exact: true }).click();
     await page.getByText("Local folder", { exact: true }).click();
     const input = page.getByRole("combobox");
     await input.fill("/workspace/zzz");
@@ -330,6 +332,8 @@ it("tells screen readers whether a new project will be published", async () => {
 
 async function submitProjectAdd(source: string, input: string, draftId?: DraftId) {
   await act(() => openCommandPalette({ open: "add-project", ...(draftId && { draftId }) }));
+  // Coder: Add project opens the workspace picker first.
+  await page.getByText("Local", { exact: true }).click();
   await page.getByText(source, { exact: true }).click();
   await page.getByRole("combobox").fill(input);
   await userEvent.keyboard("{Enter}");
@@ -489,37 +493,7 @@ it.each([
   }
 });
 
-it("keeps a reopened palette open after a late folder pick", async () => {
-  setup();
-  const picked = Promise.withResolvers<string>();
-  const pickFolder = vi.fn(() => picked.promise);
-  using _bridge = stubGlobal("desktopBridge", {
-    getWslState: async () => null,
-    pickFolder,
-  });
-  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
-  await act(() => openCommandPalette({ open: "add-project" }));
-  await page.getByText("Local folder", { exact: true }).click();
-  const search = page.getByRole("combobox");
-  page
-    .getByRole("button", { name: /^Open in / })
-    .element()
-    .focus();
-  await userEvent.keyboard("{Enter}");
-  expect(pickFolder).toHaveBeenCalledOnce();
-  await userEvent.keyboard("{Escape}");
-  await expect.element(search).not.toBeInTheDocument();
-  await act(() => openCommandPalette());
-  await search.fill("another search");
-
-  await act(async () => {
-    picked.resolve("/workspace/picked");
-    await picked.promise;
-  });
-  expect(scopes.addProject).toHaveBeenCalledOnce();
-  expect(page.getByTestId("command-palette").element()).toHaveAttribute("data-open");
-  expect(search.element()).toHaveValue("another search");
-});
+// Coder: no late folder pick case (#44516); the desktop folder picker is not carried.
 
 it("keeps the source list visible after a dismissed repository lookup succeeds", async () => {
   setup(undefined, gitlabAvailable);

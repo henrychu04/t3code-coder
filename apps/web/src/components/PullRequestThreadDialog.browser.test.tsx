@@ -86,7 +86,8 @@ it("hides a stale resolution error while debouncing or refetching a pull request
   );
 
   const dialog = page.getByRole("dialog");
-  const resolving = dialog.getByText("Resolving pull request...");
+  // Coder: the dialog says merge request.
+  const resolving = dialog.getByText("Resolving merge request...");
   const staleError = dialog.getByText(/Pull request #99999 not found\./);
   await expect.element(staleError).toBeVisible();
 
