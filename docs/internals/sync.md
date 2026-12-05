@@ -130,7 +130,10 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
   result (`git write-tree`), then `git merge --abort`, `git merge --no-ff --no-commit "$SHA"`, and
   `git read-tree --reset -u <tree>`, so the merge names `$SHA` with none of the cut hunks. Read each
   cut commit's carried-file hunks afterwards and keep the ones that are not the feature (#33196's
-  `FoldedSettingsSection.tsx` layout fix).
+  `FoldedSettingsSection.tsx` layout fix). `read-tree --reset -u` also overwrites uncommitted
+  edits in the working tree, so save any adaptation started before it as a patch
+  (`git diff > <file>` outside the checkout) and reapply it afterwards (72d700a78c lost one this
+  way).
 - The revert tree also works for a large set of cut commits that touch many carried files
   (83119ae8bd: 34 commits, from feedback #35871 to the preview tunnel #37947). Run the reverts
   in a loop that resolves the easy conflicts itself: files the fork deletes take either side,
@@ -224,6 +227,9 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
   Translation API and CDN) must make no request from the laptop. Read its loader and runtime
   translation paths in `node_modules`, then grep the built `apps/web/dist` for the service's hosts
   and confirm each hit is a default the configured path never reaches.
+- `apps/coder-helper/src/build.ts` bundles server entry points by path. When upstream removes or
+  renames one (72d700a78c's #44095 replaced `process-launcher.ts` with Effect's proxy process),
+  only `pnpm build` fails; follow upstream's `apps/server/vite.config.ts` entries.
 - Fork wording changes inside upstream code (GitLab's "merge request !N") break the new test cases
   upstream adds for that code (48a292364a's #26395). `pnpm test:coder` stops at the first failing
   package, so read its log for the failing package and rerun until every package has run.
@@ -369,7 +375,9 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   hunks, and append them to upstream's new patch by hand; `pnpm patch-commit` rewrites the whole
   file in its own order. pnpm checks each hunk header's line counts when it applies a patch, so
   an appended hunk must keep exact `@@ -a,b +c,d @@` counts; `pnpm install --frozen-lockfile`
-  fails on a miscounted one.
+  fails on a miscounted one. A bump can also ship the fix a fork patch carried (72d700a78c:
+  Effect 4.1.6 includes #41379's `SqlClient` fix); read the new version's `dist` code, and drop
+  the patch, its `patchedDependencies` entry, and its seams entry when the fix is there.
 - `pnpm-lock.yaml`: keep ours, run `pnpm install --no-frozen-lockfile` to apply the merged
   `package.json` files, then confirm `pnpm install --frozen-lockfile` passes. Do this even when the
   lockfile merged cleanly: the auto-merge carries importer entries for deleted packages, and any
