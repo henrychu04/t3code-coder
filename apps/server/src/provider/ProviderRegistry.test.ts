@@ -2491,7 +2491,6 @@ it.layer(
             (entry) => entry.instanceId === first.instance.instanceId,
           );
           assert.strictEqual(refreshedFirst?.usageLimits?.checkedAt, "2026-06-10T00:05:00.000Z");
-
         }).pipe(
           Effect.provide(
             ProviderRegistry.layer.pipe(
