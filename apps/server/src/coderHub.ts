@@ -59,6 +59,12 @@ export const CODER_HUB_CALL_TIMEOUT = Duration.minutes(2);
 /** How long a transfer waits for the gateway's answer: up to `CODER_HUB_TRANSFER_MAX_BYTES` over two `coder ssh` sessions. */
 export const CODER_HUB_TRANSFER_TIMEOUT = Duration.minutes(10);
 
+/**
+ * How long a request made before the gateway's first subscription waits for it: startup work
+ * (upstream's handoff sweep, delegation follow-up) runs before the gateway has subscribed.
+ */
+export const CODER_HUB_FIRST_GATEWAY_WAIT = Duration.seconds(30);
+
 /** The gateway's answer before it is matched to a request kind. */
 type Pending = Deferred.Deferred<CoderHubReply, OrchestratorMcpFailure>;
 
@@ -98,7 +104,7 @@ export class CoderHub extends Context.Service<
     readonly transfer: (input: {
       readonly environmentId: EnvironmentId;
       readonly name: string;
-      readonly mimeType: string;
+      readonly mimeType: CoderHubTransferUpload["mimeType"];
       readonly bytes: Uint8Array;
     }) => Effect.Effect<string, OrchestratorMcpFailure>;
     /** An open transfer's bytes, in chunks of `CODER_HUB_TRANSFER_CHUNK_BYTES`; empty once it closed. */
@@ -114,6 +120,7 @@ interface Subscriber {
 
 export const make = Effect.gen(function* () {
   const subscriber = yield* Ref.make<Subscriber | undefined>(undefined);
+  const firstSubscriber = yield* Deferred.make<void>();
   const pending = new Map<string, Pending>();
   // Open transfers' bytes by request id, held only while the gateway may read them.
   const transfers = new Map<string, Uint8Array>();
@@ -146,6 +153,7 @@ export const make = Effect.gen(function* () {
       const queue = yield* Queue.unbounded<CoderHubRequest, Cause.Done>();
       const own: Subscriber = { generation: nextGeneration++, queue, pending: new Set() };
       const previous = yield* Ref.getAndSet(subscriber, own);
+      yield* Deferred.succeed(firstSubscriber, undefined);
       if (previous !== undefined) {
         yield* Queue.end(previous.queue);
         yield* failPending(previous.pending, noGateway);
@@ -174,6 +182,10 @@ export const make = Effect.gen(function* () {
     options: { readonly timeout?: Duration.Duration; readonly bytes?: Uint8Array } = {},
   ): Effect.Effect<A, OrchestratorMcpFailure> =>
     Effect.gen(function* () {
+      if (closed) return yield* shuttingDown;
+      yield* Deferred.await(firstSubscriber).pipe(
+        Effect.timeoutOption(CODER_HUB_FIRST_GATEWAY_WAIT),
+      );
       if (closed) return yield* shuttingDown;
       const current = yield* Ref.get(subscriber);
       if (current === undefined) return yield* noGateway;

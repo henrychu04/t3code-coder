@@ -41,13 +41,14 @@ const subscribe = (hub: CoderHub.CoderHub["Service"]) =>
     return received;
   });
 
-it.effect("fails a call at once when no gateway is subscribed", () =>
+it.effect("fails a call when no gateway subscribes within the first wait", () =>
   Effect.gen(function* () {
     const hub = yield* CoderHub.CoderHub;
-    const failure = yield* hub
+    const call = yield* hub
       .call({ environmentId: target, tool: "t3_thread_read", arguments: {}, limits })
-      .pipe(Effect.flip);
-    assert.strictEqual(failure, CoderHub.noGateway);
+      .pipe(Effect.flip, Effect.forkChild);
+    yield* TestClock.adjust(CoderHub.CODER_HUB_FIRST_GATEWAY_WAIT);
+    assert.strictEqual(yield* Fiber.join(call), CoderHub.noGateway);
   }).pipe(Effect.provide(CoderHub.layer)),
 );
 
@@ -162,7 +163,7 @@ it.effect("refuses an empty or oversized transfer before asking the gateway", ()
         .transfer({
           environmentId: target,
           name: "a",
-          mimeType: "x/y",
+          mimeType: "application/x-git-bundle",
           bytes: new Uint8Array(size),
         })
         .pipe(Effect.flip);
@@ -177,7 +178,12 @@ it.effect("passes the gateway's refusal of a transfer back to the caller", () =>
     const hub = yield* CoderHub.CoderHub;
     const gateway = yield* subscribe(hub);
     const transfer = yield* hub
-      .transfer({ environmentId: target, name: "a", mimeType: "x/y", bytes: new Uint8Array(3) })
+      .transfer({
+        environmentId: target,
+        name: "a",
+        mimeType: "application/x-git-bundle",
+        bytes: new Uint8Array(3),
+      })
       .pipe(Effect.flip, Effect.forkChild);
     const sent = yield* Queue.take(gateway);
     const failure = new OrchestratorMcpFailure({ code: "capability_denied", message: "No link." });

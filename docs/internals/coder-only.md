@@ -548,12 +548,15 @@ checks that every name here still exists and that every modified upstream file i
   the other server's signed upload route. `ThreadHandoff.ts`'s `upload` calls `CoderHub.transfer`
   (and reads its environment id from `coderEnvironment.ts`). Helper protocol v5 adds the hub's
   `Transfer` request and reply and two gateway-only methods in `packages/coder-cli/src/rpc.ts`:
-  the target's `coder.hub.receive` checks the Labs switch and refuses a read-only link, then mints
+  `CoderHubTransferUpload` accepts only a git bundle's MIME type, so a transfer can carry nothing
+  else; the target's `coder.hub.receive` checks the Labs switch and refuses a read-only link, then mints
   upstream's attachment upload URL, and the source's `coder.hub.transferRead` streams the bytes it
   holds for that request. The gateway (`hubTransfer.ts`) checks the link rule and that the target
   is connected, posts to the target's upload route through `coder.serveAsset`, and writes each
   `CODER_HUB_TRANSFER_CHUNK_BYTES` chunk with `coder.writeRequestBody` before acknowledging the
-  next, so at most one chunk sits in gateway memory and nothing is staged on disk;
+  next, so at most one chunk sits in gateway memory and nothing is staged on disk (a chunk that
+  arrives before its ack or past the declared size fails the transfer as it arrives, and a target
+  that goes away during `receive` fails it at once);
   `CODER_HUB_TRANSFER_MAX_BYTES` is the composer file cap, which upstream's
   `MAX_HANDOFF_BUNDLE_BYTES` matches. A transfer waits `CODER_HUB_TRANSFER_TIMEOUT`.
   `coderServer.ts` provides `ThreadHandoff`, `HandoffImport`, and `HandoffGit` beside the linked
@@ -629,7 +632,9 @@ checks that every name here still exists and that every modified upstream file i
   mode (and any call when the thread cannot be read), turns slow calls into `bridge-job:` tasks
   (the per-thread cap counts running tasks and is checked before a call starts; a finished result
   stays until its reply is published), and prints `advertisedJsonSchema` for `--schema`.
-- `toolkits/environment/` reads the `CoderEnvironment` descriptor in place of `ServerEnvironment`.
+- `toolkits/environment/` reads the `CoderEnvironment` descriptor in place of `ServerEnvironment`;
+  its `handlers.test.ts` provides that descriptor and drops the cut host-pressure and agent-feedback
+  cases and the cut MCP OAuth fields.
 - The user's MCP servers and skill switches (#45175, #45306, #45362) are carried and stay in the
   workspace (`settings.json` and its secret store). `ClaudeAdapterV2.ts`'s `claudeMcpQueryOverrides`
   passes them as `mcpServers` (the CLI transport's `--mcp-config`) beside the bridge command, which

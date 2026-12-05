@@ -57,12 +57,23 @@ export async function transferBetweenHelpers(
   if (signal.aborted) return failed(`Workspace ${targetName} disconnected.`);
 
   let received: CoderHubReceiveOutcome;
+  let onReceiveAbort = () => {};
   try {
-    const exit = await callHelper(target, CODER_HUB_RECEIVE_METHOD, { link: input.link, upload });
+    const aborted = new Promise<"aborted">((resolve) => {
+      onReceiveAbort = () => resolve("aborted");
+      signal.addEventListener("abort", onReceiveAbort, { once: true });
+    });
+    const exit = await Promise.race([
+      callHelper(target, CODER_HUB_RECEIVE_METHOD, { link: input.link, upload }),
+      aborted,
+    ]);
+    if (exit === "aborted") return failed(`Workspace ${targetName} disconnected.`);
     if (exit._tag !== "Success") throw new Error("receive failed");
     received = decodeReceive(exit.value);
   } catch {
     return failed(`Workspace ${targetName} could not accept the file.`);
+  } finally {
+    signal.removeEventListener("abort", onReceiveAbort);
   }
   if (received._tag === "Failure") return { _tag: "Failure", failure: received.failure };
   const { attachmentId, relativeUrl } = received;
@@ -123,21 +134,39 @@ export async function transferBetweenHelpers(
       }
     });
 
+    // A chunk is checked as it arrives, not once the queue reaches it: a source that sends
+    // before its ack or past the declared size fails the transfer before anything piles up here.
+    let awaitingAck = false;
     const unsubscribeSource = source.onRpcMessage((message) => {
-      if (!isRecord(message) || message.requestId !== readId) return;
+      if (!isRecord(message) || message.requestId !== readId || settled) return;
+      if (message._tag === "Chunk") {
+        const values: ReadonlyArray<unknown> = Array.isArray(message.values) ? message.values : [];
+        if (
+          awaitingAck ||
+          !Array.isArray(message.values) ||
+          !values.every((value) => isRecord(value) && typeof value.dataBase64 === "string")
+        ) {
+          fail(`The file could not be carried to workspace ${targetName}.`);
+          return;
+        }
+        for (const value of values as ReadonlyArray<{ readonly dataBase64: string }>) {
+          sent += Buffer.byteLength(value.dataBase64, "base64");
+        }
+        if (sent > upload.sizeBytes) {
+          fail(`The file could not be carried to workspace ${targetName}.`);
+          return;
+        }
+        awaitingAck = true;
+      }
       reading = reading.then(async () => {
         if (settled) return;
         try {
           if (message._tag === "Chunk" && Array.isArray(message.values)) {
-            for (const value of message.values) {
-              if (!isRecord(value) || typeof value.dataBase64 !== "string") {
-                throw new Error("The file arrived unreadable.");
-              }
-              sent += Buffer.byteLength(value.dataBase64, "base64");
-              if (sent > upload.sizeBytes) throw new Error("The file is larger than declared.");
+            for (const value of message.values as ReadonlyArray<{ readonly dataBase64: string }>) {
               await writeBody(value.dataBase64, false);
               if (settled) return;
             }
+            awaitingAck = false;
             send(source, { _tag: "Ack", requestId: readId });
           } else if (message._tag === "Exit") {
             const exit = message.exit;

@@ -91,7 +91,8 @@ export type CoderHubLink = typeof CoderHubLink.Type;
 /** A file a transfer carries, as the target's attachment upload route takes it. */
 export const CoderHubTransferUpload = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(255)),
-  mimeType: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)),
+  /** Only a handoff's git bundle moves between workspaces (AGENTS.md boundary 6). */
+  mimeType: Schema.Literal("application/x-git-bundle"),
   sizeBytes: Schema.Int.check(
     Schema.isGreaterThanOrEqualTo(1),
     Schema.isLessThanOrEqualTo(CODER_HUB_TRANSFER_MAX_BYTES),

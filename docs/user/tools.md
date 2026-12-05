@@ -5,7 +5,9 @@ agents. There's no settings page for this yet. Ask an agent to add a server: it 
 in a private card, and the workspace keeps the key in its secret store, never in settings.json. You
 can also edit `~/.t3-coder/userdata/settings.json` in the Coder workspace yourself, from a workspace
 terminal. T3 Coder reads the file as soon as it's saved. Agent sessions get the change when they
-next start. Servers and keys stay in the workspace; nothing about them is stored on your computer.
+next start. Keys an agent saved stay in the workspace. Your browser receives the rest of each
+server's entry (its name, command, arguments, address, and any value written in the file) as
+upstream's settings do, and may keep it in its cache, so never type a key or token into the file.
 
 If the file isn't valid JSON or holds a value T3 Coder can't read, the workspace runs on default
 settings until the file is fixed. The server log says what it couldn't read.

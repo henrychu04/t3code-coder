@@ -3337,6 +3337,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         url: "https://mcp.linear.app/mcp",
         http_headers: { Authorization: "Bearer lin" },
       });
+      // Coder: T3's own tools reach Codex over the file bridge, never as a `t3-code` server.
+      assert.isUndefined(config["mcp_servers.t3-code"]);
       assert.isUndefined(config.mcp_servers);
       assert.deepEqual(config.skills, { config: [{ name: "grill-me", enabled: false }] });
     }).pipe(

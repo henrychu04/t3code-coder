@@ -119,8 +119,10 @@ one, and a **Read only** link cannot take one.
 
 Over a link with less than full access, the thread arrives limited the way that link's delegated
 work is: it runs at most in the link's mode, and its agent cannot change your other threads there or
-use that workspace's links. T3 Coder lifts this right after the move, since it is connected to both
-workspaces. If that step fails, open the thread there and choose **Make it a normal thread**.
+use that workspace's links. **Continue on another machine…** lifts this right after the move, since
+T3 Coder is connected to both workspaces. A move you accepted on an agent's card, which waits for its
+reply to end, keeps the limit, as does a move whose last step failed: open the thread there and
+choose **Make it a normal thread**.
 
 ## Data ownership
 
