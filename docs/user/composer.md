@@ -152,6 +152,10 @@ file's name to preview it in the browser, or a video to play it in the gallery; 
 copy still in browser memory, so a draft restored after a reload offers none. Transfers stay with
 the originating draft when you switch threads.
 
+When a preview asks for a file password, enter it and select **Unlock**. T3 Coder uses the password
+in your browser only. Supported PDF, ZIP, Office, and OpenDocument files can be unlocked. Ebooks
+protected by DRM need a compatible reader.
+
 See [Images and screenshots](./images-and-screenshots.md) for the other direction — viewing
 screenshots Codex or Claude produces during a turn.
 
@@ -217,9 +221,10 @@ the stash contains exactly one entry, the same shortcut restores it directly; ot
 entry from the stash menu. This is useful when a long prompt is blocked on something else — stash
 it, ask your question, then bring it back.
 
-The stash is per-browser and holds up to 20 entries. Its text, including terminal excerpts, survives
-a reload in browser storage, and so do its pasted images. Wait for uploads to finish before
-stashing. Restoring an entry into another workspace uploads
+The stash is per-browser and holds up to 100 prompts. Its text, including terminal excerpts, survives
+a reload in browser storage, and so do its pasted images, which take up most of that storage. When
+the stash is full, stashing leaves the composer as it is; restore or delete a stash to make room.
+Stashes are never discarded automatically. Wait for uploads to finish before stashing. Restoring an entry into another workspace uploads
 its pasted images to that workspace before sending. Legacy file links
 remain workspace-specific and show a warning when restored elsewhere.
 

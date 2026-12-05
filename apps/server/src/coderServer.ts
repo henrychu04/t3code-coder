@@ -11,6 +11,8 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as ProjectionMaintenance from "./orchestration-v2/ProjectionMaintenance.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
+import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@t3tools/contracts";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -365,7 +367,9 @@ const CoderRuntimeStartupLive = Layer.effect(
       Effect.forkIn(runtimeScope),
     );
     yield* Effect.addFinalizer(() => Fiber.interrupt(effectWorker).pipe(Effect.ignore));
-    yield* projectStore.listShells().pipe(
+    const automaticFetchInterval = yield* VcsAutomaticFetchInterval.VcsAutomaticFetchInterval;
+    const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
+    const autoPullEnabledProjects = projectStore.listShells().pipe(
       Effect.flatMap((projects) =>
         settings.getSettings.pipe(
           Effect.flatMap((value) => ProjectAutoPull.autoPullProjects(projects, value)),
@@ -374,6 +378,22 @@ const CoderRuntimeStartupLive = Layer.effect(
       Effect.catch((cause) =>
         Effect.logWarning("Failed to load projects for automatic pull", { cause }),
       ),
+    );
+    // As upstream's startup (#43077): status subscriptions only poll roots someone views, so
+    // unviewed roots are pulled on the fetch interval here, after the first pull, off the
+    // startup path.
+    const autoPullOnFetchInterval = Effect.gen(function* () {
+      const interval = yield* automaticFetchInterval;
+      yield* Effect.sleep(
+        Duration.isZero(interval) ? DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL : interval,
+      );
+      if (!Duration.isZero(interval) && (yield* backgroundPolicy.shouldRunHostWork)) {
+        yield* autoPullEnabledProjects;
+      }
+    }).pipe(Effect.forever);
+    yield* autoPullEnabledProjects.pipe(
+      Effect.andThen(autoPullOnFetchInterval),
+      Effect.forkIn(runtimeScope),
     );
     yield* legacyV1ThreadImporter.importPendingTranscripts.pipe(
       Effect.andThen(

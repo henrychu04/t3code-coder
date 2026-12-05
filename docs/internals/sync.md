@@ -23,6 +23,10 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
 4. Create a worktree branch from `origin/coder-only` (in T3 Code, use a worktree workspace
    strategy): `git worktree add -b t3code/sync-upstream-<short sha> <path> origin/coder-only`.
    There, run `pnpm install --frozen-lockfile`.
+5. Keep the ledger and working notes outside `/private/tmp`, where agent scratchpads live: a reboot
+   clears it (99582d429f lost its ledger and resolution helpers mid-merge). What remains can be
+   recovered from the session transcript (`~/.claude/projects/<project>/<session>.jsonl`), but
+   reading the decisions back out of it costs hours.
 
 ## 2. Merge rules
 
@@ -202,6 +206,16 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
   `Coder:` feature check rather than raising `engines.node`; stop only for production code.
 - Resolving a conflicted `docs/user/*.md` hunk to the fork's text drops upstream's additions in
   that hunk. Port the text for carried features into the fork's page with the wording seam.
+  When upstream rewrites every page (99582d429f's copy pass, #43206), resolve page by page:
+  take upstream's text and reapply the fork's deltas from
+  `git diff --word-diff "$MB" "$PREV" -- docs/user/<page>` and the wording seam; keep the fork's
+  text for pages it owns (`install.md`, `permission-modes.md`, `source-control.md`,
+  `project-settings.md`, `composer.md`) and port only carried features into them. Then check
+  every relative link and `#anchor` under `docs/user` resolves.
+- A file the fork changed in many small places (99582d429f: `PullRequestDetailPanel.tsx`, 11
+  hunks against a large upstream refactor) is quicker to rebuild than to resolve: take upstream's
+  version, then apply the fork's patch from the last sync with
+  `git diff "$MB" "$PREV" -- <file> | patch -l -p1` and format. Check every hunk applied.
 - A cut provider's fix can add a generic hook to carried core code that only its driver sets
   (2482b03a01: OpenCode's per-folder model catalogs #24585, Cursor's declined steering #28980).
   Cutting such hooks out of orchestration and provider-core costs many seams; keep them as
@@ -611,6 +625,12 @@ minutes, under the limit). Known results:
 - Fork-adapted unit tests that match rendered HTML as strings (`ChatMarkdown.test.tsx`) fail when
   upstream adds an attribute its browser tests never assert (ed3f965e07: #22777's `dir`). Add
   the attribute to the expected string.
+- Fork-only tests that stub upstream services break when upstream renames a method
+  (99582d429f: #43027 replaced `readLocalStatusRefSnapshot` with `readStatusRefreshRefs` and
+  `readStatusPoll`); follow the rename as upstream's own tests do.
+- After the merge changes dependencies, every browser test file can fail to load with "Failed to
+  fetch dynamically imported module" while Vite reports dependencies optimized on each run. The
+  cache in `apps/web/node_modules/.vite` is stale: delete it (the final clean reinstall does too).
 
 ## 8. Land
 

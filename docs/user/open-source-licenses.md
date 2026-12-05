@@ -1,9 +1,5 @@
 # Open source licenses
 
-T3 Coder includes third-party software and adapted assets. Open **Settings → About → Open source licenses**
-to read their license and attribution notices.
+View third-party license and attribution notices inside T3 Coder: **Settings → About → Legal → Open source licenses → View licenses**.
 
-The page lists versions, license identifiers, and the parts of T3 Coder that include each item.
-Select a row to read its complete notice, or search by package, version, license, or component.
-The manifest is generated during the build from the retained web, workspace-helper, and gateway
-dependencies and bundled assets.
+Search by package name, version, license, or component, and select any entry to read its full notice. The list is generated during the build from the retained web, workspace-helper, and gateway dependencies and bundled assets.

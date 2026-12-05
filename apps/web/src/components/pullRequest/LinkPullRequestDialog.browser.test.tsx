@@ -109,3 +109,6 @@ it.each([{ isComposing: true }, { keyCode: 229 }, { repeat: true }])(
     await expect.element(dialog.input).not.toBeInTheDocument();
   },
 );
+
+// Coder: #44188's translated number-error case is not carried: the fork's merge request wording
+// for that error has no catalog translation.

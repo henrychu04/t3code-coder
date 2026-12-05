@@ -9,6 +9,10 @@ vi.mock("@tanstack/react-router", () => ({
   useLocation: ({ select }: { select: (location: unknown) => unknown }) =>
     select({ hash: "", search: {} }),
 }));
+// Section prefetch (#42567) reads the router and atom registry; these cases test search alone.
+vi.mock("./useSettingsSectionPrefetch", () => ({
+  useSettingsSectionPrefetch: () => () => undefined,
+}));
 vi.mock("./useAvailableSettingsSearchItems", () => ({
   useAvailableSettingsSearchItems: () => SETTINGS_SEARCH_ITEMS,
 }));

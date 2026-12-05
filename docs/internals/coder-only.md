@@ -602,9 +602,9 @@ checks that every name here still exists and that every modified upstream file i
   (the per-thread cap counts running tasks and is checked before a call starts; a finished result
   stays until its reply is published), and prints `advertisedJsonSchema` for `--schema`.
 - `toolkits/environment/` reads the `CoderEnvironment` descriptor in place of `ServerEnvironment`.
-- provider-core's `server/t3ToolBridgeInstructions.ts` reuses upstream's orchestration sections,
-  rewriting "`html_preview`, then `html_render`" to "`html_render`" and dropping the `preview_*`
-  bullet; its test fails if upstream rewords them.
+- provider-core's `server/t3ToolBridgeInstructions.ts` reuses upstream's orchestration sections
+  (`t3CodeOrchestrationSections()`), rewriting "`html_preview`, then `html_render`" to
+  "`html_render`" and dropping the `preview_*` bullet; its test fails if upstream rewords them.
 - `CodexAdapterV2.ts` configures no `mcp_servers` (neither `t3-code` nor the direct-only
   `t3-code-direct` server for `t3_thread_wait`, #29026 and #29068; `codexThreadRuntimeParams` adds
   only upstream's per-thread `T3CODE_THREAD_ID`), attaches T3 context only when the bridge exists,
@@ -705,8 +705,8 @@ checks that every name here still exists and that every modified upstream file i
   (`ws.ts`'s `modelCatalogOnly` branch, `ProviderRegistry.refreshModelCatalog`,
   `ModelManifest.refreshOnDemand`); against the bundled manifest it would return at once.
 - Runtime modes: Claude and Codex fill upstream's provider-level `supportedRuntimeModes` from
-  workspace policy (Claude's `disableAutoMode`/`disableBypassPermissionsMode` through `ClaudeCli`,
-  Codex's `configRequirements/read`), reporting the safe modes until the first probe and on failure
+  workspace policy (Claude's `disableBypassPermissionsMode` through `ClaudeCli`, Codex's
+  `configRequirements/read`), reporting the safe modes until the first probe and on failure
   (`provider/runtimeModeCapabilities.ts`, `provider/CodexRuntimeModes.ts`). A mode the provider does
   not offer steps down to the broadest offered mode below it in `runtimeModeConfig.ts`'s
   `resolveCompatibleRuntimeMode` and `RuntimePolicy.providerRuntimeMode`, as
@@ -799,6 +799,17 @@ checks that every name here still exists and that every modified upstream file i
   approval (#42535, cut). Shared `relaySigning.ts` keeps only `stableStringify`, which provider-core's
   `McpProviderSessions.ts` imports; shared `toolOutput.ts` has no `preview_recording_stop` branch
   (#41552).
+- From the 99582d429f sync: `ClaudeAdapterV2.ts`'s descendant poll always reads `ps` (#43212's
+  macOS resource monitor table is cut with resource telemetry). Claude's Auto availability (#43162)
+  is carried, so Claude's provider-level modes no longer drop Auto for `disableAutoMode`; the
+  per-folder limits list it disabled with the reason. `resolveClaudeModeAvailability` takes no `customHome`, since the fork reads the
+  home's settings file directly, and `ClaudeDriver.ts`'s `runtimeModeLimitsForCwd` passes it the
+  provider environment and upstream's `configDir`; `CoderWsRpcGroup` serves
+  `server.getProviderRuntimeModeLimits`. The `claude_auto_mode_unavailable` fixture does not
+  export its workspace files (upstream's replay recorder is not carried), and provider-acp
+  `clientPolicy.ts` keeps `ACP_RAW_INPUT_PATH_KEYS` unexported (upstream's Antigravity driver also
+  reads it). Shared `observability.ts` keeps only #43209's `routineSpan` and `withoutRoutineSpans`,
+  which carried services pass to their spans; the local trace file that samples them is cut.
 
 ### HTML renders
 
@@ -838,7 +849,10 @@ checks that every name here still exists and that every modified upstream file i
   `providerUsageLimits.ts` and `settings.ts` (#41291), `orchestrationV2.ts`'s `pushHooks` and
   `providerPolicy.ts`'s `ProviderApprovalPushHooks` (#42535), `pullRequest.ts`'s `stackAutoMerge`
   (#41809) and its operation error's JSON response (#42956, as for the unavailable error), and
-  `server.ts`'s `ServerStartupStatus` and `DatabaseMigrationProgress` (#37209).
+  `server.ts`'s `ServerStartupStatus` and `DatabaseMigrationProgress` (#37209). From the
+  99582d429f sync: `providerUsageLimits.ts`'s `unreadProviders` (#43782, with usage sources), and
+  `resourceTelemetry.ts` stays deleted (#43212's process identities). `rpc.ts`'s
+  `CoderWsRpcGroup` adds #43162's `WsServerGetProviderRuntimeModeLimitsRpc`.
   `clientRpcPermissions.ts` has no `peerLinks.pairLink` scope check (#41742; pairing is cut).
 - `server.ts` (contracts) mirrors `ipc.ts`'s `DesktopUpdateChannelSchema` for
   `ServerSelfUpdateInput`, because `ipc.ts` is not carried.
@@ -934,6 +948,13 @@ checks that every name here still exists and that every modified upstream file i
 - `SettingsPanels.tsx`'s Diffs page defines the "Open merge requests in T3 Coder" row, because
   upstream's Integrations page is not carried.
 - `pullRequestList.logic.ts`'s filter haystack also matches `!123`.
+- From the 99582d429f sync: `PullRequestMarkdown.tsx`'s attachment link names the segment's
+  `hostLabel` (GitLab or a self-hosted install), and #44042's media-kind probe runs only on the
+  signed loopback asset URL. `PullRequestDetailPanel.tsx` is upstream's with the fork's earlier
+  patch reapplied (no private badge, auto-merge, maintainer edits, or app-access notice).
+  `PullRequestStackMenu.tsx` keeps the plain merge button (no auto-merge) in upstream's
+  `SharedTooltipTrigger` form; `PullRequestStackPopover.tsx` and `ThreadPullRequestsPanel.tsx`
+  show `!N`.
 - `pullRequestEditing.ts` has no `canEditPullRequestMaintainerEdits`, and keeps
   `maintainerEditsChoiceInForce` unexported; GitHub maintainer edits (#25588) have no web control.
 - `GitManager.ts`: merge request wording in its ref fetch and uncommitted-changes errors.
@@ -963,11 +984,13 @@ checks that every name here still exists and that every modified upstream file i
 - `vcs/VcsStatusBroadcaster.ts` adds `streamRefStatus` for `subscribeVcsRefStatus` and resolves
   auto-pull with `resolveProjectAutoPull` (`vcs/projectAutoPull.ts`, which honors legacy
   `project.autoPull` and holds upstream's `autoPullProjects` startup step); its `BackgroundPolicy`
-  is a Coder stub that always allows work (`shouldRunOpportunisticWork` is always true), so
-  `ThreadPullRequestService`'s sweep runs while the gateway holds the helper. `server.ts` provides
+  is a Coder stub that always allows work (`shouldRunOpportunisticWork` and #43077's
+  `shouldRunHostWork` are always true), so `ThreadPullRequestService`'s sweep runs while the
+  gateway holds the helper. `server.ts` provides
   that stub to `layerPortScanner` too, and `coderServer.ts` provides `VcsAutomaticFetchInterval`
   from server settings (it is a `Context.Reference`, so a missing layer would silently use the
-  default interval) and `SpawnWorker.layerServer`.
+  default interval) and `SpawnWorker.layerServer`. `CoderRuntimeStartupLive` also runs upstream's
+  interval pull of unviewed auto-pull roots (#43077) after the startup pull.
 - `review/ReviewService.ts` replaces `getDiffFileContents` with chunked file snapshots
   (`openDiffFileContents`, `readDiffFileChunk`) held in bounded helper memory.
 
@@ -1182,6 +1205,21 @@ checks that every name here still exists and that every modified upstream file i
   show/hide without the provider-reference answer (`SecretRequestReply` saves or declines), and
   server `SecretRequests.ts` declines any other answer; client-runtime `rpc/session.ts` takes
   #21667 and #41037 without the relay hint or location in socket failures.
+- From the 99582d429f sync: #42671's shared tooltip covers the fork's own files too (one
+  `SharedTooltipProvider` in `routes/__root.tsx`, inside the fork's `AnchoredToastProvider`).
+  `ChatMarkdown.tsx` downloads every file link (#43833; no app bundle opens from a Linux
+  workspace) and opens sandbox file links in the file preview (#43525).
+  `useComposerContextImport.ts` (#44226) imports pasted images with no SnapShot source and no
+  preview annotation. The
+  runtime-mode limits (#43162) reach `runtimeModeConfig.ts`, `ComposerContextPermissions.tsx`,
+  and `ChatComposer.tsx` without a managed ceiling. `useDraftEnvironmentRouting.ts` takes #43205,
+  #43394, and #43865's destination workspace default for the manual machine switch with no triage
+  session; #43401's auto-balance part is cut, though its shared `lib/draftWorkspaceDefaults.ts` is
+  carried, and `retargetDraftWorkspace.ts` reads `t3.json` through the fork's `useT3ProjectFile`.
+  #44015's EPUB captions and narration are carried, with `ui/button.tsx`'s `sm-touch` size; its
+  mobile WebView page is cut. `SidebarChrome.tsx` has no desktop history buttons, and
+  `ThreadTerminalDrawer.tsx` keeps terminal links inert, so #43088's grep link detection reaches
+  only `terminal-links.ts` and the Ghostty surface.
 
 ### Web state and persistence
 
@@ -1247,6 +1285,10 @@ checks that every name here still exists and that every modified upstream file i
   tasks created another way keep their schedule but never run or offer Run now.
 - `useNewProject.ts` suggests no app access after publishing; `state/sourceControlActions.ts`
   neither.
+- From the 99582d429f sync: `useSettingsSectionPrefetch.ts` (#42567) prefetches no peer links for
+  Connections; `ProviderSettingsPanel.tsx`'s `readOnly` gate stands alone (no managed policy);
+  `settingsSearch.ts` keeps `SETTINGS_NAV_GROUPS` (no secret-provider variant, as secret providers
+  are cut); `ProviderInstanceCard.tsx` has no `ProviderEnvironmentSection`.
 
 ### Migrations
 
@@ -1404,7 +1446,29 @@ checks that every name here still exists and that every modified upstream file i
   "Linked items" (#38282) and `workspaceNetwork.connection.test.ts` mocks `runAtomCommand`
   (#38912); shared `orchestrationV2PendingBackgroundWork.test.ts`'s new watch case expects `!4`.
   `VcsStatusBroadcaster.test.ts`'s Coder ref-status and auto-pull mocks stub upstream's
-  `readLocalStatusRefSnapshot`.
+  `readStatusRefreshRefs` and `readStatusPoll` (#43027).
+  Tests from 99582d429f: `CommandPalette.composition`'s dismissed-lookup case (#43427) picks the
+  workspace first and looks up a GitLab repository; `ComposerPromptEditorTiptap.input.browser`'s
+  harness passes `importContextFragment` for #42469's thread-link paste case (the SnapShot import
+  case stays cut); `useRenderedSettingsPathname.browser` lazy-loads Appearance in place of the cut
+  Voice page; `settingsSearch.test.ts` drops the secret-provider nav case and the access and voice
+  dictionary rows; `useHandleNewThread.test.ts` takes only #43401's machine-move case;
+  client-runtime `t3ToolSummary.test.ts` and `work-log/presentation.test.ts` drop #43308's
+  `ci_rerun` outcome and expect merge request wording; `issueLinks.test.ts` drops #43211's Linear host case; and
+  `ClaudeAdapterV2.test.ts`'s auto-mode settings case passes no `customHome`;
+  `CodexAdapterV2.test.ts`'s kept-context compaction case (#43771) gives the session a bridge
+  command and builds its turn without the browser section; `KeybindingsSettings.logic.test.ts`'s
+  every-command-labelled case (#43657) skips the Usage metric and period commands, which have no
+  labels without a Usage page; and shared `threadLinks.test.ts` runs #44213's deeply-nested-quotes
+  case only on Node 26 or later, since the tree walk overflows Node 24's stack there (#323);
+  `tablePng.browser.test.ts`'s cross-origin image case (#43435) skips the page's own hostname and
+  falls back to `localhost`, because the fork's Vite server binds 127.0.0.1;
+  `PullRequestTitleEditor.browser.test.tsx` (#43220) edits a GitLab merge request;
+  `LinkPullRequestDialog.browser.test.tsx` drops #44188's German number-error case, whose merge
+  request wording has no catalog translation; and `useRightPanelSurfaceClose.browser.test.tsx`
+  drops #43965's browser-tab reopen-order case (no browser surfaces). The
+  fork-only `RightPanelTabs.test.tsx` passes #43946's `onCloseSelectedSurfaces`, and the fork-only
+  `SettingsSidebarNav.test.tsx` mocks #42567's section prefetch hook.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,
@@ -1431,7 +1495,8 @@ checks that every name here still exists and that every modified upstream file i
   Upstream's server tests for cut surfaces are dropped: `ws.test.ts`'s failed-publish refresh
   (#29688, it builds the session `layerWsRpc`), `PullRequestService.test.ts`'s pinned-account
   preview, `AssetAccess.test.ts`'s GitHub repository-preservation case, and
-  `ScheduledTaskService.test.ts`'s policy ceiling. `modelSelection.test.ts` runs
+  `ScheduledTaskService.test.ts`'s policy ceiling (and the managed-policy layer in its named-task
+  case). `modelSelection.test.ts` runs
   upstream's OpenCode instance cases on Claude instances and drops the Antigravity alias case
   (#27859). The fork-only `hooks/useThreadActionMenu.test.tsx`
   keeps upstream's deleted hook test.
@@ -1677,8 +1742,10 @@ them, the file is named here.
   `CommandPalette.tsx`, no MCP approval codes in contracts `auth.ts`, and no `mcpApprovalCodes`
   capability in `environment.ts`. Its narrow-screen layout for `FoldedSettingsSection.tsx` is
   carried. #34245's deferred tool exposure for Copilot over HTTP MCP is cut too: no
-  `mcp/McpToolExposure.ts` or `toolSearch` toolkit, and provider-core `mcpSession.ts` has no
-  `MCP_TOOL_EXPOSURE_HEADER`. #37825's peer-link pairing codes extend those approval codes, so
+  `mcp/McpToolExposure.ts` or `toolSearch` toolkit. Provider-core `mcpSession.ts` keeps
+  `MCP_TOOL_EXPOSURE_HEADER` and its modes as upstream's (99582d429f), because #39362's
+  Antigravity tool proxy added them to provider-acp's `adapter.ts` and `mcpOverAcpBridge.ts` and
+  provider-core's `orchestrationInstructions.ts` as generic hooks only the cut driver sets. #37825's peer-link pairing codes extend those approval codes, so
   contracts `auth.ts` keeps its form from before it; `environment.ts`'s `peerLinkPairingCodes`
   capability stays and `coderEnvironment.ts` omits it.
 - **Keep awake** (#34128). A sleep inhibitor in a Linux workspace cannot keep the laptop awake: no
@@ -1711,7 +1778,8 @@ them, the file is named here.
   `artifacts` are not shown, as on upstream.
 - **Standalone issue trackers** (#19274's Linear layer, and Jira). They sign requests with a
   credential entered in Settings, which the provider scope rules out. Not carried:
-  `@t3tools/issue-tracker-linear`, server `issue/IssueTrackerConnections.ts`,
+  `@t3tools/issue-tracker-linear`, #38003's `@t3tools/issue-tracker-jira` (with
+  `IssueTrackerHostLive.test.ts`), server `issue/IssueTrackerConnections.ts`,
   `issue/IssueTrackerHostLive.ts`, and `persistence/IssueTrackerBindings.ts` (migration 097 keeps
   its ID and creates nothing), source-control-core `IssueTrackerHost.ts`, web
   `settings/IssueTrackerSettings.tsx` and `state/issueTrackers.ts`, client-runtime
@@ -1855,8 +1923,29 @@ them, the file is named here.
   - Workflow pieces with no carrier here: the `t3 workflow` CLI, workflow evals, the
     `skills/t3-workflows` skill, workflow webhook routes, and #41202's workflow event types for
     outside clients (`McpInvocationContext.ts`'s `hiddenUnlessWorkflowEvents`, with MCP events).
-  - Tooling: `scripts/client-metrics*` and `scripts/server-metrics*`, and #39662's `bench`
-    scripts (the `.bench.ts` files are not carried).
+  - Tooling: `scripts/metrics/` (client, server, and mobile metrics), the dev runner's
+    `scripts/lib/dev-runner-lock.ts`, and #39662's `bench` scripts (the `.bench.ts` files are not
+    carried).
+- **Cut in the 99582d429f sync** (reverted whole in upstream's context, except where a carried
+  part is named):
+  - Jira Cloud as a standalone issue tracker (#38003; see Standalone issue trackers above).
+  - Mobile and desktop pieces: #44015's mobile EPUB WebView page (`apps/web/epub-preview.html`,
+    `src/epubPreviewMain.tsx`, the second Vite input and knip entry, and shared `filePreview.ts`'s
+    `epubPreviewRequest`), the `@exodus/bytes` patch and its `pnpm-workspace.yaml` hunk (#43214's
+    mobile TextDecoder; its GB18030 fallback is carried), #44008's Hermes-only `@zip.js/zip.js`
+    patch (the password unlock is carried), and the desktop's history buttons in
+    `SidebarChrome.tsx`.
+  - Later commits on cut surfaces: #43212's macOS resource monitor (resource telemetry), #43308's
+    `ci_rerun` outcome (#26752's CI tools), #42567's peer-link prefetch, #43211's Linear host
+    check, #43401's auto-balanced draft move (load balancing; its shared draft workspace default
+    is carried), #44176's theme publish lock in `environmentTheme.ts` (the `t3 theme` CLI), #43043's
+    redirected-secret guard (secret providers and the uncarried provider clients), #43782's hub
+    `unreadProviders` (usage sources), and #43674's saved-route refusal (relay routes).
+  - Docs for cut surfaces: `docs/user/browser.md`, `cli.md`, `diagnostics.md`, and
+    `providers-grok.md`. The rest of #43206's copy pass is carried: upstream-first pages take its
+    text with the fork's wording and deltas, while `install.md`, `permission-modes.md`,
+    `source-control.md`, `project-settings.md`, and `composer.md` keep the fork's text with the
+    carried features' paragraphs added; `docs/user/README.md` indexes carried pages only.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and

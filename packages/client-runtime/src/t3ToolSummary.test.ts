@@ -1,3 +1,4 @@
+import { compactT3McpToolOutput } from "@t3tools/shared/toolOutput";
 import { describe, expect, it } from "vite-plus/test";
 
 import { summarizeT3ToolCalls, type T3ToolSummaryCall } from "./t3ToolSummary.ts";
@@ -82,6 +83,50 @@ describe("summarizeT3ToolCalls", () => {
     expect(summarizeT3ToolCalls("review-pr", [completed({ verdict: "approve" }, {})]).label).toBe(
       "Reviewed 1 merge request",
     );
+  });
+
+  it("preserves merge request summary outcomes after MCP tool output compaction", () => {
+    const createExisting = completed(
+      { title: "t" },
+      compactT3McpToolOutput("t3-code.pull_request_create", {
+        number: 1,
+        repository: "o/r",
+        url: "https://gitlab.com/o/r/-/merge_requests/1",
+        created: false,
+      }),
+    );
+    expect(summarizeT3ToolCalls("create-pr", [createExisting]).label).toBe(
+      "Found 1 open merge request",
+    );
+
+    const mergeQueued = completed(
+      { auto: false },
+      compactT3McpToolOutput("t3-code.pull_request_merge", { number: 1, state: "open" }),
+    );
+    const mergeLanded = completed(
+      { auto: true },
+      compactT3McpToolOutput("t3-code.pull_request_merge", { number: 2, state: "merged" }),
+    );
+    expect(summarizeT3ToolCalls("merge-pr", [mergeQueued]).label).toBe(
+      "Queued 1 merge request to merge",
+    );
+    expect(summarizeT3ToolCalls("merge-pr", [mergeLanded]).label).toBe("Merged 1 merge request");
+
+    const guidesMixed = completed(
+      {},
+      compactT3McpToolOutput("t3-code.write_pull_request_guides", {
+        guides: [
+          { number: 1, outcome: "started", detail: null },
+          { number: 2, outcome: "failed", detail: "Guides disabled" },
+        ],
+      }),
+    );
+    expect(summarizeT3ToolCalls("write-pr-guides", [guidesMixed])).toEqual({
+      label: "Started 1 review guide, 1 failed",
+      failedCount: 1,
+    });
+
+    // Coder: no `ci_rerun` tool; the CI log and re-run tools (#26752) are GitHub-only and cut.
   });
 
   it("excludes failed and unfinished sends even if the provider reports completed", () => {

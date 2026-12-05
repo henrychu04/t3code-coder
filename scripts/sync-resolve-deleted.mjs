@@ -395,7 +395,8 @@ const DELETED_PATHS = {
     "packages/shared/src/usageMerge.ts",
     "docs/internals/product-analytics.md",
     "docs/user/telemetry.md",
-    "packages/shared/src/observability.ts",
+    // observability.ts stays as #43209's routine-span markers, which carried services import.
+    "packages/shared/src/observability.test.ts",
   ],
   // Updates and releases: no server self-update, update pill or fleet tracks, npm launcher, CLI
   // archives, or release notes.
@@ -733,6 +734,27 @@ const DELETED_PATHS = {
     "packages/contracts/src/managedPolicy.ts",
     "packages/contracts/src/pullRequest.test.ts",
     "scripts/mobile-showcase.ts",
+  ],
+  // Features cut in the 99582d429f sync: the Jira Cloud issue tracker (#38003), the mobile EPUB
+  // WebView page (#44015), the Hermes zip.js and mobile TextDecoder patches (#43214), upstream's
+  // metrics and dev-runner lock tooling, docs for cut surfaces (browser, `t3` CLI, diagnostics,
+  // Grok), and upstream tests of surfaces the fork had already removed.
+  "99582d429f cuts": [
+    "packages/issue-tracker-jira/",
+    "apps/server/src/issue/IssueTrackerHostLive.test.ts",
+    "apps/web/epub-preview.html",
+    "apps/web/src/epubPreviewMain.tsx",
+    /^patches\/@exodus__bytes@/,
+    /^patches\/@zip\.js__zip\.js@/,
+    "scripts/metrics/",
+    /^scripts\/lib\/dev-runner-lock(\.test)?\.ts$/,
+    "docs/user/browser.md",
+    "docs/user/cli.md",
+    "docs/user/diagnostics.md",
+    "docs/user/providers-grok.md",
+    "apps/server/src/observability/Metrics.test.ts",
+    "apps/server/src/provider/Drivers/AntigravityRuntimeHealth.test.ts",
+    "apps/web/src/components/chat/ComposerSpeechButton.test.ts",
   ],
   // Upstream repository tooling: vendored sources, CI, hooks, editor and agent configuration,
   // and operations docs. The fork's .github/ keeps only SECURITY.md.

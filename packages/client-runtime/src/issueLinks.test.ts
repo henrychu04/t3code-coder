@@ -94,3 +94,5 @@ describe("resolveIssueLinkTarget", () => {
     expect(resolveIssueLinkTarget({ url, projects })).toBeNull();
   });
 });
+
+// Coder: no standalone (Linear) issue links; GitLab is the only issue tracker.

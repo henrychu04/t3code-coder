@@ -34,6 +34,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Spinner } from "../ui/spinner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./threadDetailsPanelStyles";
@@ -226,30 +227,27 @@ function ThreadServersList(props: ThreadServersPanelProps) {
               </Tooltip>
               {stoppable ? (
                 <div className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <ThreadDetailsControl
-                          size="icon-xs"
-                          variant="ghost"
-                          part="icon"
-                          tone="destructive"
-                          aria-label={gt("Stop localhost:{port}", { port: server.port })}
-                          disabled={stoppingKey !== null}
-                          onClick={() => void stop(server)}
-                        />
-                      }
-                    >
-                      {stoppingKey === key ? (
-                        <Spinner aria-hidden size="xs" />
-                      ) : (
-                        <SquareIcon aria-hidden className="size-3 fill-current" />
-                      )}
-                    </TooltipTrigger>
-                    <TooltipPopup side="left">
-                      <T>Stop server</T>
-                    </TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={
+                      <ThreadDetailsControl
+                        size="icon-xs"
+                        variant="ghost"
+                        part="icon"
+                        tone="destructive"
+                        aria-label={gt("Stop localhost:{port}", { port: server.port })}
+                        disabled={stoppingKey !== null}
+                        onClick={() => void stop(server)}
+                      />
+                    }
+                    label={<T>Stop server</T>}
+                    side="left"
+                  >
+                    {stoppingKey === key ? (
+                      <Spinner aria-hidden size="xs" />
+                    ) : (
+                      <SquareIcon aria-hidden className="size-3 fill-current" />
+                    )}
+                  </SharedTooltipTrigger>
                 </div>
               ) : null}
               {/* Coder: removes the saved forward, left of Stop; the server keeps running. */}
@@ -260,27 +258,26 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                     stoppable ? "right-7" : "right-1",
                   )}
                 >
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <ThreadDetailsControl
-                          size="icon-xs"
-                          variant="ghost"
-                          part="icon"
-                          aria-label={`Stop forwarding localhost:${server.port}`}
-                          disabled={unforwardingKey !== null}
-                          onClick={() => void unforward(server)}
-                        />
-                      }
-                    >
-                      {unforwardingKey === key ? (
-                        <LoaderCircleIcon aria-hidden className="size-3 animate-spin" />
-                      ) : (
-                        <UnplugIcon aria-hidden className="size-3" />
-                      )}
-                    </TooltipTrigger>
-                    <TooltipPopup side="left">Stop forwarding</TooltipPopup>
-                  </Tooltip>
+                  <SharedTooltipTrigger
+                    render={
+                      <ThreadDetailsControl
+                        size="icon-xs"
+                        variant="ghost"
+                        part="icon"
+                        aria-label={`Stop forwarding localhost:${server.port}`}
+                        disabled={unforwardingKey !== null}
+                        onClick={() => void unforward(server)}
+                      />
+                    }
+                    label="Stop forwarding"
+                    side="left"
+                  >
+                    {unforwardingKey === key ? (
+                      <LoaderCircleIcon aria-hidden className="size-3 animate-spin" />
+                    ) : (
+                      <UnplugIcon aria-hidden className="size-3" />
+                    )}
+                  </SharedTooltipTrigger>
                 </div>
               ) : null}
             </li>
