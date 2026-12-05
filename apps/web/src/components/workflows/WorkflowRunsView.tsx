@@ -56,7 +56,6 @@ import {
 } from "@t3tools/client-runtime/workflows";
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
-const EMPTY_RECORD = {} as const;
 const EMPTY_MAP = new Map<string, string>();
 const EMPTY_SNAPSHOT: WorkflowRunsSnapshot = { runs: [], workflows: [], questions: [] };
 
@@ -568,9 +567,8 @@ function WorkflowRunPanel({
       environmentId={environmentId}
       activeSurfaceId={surface.id}
       pendingSurfaceIds={EMPTY_SET}
-      previewSessions={EMPTY_RECORD}
-      desktopByTabId={EMPTY_RECORD}
       terminalLabelsById={EMPTY_MAP}
+      // Coder: no browser, desktop, or device surfaces.
       onActivate={() => undefined}
       onCloseSurface={close}
       onCloseSelectedSurfaces={close}
@@ -578,21 +576,16 @@ function WorkflowRunPanel({
       onCloseSurfacesToRight={() => undefined}
       onCloseAllSurfaces={close}
       onCopyFilePath={() => undefined}
-      onAddBrowser={() => undefined}
-      onAddBrowserInProfile={() => undefined}
       onAddTerminal={() => undefined}
       onAddDiff={() => undefined}
       onAddFiles={() => undefined}
       onAddPullRequest={() => undefined}
       onAddPullRequests={() => undefined}
-      onAddDevice={() => undefined}
-      browserAvailable={false}
       terminalAvailable={false}
       diffAvailable={false}
       filesAvailable={false}
       pullRequestAvailable={false}
       pullRequestsAvailable={false}
-      deviceAvailable={false}
     >
       {children}
     </RightPanelTabs>

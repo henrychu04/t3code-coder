@@ -9,8 +9,8 @@ import {
   Wakeups,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentRpcRequestObserver } from "@t3tools/client-runtime/rpc";
+import { clearIssueCommentDraftsEnvironment } from "@t3tools/client-runtime/state/issues";
 import type { EnvironmentId } from "@t3tools/contracts";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
@@ -22,6 +22,7 @@ import {
   subscribeCoderWorkspaceEnvironmentRemovals,
   subscribeCoderWorkspaceEnvironments,
 } from "../coder/environmentStore";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { acknowledgeRpcRequest, trackRpcRequestSent } from "../rpc/requestLatencyState";
 import { connectionStorageLayer } from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";

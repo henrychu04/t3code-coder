@@ -143,6 +143,8 @@ export const CODER_OMITTED_CAPABILITIES = {
   shellThreadFamilies:
     "The browser reads no descriptor before the gateway socket opens, so it never loads the shell over HTTP first (#35071); the shell config carries these flags.",
   shellOlderSettled: "As `shellThreadFamilies`.",
+  htmlPreviewTheme:
+    "No html_preview (work workspaces cannot obtain a browser), the only reader of `subscribeHtmlPreviewTheme` (#45877).",
 } satisfies Partial<Record<keyof ExecutionEnvironmentCapabilities, string>>;
 
 const makeIdentity = Effect.gen(function* () {

@@ -139,7 +139,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       return;
     }
     useRightPanelStore.getState().toggleVisibility(activeThreadRef);
-    dockFloatingPreviewInPanel(activeThreadRef);
+    // Coder: no floating browser preview to dock (the in-app browser is not carried).
     focusActivePanelTerminal(activeThreadRef);
   };
   const toggleRightPanelStable = useStableCallback(toggleRightPanel);

@@ -38,11 +38,8 @@ describe("thread details items", () => {
     ).toEqual([
       "relationships",
       "tasks",
-      "usage",
       "context",
-      "machineLoad",
       "environment",
-      "openIn",
       "scripts",
       "branch",
       "git",
@@ -52,19 +49,20 @@ describe("thread details items", () => {
     ]);
   });
 
+  // Coder: no "usage", "machineLoad" or "openIn" blocks, so "context" and "scripts" stand in.
   it("saves an order equal to the default as empty", () => {
     const order = resolveThreadDetailsOrder({ threadDetailsOrder: [] });
-    const moved = moveThreadDetailsBlock(order, "usage", "environment");
-    expect(moved[0]).toBe("usage");
+    const moved = moveThreadDetailsBlock(order, "context", "environment");
+    expect(moved[0]).toBe("context");
     expect(
       moveThreadDetailsBlock(
         resolveThreadDetailsOrder({ threadDetailsOrder: moved }),
-        "usage",
+        "context",
         "tasks",
       ),
     ).toEqual([]);
-    expect(moveThreadDetailsBlock(order, "environment", "openIn").slice(0, 2)).toEqual([
-      "openIn",
+    expect(moveThreadDetailsBlock(order, "environment", "scripts").slice(0, 2)).toEqual([
+      "scripts",
       "environment",
     ]);
   });

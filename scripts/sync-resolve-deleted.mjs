@@ -782,6 +782,18 @@ const DELETED_PATHS = {
     /^patches\/react-native-worklets@/,
     "apps/web/src/components/Sidebar.search.browser.test.tsx",
   ],
+  // Features cut in the 1e6e7d745a sync: the host freeze notice (#45273), Open VSX themes,
+  // upstream's t3.json defaults module that the fork's project-config hook replaces, upstream's
+  // knip runner and CLI test-file lists (the fork's own Vite config and knip checks stay), and a
+  // sidebar folder row browser test that needs the fake app environment (#46765).
+  "1e6e7d745a cuts": [
+    "packages/client-runtime/src/connection/hostFreeze.ts",
+    "apps/web/src/openVsxThemes.ts",
+    "apps/web/src/lib/t3ProjectFileDefaults.ts",
+    "scripts/knip-check.ts",
+    "scripts/lib/cli-test-files.ts",
+    "apps/web/src/components/Sidebar.folderRow.browser.test.tsx",
+  ],
   // Upstream repository tooling: vendored sources, CI, hooks, editor and agent configuration,
   // and operations docs. The fork's .github/ keeps only SECURITY.md.
   "upstream repository tooling": [

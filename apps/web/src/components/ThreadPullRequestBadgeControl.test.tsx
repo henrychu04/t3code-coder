@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { EnvironmentId } from "@t3tools/contracts";
 import { InlineButton } from "./ui/button";
 import { ThreadPullRequestBadgeControl } from "./ThreadStatusIndicators";
 
@@ -25,6 +26,8 @@ function renderBadge(badge: Parameters<typeof ThreadPullRequestBadgeControl>[0][
       <ThreadPullRequestBadgeControl
         render={<InlineButton />}
         badge={badge}
+        environmentId={EnvironmentId.make("environment-1")}
+        projectId={null}
         pullRequests={[]}
         number={7}
         url="https://gitlab.example/group/repo/-/merge_requests/7"

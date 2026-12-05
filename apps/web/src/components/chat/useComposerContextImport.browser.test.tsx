@@ -407,7 +407,6 @@ it("points a pasted terminal excerpt at the draft's own chip when the same rows 
     <Harness
       input={{
         environmentId: thread.environmentId,
-        linkedEnvironments: new Map(),
         activeThread: undefined,
         activeThreadId: thread.threadId,
         composerDraftTarget: thread,
@@ -416,7 +415,6 @@ it("points a pasted terminal excerpt at the draft's own chip when the same rows 
         questionAttachmentTarget: null,
         pendingUserInputs: [],
         composerContextRecords: new Map(),
-        composerImages: [],
         pendingThreadImportsRef: { current: new Map() },
         addComposerFilesToDraft: () => ({ committedIds: [] }),
       }}
@@ -492,7 +490,6 @@ it.each([
       <Harness
         input={{
           environmentId: EnvironmentId.make("clipboard-target"),
-          linkedEnvironments: new Map(),
           activeThread: undefined,
           activeThreadId: null,
           composerDraftTarget: target,
@@ -501,7 +498,6 @@ it.each([
           questionAttachmentTarget: null,
           pendingUserInputs: [],
           composerContextRecords: new Map(),
-          composerImages: [],
           pendingThreadImportsRef: { current: new Map() },
           addComposerFilesToDraft: (files) => store.addFiles(target, files),
         }}

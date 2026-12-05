@@ -156,8 +156,9 @@ const FILE_EXPLORER_STORAGE_KEY = "t3code.fileExplorerOpen";
 const RENDER_MARKDOWN_STORAGE_KEY = "t3code.renderMarkdown";
 const RENDER_BROWSER_FILE_STORAGE_KEY = "t3code.renderBrowserFile";
 const RENDER_TABLE_STORAGE_KEY = "t3code.renderTable";
-const isHtmlPreviewFile = (path: string): boolean =>
-  /\.html?$/i.test(path.split(/[?#]/, 1)[0] ?? "");
+// Coder: upstream's `isBrowserPreviewFile` (in-app browser, not carried) for HTML only; `#` and `?`
+// are filename characters in a workspace path (#46187).
+const isHtmlPreviewFile = (path: string): boolean => /\.html?$/i.test(path);
 type FilePostRender = <LAnnotation>(
   fileContainer: HTMLElement,
   instance: FileInstance<LAnnotation, undefined>,
@@ -1288,7 +1289,6 @@ function FilePreviewPanelContent({
       binaryPreviewKind({ name: relativePath }) !== null ||
       officePreviewKind({ name: relativePath }) !== null ||
       isWorkspaceFontPreviewPath(relativePath));
-  // Coder: upstream's `isBrowserPreviewFile` lives with the in-app browser, which is not carried.
   const isHtml = relativePath !== null && !isPdf && isHtmlPreviewFile(relativePath);
   const isHostFile =
     attachment !== undefined || (relativePath !== null && isHostPath(relativePath));

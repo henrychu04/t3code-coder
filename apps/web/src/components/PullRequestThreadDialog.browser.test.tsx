@@ -1,7 +1,5 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
-  AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
   EnvironmentId,
   GitManagerError,
   type GitResolvePullRequestResult,
@@ -21,7 +19,6 @@ import type { ComposerHandleRef } from "~/composerHandleContext";
 import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
 import { gitEnvironment } from "~/state/git";
 import { environmentProjects } from "~/state/projects";
-import { environmentSession } from "~/state/session";
 import { vcsActionManager, vcsEnvironment } from "~/state/vcs";
 import { act, fakeTimers, render } from "../../test/render";
 import { BranchToolbarBranchSelector } from "./BranchToolbarBranchSelector";
@@ -149,12 +146,7 @@ it("keeps focus in the dialog when the branch selector opens it", async () => {
     },
   };
 
-  const sessionAtom = Atom.make(
-    AsyncResult.success({
-      authenticated: true,
-      scopes: [AuthSourceControlWriteScope, AuthOrchestrationOperateScope],
-    }),
-  );
+  // Coder: the connected workspace grants every scope, so there is no session to stub.
   const projectAtom = Atom.make({
     id: projectId,
     environmentId,
@@ -190,9 +182,6 @@ it("keeps focus in the dialog when the branch selector opens it", async () => {
     AsyncResult.initial<GitResolvePullRequestResult, never>(true),
   );
 
-  using _session = vi
-    .spyOn(environmentSession, "sessionStateAtom")
-    .mockReturnValue(sessionAtom as never);
   using _project = vi
     .spyOn(environmentProjects, "projectAtom")
     .mockReturnValue(projectAtom as never);
@@ -285,12 +274,7 @@ it("clears the branch search query when selecting or creating a branch with Ente
     },
   };
 
-  const sessionAtom = Atom.make(
-    AsyncResult.success({
-      authenticated: true,
-      scopes: [AuthSourceControlWriteScope, AuthOrchestrationOperateScope],
-    }),
-  );
+  // Coder: the connected workspace grants every scope, so there is no session to stub.
   const projectAtom = Atom.make({
     id: projectId,
     environmentId,
@@ -334,9 +318,6 @@ it("clears the branch search query when selecting or creating a branch with Ente
     return atom;
   };
 
-  using _session = vi
-    .spyOn(environmentSession, "sessionStateAtom")
-    .mockReturnValue(sessionAtom as never);
   using _project = vi
     .spyOn(environmentProjects, "projectAtom")
     .mockReturnValue(projectAtom as never);

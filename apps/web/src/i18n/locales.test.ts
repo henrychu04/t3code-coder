@@ -17,22 +17,7 @@ describe("resolveWebLocaleSelection", () => {
       formattingLocale: formatting,
     });
   });
-
-  it("system follows the desktop OS languages over the pinned browser list", () => {
-    const pinned = ["en-US", "fr-FR", "fr"];
-    expect(resolveWebLocaleSelection("system", pinned, ["fr-FR", "fr"])).toEqual({
-      catalogLocale: "fr",
-      formattingLocale: undefined,
-    });
-    expect(resolveWebLocaleSelection("system", pinned, [])).toEqual({
-      catalogLocale: "en",
-      formattingLocale: undefined,
-    });
-    expect(resolveWebLocaleSelection("de", pinned, ["fr-FR"])).toEqual({
-      catalogLocale: "de",
-      formattingLocale: "de",
-    });
-  });
+  // Coder: no desktop OS language list (#46060), so no test of it.
 });
 
 describe("ru catalog", () => {
