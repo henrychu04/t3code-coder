@@ -73,7 +73,7 @@ export function SettingsScopeNotice({
             ? settingsScopeEnvironmentLabels(environment, environments)
             : {
                 // Coder: each environment is a Coder workspace.
-                primary: member.environmentLabel ?? gt("Workspace"),
+                primary: member.environmentLabel ?? gt`Workspace`,
                 secondary: member.environmentId,
               };
           return {
@@ -91,7 +91,7 @@ export function SettingsScopeNotice({
         ? projectGroups.map((group) => ({
             label: group.displayName,
             secondary: [
-              ...(group.archived ? [gt("Archived", { $context: "project state" })] : []),
+              ...(group.archived ? [gt({ context: "project state" })`Archived`] : []),
               ...(projectGroups.some(
                 (other) =>
                   other.projectKey !== group.projectKey && other.displayName === group.displayName,
@@ -122,7 +122,7 @@ export function SettingsScopeNotice({
           : [
               {
                 // Coder: each environment is a Coder workspace.
-                label: gt("Open all workspaces"),
+                label: gt`Open all workspaces`,
                 icon: <LayersIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
                 search: {},
               },

@@ -418,7 +418,7 @@ function RightPanelEmptyState(props: {
       data-workspace-focus-default
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      aria-label={gt("Open a surface")}
+      aria-label={gt`Open a surface`}
       data-surface-launcher-keys={
         props.open ? availableActions.map((action) => action.shortcut).join("") : undefined
       }
@@ -575,7 +575,7 @@ function SurfaceIcon({
 const SIDE_CHAT_STATE_LABELS = {
   "needs approval": msg("needs approval"),
   "needs input": msg("needs input"),
-  running: msg("running", { $context: "side chat status" }),
+  running: msg({ context: "side chat status" })`running`,
 } as const;
 
 /** What a side chat tab's dot shows and its title's accessible name says. */
@@ -644,10 +644,7 @@ function RightPanelTabContent(props: {
   const sideChatState = sideChatTabState(sideChatShell);
   return (
     <>
-      <PanelTabCloseButton
-        label={gt("Close {title}", { title })}
-        onClick={() => props.onClose(surface)}
-      >
+      <PanelTabCloseButton label={gt`Close ${{ title }}`} onClick={() => props.onClose(surface)}>
         <SurfaceIcon
           surface={surface}
           theme={props.theme}
@@ -670,10 +667,7 @@ function RightPanelTabContent(props: {
             aria-label={
               sideChatState === null
                 ? undefined
-                : gt("{title}, {state}", {
-                    title,
-                    state: messages(SIDE_CHAT_STATE_LABELS[sideChatState]),
-                  })
+                : gt`${{ title }}, ${{ state: messages(SIDE_CHAT_STATE_LABELS[sideChatState]) }}`
             }
             onClick={(event) => props.onActivate(surface, event.shiftKey)}
           >
@@ -1111,30 +1105,30 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
 
     const items: ContextMenuItem<TabContextMenuAction>[] = [];
     if (surface.kind === "thread" && props.onOpenInMainView) {
-      items.push({ id: "open-in-main-view", label: gt("Open in main view") });
+      items.push({ id: "open-in-main-view", label: gt`Open in main view` });
     }
 
     if (surface.kind === "file" && surface.attachment === undefined) {
-      items.push({ id: "copy-path", label: gt("Copy path") });
+      items.push({ id: "copy-path", label: gt`Copy path` });
     }
 
     items.push(
       selectedIds.includes(surface.id)
-        ? { id: "close-selected", label: gt("Close selected tabs") }
-        : { id: "close", label: gt("Close") },
+        ? { id: "close-selected", label: gt`Close selected tabs` }
+        : { id: "close", label: gt`Close` },
       {
         id: "close-others",
-        label: gt("Close others"),
+        label: gt`Close others`,
         disabled: props.surfaces.length <= 1,
       },
       {
         id: "close-to-right",
-        label: gt("Close to the right"),
+        label: gt`Close to the right`,
         disabled: surfaceIndex >= props.surfaces.length - 1,
       },
       {
         id: "close-all",
-        label: gt("Close all"),
+        label: gt`Close all`,
         disabled: props.surfaces.length === 0,
       },
     );
@@ -1251,10 +1245,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       workspaceFocusKey={`panel:${props.environmentId}:${props.activeSurfaceId ?? "empty"}`}
       workspaceLabel={
         focusedSurface
-          ? gt("Workspace panel: {title}", {
+          ? gt`Workspace panel: ${{
               title: surfaceTitle(focusedSurface, props.terminalLabelsById, messages),
-            })
-          : gt("Workspace panel")
+            }}`
+          : gt`Workspace panel`
       }
       mode={props.mode}
       {...(props.maximized !== undefined ? { maximized: props.maximized } : {})}
@@ -1353,7 +1347,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                     ref={addSurfaceTriggerRef}
                     render={
                       <Button
-                        aria-label={gt("Add panel surface")}
+                        aria-label={gt`Add panel surface`}
                         className="shrink-0"
                         size="icon-xs"
                         variant="ghost-muted"
@@ -1393,13 +1387,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             <div
               className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
               role="group"
-              aria-label={gt("Scroll panel tabs")}
+              aria-label={gt`Scroll panel tabs`}
             >
               <SharedTooltipTrigger
                 render={
                   <span className="inline-flex">
                     <Button
-                      aria-label={gt("Scroll tabs left")}
+                      aria-label={gt`Scroll tabs left`}
                       disabled={!tabScrollState.canScrollLeft}
                       onClick={() => scrollTabs(-1)}
                       size="icon-xs"
@@ -1419,7 +1413,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                 render={
                   <span className="inline-flex">
                     <Button
-                      aria-label={gt("Scroll tabs right")}
+                      aria-label={gt`Scroll tabs right`}
                       disabled={!tabScrollState.canScrollRight}
                       onClick={() => scrollTabs(1)}
                       size="icon-xs"

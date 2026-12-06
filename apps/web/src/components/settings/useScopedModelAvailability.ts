@@ -50,13 +50,8 @@ export function useScopedModelDisabledReason(
         !options?.some((option) => option.slug === model && !option.isUnavailable)
       ) {
         return environment
-          ? gt(
-              "This model is unavailable on {environment}. Select that environment to choose its model separately.",
-              { environment: environment.label },
-            )
-          : gt(
-              "This model is unavailable on a selected environment. Select that environment to choose its model separately.",
-            );
+          ? gt`This model is unavailable on ${{ environment: environment.label }}. Select that environment to choose its model separately.`
+          : gt`This model is unavailable on a selected environment. Select that environment to choose its model separately.`;
       }
     }
     return null;

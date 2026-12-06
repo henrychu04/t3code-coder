@@ -267,12 +267,9 @@ patchedDependencies:
   '@effect/platform-node-shared@4.1.6': a733234b8948b216e1086847ff8e2e18fff23bab0e7dd62e709bf8d701efd2a9
   '@effect/vitest@4.1.6': f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2
   '@ff-labs/fff-node@0.11.0': 3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6
-  '@generaltranslation/format@0.1.9': 5712dc73770a30134376f9ef883e1a2e1814f007f95532725ba5ecc7b7812db3
-  '@generaltranslation/icu@0.1.2': b395e108a8692031c04bf2adac006c08cb929886907d44da0ce48ccf9e2b749c
   '@legendapp/list@3.9.0': c25646442029896901845e418ade4eaebb33cc101dc3bb4a38201f6923cf5e67
   '@pierre/diffs@1.7.0-beta.4': 3229d59831bde31e09028665d5284dc87e64488c1f3fe8665640f9331b44acf5
   '@vitest/browser@5.1.1': 92f36cbf5b1f90691fa696db358eaaf7be96c34fb051b218348437998005cf36
-  gt-i18n@1.0.40: 5126b6d63c869104ca0c002d982627211d0c6d246eb648e1e020227020c2343c
   mdast-util-math@3.0.0: afe6b2c89e1eaddfd3c90cf2723f12c9a17d513e65beff51653781486013251c
   mdast-util-to-hast@13.2.1: 57ea46c73aea3c876ab8d351fe0482ddd081dcb4a0610576e399dbe5eb59d2b1
   micromark-extension-gfm-table@2.1.1: 9ad23a530e45d9f83cba1da8654fe16d5af8b59d5c73d5c7a7c91fd25b9be1d8
@@ -609,8 +606,8 @@ importers:
         specifier: 5.7.3
         version: 5.7.3
       gt-react:
-        specifier: 11.4.18
-        version: 11.4.18(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: 12.0.0-samsara.15
+        version: 12.0.0-samsara.15(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
       hast-util-to-html:
         specifier: ^9.0.5
         version: 9.0.5
@@ -675,6 +672,9 @@ importers:
       '@effect/vitest':
         specifier: 4.1.6
         version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+      '@generaltranslation/compiler':
+        specifier: 2.0.0-samsara.14
+        version: 2.0.0-samsara.14(typescript@6.0.3)
       '@tailwindcss/vite':
         specifier: 4.3.3
         version: 4.3.3(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))
@@ -766,8 +766,8 @@ importers:
         specifier: 4.1.6
         version: 4.1.6
       gt-i18n:
-        specifier: 1.0.40
-        version: 1.0.40(patch_hash=5126b6d63c869104ca0c002d982627211d0c6d246eb648e1e020227020c2343c)
+        specifier: 2.0.0-samsara.15
+        version: 2.0.0-samsara.15(typescript@6.0.3)
       jszip:
         specifier: 3.10.1
         version: 3.10.1
@@ -1034,8 +1034,8 @@ importers:
         specifier: ^1.6.0
         version: 1.6.0
       gt-i18n:
-        specifier: 1.0.40
-        version: 1.0.40(patch_hash=5126b6d63c869104ca0c002d982627211d0c6d246eb648e1e020227020c2343c)
+        specifier: 2.0.0-samsara.15
+        version: 2.0.0-samsara.15(typescript@6.0.3)
       hast-util-sanitize:
         specifier: ^5.0.2
         version: 5.0.2
@@ -1785,17 +1785,21 @@ packages:
   '@fontsource-variable/inter@5.3.0':
     resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
 
-  '@generaltranslation/api@0.5.6':
-    resolution: {integrity: sha512-rPcqH7BomEIRQKX6oyOagfqrfHddi3EcOkgWC/dgs2qSRhkoZYcpn68RWCr3ZFnmCMib7uDtSR9v8BjUI7AZLQ==}
+  '@generaltranslation/api@0.7.0-samsara.4':
+    resolution: {integrity: sha512-3ALtENePfRzvcAVn2dHGCERebiHpdArRR4li9M15eRHILO/JuPkH7i4gjkgtFRXqmDt9pg6R9N8nqtpU33772w==}
 
-  '@generaltranslation/format@0.1.9':
-    resolution: {integrity: sha512-GwXbdajc7pIBsnrxVXE4PqjBHRwgKef4GyauH7CLaXSormRLU8G58ahqfwmQRL6ie1xt5KMMb6UAekdj1i9Sxg==}
+  '@generaltranslation/compiler@2.0.0-samsara.14':
+    resolution: {integrity: sha512-1rCpWa9qFSuHsO19X5PXyJawF5KXzBWiGn35/gShyEgglt94ZKbsRD//cDb11bZbJreb9P2KId4xg/lKsXNtdA==}
+    engines: {node: '>=16.0.0'}
 
-  '@generaltranslation/icu@0.1.2':
-    resolution: {integrity: sha512-2A0txUrZdAWAc42N58/PtoWv7vNB0U1Iyl+nDzf7RSswLHPMsonp7OmPnSraQgkoRSVSlueARVQK4T+zanWsyA==}
+  '@generaltranslation/format@1.0.0-samsara.13':
+    resolution: {integrity: sha512-67NQegIBZIZ+GKo2MZeDDyosqtyL4DEePHzy6IUGhojS5rBQDemsW1TQVZncWHu5QzVZIcRLUybcGqMINAF9mg==}
 
-  '@generaltranslation/react-core@11.4.18':
-    resolution: {integrity: sha512-1fFrMeddHH0mUTvg2iCSzL2Bfsc34j2EtL9hc4wxI8Xkwh2umHHtuZcD2Z3H7uA94w2kXEShgXe1kX/HFxqlOg==}
+  '@generaltranslation/icu@1.0.0-samsara.11':
+    resolution: {integrity: sha512-0SbklD7IoClagBg18DfLaXSZ2xBYAqn6jzwcRQHM8YaOiZ4yGEMM/BH5bM4NeYiIZPC8j0WZQugloQbaUcR1GQ==}
+
+  '@generaltranslation/react-core@12.0.0-samsara.15':
+    resolution: {integrity: sha512-Lqpq2GxGMb/GMysIDTFM+fW2zgM21GHTuCra2coElABTfngBrojpB8RYZwtNdainAURXMAisItT/vdH/mb8I8A==}
     peerDependencies:
       react: '>=18.0.0'
 
@@ -3383,6 +3387,11 @@ packages:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
     engines: {node: '>= 0.6'}
 
+  acorn@8.16.0:
+    resolution: {integrity: sha512-UVJyE9MttOsBQIDKw1skb9nAwQuR5wuGD3+82K6JgJlm/Y+KI92oNsMNGZCYdDsVtRHSak0pcV5Dno5+4jh9sw==}
+    engines: {node: '>=0.4.0'}
+    hasBin: true
+
   ajv-formats@3.0.1:
     resolution: {integrity: sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==}
 
@@ -3782,8 +3791,8 @@ packages:
   function-bind@1.1.2:
     resolution: {integrity: sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==}
 
-  generaltranslation@9.5.9:
-    resolution: {integrity: sha512-/R/MvEEiB+Us/fj/YfuSTfhvzUfmvFpiHxGx2f+C6Wv0O875T0yJI3RLGDopqZVbnKPimog9eXofJL7W0SOxJg==}
+  generaltranslation@10.0.0-samsara.14:
+    resolution: {integrity: sha512-G2Q0BhxyGMtGeRDV0kBf5RHMgkl5HWGxAWqm3u1s1couKXvtYxdyqfB+J6CxJT2WpKgsUVS57GmB+AnBdffJ3Q==}
 
   gensync@1.0.0-beta.2:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
@@ -3815,14 +3824,18 @@ packages:
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
 
-  gt-i18n@1.0.40:
-    resolution: {integrity: sha512-EbDhYhtyUrZI4iBSWpe1AMRoYrmEn52/hnVG6NAqVhVvY85t15JCJWMdVOkDoB1TRVH9nbSzAttaYwcv0LF3KQ==}
+  gt-i18n@2.0.0-samsara.15:
+    resolution: {integrity: sha512-9BoGD48bw0lYpgvAZ4M23hbtG14gOU58ElhPQwHV+GKib/Sg0f8v5KP2KQw7iNTghatwWi0Akk8Id9nEkfNUWw==}
 
-  gt-react@11.4.18:
-    resolution: {integrity: sha512-c6T+oqvXdT2DSW6kXDc3HYj4MA9fR4B1VgSXaIVG8emAWhZ9Dih4npJBjRWBJNr1D3KrG0nU/+1FPxJ1Zzkhnw==}
+  gt-react@12.0.0-samsara.15:
+    resolution: {integrity: sha512-pjJZU/O/Ik3oU9wDe1LQsEUcOVoZm8JuVwFC7p6aitTmhiI/go5aUCavPobJklsmVpELAjMBtQcgonkMKeNwxA==}
     peerDependencies:
       react: '>=18.0.0'
       react-dom: '>=18.0.0'
+      vite: '>=6.0.0'
+    peerDependenciesMeta:
+      vite:
+        optional: true
 
   happy-dom@20.11.6:
     resolution: {integrity: sha512-Hldbg8AdAa5a5oDcZpjqnGitp7JB0hqWmfv/8qr+kft4vzSD8BHsbdRfzYvL/0QcbKcURC/yyoygbeDQarPvYg==}
@@ -5027,6 +5040,10 @@ packages:
     resolution: {integrity: sha512-pjy2bYhSsufwWlKwPc+l3cN7+wuJlK6uz0YdJEOlQDbl6jo/YlPi4mb8agUkVC8BF7V8NuzeyPNqRksA3hztKQ==}
     engines: {node: '>= 0.8'}
 
+  unplugin@2.3.11:
+    resolution: {integrity: sha512-5uKD0nqiYVzlmCRs01Fhs2BdkEgBS3SAVP6ndrBsuK42iC2+JHyxM05Rm9G8+5mkmRtzMZGY8Ct5+mliZxU/Ww==}
+    engines: {node: '>=18.12.0'}
+
   unplugin@3.0.0:
     resolution: {integrity: sha512-0Mqk3AT2TZCXWKdcoaufeXNukv2mTrEZExeXlHIOZXdqYoHHr4n51pymnwV8x2BOVxwXbK2HLlI7usrqMpycdg==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -5049,6 +5066,14 @@ packages:
 
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
+
+  valibot@1.5.0:
+    resolution: {integrity: sha512-nil6AkP2TChWL43Z5uJ6GTxX01CUA+g8LWUM+N/rB9NBbkUMaUsi9PUNzlUPgoKASgmx9f7eGOYpJ04/fSa6FQ==}
+    peerDependencies:
+      typescript: '>=5'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   vary@1.1.2:
     resolution: {integrity: sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg==}
@@ -5833,20 +5858,39 @@ snapshots:
 
   '@fontsource-variable/inter@5.3.0': {}
 
-  '@generaltranslation/api@0.5.6': {}
+  '@generaltranslation/api@0.7.0-samsara.4': {}
 
-  '@generaltranslation/format@0.1.9(patch_hash=5712dc73770a30134376f9ef883e1a2e1814f007f95532725ba5ecc7b7812db3)':
+  '@generaltranslation/compiler@2.0.0-samsara.14(typescript@6.0.3)':
     dependencies:
-      '@generaltranslation/icu': 0.1.2(patch_hash=b395e108a8692031c04bf2adac006c08cb929886907d44da0ce48ccf9e2b749c)
+      '@babel/generator': 7.29.7
+      '@babel/parser': 7.29.7
+      '@babel/traverse': 7.29.7
+      '@babel/types': 7.29.7
+      '@generaltranslation/format': 1.0.0-samsara.13
+      '@generaltranslation/icu': 1.0.0-samsara.11
+      '@jridgewell/sourcemap-codec': 1.6.0
+      generaltranslation: 10.0.0-samsara.14(typescript@6.0.3)
+      gt-i18n: 2.0.0-samsara.15(typescript@6.0.3)
+      magic-string: 0.30.21
+      unplugin: 2.3.11
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
 
-  '@generaltranslation/icu@0.1.2(patch_hash=b395e108a8692031c04bf2adac006c08cb929886907d44da0ce48ccf9e2b749c)': {}
-
-  '@generaltranslation/react-core@11.4.18(react@19.3.0)':
+  '@generaltranslation/format@1.0.0-samsara.13':
     dependencies:
-      '@generaltranslation/format': 0.1.9(patch_hash=5712dc73770a30134376f9ef883e1a2e1814f007f95532725ba5ecc7b7812db3)
-      generaltranslation: 9.5.9
-      gt-i18n: 1.0.40(patch_hash=5126b6d63c869104ca0c002d982627211d0c6d246eb648e1e020227020c2343c)
+      '@generaltranslation/icu': 1.0.0-samsara.11
+
+  '@generaltranslation/icu@1.0.0-samsara.11': {}
+
+  '@generaltranslation/react-core@12.0.0-samsara.15(react@19.3.0)(typescript@6.0.3)':
+    dependencies:
+      '@generaltranslation/format': 1.0.0-samsara.13
+      generaltranslation: 10.0.0-samsara.14(typescript@6.0.3)
+      gt-i18n: 2.0.0-samsara.15(typescript@6.0.3)
       react: 19.3.0
+    transitivePeerDependencies:
+      - typescript
 
   '@hono/node-server@1.19.17(hono@4.13.13)':
     dependencies:
@@ -7078,6 +7122,8 @@ snapshots:
       mime-types: 3.0.2
       negotiator: 1.1.0
 
+  acorn@8.16.0: {}
+
   ajv-formats@3.0.1:
     dependencies:
       ajv: 8.20.0
@@ -7485,12 +7531,15 @@ snapshots:
 
   function-bind@1.1.2: {}
 
-  generaltranslation@9.5.9:
+  generaltranslation@10.0.0-samsara.14(typescript@6.0.3):
     dependencies:
-      '@generaltranslation/api': 0.5.6
-      '@generaltranslation/format': 0.1.9(patch_hash=5712dc73770a30134376f9ef883e1a2e1814f007f95532725ba5ecc7b7812db3)
-      '@generaltranslation/icu': 0.1.2(patch_hash=b395e108a8692031c04bf2adac006c08cb929886907d44da0ce48ccf9e2b749c)
+      '@generaltranslation/api': 0.7.0-samsara.4
+      '@generaltranslation/format': 1.0.0-samsara.13
+      '@generaltranslation/icu': 1.0.0-samsara.11
       '@noble/hashes': 2.4.0
+      valibot: 1.5.0(typescript@6.0.3)
+    transitivePeerDependencies:
+      - typescript
 
   gensync@1.0.0-beta.2: {}
 
@@ -7524,18 +7573,26 @@ snapshots:
 
   graceful-fs@4.2.11: {}
 
-  gt-i18n@1.0.40(patch_hash=5126b6d63c869104ca0c002d982627211d0c6d246eb648e1e020227020c2343c):
+  gt-i18n@2.0.0-samsara.15(typescript@6.0.3):
     dependencies:
-      '@generaltranslation/format': 0.1.9(patch_hash=5712dc73770a30134376f9ef883e1a2e1814f007f95532725ba5ecc7b7812db3)
-      generaltranslation: 9.5.9
+      '@generaltranslation/format': 1.0.0-samsara.13
+      '@generaltranslation/icu': 1.0.0-samsara.11
+      generaltranslation: 10.0.0-samsara.14(typescript@6.0.3)
+    transitivePeerDependencies:
+      - typescript
 
-  gt-react@11.4.18(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
+  gt-react@12.0.0-samsara.15(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3):
     dependencies:
-      '@generaltranslation/react-core': 11.4.18(react@19.3.0)
-      generaltranslation: 9.5.9
-      gt-i18n: 1.0.40(patch_hash=5126b6d63c869104ca0c002d982627211d0c6d246eb648e1e020227020c2343c)
+      '@generaltranslation/format': 1.0.0-samsara.13
+      '@generaltranslation/react-core': 12.0.0-samsara.15(react@19.3.0)(typescript@6.0.3)
+      generaltranslation: 10.0.0-samsara.14(typescript@6.0.3)
+      gt-i18n: 2.0.0-samsara.15(typescript@6.0.3)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
+    optionalDependencies:
+      vite: '@voidzero-dev/vite-plus-core@8.3.8001(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0)'
+    transitivePeerDependencies:
+      - typescript
 
   happy-dom@20.11.6:
     dependencies:
@@ -9208,6 +9265,13 @@ snapshots:
 
   unpipe@1.0.0: {}
 
+  unplugin@2.3.11:
+    dependencies:
+      '@jridgewell/remapping': 2.3.5
+      acorn: 8.16.0
+      picomatch: 4.0.7
+      webpack-virtual-modules: 0.6.2
+
   unplugin@3.0.0:
     dependencies:
       '@jridgewell/remapping': 2.3.5
@@ -9229,6 +9293,10 @@ snapshots:
       react: 19.3.0
 
   util-deprecate@1.0.2: {}
+
+  valibot@1.5.0(typescript@6.0.3):
+    optionalDependencies:
+      typescript: 6.0.3
 
   vary@1.1.2: {}
 

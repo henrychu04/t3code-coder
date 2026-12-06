@@ -168,19 +168,14 @@ const make = Effect.gen(function* () {
         reason: "transport",
         ...(!Deferred.isDoneUnsafe(connected)
           ? translatableDetail(
-              msg("{host} could not establish a WebSocket connection.", {
-                host: connection.label,
-              }),
+              msg`${{ host: connection.label }} could not establish a WebSocket connection.`,
             )
           : pingTimedOut
             ? translatableDetail(
-                msg("{host} stopped responding for {seconds}s.", {
-                  host: connection.label,
-                  seconds: String(PING_TIMEOUT_SECONDS),
-                }),
+                msg`${{ host: connection.label }} stopped responding for ${{ seconds: String(PING_TIMEOUT_SECONDS) }}s.`,
                 UNRESPONSIVE_HOST_HINT,
               )
-            : translatableDetail(msg("{host} disconnected.", { host: connection.label }))),
+            : translatableDetail(msg`${{ host: connection.label }} disconnected.`)),
       });
     const mapRpcError = (error: Parameters<typeof mapSessionRpcError>[0]) =>
       mapSessionRpcError(error, socketFailure);
@@ -335,18 +330,13 @@ const make = Effect.gen(function* () {
                     ? new ConnectionTransientErrorClass({
                         reason: "remote-unavailable",
                         ...translatableDetail(
-                          msg(
-                            "{host} sent a server configuration update this client could not read.",
-                            { host: connection.label },
-                          ),
+                          msg`${{ host: connection.label }} sent a server configuration update this client could not read.`,
                         ),
                       })
                     : new ConnectionBlockedError({
                         reason: "unsupported",
                         ...translatableDetail(
-                          msg("{host} sent an incompatible server configuration.", {
-                            host: connection.label,
-                          }),
+                          msg`${{ host: connection.label }} sent an incompatible server configuration.`,
                           msg("Update the client and server to compatible versions."),
                         ),
                       }),

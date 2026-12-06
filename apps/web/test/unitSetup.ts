@@ -6,28 +6,24 @@ import { vi } from "vite-plus/test";
 
 vi.mock("gt-react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("gt-react")>();
-  const english = (message: unknown, variables: Record<string, unknown> = {}) => {
-    if (typeof message !== "string") return message;
-    const decoded = actual.decodeOptions(message);
-    const encoded = typeof decoded?.$_source === "string";
-    const source = encoded ? (decoded.$_source as string) : message;
-    return actual.gtFallback(source, { ...(encoded ? decoded : variables), $locale: "en" });
+  const english = actual.mFallback;
+  const isTemplate = (value: unknown): value is TemplateStringsArray =>
+    Array.isArray(value) && "raw" in value;
+  // `gt` is a tag, or takes options and returns one, as gt-react's GT does.
+  const gt = (first: unknown, ...holes: unknown[]): unknown => {
+    const tag = actual.msg as unknown as (...args: unknown[]) => unknown;
+    if (isTemplate(first)) return english(tag(first, ...holes) as Parameters<typeof english>[0]);
+    const tagged = tag(first) as (...args: unknown[]) => unknown;
+    return (strings: TemplateStringsArray, ...nested: unknown[]) =>
+      english(tagged(strings, ...nested) as Parameters<typeof english>[0]);
   };
   const passthrough = ({ children }: { readonly children?: ReactNode }) => children;
   return {
     ...actual,
-    useGT: () => english,
+    useGT: () => gt,
     useMessages: () => english,
     useLocale: () => "en",
     T: passthrough,
     Var: passthrough,
-    Branch: ({
-      branch,
-      children,
-      ...branches
-    }: {
-      readonly branch: string;
-      readonly children?: ReactNode;
-    } & Record<string, ReactNode>) => branches[branch] ?? children,
   };
 });

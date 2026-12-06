@@ -49,12 +49,10 @@ export function AssistantCitationCommentEditor({
     >
       <textarea
         ref={inputRef}
-        aria-label={gt("Comment on selected text")}
-        aria-description={gt(
-          "Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.",
-        )}
+        aria-label={gt`Comment on selected text`}
+        aria-description={gt`Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.`}
         aria-invalid={commentTooLong || undefined}
-        placeholder={gt("Add an optional comment...")}
+        placeholder={gt`Add an optional comment...`}
         rows={2}
         dir={textDirection(comment)}
         className="field-sizing-content block max-h-40 min-h-16 w-full resize-none bg-transparent px-1 py-1.5 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
@@ -104,9 +102,7 @@ export function AssistantCitationCommentEditor({
           onPointerDown={(event) => event.preventDefault()}
           onClick={submit}
         >
-          {commentTooLong
-            ? gt("Shorten comment")
-            : gt("Save", { $context: "verb, saves the comment" })}
+          {commentTooLong ? gt`Shorten comment` : gt({ context: "verb, saves the comment" })`Save`}
         </Button>
       </div>
     </div>

@@ -88,7 +88,7 @@ function SettingsSectionIcon({ to }: { to: SettingsPath }) {
 export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const gt = useGT();
   const m = useMessages();
-  const navArea = workspaceAreaProps("settings-nav", 0, gt("Settings sections"));
+  const navArea = workspaceAreaProps("settings-nav", 0, gt`Settings sections`);
   const navigate = useNavigate();
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
@@ -251,8 +251,8 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 onBlur={() => {
                   if (!isSearching) setCompactSearchOpen(false);
                 }}
-                placeholder={gt("Search")}
-                aria-label={gt("Search settings")}
+                placeholder={gt`Search`}
+                aria-label={gt`Search settings`}
                 role="combobox"
                 aria-autocomplete="list"
                 aria-expanded={isSearching && hasResults}
@@ -270,7 +270,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                   size="icon-micro"
                   variant="ghost-muted"
                   className="shrink-0"
-                  aria-label={gt("Clear settings search")}
+                  aria-label={gt`Clear settings search`}
                   onClick={() => {
                     clearSearch();
                     searchInputRef.current?.focus();
@@ -294,7 +294,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
               <SidebarMenu
                 id={hasResults ? "settings-search-results" : undefined}
                 role={hasResults ? "listbox" : undefined}
-                aria-label={hasResults ? gt("Settings search results") : undefined}
+                aria-label={hasResults ? gt`Settings search results` : undefined}
               >
                 {results.map((item, index) => (
                   <SidebarMenuItem
@@ -333,7 +333,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                   <SidebarMenu className="md:hidden">
                     <SidebarMenuItem>
                       <SidebarMenuButton
-                        aria-label={gt("Search settings")}
+                        aria-label={gt`Search settings`}
                         onClick={() => setCompactSearchOpen(true)}
                       >
                         <SearchIcon />

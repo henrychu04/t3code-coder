@@ -227,7 +227,7 @@ const RunContextSelector = memo(function RunContextSelector({
       label={
         isPanel
           ? forceNewWorktree
-            ? gt("Each model starts in its own worktree.")
+            ? gt`Each model starts in its own worktree.`
             : (workspacePath ?? workspaceLabel)
           : workspaceLabel
       }
@@ -238,7 +238,7 @@ const RunContextSelector = memo(function RunContextSelector({
   const environmentIcon = (
     <SharedTooltipTrigger
       render={<span className="inline-flex shrink-0" />}
-      label={activeEnvironment?.label ?? gt("Run on")}
+      label={activeEnvironment?.label ?? gt`Run on`}
     >
       <EnvironmentMachineIcon
         kind={activeEnvironment?.machine ?? "server"}
@@ -254,7 +254,7 @@ const RunContextSelector = memo(function RunContextSelector({
     <>
       {icon}
       <ComposerContextLabel displayMode={displayMode}>
-        {showEnvironmentIndicator ? (activeEnvironment?.label ?? gt("Run on")) : workspaceLabel}
+        {showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel}
       </ComposerContextLabel>
       {/* Trailing in the panel, so every row label starts on the same edge. */}
       {isPanel && showEnvironmentIndicator ? workspaceIcon : null}
@@ -272,9 +272,9 @@ const RunContextSelector = memo(function RunContextSelector({
         onContextMenu={handleContextMenu}
         aria-label={
           isPanel
-            ? gt("Run context: {context}", {
+            ? gt`Run context: ${{
                 context: [activeEnvironment?.label, workspaceLabel].filter(Boolean).join(", "),
-              })
+              }}`
             : undefined
         }
         data-composer-context-control
@@ -299,9 +299,9 @@ const RunContextSelector = memo(function RunContextSelector({
         }
         aria-label={
           isPanel
-            ? gt("Run context: {context}", {
+            ? gt`Run context: ${{
                 context: [activeEnvironment?.label, workspaceLabel].filter(Boolean).join(", "),
-              })
+              }}`
             : undefined
         }
         data-composer-context-control
@@ -793,9 +793,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             {plainProjectBaseBranch === ""
               ? m(msg("Each repository starts from its own default branch"))
               : m(
-                  msg("Repositories start from {branch} where they have it", {
-                    branch: plainProjectBaseBranch,
-                  }),
+                  msg`Repositories start from ${{ branch: plainProjectBaseBranch }} where they have it`,
                 )}
           </span>
         ) : null

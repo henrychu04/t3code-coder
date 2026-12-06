@@ -228,7 +228,7 @@ function useUploadStatusSuffix(
 ): string | null {
   const gt = useGT();
   const progress = useAttachmentUploadProgress(key, upload);
-  if (upload?.status === "failed") return gt("upload failed");
+  if (upload?.status === "failed") return gt`upload failed`;
   return progress;
 }
 
@@ -276,7 +276,7 @@ function FileContextChip(props: {
   const { resolvedTheme } = useTheme();
   const needsReattach = composerFileNeedsReattach(props.record);
   const uploadSuffix = useUploadStatusSuffix(props.record.id, props.upload);
-  const suffix = needsReattach ? gt("attach again") : uploadSuffix;
+  const suffix = needsReattach ? gt`attach again` : uploadSuffix;
   const size = formatAttachmentSize(props.record.sizeBytes, messages);
   const isVideo = videoMimeType(props.record) !== null;
   return (
@@ -299,8 +299,8 @@ function FileContextChip(props: {
       suffix={suffix}
       accessibleLabel={
         isVideo && !needsReattach
-          ? gt("Preview video attachment, {name}, {size}", { name: props.record.name, size })
-          : gt("File attachment, {name}, {size}", { name: props.record.name, size })
+          ? gt`Preview video attachment, ${{ name: props.record.name }}, ${{ size }}`
+          : gt`File attachment, ${{ name: props.record.name }}, ${{ size }}`
       }
       onOpen={
         !needsReattach
@@ -310,9 +310,7 @@ function FileContextChip(props: {
       }
       tooltip={
         needsReattach
-          ? gt("{name} was not saved with this draft. Attach it again to send it.", {
-              name: props.record.name,
-            })
+          ? gt`${{ name: props.record.name }} was not saved with this draft. Attach it again to send it.`
           : attachmentTooltip(props.record, props.upload, messages)
       }
     />
@@ -396,7 +394,7 @@ function UnresolvedContextChip(props: { label: string }) {
   return (
     <UnresolvedChip
       label={props.label}
-      tooltip={gt("This context is no longer available. Remove it or attach it again.")}
+      tooltip={gt`This context is no longer available. Remove it or attach it again.`}
     />
   );
 }

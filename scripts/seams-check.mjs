@@ -14,7 +14,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const SYNC_BASE = "1e6e7d745a";
+const SYNC_BASE = "b4b58d231c";
 const base = process.argv[2] ?? SYNC_BASE;
 const DOC = "docs/internals/coder-only.md";
 const SECTIONS = ["Upstream seams", "Cut surfaces"];
@@ -174,6 +174,9 @@ for (const file of modified) {
   const { removed, added } = changes.get(file) ?? { removed: [], added: [] };
   if (added.some((line) => line.includes("Coder:"))) continue;
   if (added.length > 0 && sameLines(added.map(unswap), removed)) continue;
+  // A swap can lengthen a line past the formatter's width, so it rewraps; compare the text alone.
+  const text = (lines) => lines.join("").replace(/\s+/g, "");
+  if (added.length > 0 && text(added.map(unswap)) === text(removed)) continue;
   unmarked.push(file);
 }
 

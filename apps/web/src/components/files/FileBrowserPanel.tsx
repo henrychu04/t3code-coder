@@ -82,11 +82,11 @@ function RefreshFilesButton(props: { isPending: boolean; onRefresh: () => void }
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={gt("Refresh workspace files")}
+          aria-label={gt`Refresh workspace files`}
           onClick={props.onRefresh}
         />
       }
-      label={props.isPending ? gt("Refreshing…") : gt("Refresh files")}
+      label={props.isPending ? gt`Refreshing…` : gt`Refresh files`}
     >
       <RefreshIcon refreshing={props.isPending} />
     </SharedTooltipTrigger>
@@ -116,7 +116,7 @@ function FileSearchField({
         size="sm"
         value={props.value}
         aria-label={props.ariaLabel}
-        placeholder={gt("Search files")}
+        placeholder={gt`Search files`}
         data-workspace-focus-default
         spellCheck={false}
         onChange={(event) => props.onValueChange(event.target.value)}
@@ -253,14 +253,14 @@ export default function FileBrowserPanel({
       void settlePromise(async () => {
         const clicked = await api.contextMenu.show(
           [
-            ...(canOpenPreview ? [{ id: "open-preview", label: gt("Open preview") }] : []),
+            ...(canOpenPreview ? [{ id: "open-preview", label: gt`Open preview` }] : []),
             ...fileMenuItems,
             ...(downloadFile && item.kind !== "directory"
-              ? [{ id: "download", label: gt("Download", { $context: "verb, saves a file" }) }]
+              ? [{ id: "download", label: gt({ context: "verb, saves a file" })`Download` }]
               : []),
-            { id: "copy-path", label: gt("Copy path") },
-            { id: "copy-mention", label: gt("Copy mention") },
-            { id: "add-to-chat", label: gt("Add to chat") },
+            { id: "copy-path", label: gt`Copy path` },
+            { id: "copy-mention", label: gt`Copy mention` },
+            { id: "add-to-chat", label: gt`Add to chat` },
           ],
           position,
           pointerIsFresh ? pointer.source : undefined,
@@ -288,8 +288,8 @@ export default function FileBrowserPanel({
           } catch (error) {
             toastManager.add({
               type: "error",
-              title: copyingPath ? gt("Failed to copy path") : gt("Failed to copy mention"),
-              description: thrownErrorMessage(error, m) ?? gt("An error occurred."),
+              title: copyingPath ? gt`Failed to copy path` : gt`Failed to copy mention`,
+              description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
             });
           }
           return;
@@ -299,8 +299,8 @@ export default function FileBrowserPanel({
           if (!composer) {
             toastManager.add({
               type: "error",
-              title: gt("Unable to add to chat"),
-              description: gt("Open a chat for this project and try again."),
+              title: gt`Unable to add to chat`,
+              description: gt`Open a chat for this project and try again.`,
             });
             return;
           }
@@ -308,8 +308,8 @@ export default function FileBrowserPanel({
           if (!inserted) {
             toastManager.add({
               type: "error",
-              title: gt("Unable to add to chat"),
-              description: gt("The chat isn't ready to accept input right now."),
+              title: gt`Unable to add to chat`,
+              description: gt`The chat isn't ready to accept input right now.`,
             });
           }
         }
@@ -359,7 +359,7 @@ export default function FileBrowserPanel({
       // Pierre calls this for the rows it renders, which is the only sign of what is on screen.
       revalidateDirectory(open ? path : path.slice(0, Math.max(0, path.lastIndexOf("/"))));
       return open && loadingDirectoriesRef.current.has(path)
-        ? { icon: "t3-tree-icon-loading", title: gt("Loading…") }
+        ? { icon: "t3-tree-icon-loading", title: gt`Loading…` }
         : null;
     },
     search: false,
@@ -658,7 +658,7 @@ export default function FileBrowserPanel({
         <FileSearchField
           ref={searchInputRef}
           name="project-files-search"
-          ariaLabel={gt("Search {projectName} files", { projectName })}
+          ariaLabel={gt`Search ${{ projectName }} files`}
           value={search.value}
           onValueChange={handleSearchValueChange}
           onClose={closeSearch}
@@ -672,16 +672,16 @@ export default function FileBrowserPanel({
                 variant="ghost"
                 aria-label={
                   expandAll || allDirectoriesExpanded
-                    ? gt("Collapse all folders")
-                    : gt("Expand all folders")
+                    ? gt`Collapse all folders`
+                    : gt`Expand all folders`
                 }
                 onClick={toggleAllDirectories}
               />
             }
             label={
               expandAll || allDirectoriesExpanded
-                ? gt("Collapse all folders")
-                : gt("Expand all folders")
+                ? gt`Collapse all folders`
+                : gt`Expand all folders`
             }
           >
             {allDirectoriesExpanded ? (
@@ -698,7 +698,7 @@ export default function FileBrowserPanel({
           onClick={handleRefresh}
           className="p-4 text-left text-xs leading-relaxed text-destructive"
         >
-          {gt("{error} Click to retry.", { error: error ?? pathSearch.error })}
+          {gt`${{ error: error ?? pathSearch.error }} Click to retry.`}
         </button>
       ) : null}
       {query.trim() && pathSearch.truncated && !pathSearch.isPending ? (
@@ -727,7 +727,7 @@ export default function FileBrowserPanel({
       ) : (
         <FileTree
           model={model}
-          aria-label={gt("{projectName} files", { projectName })}
+          aria-label={gt`${{ projectName }} files`}
           className="min-h-0 flex-1 overflow-hidden"
           onClickCapture={(event) => {
             if (

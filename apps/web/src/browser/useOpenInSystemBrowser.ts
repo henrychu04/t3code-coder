@@ -61,10 +61,7 @@ export function useOpenInSystemBrowser(
     const unreachable = () =>
       new Error(
         m(
-          msg(
-            "localhost:{port} runs on another machine, and port forwarding isn't available for it right now.",
-            { port },
-          ),
+          msg`localhost:${{ port }} runs on another machine, and port forwarding isn't available for it right now.`,
         ),
       );
     // Coder: every environment is a workspace on another machine. Its saved forward for the port
@@ -102,12 +99,7 @@ export function useOpenInSystemBrowser(
     }
     // The browser blocked the tab; the forward is saved, so say where it is.
     throw new Error(
-      m(
-        msg("The browser blocked the new tab. localhost:{port} is forwarded to {target}.", {
-          port,
-          target,
-        }),
-      ),
+      m(msg`The browser blocked the new tab. localhost:${{ port }} is forwarded to ${{ target }}.`),
     );
   };
 }

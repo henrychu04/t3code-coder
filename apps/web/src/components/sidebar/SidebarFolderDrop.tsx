@@ -29,10 +29,8 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
     toastManager.add(
       stackedThreadToast({
         type: "info",
-        title: gt("Folders on this computer can't be added"),
-        description: gt(
-          "Projects live in a Coder workspace. Use Add project to choose a folder there.",
-        ),
+        title: gt`Folders on this computer can't be added`,
+        description: gt`Projects live in a Coder workspace. Use Add project to choose a folder there.`,
       }),
     );
   };
@@ -70,8 +68,8 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
           toastManager.add(
             stackedThreadToast({
               type: "info",
-              title: gt("Files attach to threads"),
-              description: gt("Drop files on a thread to attach them."),
+              title: gt`Files attach to threads`,
+              description: gt`Drop files on a thread to attach them.`,
             }),
           );
         }

@@ -174,7 +174,7 @@ export function ReopenClosedViewShortcut() {
     for (const entry of drop) useClosedViewStore.getState().remove(entry.id);
     if (!restore) {
       if ([...workflowRunIds.values()].includes(null)) {
-        toastManager.add({ type: "error", title: gt("Could not reopen view") });
+        toastManager.add({ type: "error", title: gt`Could not reopen view` });
       }
       return;
     }
@@ -288,7 +288,7 @@ export function ReopenClosedViewShortcut() {
       .catch((error: unknown) => {
         toastManager.add({
           type: "error",
-          title: gt("Could not reopen view"),
+          title: gt`Could not reopen view`,
           description: thrownErrorMessage(error, m) ?? String(error),
         });
       });

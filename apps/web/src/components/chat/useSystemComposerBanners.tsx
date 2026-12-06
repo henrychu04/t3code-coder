@@ -88,12 +88,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         group: "environment",
         icon: <WifiOffIcon />,
         title: environmentReconnecting
-          ? gt("{environment} is reconnecting", {
-              environment: activeEnvironmentUnavailableState.label,
-            })
-          : gt("{environment} is offline", {
-              environment: activeEnvironmentUnavailableState.label,
-            }),
+          ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
+          : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`,
         actions:
           unavailableConnection.phase !== "connecting" ? (
             <Button
@@ -105,7 +101,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
                 )
               }
             >
-              {environmentReconnecting ? gt("Retry now") : gt("Reconnect")}
+              {environmentReconnecting ? gt`Retry now` : gt`Reconnect`}
             </Button>
           ) : undefined,
       });

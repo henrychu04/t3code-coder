@@ -1,6 +1,6 @@
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import { SettingsIcon } from "lucide-react";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
 import { type BackgroundActivityProfile } from "@t3tools/contracts";
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
@@ -44,9 +44,12 @@ const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<BackgroundActivityProfile, stri
 
 type BackgroundActivityProfileOption = BackgroundActivityProfile | "advanced";
 
-const BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS: Record<BackgroundActivityProfileOption, string> = {
+const BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS: Record<
+  BackgroundActivityProfileOption,
+  string | Msg
+> = {
   ...BACKGROUND_ACTIVITY_PROFILE_LABELS,
-  advanced: msg("Advanced", { $context: "background activity power profile" }),
+  advanced: msg({ context: "background activity power profile" })`Advanced`,
 };
 
 // Coder: workspaces have no host power or lock state, so profiles differ only by interval.
@@ -136,7 +139,7 @@ function BackgroundActivityAdvancedDialog({
                 <SelectTrigger
                   size="sm"
                   className="w-full sm:w-40"
-                  aria-label={gt("Shared background policy")}
+                  aria-label={gt`Shared background policy`}
                 >
                   <SelectValue>{m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeProfile])}</SelectValue>
                 </SelectTrigger>
@@ -166,9 +169,9 @@ function BackgroundActivityAdvancedDialog({
               <div className="flex shrink-0 items-center gap-2">
                 <IntervalSecondsField
                   labels={{
-                    decrease: gt("Decrease Git fetch interval"),
-                    input: gt("Git fetch interval in seconds"),
-                    increase: gt("Increase Git fetch interval"),
+                    decrease: gt`Decrease Git fetch interval`,
+                    input: gt`Git fetch interval in seconds`,
+                    increase: gt`Increase Git fetch interval`,
                   }}
                   value={automaticGitFetchIntervalSeconds}
                   min={0}
@@ -203,9 +206,9 @@ function BackgroundActivityAdvancedDialog({
               <div className="flex shrink-0 items-center gap-2">
                 <IntervalSecondsField
                   labels={{
-                    decrease: gt("Decrease provider health interval"),
-                    input: gt("Provider health interval in seconds"),
-                    increase: gt("Increase provider health interval"),
+                    decrease: gt`Decrease provider health interval`,
+                    input: gt`Provider health interval in seconds`,
+                    increase: gt`Increase provider health interval`,
                   }}
                   value={providerHealthRefreshIntervalSeconds}
                   min={0}
@@ -263,9 +266,7 @@ export function BackgroundActivitySettingsRow() {
   const backgroundActivityProfileOption = resolveBackgroundActivityProfileOption(settings);
   const backgroundActivityDescription =
     backgroundActivityProfileOption === "advanced"
-      ? gt("Uses custom intervals. Shared policy: {profile}.", {
-          profile: m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeBackgroundActivityProfile]),
-        })
+      ? gt`Uses custom intervals. Shared policy: ${{ profile: m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeBackgroundActivityProfile]) }}.`
       : m(BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS[resolvedBackgroundActivity.profile]);
   const canResetBackgroundActivity = !Equal.equals(
     settings.backgroundActivity,
@@ -281,9 +282,7 @@ export function BackgroundActivitySettingsRow() {
         <span className="inline-flex items-center gap-1.5">
           {searchableSetting("background-activity").title}
           <PolicyTooltip>
-            {gt(
-              "This shared policy gates background work such as Git refreshes and provider health probes after their individual intervals elapse.",
-            )}
+            {gt`This shared policy gates background work such as Git refreshes and provider health probes after their individual intervals elapse.`}
           </PolicyTooltip>
         </span>
       }
@@ -291,7 +290,7 @@ export function BackgroundActivitySettingsRow() {
       resetAction={
         canResetBackgroundActivity ? (
           <SettingResetButton
-            ariaLabel={gt("Reset background activity to default")}
+            ariaLabel={gt`Reset background activity to default`}
             onClick={() => updateSettings(resetBackgroundActivitySettings())}
           />
         ) : null
@@ -313,12 +312,12 @@ export function BackgroundActivitySettingsRow() {
             <SelectTrigger
               size="sm"
               className="w-full sm:w-40"
-              aria-label={gt("Background activity profile")}
+              aria-label={gt`Background activity profile`}
             >
               <SelectValue>
                 {(value: BackgroundActivityProfileOption | null) =>
                   value === null
-                    ? gt("Mixed", { $context: "values differ across targets" })
+                    ? gt({ context: "values differ across targets" })`Mixed`
                     : m(BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS[value])
                 }
               </SelectValue>
@@ -336,7 +335,7 @@ export function BackgroundActivitySettingsRow() {
               <SelectItem hideIndicator value="advanced" disabled={!isEnvironmentScope}>
                 {isEnvironmentScope
                   ? m(BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS.advanced)
-                  : gt("Advanced (one environment)")}
+                  : gt`Advanced (one environment)`}
               </SelectItem>
             </SelectPopup>
           </Select>
@@ -346,7 +345,7 @@ export function BackgroundActivitySettingsRow() {
                 <Button
                   size="icon-sm"
                   variant="outline"
-                  aria-label={gt("Configure advanced background activity")}
+                  aria-label={gt`Configure advanced background activity`}
                   onClick={() => setBackgroundActivityDialogOpen(true)}
                 >
                   <SettingsIcon className="size-4" />

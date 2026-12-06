@@ -1118,15 +1118,27 @@ checks that every name here still exists and that every modified upstream file i
 - A thread whose workspace is not connected shows `WorkspaceConnectionStatus`, as does
   `_chat.index.tsx` after the draft branch (#20183) while workspaces are pending; the
   `/projects/$projectKey` redirect has no auth gate.
-- UI language (#31313, #33161–#33166) is upstream's gt-react setup: `AppRoot.tsx`'s
-  `I18nProvider`, `appInit.tsx`'s `startI18n`, and translations bundled per locale and loaded with
-  a dynamic `import()` (`i18n/initializeI18n.ts`'s `loadTranslations`). Given no General
-  Translation project id or dev API key, gt-react uses that loader and makes no request: its
-  runtime translation needs both and a development build, and a production miss renders the source
-  string. Never set VITE_GT_PROJECT_ID or VITE_GT_DEV_API_KEY: with both, a `vp dev` server
-  would send runtime translation requests to General Translation. gt-react keeps the chosen locale
-  in generaltranslation.* cookies with `path=/`, which also reach forwarded workspace apps on
-  `127.0.0.1`; they hold a locale only, no credential. The `gt` CLI and
+- UI language (#31313, #33161–#33166, General Translation v12 in #46460) is upstream's gt-react
+  setup: `AppRoot.tsx`'s `I18nProvider`, `appInit.tsx`'s `startI18n`, and translations bundled per
+  locale and loaded with a dynamic `import()` (`i18n/initializeI18n.ts`'s `loadTranslations`).
+  `initializeGT` is gt-react's server-rendered-app setup, which keeps translations in a plain
+  I18nCache; given `loadTranslations` and no General Translation project id or API key, it uses
+  that loader and makes no request. Its CDN loader needs a project id, and runtime translation
+  needs both credentials and a development build; a production miss renders the source string,
+  and gt-react drops any API key it finds in a production browser. gt-react reads them from
+  import.meta.env.GT_PROJECT_ID and GT_API_KEY, which Vite exposes only through an envPrefix
+  matching GT_ or the gt-react/vite plugin; set neither. `vite.config.ts` carries upstream's
+  `@generaltranslation/compiler` plugin for builds only; it hashes messages at build time and,
+  without its experimentalSplitTranslations option, emits no loader. gt-react's localStorage
+  translation cache belongs to its single-page setup in development with credentials, so it never
+  runs here.
+  `<GTProvider locale>` reads the generaltranslation.locale, .region and .enable-i18n cookies and
+  writes them only through its locale, region and enable-i18n setters, which the fork never calls;
+  such cookies have `path=/` and are shared by host, not port, so a forwarded workspace app on
+  `127.0.0.1` that uses General Translation can set .region or .enable-i18n=false and change or
+  switch off T3 Coder's UI language until the cookie is cleared, as on upstream. They hold a
+  locale only, no credential. Upstream dropped its GT patches with v12; the fork carried the
+  format, icu and gt-i18n ones, all render-cost caches that v12 does itself. The `gt` CLI and
   upstream's `i18n:generate` and `i18n:translate` scripts are not carried (`apps/web/package.json`):
   they call General Translation's service, and no build or test needs them. Fork-only strings stay
   English; a fork label inside upstream's `msg()` (`Diffs & merge requests`) has no translation
@@ -1402,8 +1414,8 @@ checks that every name here still exists and that every modified upstream file i
   stays upstream's. These pure substitutions are not marked line by line; the seams check recognizes
   them.
 - Translated text (#37893) keeps that wording inside the wrapped call: `msg()`, `gt()`, and `<T>`
-  sentences say "merge request" and `!` before a number (`!{number}` in ICU messages, `!<Var>` in
-  `<T>` text in `PullRequestThreadDialog.tsx`, `PullRequestStackHeader.tsx`, and
+  sentences say "merge request" and `!` before a number (`` !${{ number }} `` in General Translation
+  v12's `msg`/`gt`/`part` templates, `!<Var>` in `<T>` text in `PullRequestThreadDialog.tsx`, `PullRequestStackHeader.tsx`, and
   `PullRequestStackPopover.tsx`). Sentences that upstream made fixed where the fork had read GitLab's
   terminology are reworded too: `SavedViewsMenu.tsx`'s `pullRequest` branch, `copyThreadReference.ts`'s
   clipboard messages, shared `paletteSearchCopy.ts`'s match hint ("MR"), `KeybindingsSettings.logic.ts`'s
@@ -1419,8 +1431,8 @@ checks that every name here still exists and that every modified upstream file i
 - `apps/web/vite.config.ts` carries upstream's office/pdf asset handling, route splitting and
   build manifest (the gateway reads `.vite/manifest.json` to cache hashed assets) but not the render
   scenarios project, `VITE_RELEASE_CHANNEL`, `bootstrapTitlePlugin`, or source maps.
-  Its unit project also loads the fork's `test/unitSetup.ts`, which mocks gt-react's hooks and
-  `T`, `Var`, and `Branch` to render English, because the fork's component unit tests
+  Its unit project also loads the fork's `test/unitSetup.ts`, which mocks gt-react's hooks
+  (`useGT` as a tag rendering through `msg` and `mFallback`), `T`, and `Var` to render English, because the fork's component unit tests
   (`ChatMarkdown.test.tsx`, `RightPanelTabs.test.tsx`, `SettingsSidebarNav.test.tsx`, and others)
   render GT's hooks under node, where gt-react has no SPA setup; upstream renders them only in
   browser tests.
