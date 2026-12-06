@@ -1398,7 +1398,7 @@ describe("VcsStatusBroadcaster", () => {
       } satisfies VcsStatusStreamEvent);
       assert.deepStrictEqual(remoteUpdated, {
         _tag: "remoteUpdated",
-        remote: baseRemoteStatus,
+        remote: { ...baseRemoteStatus, refsRevision: 1 },
       } satisfies VcsStatusStreamEvent);
     }).pipe(Effect.provide(layerTestFor(state)));
   });

@@ -2425,7 +2425,7 @@ To wait for a background command or Monitor you started (tests, a build), call \
 
 // Coder: T3 tools run over the workspace bridge, where nothing is deferred behind ToolSearch.
 const CLAUDE_BRIDGE_BACKGROUND_WAIT_INSTRUCTIONS = CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS.replace(
-  " T3 MCP tools are deferred: load one with ToolSearch before you call it.",
+  " Load deferred tools with ToolSearch first.",
   "",
 );
 
