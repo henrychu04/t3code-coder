@@ -124,7 +124,7 @@ export const MAX_REVIEW_DIFF_FILE_CHUNK_BYTES = 512 * 1024;
 export class ReviewDiffFileTooLargeError extends Schema.TaggedError<ReviewDiffFileTooLargeError>()(
   "ReviewDiffFileTooLargeError",
   {
-    path: TrimmedNonEmptyString,
+    path: Schema.NonEmptyString,
     maxBytes: PositiveInt,
   },
 ) {
@@ -146,7 +146,7 @@ export const ReviewDiffFileSnapshotResult = Schema.Union([
     newFile: Schema.NullOr(ReviewDiffFileSnapshotReference),
   }),
   Schema.TaggedStruct("tooLarge", {
-    path: TrimmedNonEmptyString,
+    path: Schema.NonEmptyString,
     maxBytes: PositiveInt,
   }),
 ]);

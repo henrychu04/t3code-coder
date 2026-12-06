@@ -382,7 +382,7 @@ export type VcsRefStatusStreamEvent = typeof VcsRefStatusStreamEvent.Type;
 
 export const VcsRenameThreadBranchInput = Schema.Struct({
   threadId: ThreadId,
-  cwd: TrimmedNonEmptyStringSchema,
+  cwd: NonBlankString,
   expectedBranch: GitRefName,
   newBranch: GitRefName,
   renameWorktreeFolder: Schema.Boolean,
@@ -391,7 +391,7 @@ export type VcsRenameThreadBranchInput = typeof VcsRenameThreadBranchInput.Type;
 
 export const VcsRenameThreadBranchResult = Schema.Struct({
   branch: GitRefName,
-  worktreePath: Schema.NullOr(TrimmedNonEmptyStringSchema),
+  worktreePath: NonBlankString.pipe(Schema.NullOr),
 });
 export type VcsRenameThreadBranchResult = typeof VcsRenameThreadBranchResult.Type;
 

@@ -120,7 +120,7 @@ import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsActionManager, vcsEnvironment, vcsStatusRevalidation } from "~/state/vcs";
 import { randomUUID } from "~/lib/utils";
-import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
+import { joinDiffFilePath } from "~/diffFileActions";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
@@ -1126,7 +1126,7 @@ function CheckoutGitActionsControl({
     const prefix = `${base.slice(root.length + 1)}/`;
     return filePath.startsWith(prefix)
       ? filePath.slice(prefix.length)
-      : resolvePathLinkTarget(filePath, rootPath);
+      : joinDiffFilePath(rootPath, filePath);
   };
   // A stash can temporarily hide excluded paths. Only current files affect the commit.
   const selectedFiles = allFiles.filter((f) => !excludedFiles.has(f.path));

@@ -817,8 +817,6 @@ const DELETED_PATHS = {
     "apps/web/src/components/settings/DeviceSourcesSettings.tsx",
     "apps/web/src/components/UsageToggleShortcut.browser.test.tsx",
     "docs/user/providers-codex.md",
-    "packages/contracts/src/filesystem.test.ts",
-    "packages/contracts/src/project.test.ts",
     "scripts/lib/dev-share.test.ts",
     "scripts/lib/windows-jsign.test.ts",
     "scripts/resolve-previous-release-tag.ts",
