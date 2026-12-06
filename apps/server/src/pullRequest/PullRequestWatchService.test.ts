@@ -329,7 +329,8 @@ describe("PullRequestWatchService", () => {
 
   it.effect("registers a start only when no later stop has run", () =>
     Effect.gen(function* () {
-      const target = { url: "https://github.com/t3tools/t3code/pull/9" };
+      // Coder: the GitLab-only registry parses merge request URLs, not GitHub pull request URLs.
+      const target = { url: "https://gitlab.com/t3tools/t3code/-/merge_requests/9" };
       const holdProject = {
         reached: yield* Deferred.make<void>(),
         release: yield* Deferred.make<void>(),

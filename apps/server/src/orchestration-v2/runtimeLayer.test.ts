@@ -4511,8 +4511,9 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
-      const url = "https://github.com/pingdotgg/t3code/pull/7";
+      // Coder: the GitLab-only registry parses merge request URLs, not GitHub pull request URLs.
+      const key = { host: "gitlab.com", repository: "pingdotgg/t3code", number: 7 };
+      const url = "https://gitlab.com/pingdotgg/t3code/-/merge_requests/7";
       // The web, desktop and mobile clients dispatch watch changes directly. Theirs land after
       // every read the agent's start makes and ahead of its own registration.
       const clientStartAndStop = Effect.forEach([true, false], (watching) =>
@@ -4542,7 +4543,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
                 summary: (ref) =>
                   Effect.succeed({
                     ...ref,
-                    provider: SourceControlProviderKind.make("github"),
+                    provider: SourceControlProviderKind.make("gitlab"),
                     url,
                     title: "Watch",
                     state: "open" as const,
@@ -4579,7 +4580,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const url = "https://github.com/pingdotgg/t3code/pull/7";
+      // Coder: the GitLab-only registry parses merge request URLs, not GitHub pull request URLs.
+      const url = "https://gitlab.com/pingdotgg/t3code/-/merge_requests/7";
       const hold = Effect.all({ reached: Deferred.make<void>(), release: Deferred.make<void>() });
       const stopHold = yield* hold;
       const startHold = yield* hold;
@@ -4605,7 +4607,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
                 summary: (ref) =>
                   Effect.succeed({
                     ...ref,
-                    provider: SourceControlProviderKind.make("github"),
+                    provider: SourceControlProviderKind.make("gitlab"),
                     url,
                     title: "Watch",
                     state: "open" as const,
