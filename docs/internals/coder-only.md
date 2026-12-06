@@ -841,8 +841,8 @@ checks that every name here still exists and that every modified upstream file i
   stdin would read. Upstream's #47067 (bba81027ff, taken early) ignores stdout and stderr only.
   The same patch makes the proxy ignore `SIGHUP`: Coder 2.25 runs the helper on a remote PTY, and
   the hangup when a killed helper's session ends reaches the proxy's process group before its
-  `disconnect` handler (#45965) can stop the helper's commands. A no-op handler, not `SIG_IGN`, so
-  launched commands still die of `SIGHUP` by default; tracked as an upstream bug in issue #331.
+  `disconnect` handler (#45965) can stop the helper's commands. A no-op handler rather than an ignored
+  signal, so launched commands still die of `SIGHUP` by default; tracked as an upstream bug in issue #331.
 - `provider/ProviderHostPathWatcher.ts` (#31169: a desktop login-shell PATH that arrives after
   startup) is not carried; `ProviderRegistry.ts`'s `rebuildMissingAndRefresh` stays as upstream's.
 - Kilo Code runs text generation through upstream's explicit ACP text generation (#41289).
