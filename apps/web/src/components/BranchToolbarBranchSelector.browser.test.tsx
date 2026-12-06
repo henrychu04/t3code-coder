@@ -1,11 +1,5 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useRef } from "react";
@@ -15,7 +9,6 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentProjects } from "~/state/projects";
-import { environmentSession } from "~/state/session";
 import { vcsEnvironment } from "~/state/vcs";
 import { act, render } from "../../test/render";
 import {
@@ -69,12 +62,7 @@ it("closes an open menu when the branch picker shortcut opens and keeps an open 
     },
   };
 
-  const sessionAtom = Atom.make(
-    AsyncResult.success({
-      authenticated: true,
-      scopes: [AuthSourceControlWriteScope, AuthOrchestrationOperateScope],
-    }),
-  );
+  // Coder: no session scopes to stub; environment scopes always grant.
   const projectAtom = Atom.make({
     id: projectId,
     environmentId,
@@ -111,9 +99,6 @@ it("closes an open menu when the branch picker shortcut opens and keeps an open 
     AsyncResult.initial(true),
   );
 
-  using _session = vi
-    .spyOn(environmentSession, "sessionStateAtom")
-    .mockReturnValue(sessionAtom as never);
   using _project = vi
     .spyOn(environmentProjects, "projectAtom")
     .mockReturnValue(projectAtom as never);

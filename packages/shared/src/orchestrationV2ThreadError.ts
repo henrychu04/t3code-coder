@@ -54,8 +54,8 @@ export function threadErrorSummary(
     usageLimitResetAt:
       currentFailure?.class === "usage_limit" ? (currentFailure.resetAt ?? null) : null,
     lastError: sessionError ?? failure?.message ?? null,
-    // Coder: no `lastErrorCode`; only ChatGPT sharing's admin request (#23361, not carried) reads it.
     lastErrorClass: currentFailure?.class ?? null,
+    lastErrorCode: currentFailure?.code ?? null,
   };
 }
 

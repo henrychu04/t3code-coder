@@ -14,7 +14,6 @@ import {
 import {
   ChevronRightIcon,
   DownloadIcon,
-  FolderOpenIcon,
   Trash2Icon,
   WrapTextIcon,
   XIcon,
@@ -32,12 +31,10 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
-import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { toastManager } from "~/components/ui/toast";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useClientSettings } from "~/hooks/useSettings";
-import { useFileContextMenu } from "~/fileContextMenu";
 import { cn } from "~/lib/utils";
 
 import { BinaryFilePreview } from "./BinaryFilePreview";
@@ -138,24 +135,7 @@ export function AttachmentFilePreview(props: {
   const locale = useFormattingLocale();
   const sizeFormat = new Intl.NumberFormat(locale);
   const messages = useMessages();
-  const fileContextMenu = useFileContextMenu(props.asset?.environmentId ?? null);
-  // Files read from the host can be shown in its file manager when that host is this machine.
-  const hostPath = props.asset && "resource" in props.asset ? props.asset.resource.path : undefined;
-  const revealLabel = hostPath ? fileContextMenu.capabilities.revealLabel : undefined;
-  const reveal = () => {
-    if (!hostPath || !props.asset) return;
-    // The resolver needs a root to accept an absolute path, so split off the parent folder.
-    // A backslash separates folders only in Windows paths; on POSIX it is part of a name.
-    const windows = /^(?:[a-zA-Z]:[\\/]|\\\\)/.test(hostPath);
-    const separator = windows
-      ? Math.max(hostPath.lastIndexOf("/"), hostPath.lastIndexOf("\\"))
-      : hostPath.lastIndexOf("/");
-    void fileContextMenu.activate("reveal-in-folder", {
-      environmentId: props.asset.environmentId,
-      filePath: hostPath.slice(separator + 1),
-      workspaceRoot: hostPath.slice(0, separator) || hostPath.slice(0, separator + 1),
-    });
-  };
+  // Coder: no "show in file manager" (#48518); the workspace's files have no local file manager.
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: namedClipboardTarget(props.name),
   });
@@ -435,12 +415,6 @@ export function AttachmentFilePreview(props: {
           <T>Save it to open in an app that supports this format.</T>
         )}
       </p>
-      {revealLabel ? (
-        <Button variant="outline" size="sm" className="mt-3" onClick={reveal}>
-          <FolderOpenIcon />
-          {revealLabel}
-        </Button>
-      ) : null}
     </div>
   );
 
@@ -516,11 +490,6 @@ export function AttachmentFilePreview(props: {
             }}
           >
             {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-          </FileSurfaceAction>
-        ) : null}
-        {revealLabel ? (
-          <FileSurfaceAction label={revealLabel} onPress={reveal}>
-            <FolderOpenIcon className="size-3.5" />
           </FileSurfaceAction>
         ) : null}
         {url ? (

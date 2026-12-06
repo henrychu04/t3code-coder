@@ -528,7 +528,7 @@ it.effect("a fixed-time slot fires once when the wall clock steps back during it
     const runDueWork = yield* Ref.make<Effect.Effect<void>>(Effect.void);
     const layerDependencies = Layer.mergeAll(
       NodeCrypto.layer,
-      ManagedPolicy.layerTest(),
+      // Coder: no managed policy layer (#27197 is cut).
       // Capture the poll pass so the test drives each tick directly.
       Layer.mock(Scheduler.Scheduler)({
         register: (name, work) =>

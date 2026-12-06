@@ -841,7 +841,7 @@ it.effect("keeps the cursors of a host whose viewer could not be read while load
           title: "docs",
           workspaceRoot: "/b",
           repository: "acme/docs",
-          provider: "gitlab",
+          provider: SourceControlProviderKind.make("gitlab"),
         }),
       ],
       providers: [

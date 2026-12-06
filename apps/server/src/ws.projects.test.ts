@@ -49,7 +49,7 @@ import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
-import * as ScratchThreadPromotion from "./project/ScratchThreadPromotion.ts";
+import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
 import { ProviderMaintenanceRunner } from "./provider/providerMaintenanceRunner.ts";
@@ -88,6 +88,7 @@ import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
+import { ThreadWorktreeRestore } from "./workspace/restoreMissingWorktree.ts";
 
 // Unused services fail loudly if an RPC starts depending on them.
 function stub<I, S extends object>(key: Context.Key<I, S>, overrides: Partial<S> = {}) {
@@ -169,7 +170,8 @@ const harness = (
           Effect.succeed(id === testProjectId ? Option.some(project) : Option.none()),
       }),
       stub(ManagedProjectFolders.ManagedProjectFolders),
-      stub(ScratchThreadPromotion.ScratchThreadPromotion),
+      stub(ThreadWorkspaceService.ThreadWorkspaceService),
+      stub(ThreadWorktreeRestore),
       stub(ThreadSearch.ThreadSearch),
       stub(ProviderSessionManager.ProviderSessionManagerV2),
       stub(ScheduledTasks.ScheduledTaskService),

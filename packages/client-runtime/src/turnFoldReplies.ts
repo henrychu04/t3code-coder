@@ -57,7 +57,7 @@ const INTERACTIVE_REQUEST_TYPES: ReadonlySet<OrchestrationV2TurnItem["type"]> = 
   "approval_request",
   "secret_request",
   "link_request",
-  "feedback_request",
+  // Coder: no "feedback_request" item; agent feedback (#35871) is cut.
   "handoff_request",
 ]);
 

@@ -6,7 +6,6 @@ import { namedClipboardTarget, useCopyToClipboard } from "./hooks/useCopyToClipb
 import { readLocalApi } from "./localApi";
 import type { ContextMenuItem } from "./localApiTypes";
 import { useRightPanelStore } from "./rightPanelStore";
-import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 
 // Coder: upstream's reveal, open, and open-with actions need a local editor or file manager, so
 // the menu opens the file in the Files surface and copies its path instead.

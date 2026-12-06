@@ -1268,7 +1268,7 @@ it.effect.each([
         ScheduledTaskService.layer.pipe(
           Layer.provide(
             Layer.mergeAll(
-              ManagedPolicy.layerTest(),
+              // Coder: no managed policy layer (#27197 is cut).
               Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
               Layer.mock(ThreadManagementService.ThreadManagementService)({
                 sendToThread: (input) =>

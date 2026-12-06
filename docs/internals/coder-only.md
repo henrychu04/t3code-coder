@@ -768,8 +768,6 @@ checks that every name here still exists and that every modified upstream file i
   thread's provider event log (#45058), and upstream's shared `logging.ts` rotating writer
   (with #44546) is not carried, since every user of it is cut. provider-core's `maintenanceResolver.ts` and
   `providerStatusCache.ts` log the first cause tag in place of the omitted observability helper.
-- No `lastErrorCode`: the server's `threadErrorSummary`, `ProjectionStore.ts`'s shell state,
-  client-runtime's `ThreadRuntimeSummary` and `state/models.ts` drop it (the contract field stays).
 - `mcp/toolkits/orchestrator/handlers.ts` has no `t3_environment_link` or `t3_environment_unlink`.
 - `mcp/toolkits/attachment/tools.ts`: `t3_attachment_prepare_upload` takes a `path` beside
   `upload`, needs storage's services, returns only `attachmentId`, and its description names the
@@ -2132,8 +2130,17 @@ them, the file is named here.
     (browser preview), #47693's and #47748's address-bar URL parsing (shared `preview.ts`),
     #48148's dictation cancel (`DiffCommentAnnotation.tsx`), #47463's Antigravity HTTP MCP
     (provider-acp `AcpSessionRuntime.ts`), #48531's Cursor SDK bump, #47610's editor-open path in
-    `GitActionsControl.tsx` (local editor), #47789's browser and access settings redirects, and
-    #47234's WSL and file manager folder picks in `CommandPalette.tsx` (desktop folder picker).
+    `GitActionsControl.tsx` (local editor), #47789's browser and access settings redirects,
+    #47234's WSL and file manager folder picks in `CommandPalette.tsx` (desktop folder picker),
+    #47883's dictation check in `lib/moveDraftToProject.ts`, #48518's show-in-file-manager action
+    in `AttachmentFilePreview.tsx` (its disk image preview is carried), #47677's panel find
+    responder in `FileBrowserPanel.tsx` and its `chatRouteCommands.browser.test.ts` case, and the
+    `feedback_request` item in client-runtime `turnFoldReplies.ts` (agent feedback).
+  - Upstream's new browser tests that need the fake app environment (`test/fakeEnvironment.ts`, not
+    carried): `ChatView.citationDraft.browser.test.tsx` (#47282) and
+    `workflows/WorkflowsPage.browser.test.tsx` (#47997).
+  - #47997's wait for a primary environment in `workflows/useWorkflowEnvironmentIds.ts`: there is
+    none, since every workspace is remote.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and

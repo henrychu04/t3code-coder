@@ -48,8 +48,8 @@ vi.mock("~/state/query", () => ({
             host: Option.none(),
             detail: Option.none(),
           },
-        }),
-      ),
+        },
+      ],
     },
   }),
 }));

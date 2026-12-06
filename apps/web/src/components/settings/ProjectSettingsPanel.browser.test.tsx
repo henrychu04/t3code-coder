@@ -4,7 +4,6 @@ import type {
   UpdateProjectInput,
 } from "@t3tools/client-runtime/state/projects";
 import {
-  AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
@@ -170,6 +169,14 @@ const session = (scopes: ReadonlyArray<AuthEnvironmentScope>): AuthSessionState 
 });
 const writable = () => AsyncResult.success(session([AuthOrchestrationOperateScope]));
 const missingProjectFile = Atom.make(AsyncResult.initial<never, never>());
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((complete) => {
+    resolve = complete;
+  });
+  return { promise, resolve };
+}
 
 function setup() {
   vi.clearAllMocks();
@@ -661,10 +668,7 @@ it("shows the saved project name again after an empty name is rejected", async (
 it("returns focus to Add folder after submitting a tracked folder with Enter", async () => {
   setup();
   state.projects = [state.projects[0]!];
-  await grant(
-    primaryId,
-    AsyncResult.success(session([AuthOrchestrationOperateScope, AuthFilesystemReadScope])),
-  );
+  // Coder: no scope grant; environment scopes always grant.
   let listCalls = 0;
   const refreshStarted = deferred<void>();
   const refreshDone = deferred<void>();

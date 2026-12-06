@@ -8,6 +8,8 @@ import { UNKNOWN_SOURCE_CONTROL_CLIENT } from "@t3tools/client-runtime/source-co
 import * as Schema from "effect/Schema";
 import { mFallback, type Msg } from "gt-react";
 
+import ja from "../../i18n/translations/ja.json";
+
 import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,

@@ -10,7 +10,6 @@ import {
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as PubSub from "effect/PubSub";
 import * as Deferred from "effect/Deferred";
 import * as Exit from "effect/Exit";
 import * as Latch from "effect/Latch";

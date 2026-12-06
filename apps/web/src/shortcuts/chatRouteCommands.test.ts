@@ -7,7 +7,6 @@ import * as commandPalette from "../commandPaletteBus";
 import * as settings from "../hooks/useSettings";
 import * as storage from "../hooks/useLocalStorage";
 import * as threadActions from "../lib/chatThreadActions";
-import * as previewFocus from "../lib/previewFocus";
 import { useRightPanelStore } from "../rightPanelStore";
 import * as entities from "../state/entities";
 import * as projectsState from "../state/projects";

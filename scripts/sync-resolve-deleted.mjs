@@ -822,6 +822,9 @@ const DELETED_PATHS = {
     "scripts/lib/dev-share.test.ts",
     "scripts/lib/windows-jsign.test.ts",
     "scripts/resolve-previous-release-tag.ts",
+    // New browser tests that need the fake app environment.
+    "apps/web/src/components/ChatView.citationDraft.browser.test.tsx",
+    "apps/web/src/components/workflows/WorkflowsPage.browser.test.tsx",
   ],
   // Upstream repository tooling: vendored sources, CI, hooks, editor and agent configuration,
   // and operations docs. The fork's .github/ keeps only SECURITY.md.
