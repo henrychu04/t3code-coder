@@ -1415,7 +1415,7 @@ checks that every name here still exists and that every modified upstream file i
   stays upstream's. These pure substitutions are not marked line by line; the seams check recognizes
   them.
 - Translated text (#37893) keeps that wording inside the wrapped call: `msg()`, `gt()`, and `<T>`
-  sentences say "merge request" and `!` before a number (`` !${{ number }} `` in General Translation
+  sentences say "merge request" and `!` before a number (`!${{ number }}` in General Translation
   v12's `msg`/`gt`/`part` templates, `!<Var>` in `<T>` text in `PullRequestThreadDialog.tsx`, `PullRequestStackHeader.tsx`, and
   `PullRequestStackPopover.tsx`). Sentences that upstream made fixed where the fork had read GitLab's
   terminology are reworded too: `SavedViewsMenu.tsx`'s `pullRequest` branch, `copyThreadReference.ts`'s

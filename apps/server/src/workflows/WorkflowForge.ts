@@ -612,7 +612,10 @@ export const layer = Layer.effect(
             .pipe(
               Effect.mapError(
                 (cause) =>
-                  new WorkflowForgeError({ reason: `Could not ${action} the merge request`, cause }),
+                  new WorkflowForgeError({
+                    reason: `Could not ${action} the merge request`,
+                    cause,
+                  }),
               ),
             );
           yield* pullRequestTouched(ref, seenOf(pullRequest));
