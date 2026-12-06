@@ -1590,6 +1590,8 @@ checks that every name here still exists and that every modified upstream file i
   `Sidebar.search.browser.test.tsx` (#30278) needs upstream's cut fake environment harness, and
   `SourceControlAccountSettings.browser.test.tsx` (#41180) tests a cut settings section; neither is
   carried.
+  From c2e3cec139: the watch race cases in `PullRequestWatchService.test.ts` and
+  `runtimeLayer.test.ts` watch a GitLab merge request URL.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,
