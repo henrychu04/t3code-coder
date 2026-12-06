@@ -536,8 +536,9 @@ describe("threadSearchPullRequests", () => {
         pullRequests: [link(42, { url, snapshot: snapshot({ title: "Fix auth" }) })],
       });
       const subject = { title: "Unrelated", activityAt: null, pullRequests };
+      // Coder: merge request search labels say `!N`.
       expect(scoreThreadSearch(foldSearchQuery("#42"), subject, 0)?.explain?.()?.text).toBe(
-        "#42 Fix auth",
+        "!42 Fix auth",
       );
       expect(pullRequests).toEqual([
         {
