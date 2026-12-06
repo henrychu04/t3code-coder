@@ -55,25 +55,6 @@ export const makeAcpRegistrySessionPages = Effect.gen(function* () {
     return { ...head, sessions: listed.sessions.slice(0, MAX_LISTED_SESSIONS), nextCursor: token };
   });
 
-  const forgetSession = (sessionId: string) =>
-    Ref.update(
-      continuations,
-      (current) =>
-        new Map(
-          [...current].map(([token, entry]) => [
-            token,
-            {
-              ...entry,
-              listed: {
-                ...entry.listed,
-                sessions: entry.listed.sessions.filter(
-                  (session) => session.sessionId !== sessionId,
-                ),
-              },
-            },
-          ]),
-        ),
-    );
-
-  return { list, forgetSession };
+  // Coder: no `forgetSession`; only the cut session delete (#48338) drops a session from a page.
+  return { list };
 });

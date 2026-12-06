@@ -108,7 +108,6 @@ it.effect("serves the rest of a large page from the response the user already sa
       range(1, 256),
     );
     pagesByCursor[""] = agentPage(["native-new", ...range(2, 257)], null);
-    yield* pages.forgetSession("native-unrelated");
     const rest = yield* pages.list({ cwd, cursor: first.nextCursor ?? "" }, agent.fetch);
     assert.deepStrictEqual(
       rest.sessions.map(({ sessionId }) => sessionId),
@@ -119,20 +118,7 @@ it.effect("serves the rest of a large page from the response the user already sa
   }).pipe(Effect.provide(NodeCrypto.layer)),
 );
 
-it.effect("drops a deleted session from the rest of a large page", () =>
-  Effect.gen(function* () {
-    const pages = yield* makeAcpRegistrySessionPages;
-    const agent = makeAgent({ "": agentPage(range(1, 258), null) });
-    const first = yield* pages.list({ cwd }, agent.fetch);
-    yield* pages.forgetSession("native-257");
-    const rest = yield* pages.list({ cwd, cursor: first.nextCursor ?? "" }, agent.fetch);
-    assert.deepStrictEqual(
-      rest.sessions.map(({ sessionId }) => sessionId),
-      ["native-258"],
-    );
-  }).pipe(Effect.provide(NodeCrypto.layer)),
-);
-
+// Coder: the deleted-session case goes with the cut session delete (#48338).
 it.effect("asks to list again when the rest of a large page expired or names another project", () =>
   Effect.gen(function* () {
     const pages = yield* makeAcpRegistrySessionPages;

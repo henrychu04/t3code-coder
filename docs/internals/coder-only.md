@@ -839,7 +839,8 @@ checks that every name here still exists and that every modified upstream file i
   stdin would read. Upstream's #47067 (bba81027ff, taken early) ignores stdout and stderr only.
   The same patch makes the proxy ignore `SIGHUP`: Coder 2.25 runs the helper on a remote PTY, and
   the hangup when a killed helper's session ends reaches the proxy's process group before its
-  `disconnect` handler (#45965) can stop the helper's commands.
+  `disconnect` handler (#45965) can stop the helper's commands. A no-op handler, not `SIG_IGN`, so
+  launched commands still die of `SIGHUP` by default; tracked as an upstream bug in issue #331.
 - `provider/ProviderHostPathWatcher.ts` (#31169: a desktop login-shell PATH that arrives after
   startup) is not carried; `ProviderRegistry.ts`'s `rebuildMissingAndRefresh` stays as upstream's.
 - Kilo Code runs text generation through upstream's explicit ACP text generation (#41289).
@@ -2135,7 +2136,8 @@ them, the file is named here.
   - Later commits on cut surfaces: #47289's dropped-folder path (desktop folder drops,
     `ChatComposer.tsx`), #47714's base refresh in web draft routing (load balancing;
     `GitVcsDriverCore.ts`'s refresh is carried), #48335's binary install lock (registry installs),
-    #48338's and #48407's session-delete parts (`driver.ts`, `AcpSessionManagementSection.tsx`;
+    #48338's and #48407's session-delete parts (`driver.ts`, `AcpSessionManagementSection.tsx`,
+    `sessionPages.ts`'s `forgetSession` with its test case and call;
     #48407's import ownership is carried), #47677's panel find check and #47830's `previewOpen`
     (browser preview), #47693's and #47748's address-bar URL parsing (shared `preview.ts`),
     #48148's dictation cancel (`DiffCommentAnnotation.tsx`), #47463's Antigravity HTTP MCP
