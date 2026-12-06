@@ -192,6 +192,8 @@
     "packages/provider-core/src/server/collectStreamText.ts": ["exports", "nsExports"],
     "packages/provider-core/src/server/managedProvider.ts": ["exports", "nsExports"],
     "packages/shared/src/textDirection.ts": ["exports", "nsExports"],
+    // c2e3cec139 sync: mobile's thread start turn (cut) reads trimCutPrefix (#47630).
+    "packages/shared/src/String.ts": ["exports", "nsExports"],
   },
   "workspaces": {
     ".": {
