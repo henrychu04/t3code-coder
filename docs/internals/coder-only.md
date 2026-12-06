@@ -836,7 +836,7 @@ checks that every name here still exists and that every modified upstream file i
 - `coderServer.ts` provides upstream's `ProcessLauncher.layerServer` (#31488) in place of the
   non-blocking spawner; the helper's Node runs Effect's proxy process from inline source (#44095),
   so `apps/coder-helper/src/build.ts` bundles no launcher file. The proxy is spawned with stdin,
-  stdout and stderr ignored (`patches/@effect__platform-node-shared@4.1.6.patch`): the helper's
+  stdout and stderr ignored (`patches/@effect__platform-node-shared@4.2.0.patch`): the helper's
   stdio is its RPC transport, which an inherited fd would turn blocking and a command inheriting
   stdin would read. Upstream's #47067 (bba81027ff, taken early) ignores stdout and stderr only.
 - `provider/ProviderHostPathWatcher.ts` (#31169: a desktop login-shell PATH that arrives after
@@ -908,7 +908,10 @@ checks that every name here still exists and that every modified upstream file i
   `server.ts`'s `ServerStartupStatus` and `DatabaseMigrationProgress` (#37209). From the
   99582d429f sync: `providerUsageLimits.ts`'s `unreadProviders` (#43782, with usage sources), and
   `resourceTelemetry.ts` stays deleted (#43212's process identities). `rpc.ts`'s
-  `CoderWsRpcGroup` adds #43162's `WsServerGetProviderRuntimeModeLimitsRpc`.
+  `CoderWsRpcGroup` adds #43162's `WsServerGetProviderRuntimeModeLimitsRpc`. From the
+  c2e3cec139 sync: `sourceControl.ts`'s `SourceControlFailureReason` and the `reason` on
+  `SourceControlProviderError` and `pullRequest.ts`'s `PullRequestListProjectError` (#47725,
+  telemetry).
   `clientRpcPermissions.ts` has no `peerLinks.pairLink` scope check (#41742; pairing is cut).
 - `server.ts` (contracts) mirrors `ipc.ts`'s `DesktopUpdateChannelSchema` for
   `ServerSelfUpdateInput`, because `ipc.ts` is not carried; `preview.ts` likewise holds the
@@ -2001,7 +2004,7 @@ them, the file is named here.
     `pnpm-workspace.yaml`.
   - MCP events for outside agents (#40774): no `milestones/MilestoneEvents.ts`,
     `McpInvocationContext.hiddenFromThreads`, or MCP Events extension in
-    upstream's `patches/effect@4.1.6.patch`, which the fork does not carry: effect 4.1.6 ships
+    upstream's `patches/effect@4.2.0.patch`, which the fork does not carry: effect 4.2.0 ships
     #41379's SqlClient transaction fix, the only part the fork's earlier effect patch kept. The
     milestone hub #40774 adds is carried (see Providers and orchestration).
   - Reading a linked environment's threads through this one (#39406's relay, and #39515's linked
@@ -2106,6 +2109,31 @@ them, the file is named here.
     writes no provider event logs), #44462's Antigravity native goal command (`provider-acp`
     `adapter.ts`), #39938's standalone tracker branch (`IssueService.ts`), #43541's secret source
     scope check, and #44547's "ChatGPT account" settings search term.
+- **Cut in the c2e3cec139 sync** (reverted whole in upstream's context, except where a carried
+  part is named):
+  - Upstream's Blume docs site (#44630): no `apps/docs/`, page frontmatter in `docs/user/`, or
+    its guide images (`docs/user/images/`), which show desktop, phone, and cut panel tabs.
+  - GitHub HTTPS clones retried over SSH (#47239): `SourceControlRepositoryService.ts` keeps its
+    SSH-to-HTTPS fallback only; the registry parses no GitHub remote.
+  - Uploads and HTTP requests rechecking a stale host route (#47906): the gateway is the one route,
+    so client-runtime `connection/supervisor.ts` has no `checkHttpOrigin` or `activeLease` reset,
+    `state/connections.ts` no `createCheckHttpOriginCommand`, and web
+    `lib/attachmentUploadQueue.ts` no transport-failure origin check.
+  - Pull request tool failure reasons (#47725, telemetry codes): no `reason` on the
+    `pullRequests` toolkit's `PullRequestForgeError` (`tools.ts`, `handlers.ts`) or in
+    `PullRequestService.ts`'s project list errors (see Contracts).
+  - The desktop app's `.asar`-safe file system (#48001): no `AsarSafeFileSystem.ts`; `server.ts`
+    keeps Node's file system.
+  - Later commits on cut surfaces: #47289's dropped-folder path (desktop folder drops,
+    `ChatComposer.tsx`), #47714's base refresh in web draft routing (load balancing;
+    `GitVcsDriverCore.ts`'s refresh is carried), #48335's binary install lock (registry installs),
+    #48338's and #48407's session-delete parts (`driver.ts`, `AcpSessionManagementSection.tsx`;
+    #48407's import ownership is carried), #47677's panel find check and #47830's `previewOpen`
+    (browser preview), #47693's and #47748's address-bar URL parsing (shared `preview.ts`),
+    #48148's dictation cancel (`DiffCommentAnnotation.tsx`), #47463's Antigravity HTTP MCP
+    (provider-acp `AcpSessionRuntime.ts`), #48531's Cursor SDK bump, #47610's editor-open path in
+    `GitActionsControl.tsx` (local editor), #47789's browser and access settings redirects, and
+    #47234's WSL and file manager folder picks in `CommandPalette.tsx` (desktop folder picker).
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
