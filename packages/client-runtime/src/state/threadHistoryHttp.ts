@@ -19,7 +19,8 @@ export const fetchEnvironmentThreadHistoryPage = Effect.fn(
   readonly threadId: ThreadId;
   readonly cursor: string;
   readonly throughEntryId?: string | undefined;
-  readonly view?: "conversation" | "activity" | "work" | undefined;
+  readonly view?: "work" | undefined;
+  readonly detach?: boolean | undefined;
 }) {
   const session = yield* SubscriptionRef.get(input.supervisor.session);
   if (Option.isNone(session)) {
@@ -28,7 +29,8 @@ export const fetchEnvironmentThreadHistoryPage = Effect.fn(
   return yield* session.value.client[WS_METHODS.orchestrationGetThreadHistoryPage]({
     threadId: input.threadId,
     cursor: input.cursor,
-    ...(input.throughEntryId === undefined ? { deferWork: true } : {}),
+    ...(input.view === undefined ? { deferWork: true } : {}),
+    ...(input.detach === true ? { detach: true } : {}),
     ...(input.view === undefined ? {} : { view: input.view }),
     ...(input.throughEntryId === undefined ? {} : { throughEntryId: input.throughEntryId }),
   });

@@ -76,8 +76,12 @@ export function t3ToolOutcomeLabel(
   call: T3ToolSummaryCall,
   resolve: MFunctionType = mFallback,
 ): string | undefined {
-  // Coder: no `ci-rerun` outcome; the CI log and re-run tools (#26752) are GitHub-only and cut.
-  if (action !== "create-pr" && action !== "merge-pr" && action !== "write-pr-guides") {
+  if (
+    action !== "create-pr" &&
+    action !== "merge-pr" &&
+    action !== "write-pr-guides" &&
+    action !== "ci-rerun"
+  ) {
     return undefined;
   }
   const output = readResult(call.output).data;
@@ -88,8 +92,12 @@ export function t3ToolOutcomeLabel(
         ? output?.state === undefined
           ? readInput(call.input)?.auto === true
           : output.state !== "merged"
-        : Array.isArray(output?.guides) &&
-          output.guides.some((guide) => asRecord(guide)?.outcome === "failed");
+        : action === "write-pr-guides"
+          ? Array.isArray(output?.guides) &&
+            output.guides.some((guide) => asRecord(guide)?.outcome === "failed")
+          : Array.isArray(output?.checks) &&
+            (output.checks.length === 0 ||
+              output.checks.some((check) => asRecord(check)?.rerun !== true));
   return contradicted ? summarizeT3ToolCalls(action, [call], resolve).label : undefined;
 }
 
@@ -1572,6 +1580,23 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "search-repo-prs": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, =1 {Searched merge requests} other {Searched merge requests {count} times}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, =1 {Tried to search merge requests} other {Tried to search merge requests {count} times}}",
+              { count },
+            ),
+          );
+      break;
+    }
     case "create-pr": {
       // An open PR for the branch is returned rather than duplicated.
       const existing = selected.filter((call) => call.output?.created === false).length;
@@ -1674,6 +1699,72 @@ export function summarizeT3ToolCalls(
                   { merged, queued },
                 ),
               );
+      break;
+    }
+    case "ci-logs": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Read CI logs {count} time} other {Read CI logs {count} times}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to read CI logs {count} time} other {Tried to read CI logs {count} times}}",
+              { count },
+            ),
+          );
+      break;
+    }
+    case "ci-rerun": {
+      // A host can refuse a check it cannot re-run, such as one outside its CI.
+      const outcomes = selected.flatMap((call) =>
+        Array.isArray(call.output?.checks)
+          ? call.output.checks.map((check) => asRecord(check)?.rerun === true)
+          : [],
+      );
+      const rerun = outcomes.filter(Boolean).length;
+      const refused = outcomes.length - rerun;
+      failedCount += refused;
+      if (!done) {
+        label = resolve(
+          msg(
+            "{count, plural, one {Tried to re-run CI {count} time} other {Tried to re-run CI {count} times}}",
+            { count: selected.length },
+          ),
+        );
+      } else if (outcomes.length === 0) {
+        // An empty list means no check had failed, so nothing was asked of the host.
+        label = selected.some((call) => Array.isArray(call.output?.checks))
+          ? resolve(msg("Found no failed checks to re-run"))
+          : resolve(
+              msg("{count, plural, one {Re-ran CI {count} time} other {Re-ran CI {count} times}}", {
+                count: selected.length,
+              }),
+            );
+      } else if (rerun === 0) {
+        label = resolve(
+          msg(
+            "{count, plural, one {Could not re-run {count} check} other {Could not re-run {count} checks}}",
+            { count: refused },
+          ),
+        );
+      } else if (refused === 0) {
+        label = resolve(
+          msg("{count, plural, one {Re-ran {count} check} other {Re-ran {count} checks}}", {
+            count: rerun,
+          }),
+        );
+      } else {
+        label = resolve(
+          msg(
+            "{rerun, plural, one {Re-ran {rerun} check, {refused} refused} other {Re-ran {rerun} checks, {refused} refused}}",
+            { rerun, refused },
+          ),
+        );
+      }
       break;
     }
     case "review-pr": {

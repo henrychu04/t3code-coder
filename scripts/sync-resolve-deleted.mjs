@@ -432,12 +432,15 @@ const DELETED_PATHS = {
   "peer links": [
     "packages/client-runtime/src/state/peerPairingCode.ts",
     "apps/web/src/components/chat/LinkRequestCard.tsx",
-    "packages/client-runtime/src/state/peerLinks.ts",
     "apps/server/src/mcp/linkOrigin.test.ts",
     "apps/server/src/peer/PeerForwarding.test.ts",
     "apps/server/src/peer/RemoteDelegation.test.ts",
     "apps/server/src/peer/PeerLinkRequests.ts",
     "apps/server/src/peer/PeerLinks.test.ts",
+    "apps/server/src/peer/handoff/ThreadHandoff.test.ts",
+    "apps/server/src/peer/handoff/ThreadHandoff.testkit.ts",
+    // Shared by the peer tests above and MCP tests the fork does not carry.
+    "apps/server/src/orchestration-v2/testkit/CapturingCodexAdapter.ts",
   ],
   // Guest sharing: no guest share links, guest page, or guest HTTP routes.
   "guest sharing": [
@@ -781,6 +784,21 @@ const DELETED_PATHS = {
     /^patches\/effect@/,
     /^patches\/react-native-worklets@/,
     "apps/web/src/components/Sidebar.search.browser.test.tsx",
+  ],
+  // Features cut in the 1e6e7d745a sync: the host freeze notice (#45273), Open VSX themes,
+  // upstream's t3.json defaults module that the fork's project-config hook replaces, upstream's
+  // knip runner and CLI test-file lists (the fork's own Vite config and knip checks stay), and a
+  // sidebar folder row browser test that needs the fake app environment (#46765), and the tool
+  // failure codes that only agent feedback reads (#46222).
+  "1e6e7d745a cuts": [
+    "packages/client-runtime/src/connection/hostFreeze.ts",
+    "apps/web/src/openVsxThemes.ts",
+    "apps/web/src/lib/t3ProjectFileDefaults.ts",
+    "scripts/knip-check.ts",
+    "patches/knip@6.34.0.patch",
+    "scripts/lib/cli-test-files.ts",
+    "apps/web/src/components/Sidebar.folderRow.browser.test.tsx",
+    "apps/server/src/mcp/ToolFailures.ts",
   ],
   // Upstream repository tooling: vendored sources, CI, hooks, editor and agent configuration,
   // and operations docs. The fork's .github/ keeps only SECURITY.md.

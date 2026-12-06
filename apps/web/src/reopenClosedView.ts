@@ -13,7 +13,7 @@ export interface ReopenOwnerState {
   environmentKnown: boolean;
   catalogReady: boolean;
   ownerExists: boolean;
-  /** False only for a side chat tab whose thread is gone from the shell. */
+  /** False only for a side chat tab whose thread is gone, or a workflow run gone from its list. */
   sideChatExists: boolean;
   shellLive: boolean;
   panel: ThreadRightPanelState;
@@ -135,6 +135,8 @@ export async function reopenClosedView(
     case "thread":
       panels.openThread(ref, surface.threadId);
       break;
+    case "workflow-run":
+      return false;
     default:
       panels.open(ref, surface.kind);
   }

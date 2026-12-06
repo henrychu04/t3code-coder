@@ -7,9 +7,16 @@ import type { CoderHelperConnection, CoderHelperExit } from "@t3tools/coder-cli/
 import {
   CODER_HUB_INVOKE_METHOD,
   CODER_HUB_OUTBOX_METHOD,
+  CODER_HUB_RECEIVE_METHOD,
   CODER_HUB_REPLY_METHOD,
+  CODER_HUB_TRANSFER_MAX_BYTES,
+  CODER_HUB_TRANSFER_READ_METHOD,
 } from "@t3tools/coder-cli/rpc";
-import type { CoderProfileConfig, CoderWorkspaceLinkProfile } from "@t3tools/contracts";
+import {
+  type CoderProfileConfig,
+  type CoderWorkspaceLinkProfile,
+  WS_METHODS,
+} from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 
@@ -248,4 +255,144 @@ test("leaves helpers older than protocol 3 alone", () => {
   const old = fakeHelper("env-old", 2);
   hub.attach("api", old.connection);
   assert.deepEqual(old.sent, []);
+});
+
+const transfer = (id: string, environmentId: string, sizeBytes: number) => ({
+  _tag: "Transfer",
+  id,
+  environmentId,
+  upload: { name: "a.bundle", mimeType: "application/x-git-bundle", sizeBytes },
+});
+
+const succeed = (helper: FakeHelper, request: SentRequest | undefined, value: unknown = null) =>
+  helper.emit({ _tag: "Exit", requestId: request?.id, exit: { _tag: "Success", value } });
+
+const failureOf = (reply: Record<string, unknown> | undefined) =>
+  (reply?.outcome as { _tag: string; failure?: { code: string; message: string } }).failure;
+
+test("carries a transfer to the target's upload route one acknowledged chunk at a time", async () => {
+  const { api, web } = setup();
+  api.ask(transfer("t-1", "env-web", 10));
+
+  await eventually(() => assert.equal(web.requests(CODER_HUB_RECEIVE_METHOD).length, 1));
+  const receive = web.requests(CODER_HUB_RECEIVE_METHOD)[0]!;
+  assert.deepEqual(receive.payload, {
+    link: { id: "api-to-web", label: "API", access: "approval-required" },
+    upload: { name: "a.bundle", mimeType: "application/x-git-bundle", sizeBytes: 10 },
+  });
+  succeed(web, receive, {
+    _tag: "Success",
+    attachmentId: "pending-1",
+    relativeUrl: "/api/attachments/upload/token",
+  });
+
+  await eventually(() => assert.equal(api.requests(CODER_HUB_TRANSFER_READ_METHOD).length, 1));
+  const read = api.requests(CODER_HUB_TRANSFER_READ_METHOD)[0]!;
+  assert.deepEqual(read.payload, { id: "t-1" });
+  const upload = web.requests(WS_METHODS.coderServeAsset)[0]!;
+  const bodyId = upload.payload?.bodyId;
+  assert.deepEqual(upload.payload, {
+    method: "POST",
+    path: "/api/attachments/upload/token",
+    contentType: "application/x-git-bundle",
+    contentLength: 10,
+    bodyId,
+  });
+
+  for (const [index, text] of ["hello", "world"].entries()) {
+    api.emit({
+      _tag: "Chunk",
+      requestId: read.id,
+      values: [{ dataBase64: Buffer.from(text).toString("base64") }],
+    });
+    await eventually(() =>
+      assert.equal(web.requests(WS_METHODS.coderWriteRequestBody).length, index + 1),
+    );
+    // The source is held back until the target has taken the chunk.
+    const acks = () =>
+      api.sent.filter((message) => message._tag === "Ack" && message.requestId === read.id);
+    assert.equal(acks().length, index);
+    const write = web.requests(WS_METHODS.coderWriteRequestBody)[index]!;
+    assert.deepEqual(write.payload, {
+      bodyId,
+      dataBase64: Buffer.from(text).toString("base64"),
+      done: false,
+    });
+    succeed(web, write);
+    await eventually(() => assert.equal(acks().length, index + 1));
+  }
+  succeed(api, read);
+  await eventually(() => assert.equal(web.requests(WS_METHODS.coderWriteRequestBody).length, 3));
+  const last = web.requests(WS_METHODS.coderWriteRequestBody)[2]!;
+  assert.deepEqual(last.payload, { bodyId, dataBase64: "", done: true });
+  succeed(web, last);
+  web.emit({
+    _tag: "Chunk",
+    requestId: upload.id,
+    values: [{ _tag: "head", status: 204, headers: {} }],
+  });
+  succeed(web, upload);
+
+  await eventually(() =>
+    assert.deepEqual(replies(api), [
+      {
+        _tag: "Transfer",
+        id: "t-1",
+        outcome: { _tag: "Success", value: { attachmentId: "pending-1" } },
+      },
+    ]),
+  );
+});
+
+test("refuses a transfer without a link rule, to a disconnected target, or over the cap", async () => {
+  const { api, web, detachWeb, setConfig } = setup([]);
+  api.ask(transfer("no-rule", "env-web", 10));
+  await eventually(() => assert.equal(replies(api).length, 1));
+  assert.equal(replies(api)[0]?._tag, "Transfer");
+  assert.equal(failureOf(replies(api)[0])?.code, "capability_denied");
+
+  setConfig([API_TO_WEB]);
+  api.ask(transfer("too-big", "env-web", CODER_HUB_TRANSFER_MAX_BYTES + 1));
+  await eventually(() => assert.equal(replies(api).length, 2));
+  assert.equal(replies(api)[1]?._tag, "Transfer");
+  assert.equal(failureOf(replies(api)[1])?.code, "orchestration_error");
+
+  detachWeb();
+  api.ask(transfer("gone", "env-web", 10));
+  await eventually(() => assert.equal(replies(api).length, 3));
+  assert.equal(failureOf(replies(api)[2])?.message, "Workspace Web is not connected.");
+  assert.equal(web.requests(CODER_HUB_RECEIVE_METHOD).length, 0);
+  assert.equal(api.requests(CODER_HUB_TRANSFER_READ_METHOD).length, 0);
+});
+
+test("passes the target's refusal of a transfer back", async () => {
+  const { api, web } = setup();
+  api.ask(transfer("t-1", "env-web", 10));
+  await eventually(() => assert.equal(web.requests(CODER_HUB_RECEIVE_METHOD).length, 1));
+  succeed(web, web.requests(CODER_HUB_RECEIVE_METHOD)[0], {
+    _tag: "Failure",
+    failure: { _tag: "OrchestratorMcpFailure", code: "capability_denied", message: "Read-only." },
+  });
+  await eventually(() => assert.equal(replies(api).length, 1));
+  assert.equal(failureOf(replies(api)[0])?.message, "Read-only.");
+  assert.equal(api.requests(CODER_HUB_TRANSFER_READ_METHOD).length, 0);
+});
+
+test("stops a transfer on both sides when the target exits mid-way", async () => {
+  const { api, web } = setup();
+  api.ask(transfer("t-1", "env-web", 10));
+  await eventually(() => assert.equal(web.requests(CODER_HUB_RECEIVE_METHOD).length, 1));
+  succeed(web, web.requests(CODER_HUB_RECEIVE_METHOD)[0], {
+    _tag: "Success",
+    attachmentId: "pending-1",
+    relativeUrl: "/api/attachments/upload/token",
+  });
+  await eventually(() => assert.equal(api.requests(CODER_HUB_TRANSFER_READ_METHOD).length, 1));
+  const read = api.requests(CODER_HUB_TRANSFER_READ_METHOD)[0]!;
+  web.exit();
+  await eventually(() => assert.equal(replies(api).length, 1));
+  assert.equal(failureOf(replies(api)[0])?.code, "orchestration_error");
+  assert.ok(
+    api.sent.some((message) => message._tag === "Interrupt" && message.requestId === read.id),
+  );
 });

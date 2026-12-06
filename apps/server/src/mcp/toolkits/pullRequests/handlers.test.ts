@@ -18,6 +18,7 @@ import {
   type PullRequestRef,
   type PullRequestReviewGuideResult,
   type ThreadPullRequestLink,
+  SourceControlProviderError,
   SourceControlProviderKind,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -214,7 +215,12 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
       addressedProject: () => Effect.succeed(project ?? undefined),
       ...options.pullRequests,
     }),
-    Layer.mock(GitManager.GitManager)(options.git ?? {}),
+    Layer.mock(GitManager.GitManager)({
+      pullRequestDetail: ({ reference }) =>
+        options.pullRequests?.detail?.({ ...reference, allowStale: false }) ??
+        Effect.die("pullRequests.detail is not mocked"),
+      ...options.git,
+    }),
     Layer.succeed(SecureRandom.SecureRandom, testCrypto),
     McpToolAccessTestkit.liveThreadsLayer,
   );
@@ -838,6 +844,21 @@ describe("source control tools", () => {
   );
 
   // Coder: Azure DevOps is not a carried host, so #41472's case is not carried.
+
+  it.effect("reads the detail through the thread's checkout", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        thread: branchThread,
+        pullRequests: { activity: () => Effect.succeed(activity) },
+        git: {
+          pullRequestDetail: ({ cwd }) =>
+            Effect.succeed({ ...detail, headSha: cwd === "/workspace/worktree" ? "def456" : "" }),
+        },
+      });
+      expect((yield* harness.call("pull_request_read", {})).headSha).toBe("def456");
+    }),
+  );
+
   it.effect("pages a long conversation and the PR list through the cursors they return", () =>
     Effect.gen(function* () {
       const comment = (body: string) =>
@@ -986,6 +1007,46 @@ describe("source control tools", () => {
     }),
   );
 
+  it.effect("re-running checks reopens a watch that saw its checks finish", () =>
+    Effect.gen(function* () {
+      const watch = {
+        startedAt: "2026-08-20T00:00:00.000Z",
+        headSha: "abc123",
+        failedChecks: ["test"],
+        passed: false,
+        passedChecks: [],
+        remarksThrough: "2026-08-20T00:00:00.000Z",
+        remarkIds: [],
+        conflicting: false,
+        wakes: 0,
+      };
+      const rerun = (checksPending: boolean | undefined, reran: boolean) =>
+        Effect.gen(function* () {
+          const harness = yield* makeHarness({
+            thread: {
+              ...branchThread,
+              pullRequests: [
+                makeLink(42, {
+                  watch: checksPending === undefined ? watch : { ...watch, checksPending },
+                }),
+              ],
+            },
+            pullRequests: {
+              rerunChecks: () => Effect.succeed([{ name: "test", rerun: reran, detail: null }]),
+            },
+          });
+          yield* harness.call("ci_rerun", {});
+          return yield* Ref.get(harness.commands);
+        });
+      expect(yield* rerun(false, true)).toMatchObject([
+        { type: "thread.pull-request-watch.checks-reopen", threadId: THREAD_ID },
+      ]);
+      // Nothing re-ran, or the watch has no answer to clear.
+      expect(yield* rerun(false, false)).toEqual([]);
+      expect(yield* rerun(undefined, true)).toEqual([]);
+    }),
+  );
+
   it.effect("opens a PR from the thread's worktree and links it even if dismissed", () =>
     Effect.gen(function* () {
       const opened: Array<{ readonly cwd: string; readonly draft: boolean | undefined }> = [];
@@ -1019,6 +1080,105 @@ describe("source control tools", () => {
       expect(yield* Ref.get(harness.commands)).toMatchObject([
         { type: "thread.pull-request.link", number: 43, source: "created" },
       ]);
+    }),
+  );
+
+  // Coder: GitLab merge request fixtures.
+  it.effect("links the PR it opened and says when its labels were not added", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        thread: makeThread([]),
+        git: {
+          createPullRequest: (input) =>
+            Effect.succeed({
+              status: "created" as const,
+              url: "https://gitlab.com/t3tools/t3code/-/merge_requests/43",
+              number: 43,
+              baseBranch: "main",
+              headBranch: "tools",
+              title: input.title,
+              labelsAdded: false,
+            }),
+        },
+      });
+      const result = yield* harness.call("pull_request_create", {
+        title: "Add tools",
+        body: "Adds tools.",
+        labels: ["skip"],
+      });
+      expect(result).toMatchObject({ number: 43, note: expect.stringContaining("labels") });
+      expect(yield* Ref.get(harness.commands)).toMatchObject([
+        { type: "thread.pull-request.link", number: 43, source: "created" },
+      ]);
+    }),
+  );
+
+  it.effect("links the PR it opened and says when it could not be made a draft", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        thread: makeThread([]),
+        git: {
+          createPullRequest: (input) =>
+            Effect.succeed({
+              status: "created" as const,
+              url: "https://gitlab.com/t3tools/t3code/-/merge_requests/43",
+              number: 43,
+              baseBranch: "main",
+              headBranch: "tools",
+              title: input.title,
+              notDrafted: "This host cannot draft a change request.",
+            }),
+        },
+      });
+      const result = yield* harness.call("pull_request_create", {
+        title: "Add tools",
+        body: "Adds tools.",
+        draft: true,
+      });
+      expect(result).toMatchObject({
+        number: 43,
+        url: "https://gitlab.com/t3tools/t3code/-/merge_requests/43",
+        created: true,
+        note: "It is open, and was not made a draft: This host cannot draft a change request. Say so, and leave it open.",
+      });
+      expect(yield* Ref.get(harness.commands)).toMatchObject([
+        { type: "thread.pull-request.link", number: 43, source: "created" },
+      ]);
+    }),
+  );
+
+  it.effect("says the branch was pushed and why the PR did not open", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        thread: makeThread([]),
+        git: {
+          createPullRequest: () =>
+            Effect.fail(
+              new GitManager.GitPullRequestNotOpenedError({
+                cwd: "/repo",
+                branch: "tools",
+                push: "pushed",
+                pushedTo: "origin/tools",
+                cause: new SourceControlProviderError({
+                  provider: SourceControlProviderKind.make("gitlab"),
+                  operation: "listChangeRequests",
+                  cwd: "/repo",
+                  detail:
+                    "GitLab API rate limit exceeded. Requests resume at 2026-11-30 18:05:00 UTC.",
+                }),
+              }),
+            ),
+        },
+      });
+      const error = yield* Effect.flip(
+        harness.call("pull_request_create", { title: "Add tools", body: "Adds tools." }),
+      );
+      expect(error).toMatchObject({ _tag: "PullRequestForgeError" });
+      // Coder: merge-request wording.
+      expect(error.message).toContain(
+        "Pushed tools to origin/tools, but could not open the merge request.",
+      );
+      expect(error.message).toContain("Requests resume at 2026-11-30 18:05:00 UTC.");
     }),
   );
 

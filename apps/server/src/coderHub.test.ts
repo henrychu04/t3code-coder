@@ -1,7 +1,12 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   CODER_HUB_INVOKE_METHOD,
+  CODER_HUB_RECEIVE_METHOD,
+  CODER_HUB_TRANSFER_CHUNK_BYTES,
+  CODER_HUB_TRANSFER_MAX_BYTES,
   type CoderHubCallOutcome,
+  type CoderHubReceiveOutcome,
   type CoderHubRequest,
 } from "@t3tools/coder-cli/rpc";
 import { EnvironmentId, OrchestratorMcpFailure } from "@t3tools/contracts";
@@ -12,8 +17,10 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as AssetSigner from "./assets/AssetSigner.ts";
 import * as CoderHub from "./coderHub.ts";
 import { ServerEnvironmentIdentity } from "./coderEnvironment.ts";
+import * as ServerConfig from "./config.ts";
 import { FileBridgeToolFailure } from "./mcp/bridge/FileBridge.ts";
 import * as T3ToolDispatch from "./mcp/bridge/T3ToolDispatch.ts";
 import type * as McpInvocationContext from "./mcp/McpInvocationContext.ts";
@@ -34,13 +41,14 @@ const subscribe = (hub: CoderHub.CoderHub["Service"]) =>
     return received;
   });
 
-it.effect("fails a call at once when no gateway is subscribed", () =>
+it.effect("fails a call when no gateway subscribes within the first wait", () =>
   Effect.gen(function* () {
     const hub = yield* CoderHub.CoderHub;
-    const failure = yield* hub
+    const call = yield* hub
       .call({ environmentId: target, tool: "t3_thread_read", arguments: {}, limits })
-      .pipe(Effect.flip);
-    assert.strictEqual(failure, CoderHub.noGateway);
+      .pipe(Effect.flip, Effect.forkChild);
+    yield* TestClock.adjust(CoderHub.CODER_HUB_FIRST_GATEWAY_WAIT);
+    assert.strictEqual(yield* Fiber.join(call), CoderHub.noGateway);
   }).pipe(Effect.provide(CoderHub.layer)),
 );
 
@@ -105,6 +113,85 @@ it.effect("gives up on an unanswered call after the timeout", () =>
   }).pipe(Effect.provide(CoderHub.layer)),
 );
 
+it.effect("lends a transfer's bytes to the gateway in chunks until it answers", () =>
+  Effect.gen(function* () {
+    const hub = yield* CoderHub.CoderHub;
+    const gateway = yield* subscribe(hub);
+    const bytes = new Uint8Array(CODER_HUB_TRANSFER_CHUNK_BYTES * 2 + 5).map((_, i) => i % 251);
+    const transfer = yield* hub
+      .transfer({
+        environmentId: target,
+        name: "a.bundle",
+        mimeType: "application/x-git-bundle",
+        bytes,
+      })
+      .pipe(Effect.forkChild);
+    const sent = yield* Queue.take(gateway);
+    assert.deepStrictEqual(sent, {
+      _tag: "Transfer",
+      id: sent.id,
+      environmentId: target,
+      upload: {
+        name: "a.bundle",
+        mimeType: "application/x-git-bundle",
+        sizeBytes: bytes.byteLength,
+      },
+    });
+    const chunks = yield* Stream.runCollect(hub.transferRead(sent.id));
+    assert.strictEqual(chunks.length, 3);
+    assert.deepStrictEqual(
+      new Uint8Array(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk.dataBase64, "base64")))),
+      bytes,
+    );
+    yield* hub.reply({
+      _tag: "Transfer",
+      id: sent.id,
+      outcome: { _tag: "Success", value: { attachmentId: "pending-1" } },
+    });
+    assert.strictEqual(yield* Fiber.join(transfer), "pending-1");
+    // Answered, so the bytes are gone.
+    assert.strictEqual((yield* Stream.runCollect(hub.transferRead(sent.id))).length, 0);
+  }).pipe(Effect.provide(CoderHub.layer)),
+);
+
+it.effect("refuses an empty or oversized transfer before asking the gateway", () =>
+  Effect.gen(function* () {
+    const hub = yield* CoderHub.CoderHub;
+    const gateway = yield* subscribe(hub);
+    for (const size of [0, CODER_HUB_TRANSFER_MAX_BYTES + 1]) {
+      const failure = yield* hub
+        .transfer({
+          environmentId: target,
+          name: "a",
+          mimeType: "application/x-git-bundle",
+          bytes: new Uint8Array(size),
+        })
+        .pipe(Effect.flip);
+      assert.strictEqual(failure.code, "orchestration_error");
+    }
+    assert.strictEqual(yield* Queue.size(gateway), 0);
+  }).pipe(Effect.provide(CoderHub.layer)),
+);
+
+it.effect("passes the gateway's refusal of a transfer back to the caller", () =>
+  Effect.gen(function* () {
+    const hub = yield* CoderHub.CoderHub;
+    const gateway = yield* subscribe(hub);
+    const transfer = yield* hub
+      .transfer({
+        environmentId: target,
+        name: "a",
+        mimeType: "application/x-git-bundle",
+        bytes: new Uint8Array(3),
+      })
+      .pipe(Effect.flip, Effect.forkChild);
+    const sent = yield* Queue.take(gateway);
+    const failure = new OrchestratorMcpFailure({ code: "capability_denied", message: "No link." });
+    yield* hub.reply({ _tag: "Transfer", id: sent.id, outcome: { _tag: "Failure", failure } });
+    assert.deepStrictEqual(yield* Fiber.join(transfer), failure);
+  }).pipe(Effect.provide(CoderHub.layer)),
+);
+
 const here = EnvironmentId.make("environment:here");
 
 /** The hub handlers over a fake tool binding that records each call's scope. */
@@ -127,6 +214,15 @@ const invokeWith = (options: {
       });
     }
     const handlers = yield* CoderHub.makeHandlers;
+    const receive = (access: "read-only" | "approval-required") =>
+      (
+        handlers[CODER_HUB_RECEIVE_METHOD] as (
+          payload: unknown,
+        ) => Effect.Effect<CoderHubReceiveOutcome>
+      )({
+        link: { id: "laptop-to-box", label: "laptop", access },
+        upload: { name: "a.bundle", mimeType: "application/x-git-bundle", sizeBytes: 3 },
+      });
     const outcome = yield* (
       handlers[CODER_HUB_INVOKE_METHOD] as (payload: unknown) => Effect.Effect<CoderHubCallOutcome>
     )({
@@ -135,12 +231,16 @@ const invokeWith = (options: {
       arguments: { threadId: "thread-1" },
       limits,
     });
-    return { outcome, scopes };
+    return { outcome, scopes, receive };
   }).pipe(
     Effect.provide(
       Layer.mergeAll(
         CoderHub.layer,
         T3ToolDispatch.layer,
+        Layer.mock(AssetSigner.AssetSigner)({ sign: () => Effect.succeed("signature") }),
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-coder-hub-" }).pipe(
+          Layer.provide(NodeServices.layer),
+        ),
         ServerSettings.layerTest({ linkedEnvironmentsEnabled: options.linkedEnvironmentsEnabled }),
         Layer.succeed(
           ServerEnvironmentIdentity,
@@ -229,5 +329,27 @@ it.effect("passes the tool's own failure back, and names any other one", () =>
       assert.strictEqual(other.outcome.failure.code, "orchestration_error");
       assert.strictEqual(other.outcome.failure.message, "Unknown T3 tool.");
     }
+  }),
+);
+
+it.effect("accepts a transfer over a link with an upload URL, unless the link is read-only", () =>
+  Effect.gen(function* () {
+    const { receive } = yield* invokeWith({ linkedEnvironmentsEnabled: true, bound: true });
+    const accepted = yield* receive("approval-required");
+    assert.strictEqual(accepted._tag, "Success");
+    if (accepted._tag === "Success") {
+      assert.match(accepted.relativeUrl, /^\/api\/attachments\/upload\/[\w.-]+\.signature$/);
+      assert.isNotEmpty(accepted.attachmentId);
+    }
+    const readOnly = yield* receive("read-only");
+    assert.strictEqual(readOnly._tag, "Failure");
+    if (readOnly._tag === "Failure") assert.strictEqual(readOnly.failure.code, "capability_denied");
+  }),
+);
+
+it.effect("refuses a transfer while Linked environments is off here", () =>
+  Effect.gen(function* () {
+    const { receive } = yield* invokeWith({ linkedEnvironmentsEnabled: false, bound: true });
+    assert.strictEqual((yield* receive("approval-required"))._tag, "Failure");
   }),
 );

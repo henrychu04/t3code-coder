@@ -172,6 +172,23 @@ export const hiddenWithoutBackgroundWait = (): boolean => {
   );
 };
 
+/** `McpSchema.EnabledWhen` for tools only a client outside a thread drives, such as the CLI. */
+export const hiddenFromThreads = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.thread === undefined;
+};
+
+/**
+ * `McpSchema.EnabledWhen` for tools one environment calls on another over a link, which no agent
+ * and no other outside client is offered. Discovery only: the handler refuses the call too.
+ */
+export const linkedCallersOnly = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.client?.linked === true;
+};
+
 /** `McpSchema.EnabledWhen` for tools that only serve links, hidden while the beta is off. */
 export const hiddenWhileLinksOff = (): boolean => {
   const fiber = Fiber.getCurrent();

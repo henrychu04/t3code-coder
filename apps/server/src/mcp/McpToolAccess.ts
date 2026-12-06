@@ -489,6 +489,8 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
         return forwarded === undefined ? result : yield* forwarded(params, target, result);
       });
   }
+  // Coder: no declared-failure codes for analytics or feedback reports (#46222; `ToolFailures.ts`
+  // and agent feedback are cut).
   return handlers as Toolkit.HandlersFrom<Tools>;
 });
 

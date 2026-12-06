@@ -275,6 +275,9 @@ const make = Effect.gen(function* () {
     ).pipe(
       Stream.runForEach((event) =>
         Effect.gen(function* () {
+          const isInitialConfig =
+            event.type === "snapshot" && !Deferred.isDoneUnsafe(initialConfigDeferred);
+          // Coder: no RpcSessionOptions, so no onInitialConfig hook (#46295 serves mobile).
           const buffered = yield* Ref.modify(serverConfigState, (current) => {
             const projection = applyServerConfigProjection(
               Option.map(current, (state) => state.projection),
@@ -299,13 +302,14 @@ const make = Effect.gen(function* () {
               Option.some(next),
             ] as const;
           });
-          if (Option.isSome(buffered)) {
+          // Config subscribers wait for readiness and replay the first snapshot from the ref.
+          if (!isInitialConfig && Option.isSome(buffered)) {
             yield* PubSub.publish(serverConfigUpdates, buffered.value);
           }
           if (event.type === "snapshot") {
             // Later snapshots may repeat the first one's serverTime. Record
             // before readiness so the first timers already use its clock.
-            if (!(yield* Deferred.isDone(initialConfigDeferred))) {
+            if (isInitialConfig) {
               const { serverTime } = event.config;
               recordServerClock(connection.environmentId, {
                 serverTimeMs: serverTime === undefined ? undefined : Date.parse(serverTime),

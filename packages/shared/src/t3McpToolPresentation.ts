@@ -73,11 +73,14 @@ export type T3McpToolSummaryAction =
   | "list-thread-issues"
   | "read-pr"
   | "list-repo-prs"
+  | "search-repo-prs"
   | "create-pr"
   | "update-pr"
   | "respond-pr"
   | "merge-pr"
   | "review-pr"
+  | "ci-logs"
+  | "ci-rerun"
   | "browser"
   | "device"
   | "html-preview"
@@ -108,6 +111,12 @@ const T3_MCP_SERVER_ALIASES = new Set([
   "t3-code-direct",
   "t3_code_direct",
 ]);
+
+const PULL_REQUEST_SEARCH = tool(
+  ["Search", "Searching", "Searched", "merge requests"],
+  "search-repo-prs",
+  "pull-request",
+);
 
 const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   link_pull_request: tool(
@@ -196,6 +205,8 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "review-pr",
     "pull-request",
   ),
+  ci_logs: tool(["Read", "Reading", "Read", "CI logs"], "ci-logs", "pull-request"),
+  ci_rerun: tool(["Re-run", "Re-running", "Re-ran", "CI"], "ci-rerun", "pull-request"),
   pull_request_merge: tool(
     ["Merge", "Merging", "Merged", "a merge request"],
     "merge-pr",
@@ -400,6 +411,10 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     ["Read", "Reading", "Read", "environment preferences"],
     "environment-read",
   ),
+  t3_thread_handoff: tool(
+    ["Ask", "Asking", "Asked", "to move this thread to another environment"],
+    "thread-update",
+  ),
   t3_environment_links: tool(
     ["List", "Listing", "Listed", "linked environments"],
     "environment-links",
@@ -411,6 +426,10 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "environment-update",
   ),
   t3_thread_launch: tool(["Launch", "Launching", "Launched", "a project thread"], "thread-create"),
+  t3_thread_import: tool(
+    ["Import", "Importing", "Imported", "a thread from another environment"],
+    "thread-create",
+  ),
   t3_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
   t3_project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),
   t3_project_create: tool(["Register", "Registering", "Registered", "a project"], "project-create"),
@@ -514,7 +533,12 @@ export function resolveT3McpToolDefinition(
 ): T3McpToolDefinition | null {
   const name = toolName == null ? null : resolveT3McpToolName(toolName);
   if (name === null || !Object.hasOwn(T3_MCP_TOOLS, name)) return null;
-  const action = asSummaryInput(input)?.action;
+  const fields = asSummaryInput(input);
+  if (name === "pull_request_list") {
+    const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
+    if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
+  }
+  const action = fields?.action;
   const actionTool = typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined;
   return actionTool !== undefined && Object.hasOwn(T3_MCP_TOOLS, actionTool)
     ? T3_MCP_TOOLS[actionTool]!

@@ -174,7 +174,7 @@ import {
 } from "~/lib/composerContextReferences";
 import {
   attachmentContextRecord,
-  uploadedAttachmentContextRecord,
+  copyableAttachmentContextRecord,
   reviewCommentContextId,
   reviewCommentContextReference,
   reviewCommentContextRecord,
@@ -277,7 +277,7 @@ import {
   useProviderRuntimeModeLimits,
 } from "../../state/runtimeModeLimits";
 import { useComposerProviderModel } from "./useComposerProviderModel";
-import { useComposerStash } from "./useComposerStash";
+import { type QueuedMessageStashMove, useComposerStash } from "./useComposerStash";
 import { useComposerContextImport } from "./useComposerContextImport";
 import { useComposerAttachmentIntake } from "./useComposerAttachmentIntake";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./queuedMessageEdit";
@@ -457,7 +457,9 @@ export interface ChatComposerProps {
   onRemoveEditingQueuedAttachment: (attachmentId: string) => void;
   onRestoreEditingQueuedAttachment?: ((attachment: ContractChatAttachment) => void) | undefined;
   canMoveEditingQueuedMessageToStash?: boolean | undefined;
-  onMoveEditingQueuedMessageToStash?: (() => void) | undefined;
+  onMoveEditingQueuedMessageToStash?:
+    | ((move: QueuedMessageStashMove) => Promise<boolean>)
+    | undefined;
 
   onCompactContext: () => void;
   onSend: (
@@ -465,6 +467,7 @@ export interface ChatComposerProps {
     dispatchMode?: ComposerDispatchMode,
     submissionIntent?: ComposerSubmissionIntent,
   ) => void;
+  onSteerNextQueuedMessage: () => boolean;
   onResume: () => void;
   onInterrupt: () => void;
   onSelectActivePendingUserInputOption: (questionId: string, optionValue: string) => void;
@@ -566,6 +569,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onPageScrollRelease,
     onCompactContext,
     onSend,
+    onSteerNextQueuedMessage,
     onResume,
     onInterrupt,
     onSelectActivePendingUserInputOption,
@@ -1313,11 +1317,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           wanted.has(toKindScopedComposerContextId(attachment.type, attachment.id)),
         )
         .flatMap((attachment) => {
-          const record =
-            uploadedAttachmentContextRecord(attachment, uploadsByImageId[attachment.id]) ??
-            (attachment.file
-              ? attachmentContextRecord({ attachment, attachmentId: attachment.id })
-              : null);
+          const record = copyableAttachmentContextRecord(
+            attachment,
+            uploadsByImageId[attachment.id],
+          );
           if (!record) return [];
           if (attachment.file) copiedFiles.set(record.attachmentId, attachment.file);
           return [record];
@@ -1839,6 +1842,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const submitAfterPreparingImages = useSubmitAfterPreparingImages(
     attachmentTargetKey,
     submissionBlocked,
+    JSON.stringify([
+      activePendingProgress?.customAnswer ?? "",
+      activePendingProgress?.selectedOptionValues ?? [],
+    ]),
+    [...composerImages, ...composerFiles].map((attachment) => attachment.id),
   );
   // The pending Submit button follows the answer's own blockers, matching submitComposer.
   const primaryActionSendDisabledReason = activePendingProgress
@@ -2088,6 +2096,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     event?: { preventDefault: () => void },
     dispatchMode?: ComposerDispatchMode,
     submissionIntent?: ComposerSubmissionIntent,
+    options?: { readonly afterDictation?: boolean; readonly fromShortcut?: boolean },
   ) => {
     if (submissionBlocked || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
       event?.preventDefault();
@@ -2114,6 +2123,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         description: gt("Send again once its chip resolves."),
       });
       return false;
+    }
+    if (
+      options?.fromShortcut &&
+      submissionIntent === "alternate" &&
+      dispatchMode === "steer" &&
+      !activePendingProgress &&
+      !isEditingQueuedMessage &&
+      promptRef.current.trim().length === 0 &&
+      !composerDraftHasUserContent(getComposerDraft(composerDraftTarget)) &&
+      countPreparingComposerImages(attachmentTargetKey) === 0 &&
+      onSteerNextQueuedMessage()
+    ) {
+      return true;
     }
     // An empty draft has nothing to send; Enter does what the Resume thread button does.
     if (showResumeAction && !activePendingProgress && promptRef.current.trim().length === 0) {
@@ -2158,7 +2180,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const handleSubmitMessage = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     const running = phase === "running" || phase === "connecting";
-    const alternateModifier = event.metaKey || event.ctrlKey;
+    const alternateModifier = isMacPlatform(navigator.platform) ? event.metaKey : event.ctrlKey;
     submitComposer(
       event,
       resolveComposerDispatchMode({
@@ -2292,7 +2314,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       resolveActiveComposerTrigger,
       readComposerSnapshot,
       applyPromptReplacement,
-      submitComposer,
+      submitComposer: (event, mode, intent) =>
+        submitComposer(event, mode, intent, { fromShortcut: true }),
       promptSuggestion: offeredPromptSuggestion,
       dismissPromptSuggestion,
     })(key, event, isTaskItem);
@@ -2637,8 +2660,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const bypassAutoAttachment = consumePasteAsTextShortcut(pasteAsTextShortcutUntilRef);
     const paste = readClipboard(bypassAutoAttachment);
     const pastedContext = Boolean(paste.context?.records.length);
-    // Coder: a SnapShot copied with its context (#37771) is not imported, so its files attach.
-    const canAttachFiles = activeThreadId !== null && files.length > 0;
+    // A copied draft brings its pictures and files as records; the clipboard's copies would repeat them.
+    const pastedContextHasFiles = Boolean(
+      paste.context?.records.some((record) => record.kind === "image" || record.kind === "file"),
+    );
+    const canAttachFiles = !pastedContextHasFiles && activeThreadId !== null && files.length > 0;
     const htmlImageContent =
       canAttachFiles && plainText.length > 0
         ? clipboardHtmlImageContent(event.clipboardData.getData("text/html"))
@@ -2646,6 +2672,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (
       folders.length > 0 ||
       (canAttachFiles &&
+        !pastedContext &&
         shouldHandleComposerAttachmentPaste({
           files,
           plainText,
@@ -2662,14 +2689,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return;
     }
 
-    if (pastedContext) return;
+    if (pastedContextHasFiles) return;
     const imagesBesideText = imagesToAttachBesidePastedText({
       files,
       plainText,
       bypassAutoAttachment,
-      htmlHasImageAndText: htmlImageContent === "image-and-text",
+      // Text that resolved to chips is the message, not the URL a Copy Image puts beside its <img>.
+      htmlHasImageAndText:
+        htmlImageContent === "image-and-text" ||
+        (pastedContext && htmlImageContent === "only-image"),
     });
     if (imagesBesideText.length > 0) void addComposerAttachments(imagesBesideText);
+    if (pastedContext) return;
     if (!foldPastedText(paste.text, bypassAutoAttachment)) {
       return;
     }

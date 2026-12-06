@@ -259,7 +259,7 @@ function itemSummary({
   );
 }
 
-function DiscoveryItemRow({
+export function DiscoveryItemRow({
   item,
   offered,
   children,
@@ -354,7 +354,7 @@ function DiscoveryItemRow({
               <Switch
                 checked={item.status === "available"}
                 disabled
-                aria-label={`${item.label} availability`}
+                aria-label={gt("{label} availability", { label: item.label })}
               />
             ) : null}
           </div>

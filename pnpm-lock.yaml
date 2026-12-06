@@ -264,12 +264,13 @@ overrides:
 packageExtensionsChecksum: sha256-uRNSOmZGMbxiey/el3j86YmdH2m8/ap2Y34J3dVkBNY=
 
 patchedDependencies:
-  '@effect/platform-node-shared@4.1.6': c6dae61ee1b611e61da37df583c955fad6f91a4c558381e0f7d7b1633b35f6ee
+  '@effect/platform-node-shared@4.1.6': a733234b8948b216e1086847ff8e2e18fff23bab0e7dd62e709bf8d701efd2a9
   '@effect/vitest@4.1.6': f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2
   '@ff-labs/fff-node@0.11.0': 3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6
   '@generaltranslation/format@0.1.9': 5712dc73770a30134376f9ef883e1a2e1814f007f95532725ba5ecc7b7812db3
+  '@generaltranslation/icu@0.1.2': b395e108a8692031c04bf2adac006c08cb929886907d44da0ce48ccf9e2b749c
   '@legendapp/list@3.9.0': c25646442029896901845e418ade4eaebb33cc101dc3bb4a38201f6923cf5e67
-  '@pierre/diffs@1.7.0-beta.4': 77c31ff1cecbc6b6058573d5e4cc9507b92bd7c7c63f90b4248fbeacce71e497
+  '@pierre/diffs@1.7.0-beta.4': 3229d59831bde31e09028665d5284dc87e64488c1f3fe8665640f9331b44acf5
   '@vitest/browser@5.1.1': 92f36cbf5b1f90691fa696db358eaaf7be96c34fb051b218348437998005cf36
   gt-i18n@1.0.40: 5126b6d63c869104ca0c002d982627211d0c6d246eb648e1e020227020c2343c
   mdast-util-math@3.0.0: afe6b2c89e1eaddfd3c90cf2723f12c9a17d513e65beff51653781486013251c
@@ -359,7 +360,7 @@ importers:
         version: 4.1.6(effect@4.1.6)
       '@effect/platform-node-shared':
         specifier: 4.1.6
-        version: 4.1.6(patch_hash=c6dae61ee1b611e61da37df583c955fad6f91a4c558381e0f7d7b1633b35f6ee)(effect@4.1.6)
+        version: 4.1.6(patch_hash=a733234b8948b216e1086847ff8e2e18fff23bab0e7dd62e709bf8d701efd2a9)(effect@4.1.6)
       '@ff-labs/fff-node':
         specifier: 0.11.0
         version: 0.11.0(patch_hash=3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6)
@@ -513,7 +514,7 @@ importers:
         version: 1.8.0
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
-        version: 1.7.0-beta.4(patch_hash=77c31ff1cecbc6b6058573d5e4cc9507b92bd7c7c63f90b4248fbeacce71e497)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 1.7.0-beta.4(patch_hash=3229d59831bde31e09028665d5284dc87e64488c1f3fe8665640f9331b44acf5)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@pierre/trees':
         specifier: 'catalog:'
         version: 1.0.0(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
@@ -592,6 +593,9 @@ importers:
       culori:
         specifier: ^4.0.2
         version: 4.0.2
+      diff:
+        specifier: 9.0.0
+        version: 9.0.0
       dompurify:
         specifier: ^3.4.17
         version: 3.4.17
@@ -733,7 +737,7 @@ importers:
     dependencies:
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
-        version: 1.7.0-beta.4(patch_hash=77c31ff1cecbc6b6058573d5e4cc9507b92bd7c7c63f90b4248fbeacce71e497)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 1.7.0-beta.4(patch_hash=3229d59831bde31e09028665d5284dc87e64488c1f3fe8665640f9331b44acf5)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -5564,7 +5568,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@effect/platform-node-shared@4.1.6(patch_hash=c6dae61ee1b611e61da37df583c955fad6f91a4c558381e0f7d7b1633b35f6ee)(effect@4.1.6)':
+  '@effect/platform-node-shared@4.1.6(patch_hash=a733234b8948b216e1086847ff8e2e18fff23bab0e7dd62e709bf8d701efd2a9)(effect@4.1.6)':
     dependencies:
       '@types/ws': 8.18.2
       effect: 4.1.6
@@ -5575,7 +5579,7 @@ snapshots:
 
   '@effect/platform-node@4.1.6(effect@4.1.6)':
     dependencies:
-      '@effect/platform-node-shared': 4.1.6(patch_hash=c6dae61ee1b611e61da37df583c955fad6f91a4c558381e0f7d7b1633b35f6ee)(effect@4.1.6)
+      '@effect/platform-node-shared': 4.1.6(patch_hash=a733234b8948b216e1086847ff8e2e18fff23bab0e7dd62e709bf8d701efd2a9)(effect@4.1.6)
       effect: 4.1.6
     transitivePeerDependencies:
       - bufferutil
@@ -5833,9 +5837,9 @@ snapshots:
 
   '@generaltranslation/format@0.1.9(patch_hash=5712dc73770a30134376f9ef883e1a2e1814f007f95532725ba5ecc7b7812db3)':
     dependencies:
-      '@generaltranslation/icu': 0.1.2
+      '@generaltranslation/icu': 0.1.2(patch_hash=b395e108a8692031c04bf2adac006c08cb929886907d44da0ce48ccf9e2b749c)
 
-  '@generaltranslation/icu@0.1.2': {}
+  '@generaltranslation/icu@0.1.2(patch_hash=b395e108a8692031c04bf2adac006c08cb929886907d44da0ce48ccf9e2b749c)': {}
 
   '@generaltranslation/react-core@11.4.18(react@19.3.0)':
     dependencies:
@@ -6208,7 +6212,7 @@ snapshots:
 
   '@oxlint/plugins@1.94.0': {}
 
-  '@pierre/diffs@1.7.0-beta.4(patch_hash=77c31ff1cecbc6b6058573d5e4cc9507b92bd7c7c63f90b4248fbeacce71e497)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@pierre/diffs@1.7.0-beta.4(patch_hash=3229d59831bde31e09028665d5284dc87e64488c1f3fe8665640f9331b44acf5)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@pierre/highlights': 0.5.1
       '@pierre/patches': 0.0.1
@@ -7485,7 +7489,7 @@ snapshots:
     dependencies:
       '@generaltranslation/api': 0.5.6
       '@generaltranslation/format': 0.1.9(patch_hash=5712dc73770a30134376f9ef883e1a2e1814f007f95532725ba5ecc7b7812db3)
-      '@generaltranslation/icu': 0.1.2
+      '@generaltranslation/icu': 0.1.2(patch_hash=b395e108a8692031c04bf2adac006c08cb929886907d44da0ce48ccf9e2b749c)
       '@noble/hashes': 2.4.0
 
   gensync@1.0.0-beta.2: {}

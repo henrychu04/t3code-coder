@@ -20,7 +20,7 @@ import {
 
 function commandItem(
   fields: Partial<Extract<OrchestrationV2TurnItem, { type: "command_execution" }>> = {},
-): OrchestrationV2TurnItem {
+): Extract<OrchestrationV2TurnItem, { type: "command_execution" }> {
   return {
     id: TurnItemId.make("command"),
     threadId: ThreadId.make("thread"),
@@ -163,7 +163,7 @@ describe("resolveWorkEntryToolPresentation", () => {
     ).toEqual({ displayName: "Taking a snapshot of the preview page", icon: "browser" });
   });
 
-  // Coder: merge request wording, and no `ci_rerun` cases (the CI tools, #26752, are cut).
+  // Coder: merge request wording.
   it("names the reported outcome when it contradicts the row's verb", () => {
     const row = (tool: string, output: unknown) =>
       resolveWorkEntryToolPresentation({
@@ -177,8 +177,47 @@ describe("resolveWorkEntryToolPresentation", () => {
     expect(row("pull_request_create", { number: 470, created: true })).toBe(
       "Opened a merge request",
     );
+    expect(row("ci_rerun", { number: 883, checks: [] })).toBe("Found no failed checks to re-run");
+    expect(row("ci_rerun", { number: 883, checks: [{ name: "ci", rerun: true }] })).toBe(
+      "Re-ran CI",
+    );
     expect(row("pull_request_merge", { number: 1, state: "open" })).toBe(
       "Queued 1 merge request to merge",
+    );
+  });
+
+  // Coder: merge request wording.
+  it("distinguishes pull request searches from unqueried lists in rows and groups", () => {
+    const list: WorkLogPresentationEntry = {
+      id: "pull-request-list",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      label: "T3-code.pull_request_list",
+      tone: "tool",
+      itemType: "dynamic_tool",
+      toolLifecycleStatus: "completed",
+      toolData: { input: { state: "open" } },
+    };
+    const search = {
+      ...list,
+      id: "pull-request-search",
+      toolData: { input: { query: "is:pr is:open gitlab" }, output: { pullRequests: [] } },
+    };
+    expect(resolveWorkEntryToolPresentation(list)?.displayName).toBe("Listed merge requests");
+    expect(resolveWorkEntryToolPresentation(search)?.displayName).toBe("Searched merge requests");
+    expect(
+      resolveWorkEntryToolPresentation({
+        ...search,
+        toolData: { input: { args: search.toolData.input } },
+      })?.displayName,
+    ).toBe("Searched merge requests");
+    expect(
+      resolveWorkEntryToolPresentation({
+        ...search,
+        toolLifecycleStatus: "failed",
+      })?.displayName,
+    ).toBe("Failed to search merge requests");
+    expect(summarizeToolGroup([search, { ...search, id: "second-query" }]).summary).toBe(
+      "Searched merge requests 2 times",
     );
   });
 
@@ -316,6 +355,23 @@ describe("workEntriesViewedImages", () => {
   });
 });
 
+it("distinguishes saved file globs from content searches in a tool group", () => {
+  const search = (pattern: string, title: string): WorkLogPresentationEntry => ({
+    id: pattern,
+    createdAt: "2026-09-08T00:00:00.000Z",
+    label: title,
+    tone: "tool",
+    itemType: "file_search",
+    structuredPayload: { ...commandItem(), type: "file_search", pattern, title },
+  });
+  const glob = search("**/*.ts", "Searched files **/*.ts in src");
+  const grep = search("files TODO", "Searched files TODO");
+
+  expect(toolGroupSummaryKind([glob])).toBe("file-search");
+  expect(toolGroupSummaryKind([grep])).toBe("code-search");
+  expect(summarizeToolGroup([glob, grep]).summary).toBe("Searched files and searched code 1 time");
+});
+
 describe("summarizeToolGroup read counts", () => {
   const read = (id: string, filePath: string, offset?: number): WorkLogPresentationEntry => ({
     id,
@@ -352,6 +408,16 @@ describe("summarizeToolGroup read counts", () => {
         read("a1", "/repo/src/a.ts"),
         read("a2", "/repo/src/a.ts", 200),
         read("b", "/repo/src/b.ts"),
+      ]).summary,
+    ).toBe("Read 2 files");
+  });
+
+  it("counts filenames that differ only by trailing whitespace as separate files", () => {
+    expect(
+      summarizeToolGroup([
+        read("a", "report.txt"),
+        read("b", "report.txt "),
+        read("c", "report.txt "),
       ]).summary,
     ).toBe("Read 2 files");
   });

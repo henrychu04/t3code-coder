@@ -53,14 +53,50 @@ const detail = vi.hoisted(() => ({
   linkedPullRequests: [],
 })) as unknown as IssueDetail;
 
-const state = vi.hoisted(() => ({ openLink: vi.fn(async () => {}) }));
+const state = vi.hoisted(() => ({
+  openLink: vi.fn(async () => {}),
+  comment: vi.fn(async (_value: unknown): Promise<AsyncResult.AsyncResult<void, string>> =>
+    AsyncResult.success(undefined),
+  ),
+}));
 
 vi.mock(import("~/browser/useOpenLink"), () => ({ useOpenLink: () => state.openLink }));
+vi.mock(import("~/state/use-atom-command"), async (original) => {
+  const actual = await original();
+  const { issueEnvironment } = await import("~/state/issues");
+  return {
+    useAtomCommand: ((command, options) =>
+      command.label === issueEnvironment.comment.label
+        ? state.comment
+        : actual.useAtomCommand(command, options)) as typeof actual.useAtomCommand,
+  };
+});
 vi.mock(import("./IssueThreadLinks"), () => ({ IssueThreadLinks: (() => null) as never }));
 vi.mock(import("~/state/issues"), async (original) => {
   const { Atom } = await import("effect/reactivity");
   const actual = await original();
   const detailAtom = Atom.make(AsyncResult.success(detail));
+  const serviceDeskDetail = {
+    ...detail,
+    tracker: "jira",
+    host: "example.atlassian.net",
+    scope: "SUP",
+    key: "SUP-12",
+    displayKey: "SUP-12",
+    url: "https://example.atlassian.net/browse/SUP-12",
+    capabilities: { ...detail.capabilities, comment: true },
+    viewerPermissions: { ...detail.viewerPermissions, comment: true },
+    commentAudiences: true,
+  };
+  const serviceDeskAtom = Atom.make(AsyncResult.success(serviceDeskDetail));
+  const otherIssueAtom = Atom.make(
+    AsyncResult.success({
+      ...serviceDeskDetail,
+      key: "SUP-13",
+      displayKey: "SUP-13",
+      url: "https://example.atlassian.net/browse/SUP-13",
+    }),
+  );
   const candidatesAtom = Atom.make(
     AsyncResult.success({
       labels: [
@@ -79,7 +115,12 @@ vi.mock(import("~/state/issues"), async (original) => {
     ...actual,
     issueEnvironment: {
       ...actual.issueEnvironment,
-      detail: (() => detailAtom) as never,
+      detail: (({ input }: { input: { key: string } }) =>
+        input.key === "SUP-12"
+          ? serviceDeskAtom
+          : input.key === "SUP-13"
+            ? otherIssueAtom
+            : detailAtom) as never,
       candidates: (() => candidatesAtom) as never,
       comment: { ...actual.issueEnvironment.comment, permissionAtom: () => allowed },
     },
@@ -198,4 +239,6 @@ describe("IssueDetailPanel", () => {
     await expect.element(page.getByRole("option", { name: "alice" })).toBeInTheDocument();
     await expect.element(page.getByRole("option", { name: "bob" })).not.toBeInTheDocument();
   });
+
+  // Coder: no Jira tracker, so upstream's customer-reply audience cases are not carried.
 });

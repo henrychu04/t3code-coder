@@ -983,15 +983,17 @@ export function ProviderInstanceCard({
     <SettingsRow
       title={gt("Driver")}
       description={
-        <span>
-          <T>
-            This instance uses{" "}
-            <code className="text-foreground">
-              <Var>{String(instance.driver)}</Var>
-            </code>
-            , which is not available in this build. Its configuration is preserved.
-          </T>
-        </span>
+        (instance.driver === "grok" ? liveProvider?.unavailableReason : undefined) ?? (
+          <span>
+            <T>
+              This instance uses{" "}
+              <code className="text-foreground">
+                <Var>{String(instance.driver)}</Var>
+              </code>
+              , which is not available in this build. Its configuration is preserved.
+            </T>
+          </span>
+        )
       }
     />
   );

@@ -1,0 +1,72 @@
+import type {
+  EnvironmentId,
+  ProjectId,
+  ScopedThreadRef,
+  ThreadHandoffProjectChoice,
+} from "@t3tools/contracts";
+import { useGT } from "gt-react";
+import { useState } from "react";
+
+import { useProject, useProjects, useThreadShell } from "~/state/entities";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+
+export function useHandoffProject(
+  threadRef: ScopedThreadRef,
+  targetId: EnvironmentId | undefined,
+  needsProject: boolean,
+  disabled: boolean,
+  projectChoices?: ReadonlyArray<ThreadHandoffProjectChoice>,
+) {
+  const gt = useGT();
+  const thread = useThreadShell(threadRef);
+  const source = useProject(
+    thread ? { environmentId: threadRef.environmentId, projectId: thread.projectId } : null,
+  );
+  const projects = useProjects();
+  const [picked, setPicked] = useState<{ environmentId: EnvironmentId; projectId: ProjectId }>();
+  const synced = needsProject
+    ? projects.filter((project) => project.environmentId === targetId)
+    : [];
+  const candidates =
+    needsProject && projectChoices
+      ? [
+          ...projectChoices,
+          ...synced.filter((project) => !projectChoices.some(({ id }) => id === project.id)),
+        ]
+      : synced;
+  const key = source?.repositoryIdentity?.canonicalKey;
+  const matches =
+    key && !projectChoices
+      ? synced.filter((project) => project.repositoryIdentity?.canonicalKey === key)
+      : [];
+  const project =
+    candidates.find(
+      (candidate) => picked?.environmentId === targetId && picked?.projectId === candidate.id,
+    ) ?? (matches.length === 1 ? matches[0] : undefined);
+
+  // Coder: no `clone` (add the project there, then move): Add to another machine is cut.
+  return {
+    projectId: project?.id,
+    picker:
+      needsProject && candidates.length > 0 ? (
+        <Select
+          value={project?.id ?? null}
+          disabled={disabled}
+          onValueChange={(projectId) => {
+            if (projectId && targetId) setPicked({ environmentId: targetId, projectId });
+          }}
+        >
+          <SelectTrigger size="sm" aria-label={gt("Choose a project")}>
+            <SelectValue>{project?.title ?? gt("Choose a project")}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup alignItemWithTrigger={false}>
+            {candidates.map((candidate) => (
+              <SelectItem key={candidate.id} value={candidate.id}>
+                {candidate.title} · {candidate.workspaceRoot}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      ) : null,
+  };
+}

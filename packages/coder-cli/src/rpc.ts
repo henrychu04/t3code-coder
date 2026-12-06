@@ -3,6 +3,7 @@ import {
   EnvironmentId,
   OrchestrationV2LinkedSender,
   OrchestratorMcpFailure,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   ProviderInteractionMode,
   RuntimeMode,
 } from "@t3tools/contracts";
@@ -13,8 +14,9 @@ import * as RpcGroup from "effect/rpc/RpcGroup";
 // Version 2 makes browser-session request isolation and synchronization
 // completion part of the required gateway/helper contract. Version 3 adds the
 // hub methods, which let the gateway route T3 tool calls between two
-// workspaces it is connected to. Version 4 adds the shutdown request.
-export const CODER_HELPER_PROTOCOL_VERSION = 4;
+// workspaces it is connected to. Version 4 adds the shutdown request. Version 5
+// adds the hub transfer methods, which carry a file between two workspaces.
+export const CODER_HELPER_PROTOCOL_VERSION = 5;
 export const CODER_HELPER_INFO_METHOD = "coder.helper.info";
 /**
  * The gateway's request that the helper exit. Coder's remote PTY never delivers end-of-file, and
@@ -25,15 +27,25 @@ export const CODER_HELPER_SHUTDOWN_METHOD = "coder.helper.shutdown";
 export const CODER_HUB_OUTBOX_METHOD = "coder.hub.outbox";
 export const CODER_HUB_REPLY_METHOD = "coder.hub.reply";
 export const CODER_HUB_INVOKE_METHOD = "coder.hub.invoke";
+export const CODER_HUB_TRANSFER_READ_METHOD = "coder.hub.transferRead";
+export const CODER_HUB_RECEIVE_METHOD = "coder.hub.receive";
 
 /** One RPC frame between browser, gateway and helper; bounds per-message buffering at each hop. */
 export const CODER_RPC_FRAME_MAX_BYTES = 8 * 1024 * 1024;
+
+/** The largest hub transfer: the largest file the target mints an upload URL for. */
+export const CODER_HUB_TRANSFER_MAX_BYTES = PROVIDER_SEND_TURN_MAX_FILE_BYTES;
+
+/** One transfer chunk; base64-encoded it stays well under `CODER_RPC_FRAME_MAX_BYTES`. */
+export const CODER_HUB_TRANSFER_CHUNK_BYTES = 1024 * 1024;
 
 /** Only the gateway calls these; the browser bridge refuses them. */
 export const CODER_HUB_METHODS: ReadonlySet<string> = new Set([
   CODER_HUB_OUTBOX_METHOD,
   CODER_HUB_REPLY_METHOD,
   CODER_HUB_INVOKE_METHOD,
+  CODER_HUB_TRANSFER_READ_METHOD,
+  CODER_HUB_RECEIVE_METHOD,
 ]);
 
 export class CoderHelperProtocolError extends Schema.TaggedError<CoderHelperProtocolError>()(
@@ -76,9 +88,23 @@ export const CoderHubLink = Schema.Struct({
 });
 export type CoderHubLink = typeof CoderHubLink.Type;
 
+/** A file a transfer carries, as the target's attachment upload route takes it. */
+export const CoderHubTransferUpload = Schema.Struct({
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(255)),
+  /** Only a handoff's git bundle moves between workspaces (AGENTS.md boundary 6). */
+  mimeType: Schema.Literal("application/x-git-bundle"),
+  sizeBytes: Schema.Int.check(
+    Schema.isGreaterThanOrEqualTo(1),
+    Schema.isLessThanOrEqualTo(CODER_HUB_TRANSFER_MAX_BYTES),
+  ),
+});
+export type CoderHubTransferUpload = typeof CoderHubTransferUpload.Type;
+
 /**
  * What a helper asks the gateway for. `Call` runs a T3 tool in another
- * workspace; `ListLinks` reads the link rules from this workspace.
+ * workspace; `ListLinks` reads the link rules from this workspace; `Transfer`
+ * stores a file there as a pending attachment, which the gateway reads from
+ * this helper with `coder.hub.transferRead` under the request's id.
  */
 export const CoderHubRequest = Schema.Union([
   Schema.TaggedStruct("Call", {
@@ -93,6 +119,11 @@ export const CoderHubRequest = Schema.Union([
   }),
   Schema.TaggedStruct("ListLinks", {
     id: Schema.String,
+  }),
+  Schema.TaggedStruct("Transfer", {
+    id: Schema.String,
+    environmentId: EnvironmentId,
+    upload: CoderHubTransferUpload,
   }),
 ]);
 export type CoderHubRequest = typeof CoderHubRequest.Type;
@@ -110,6 +141,8 @@ export const CoderHubReply = Schema.Union([
     id: Schema.String,
     links: Schema.Array(CoderHubLink),
   }),
+  /** A transfer's outcome: on success, the pending attachment's id there. */
+  Schema.TaggedStruct("Transfer", { id: Schema.String, outcome: CoderHubCallOutcome }),
 ]);
 export type CoderHubReply = typeof CoderHubReply.Type;
 
@@ -150,11 +183,39 @@ export const CoderHubInvokeRpc = Rpc.make(CODER_HUB_INVOKE_METHOD, {
   success: CoderHubCallOutcome,
 });
 
+/** A transfer's bytes, read once by the gateway from the workspace that asked for it. */
+export const CoderHubTransferReadRpc = Rpc.make(CODER_HUB_TRANSFER_READ_METHOD, {
+  payload: Schema.Struct({ id: Schema.String }),
+  success: Schema.Struct({ dataBase64: Schema.String }),
+  stream: true,
+});
+
+/** The receiving workspace's answer: where the gateway posts the file, or why it may not. */
+export const CoderHubReceiveOutcome = Schema.Union([
+  Schema.TaggedStruct("Success", { attachmentId: Schema.String, relativeUrl: Schema.String }),
+  Schema.TaggedStruct("Failure", { failure: OrchestratorMcpFailure }),
+]);
+export type CoderHubReceiveOutcome = typeof CoderHubReceiveOutcome.Type;
+
+/**
+ * Accepts a transfer from another workspace over a link: mints an attachment upload URL that
+ * the gateway then posts the bytes to through `coder.serveAsset`.
+ */
+export const CoderHubReceiveRpc = Rpc.make(CODER_HUB_RECEIVE_METHOD, {
+  payload: Schema.Struct({
+    link: Schema.Struct({ id: Schema.String, label: Schema.String, access: AuthMcpClientAccess }),
+    upload: CoderHubTransferUpload,
+  }),
+  success: CoderHubReceiveOutcome,
+});
+
 /** The hub methods, served by the workspace runtime that owns the T3 tools. */
 export const CoderHubRpcGroup = RpcGroup.make(
   CoderHubOutboxRpc,
   CoderHubReplyRpc,
   CoderHubInvokeRpc,
+  CoderHubTransferReadRpc,
+  CoderHubReceiveRpc,
 );
 
 export const CoderHelperShutdownRpc = Rpc.make(CODER_HELPER_SHUTDOWN_METHOD, {

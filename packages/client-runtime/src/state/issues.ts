@@ -31,6 +31,82 @@ import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { request } from "../rpc/client.ts";
 
+// Coder: no comment audience; GitLab issues have no internal notes (dcac7cfed6 is cut).
+type IssueCommentDraft = {
+  readonly body: string;
+  readonly posting: boolean;
+};
+
+const emptyCommentDraft: IssueCommentDraft = { body: "", posting: false };
+const commentDrafts = Atom.make(new Map<string, IssueCommentDraft>()).pipe(Atom.keepAlive);
+const commentDraftFamily = Atom.family((key: string) =>
+  Atom.writable(
+    (get) => get(commentDrafts).get(key) ?? emptyCommentDraft,
+    (context, draft: IssueCommentDraft) => {
+      const drafts = new Map(context.get(commentDrafts));
+      if (draft.body === "" && !draft.posting) {
+        drafts.delete(key);
+      } else {
+        drafts.set(key, draft);
+      }
+      context.set(commentDrafts, drafts);
+    },
+  ),
+);
+
+function commentDraftEnvironmentPrefix(environmentId: EnvironmentId) {
+  return `${JSON.stringify(environmentId)}:`;
+}
+
+export function issueCommentDraftAtom(environmentId: EnvironmentId, issueUrl: string) {
+  return commentDraftFamily(commentDraftEnvironmentPrefix(environmentId) + issueUrl);
+}
+
+export function clearIssueCommentDraftsEnvironment(
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+) {
+  const prefix = commentDraftEnvironmentPrefix(environmentId);
+  const drafts = registry.get(commentDrafts);
+  const remaining = new Map([...drafts].filter(([key]) => !key.startsWith(prefix)));
+  if (remaining.size !== drafts.size) registry.set(commentDrafts, remaining);
+}
+
+type IssueCommentDraftAtom = ReturnType<typeof issueCommentDraftAtom>;
+
+export function editIssueCommentDraft(
+  registry: AtomRegistry.AtomRegistry,
+  atom: IssueCommentDraftAtom,
+  changes: Partial<Pick<IssueCommentDraft, "body">>,
+) {
+  const draft = registry.get(atom);
+  if (!draft.posting) registry.set(atom, { ...draft, ...changes });
+}
+
+export function beginIssueCommentPost(
+  registry: AtomRegistry.AtomRegistry,
+  atom: IssueCommentDraftAtom,
+  dictatedBody?: string,
+) {
+  const draft = registry.get(atom);
+  const body = dictatedBody ?? draft.body;
+  if (draft.posting || body.trim().length === 0) return null;
+  const pending = { ...draft, body, posting: true };
+  registry.set(atom, pending);
+  return pending;
+}
+
+export function finishIssueCommentPost(
+  registry: AtomRegistry.AtomRegistry,
+  atom: IssueCommentDraftAtom,
+  pending: IssueCommentDraft,
+  sent: boolean,
+) {
+  if (registry.get(atom) === pending) {
+    registry.set(atom, sent ? emptyCommentDraft : { ...pending, posting: false });
+  }
+}
+
 /** One row's identity across list pages and detail reads; hosts compare case-insensitively. */
 export function issueEntryKey(
   entry: Pick<IssueListEntry, "projectId" | "host" | "scope" | "key">,
@@ -234,7 +310,7 @@ export function createIssueEnvironmentAtoms<R, E>(
     tag: WS_METHODS.pullRequestsSubscribeLinkedThreadRefreshes,
   });
   type ListRequest = ReturnType<typeof request<typeof WS_METHODS.issuesList>>;
-  const list = createEnvironmentQueryAtomFamily(runtime, {
+  const listQuery = createEnvironmentQueryAtomFamily(runtime, {
     label: "environment-data:issues:list",
     staleTimeMs: 30_000,
     execute: Effect.fnUntraced(function* (
@@ -252,6 +328,12 @@ export function createIssueEnvironmentAtoms<R, E>(
       );
     }),
   });
+  // An issue must carry every label asked for, so their order is not part of the listing's key.
+  const list = ({ environmentId, input }: IssueListTarget) =>
+    listQuery({
+      environmentId,
+      input: input.labels === undefined ? input : { ...input, labels: [...input.labels].sort() },
+    });
   return {
     /** The threads an issue is linked to, reread when the server signals a link changed. */
     linkedThreads: createEnvironmentRpcQueryAtomFamily(runtime, {

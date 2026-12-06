@@ -492,6 +492,18 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   labels, which the run views show.
   New text that describes a mechanism the fork cut (in dd5c7bd09e, provider update checks
   "fetch model catalog updates", where the catalog is bundled) keeps describing what T3 Coder does.
+- **Fork spreads of upstream objects.** Where the fork spreads an object whole that upstream
+  passes field by field, a field upstream adds to that object lands in the spread too. 1e6e7d745a
+  added `sdkSettings` to `claudeMcpQueryOverrides`'s result; the fork's `...mcpOverrides` in the
+  Claude query options then replaced the launch `--settings` merged just before it. Name such
+  fields one by one, as upstream does.
+- **Root scripts' imports.** `scripts/package.json` is not carried, so a root script may import
+  only node builtins and the root devDependencies. #46016 made `knip-schemas.ts` import Effect
+  packages, and `knip:check` failed with `ERR_MODULE_NOT_FOUND`. Run `pnpm knip:check` and
+  `pnpm test:knip` after a sync that touches `scripts/`.
+- **Translation catalogs.** The fork keeps `apps/web/src/i18n/translations/` verbatim:
+  `git diff "$SHA" -- apps/web/src/i18n/translations` must print nothing. The 1e6e7d745a merge
+  dropped two keys there, which `seams-check` reported as unmarked upstream files.
 - **Source-control host definitions.** `source-control-definitions`' `registry.ts` and the server's
   `sourceControl/sourceControlDefinitions.ts` register only GitLab. When upstream moves host
   behavior into definitions or driver hooks, delete the fork's per-kind GitLab shims that the

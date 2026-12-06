@@ -175,6 +175,7 @@ export const makeHandlers = Effect.fn("makeHandlers")(function* ({
       readonly throughEntryId?: string | undefined;
       readonly view?: "conversation" | "activity" | "work" | undefined;
       readonly deferWork?: boolean;
+      readonly detach?: boolean;
     }) {
       const failure = (cause: unknown) =>
         new OrchestrationV2GetThreadProjectionError({
@@ -198,7 +199,13 @@ export const makeHandlers = Effect.fn("makeHandlers")(function* ({
           input.cursor,
           input.throughEntryId,
           input.view === "conversation",
-          input.view === "work" ? "work" : input.deferWork === true ? "deferred" : undefined,
+          input.view === "work"
+            ? "work"
+            : input.detach === true
+              ? "detached"
+              : input.deferWork === true
+                ? "deferred"
+                : undefined,
         )
         .pipe(Effect.mapError(failure));
       if (exceedsHelperStdioFrame(page)) {

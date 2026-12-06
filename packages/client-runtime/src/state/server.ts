@@ -11,6 +11,7 @@ import {
   type WorkflowRunsSnapshot,
   WS_METHODS,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -52,7 +53,8 @@ const cachedConfigSnapshotEvent = (config: ServerConfig): ServerConfigStreamEven
 });
 
 // Configs are JSON-shaped. Missing and undefined object fields persist identically.
-function sameCacheValue(previous: unknown, next: unknown): boolean {
+// `ignoreCheckStamps` treats `checkedAt` fields as equal.
+function sameCacheValue(previous: unknown, next: unknown, ignoreCheckStamps = false): boolean {
   if (previous === next) return true;
   if (
     previous === null ||
@@ -67,7 +69,7 @@ function sameCacheValue(previous: unknown, next: unknown): boolean {
       return false;
     }
     for (let index = 0; index < previous.length; index += 1) {
-      if (!sameCacheValue(previous[index], next[index])) return false;
+      if (!sameCacheValue(previous[index], next[index], ignoreCheckStamps)) return false;
     }
     return true;
   }
@@ -80,11 +82,19 @@ function sameCacheValue(previous: unknown, next: unknown): boolean {
   const before = previous as Record<string, unknown>;
   const after = next as Record<string, unknown>;
   return (
-    Object.keys(before).every((key) =>
-      sameCacheValue(before[key], Object.hasOwn(after, key) ? after[key] : undefined),
+    Object.keys(before).every(
+      (key) =>
+        (ignoreCheckStamps && key === "checkedAt") ||
+        sameCacheValue(
+          before[key],
+          Object.hasOwn(after, key) ? after[key] : undefined,
+          ignoreCheckStamps,
+        ),
     ) && Object.keys(after).every((key) => Object.hasOwn(before, key) || after[key] === undefined)
   );
 }
+
+const CHECK_STAMP_SAVE_INTERVAL_MS = 5 * 60_000;
 
 const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState.make")(
   function* () {
@@ -110,7 +120,8 @@ const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState
     );
     const persistence = yield* Queue.sliding<ServerConfig>(1);
     const pendingPersistence = yield* Ref.make<Option.Option<ServerConfig>>(Option.none());
-    let lastPersisted: ServerConfig | undefined;
+    let lastPersisted = Option.getOrUndefined(cachedConfig);
+    let lastPersistedAt = 0;
 
     const persist = Effect.fn("EnvironmentServerConfigState.persist")(function* (
       config: ServerConfig,
@@ -127,6 +138,16 @@ const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState
       if (lastPersisted !== undefined && sameCacheValue(lastPersisted, cacheable)) {
         return true;
       }
+      // Hosts re-stamp every provider's `checkedAt` each status check, every few seconds across
+      // several hosts, and each save re-encodes the whole config with its model lists.
+      const now = yield* Clock.currentTimeMillis;
+      if (
+        lastPersisted !== undefined &&
+        now - lastPersistedAt < CHECK_STAMP_SAVE_INTERVAL_MS &&
+        sameCacheValue(lastPersisted, cacheable, true)
+      ) {
+        return true;
+      }
       const saved = yield* cache.saveServerConfig(environmentId, cacheable).pipe(
         Effect.as(true),
         Effect.catch((error) =>
@@ -139,7 +160,10 @@ const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState
           ),
         ),
       );
-      if (saved) lastPersisted = cacheable;
+      if (saved) {
+        lastPersisted = cacheable;
+        lastPersistedAt = now;
+      }
       return saved;
     });
 
@@ -417,6 +441,13 @@ export function createServerEnvironmentAtoms<R, E>(
     ),
   );
 
+  // Changes whenever what the tool list reads does: settings or the providers' skill scans.
+  const toolsListInputs = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => [
+      get(settingsValueAtom(environmentId)),
+      get(providersValueAtom(environmentId)),
+    ]),
+  );
   const databaseStorage = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
     label: "environment-data:server:database-storage",
     tag: WS_METHODS.serverGetDatabaseStorage,
@@ -514,6 +545,12 @@ export function createServerEnvironmentAtoms<R, E>(
     settingsValueAtom,
     hiddenThreadTagsAtom,
     providersValueAtom,
+    /** A thread's MCP servers and skills; `enabled` reads its overrides as of the last fetch. */
+    toolsList: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:tools-list",
+      tag: WS_METHODS.toolsList,
+      refreshTrigger: ({ environmentId }) => toolsListInputs(environmentId),
+    }),
     updateProvider: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:update-provider",
       tag: WS_METHODS.serverUpdateProvider,

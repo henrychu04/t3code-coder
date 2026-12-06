@@ -5,6 +5,8 @@ import * as NodeWorkerThreads from "node:worker_threads";
 import type { Preprocessor } from "knip";
 // Knip needs the legacy compiler API, which TypeScript 7 no longer exports.
 import ts from "typescript-legacy";
+// Coder: no schema verdict cache (#46016); upstream's knip-check.ts runner, the only one that
+// passes it, is not carried.
 
 const schemaTypeId = "~effect/Schema/Schema";
 

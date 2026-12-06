@@ -21,7 +21,7 @@ const eligible = {
   hasWorkingTreeChanges: false,
   aheadCount: 0,
   behindCount: 1,
-} as GitVcsDriver.GitStatusDetails;
+} as GitVcsDriver.GitStatusDetails & GitVcsDriver.GitRemoteStatusDetails;
 
 it.effect.each([
   ["eligible", {}, true],
@@ -35,8 +35,10 @@ it.effect.each([
   const pulls: string[] = [];
   return autoPullProjects([project]).pipe(
     Effect.provide(
+      // Coder: #45904 splits the status read into the remote check and the working-tree scan.
       Layer.mock(GitVcsDriver.GitVcsDriver)({
-        statusDetails: () => Effect.succeed({ ...eligible, ...changes }),
+        statusDetailsRemote: () => Effect.succeed({ ...eligible, ...changes }),
+        statusDetailsLocal: () => Effect.succeed({ ...eligible, ...changes }),
         pullCurrentBranch: (cwd) =>
           Effect.sync(() => {
             pulls.push(cwd);
@@ -60,7 +62,7 @@ it.effect("startup auto-pull respects per-project enablement and deduplicates ro
   ).pipe(
     Effect.provide(
       Layer.mock(GitVcsDriver.GitVcsDriver)({
-        statusDetails: (cwd) =>
+        statusDetailsRemote: (cwd) =>
           Effect.sync(() => {
             reads.push(cwd);
             return { ...eligible, behindCount: 0 };

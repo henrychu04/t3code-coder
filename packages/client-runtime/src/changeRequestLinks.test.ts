@@ -140,6 +140,21 @@ describe("resolveChangeRequestLinkTarget", () => {
     ).toBeNull();
   });
 
+  // Coder: the link is the GitLab fixture URL.
+  it("opens a thread's pull request under its own multi-repo folder project, which has no remote", () => {
+    const folder = { id: ProjectId.make("folder"), environmentId: local, repositoryIdentity: null };
+    expect(
+      resolveChangeRequestLinkTarget({
+        url,
+        projects: [folder],
+        configLoaded: loaded,
+        environmentId: local,
+        projectId: folder.id,
+        lendHostProject: true,
+      }),
+    ).toEqual({ project: folder, host: "gitlab.com", repository: "acme/app", number: 7 });
+  });
+
   it("finds the checked-out repository in any environment that reads change requests", () => {
     expect(
       resolveChangeRequestLinkTarget({

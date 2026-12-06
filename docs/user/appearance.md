@@ -27,7 +27,7 @@ Sidebars, the right panel, and the terminal drawer open immediately by default. 
 
 ## Custom themes
 
-Choose **Create theme** in **Settings → Appearance** to edit a palette, or **Add theme** to import T3 Code or VS Code theme JSON files. Pick or drop the files, or paste their JSON; several files import together, and VS Code light and dark variants of one theme are paired. The browser reads the files itself and keeps the imported themes with your other appearance preferences; nothing is sent to the workspace. Export your theme as JSON to share it.
+Choose **Create theme** in **Settings → Appearance** to edit a palette, or **Add theme** to import T3 Code or VS Code theme JSON files. Pick or drop the files, or paste their JSON; several files import together, and VS Code light and dark variants of one theme are paired. An imported VS Code theme also colors code with its syntax colors. The browser reads the files itself and keeps the imported themes with your other appearance preferences; nothing is sent to the workspace. Export your theme as JSON to share it.
 
 ### Custom CSS
 

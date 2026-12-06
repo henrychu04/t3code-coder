@@ -109,6 +109,9 @@ import Migration0116 from "./Migrations/116_ForkHistoryMembership.ts";
 import Migration0117 from "./Migrations/117_WorkflowMailSender.ts";
 import Migration0118 from "./Migrations/118_WorkflowPools.ts";
 import Migration0119 from "./Migrations/119_WorkflowRunSubject.ts";
+import Migration0122 from "./Migrations/122_WorkflowOpenedRunReceipts.ts";
+import Migration0123 from "./Migrations/123_WorkflowRunTagIndex.ts";
+import Migration0124 from "./Migrations/124_PullRequestThreadIndex.ts";
 
 // Coder: T3 Coder has no auth sessions or pairing. Upstream's auth migrations keep
 // their IDs so later upstream migrations stay aligned, but they create nothing.
@@ -118,7 +121,8 @@ const omittedPeerLinkMigration = Effect.void;
 // Coder: Linear's project bindings (#19274), their extra teams (#40023), and accounts (#39179)
 // are not carried; migrations 097, 103, and 109 keep their IDs and create nothing.
 const omittedIssueTrackerBindingsMigration = Effect.void;
-// Coder: agent feedback (#35871) is not carried; migration 108 keeps its ID and creates nothing.
+// Coder: agent feedback (#35871, #46222) is not carried; migrations 108 and 121 keep their IDs and
+// create nothing.
 const omittedAgentFeedbackMigration = Effect.void;
 
 // Coder: exported for the fork's legacy-history migration tests.
@@ -244,6 +248,10 @@ export const migrationEntries = [
   [118, "WorkflowPools", Migration0118],
   [119, "WorkflowRunSubject", Migration0119],
   [120, "PeerLinkReachabilityErrors", omittedPeerLinkMigration],
+  [121, "AgentFeedbackErrorCode", omittedAgentFeedbackMigration],
+  [122, "WorkflowOpenedRunReceipts", Migration0122],
+  [123, "WorkflowRunTagIndex", Migration0123],
+  [124, "PullRequestThreadIndex", Migration0124],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

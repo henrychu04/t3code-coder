@@ -3,6 +3,13 @@
 @import "tailwindcss";
 /* Coder: no Electron window controls, drag regions, or desktop resize insets. */
 
+/* Resizing changes this value every frame. Only width consumers opt into inheriting it. */
+@property --resizable-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @custom-variant dark (&:is(.dark, .dark *));
 @custom-variant light (&:not(.dark, .dark *));
 

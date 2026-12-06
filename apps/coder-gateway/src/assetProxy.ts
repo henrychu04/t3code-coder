@@ -64,7 +64,7 @@ function responseHeaders(headers: unknown): Record<string, string> {
 }
 
 /** Sends one request to the helper and settles with its exit. */
-function callHelper(
+export function callHelper(
   helper: CoderHelperConnection,
   tag: string,
   payload: unknown,

@@ -607,6 +607,7 @@ export type ListPullRequestsResult = typeof ListPullRequestsResult.Type;
 
 export const CreatePullRequestResult = Schema.Struct({
   ...PullRequestIdentity,
+  headBranch: Schema.String,
   created: Schema.Boolean.annotate({
     description: "False when the branch already had an open MR.",
   }),
@@ -673,14 +674,22 @@ const ListPullRequestsTool = Tool.make("pull_request_list", {
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
 
+const UpdateNames = Schema.Array(TrimmedNonEmptyString).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(25),
+);
+
 const CreatePullRequestTool = Tool.make("pull_request_create", {
-  description: "Push this thread's branch, then open its MR and link it, or return its open MR.",
+  description:
+    "Push this thread's branch, or `head` when you work in another worktree, then open its MR and link it, or return its open MR.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
+    head: Schema.optional(TrimmedNonEmptyString),
     title: TrimmedNonEmptyString,
     body: Schema.String,
     base: Schema.optional(TrimmedNonEmptyString),
     draft: Schema.optional(Schema.Boolean),
+    labels: Schema.optional(UpdateNames),
   }),
   success: CreatePullRequestResult,
   failure: PullRequestToolError,
@@ -692,11 +701,6 @@ const CreatePullRequestTool = Tool.make("pull_request_create", {
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
-
-const UpdateNames = Schema.Array(TrimmedNonEmptyString).check(
-  Schema.isMinLength(1),
-  Schema.isMaxLength(25),
-);
 
 const UpdatePullRequestTool = Tool.make("pull_request_update", {
   description:
@@ -802,6 +806,71 @@ const MergePullRequestTool = Tool.make("pull_request_merge", {
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
 
+export const CheckLogsResult = Schema.Struct({
+  ...PullRequestIdentity,
+  checks: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      url: Schema.NullOr(Schema.String),
+      log: Schema.NullOr(Schema.String),
+      truncated: Schema.Boolean,
+      detail: Schema.NullOr(Schema.String),
+    }),
+  ),
+});
+export type CheckLogsResult = typeof CheckLogsResult.Type;
+
+export const RerunChecksResult = Schema.Struct({
+  ...PullRequestIdentity,
+  checks: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      rerun: Schema.Boolean,
+      detail: Schema.NullOr(Schema.String),
+    }),
+  ),
+});
+export type RerunChecksResult = typeof RerunChecksResult.Type;
+
+const CheckLogsTool = Tool.make("ci_logs", {
+  description: "Read the tail of a MR's failing check logs, or one named check's.",
+  parameters: Schema.Struct({
+    ...ThreadPullRequestInput.fields,
+    check: Schema.optional(TrimmedNonEmptyString),
+    tailLines: Schema.optional(
+      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2000 })).annotate({
+        description: "Default: 200.",
+      }),
+    ),
+  }),
+  success: CheckLogsResult,
+  failure: PullRequestToolError,
+  dependencies: forgeDependencies,
+})
+  .annotate(Tool.Title, "Read CI logs")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
+
+const RerunChecksTool = Tool.make("ci_rerun", {
+  description: "Re-run a MR's failing checks, or one named check.",
+  parameters: Schema.Struct({
+    ...ThreadPullRequestInput.fields,
+    check: Schema.optional(TrimmedNonEmptyString),
+  }),
+  success: RerunChecksResult,
+  failure: PullRequestToolError,
+  dependencies: forgeDependencies,
+})
+  .annotate(Tool.Title, "Re-run CI")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutForge);
+
 export const PullRequestsToolkit = Toolkit.make(
   LinkPullRequestTool,
   LinkPullRequestsTool,
@@ -819,4 +888,6 @@ export const PullRequestsToolkit = Toolkit.make(
   RespondToPullRequestTool,
   ReviewPullRequestTool,
   MergePullRequestTool,
+  CheckLogsTool,
+  RerunChecksTool,
 );

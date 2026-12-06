@@ -14,7 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpServerResponse } from "effect/http";
+import { HttpClientRequest, HttpClientResponse, HttpServerResponse } from "effect/http";
 import { vi } from "vite-plus/test";
 
 import * as AssetSigner from "./AssetSigner.ts";
@@ -23,12 +23,17 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { assetFileResponse } from "../http.ts";
 import { ASSET_ROUTE_PREFIX, issueAssetUrl, readMcpAppHtml, resolveAsset } from "./AssetAccess.ts";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { fakeSourceControlDriverInstance } from "@t3tools/source-control-testing/fakeSourceControlDriver";
+import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
+import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
+import { sourceControlMediaResponse } from "./sourceControlMediaResponse.ts";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFSP>();
@@ -89,8 +94,36 @@ const oversizedScreenshotItem = {
   },
 };
 
+// Coder: GitLab is the only host, so media cases use its uploads.
+const gitLabMedia = sourceControlDefinitions.mediaUrl(
+  `https://gitlab.com/owner/repo/uploads/${"a".repeat(32)}/shot.png`,
+)!.definition;
+
+/** Only GitLab's driver. */
+const gitLabMediaDriver = (respond: (url: string) => Response, upstreamMillis = () => 0) =>
+  Layer.succeed(BuiltInDrivers.SourceControlDrivers, [
+    {
+      driver: { kind: gitLabMedia.kind, definition: gitLabMedia },
+      instance: fakeSourceControlDriverInstance(gitLabMedia.kind, {
+        pullRequests: null,
+        fetchMedia: (request) =>
+          TestClock.adjust(upstreamMillis()).pipe(
+            Effect.andThen(
+              Effect.sync(() =>
+                HttpClientResponse.fromWeb(
+                  HttpClientRequest.get(request.url),
+                  respond(request.url),
+                ),
+              ),
+            ),
+          ),
+      }),
+    },
+  ]);
+
 const layerTest = Layer.mergeAll(
   NodeHttpPlatform.layer,
+  gitLabMediaDriver(() => new Response(null, { status: 404 })),
   Layer.mock(Orchestrator.OrchestratorV2)({
     getTurnItem: ({ itemId }) =>
       Effect.succeed(
@@ -673,39 +706,47 @@ describe("AssetAccess", () => {
   );
 
   // Windows' native realpath fails with ENOENT on some removable drives (an exFAT USB
-  // drive) whose files Node can still stat, open and resolve with the JS realpath.
-  it.effect("previews a readable media file when the native realpath cannot resolve it", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const directory = yield* fs.realPath(
-        yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-no-native-realpath-" }),
-      );
-      const filePath = path.join(directory, "preview-test.jpg");
-      yield* fs.writeFileString(filePath, "media");
-      const nativeRealPathFails = FileSystem.FileSystem.of({
-        ...fs,
-        realPath: (requestedPath) =>
-          Effect.fail(
-            PlatformError.systemError({
-              _tag: "NotFound",
-              module: "FileSystem",
-              method: "realPath",
-              pathOrDescriptor: requestedPath,
-            }),
-          ),
-      });
-      const result = yield* issueAssetUrl({
-        resource: { _tag: "media-file", threadId: ThreadId.make("thread-1"), path: filePath },
-      }).pipe(Effect.provideService(FileSystem.FileSystem, nativeRealPathFails));
-      const suffix = result.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
-      const separator = suffix.indexOf("/");
-      expect(
-        yield* resolveAsset(suffix.slice(0, separator), suffix.slice(separator + 1)).pipe(
-          Effect.provideService(FileSystem.FileSystem, nativeRealPathFails),
-        ),
-      ).toMatchObject({ kind: "file", path: filePath });
-    }).pipe(Effect.provide(layerTest)),
+  // drive) and UNKNOWN on some FUSE drives (rclone over WinFsp) whose files Node can
+  // still stat, open and resolve with the JS realpath.
+  it.effect.each(["NotFound", "Unknown"] as const)(
+    "previews a readable media file when the native realpath fails with %s",
+    (reason) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const directory = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-no-native-realpath-" }),
+        );
+        const filePath = path.join(directory, "preview-test.jpg");
+        yield* fs.writeFileString(filePath, "media");
+        const nativeRealPathFails = FileSystem.FileSystem.of({
+          ...fs,
+          realPath: (requestedPath) =>
+            Effect.fail(
+              PlatformError.systemError({
+                _tag: reason,
+                module: "FileSystem",
+                method: "realPath",
+                pathOrDescriptor: requestedPath,
+              }),
+            ),
+        });
+        for (const resource of [
+          { _tag: "media-file", threadId: ThreadId.make("thread-1"), path: filePath },
+          { _tag: "draft-workspace-file", cwd: directory, path: "preview-test.jpg" },
+        ] as const) {
+          const result = yield* issueAssetUrl({ resource, workspaceRoot: directory }).pipe(
+            Effect.provideService(FileSystem.FileSystem, nativeRealPathFails),
+          );
+          const suffix = result.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
+          const separator = suffix.indexOf("/");
+          expect(
+            yield* resolveAsset(suffix.slice(0, separator), suffix.slice(separator + 1)).pipe(
+              Effect.provideService(FileSystem.FileSystem, nativeRealPathFails),
+            ),
+          ).toMatchObject({ kind: "file", path: filePath });
+        }
+      }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect.skipIf(!symlinksSupported)(
@@ -1951,4 +1992,46 @@ describe("AssetAccess", () => {
       expect(result.relativeUrl).toMatch(/\/v[0-9a-f]{64}-saved\.svg$/);
     }).pipe(Effect.provide(layerTest)),
   );
+  // Coder: on GitLab uploads, whose bytes never change like upstream's commit files, so the
+  // branch-file cases are not carried.
+  it.effect("caches proxied media no longer than the upstream allows, and never a failure", () => {
+    const upstream = { current: new Response(null, { status: 404 }), millis: 0 };
+    const mediaResponse = (url: string) =>
+      sourceControlMediaResponse(
+        { url, cwd: "/repo", repository: "owner/repo", expiresAt: 3_600_000 },
+        {},
+      );
+    const upload = `https://gitlab.com/owner/repo/uploads/${"a".repeat(32)}/shot.png`;
+    const image = (cacheControl?: string) =>
+      new Response("png", {
+        headers: {
+          "content-type": "image/png",
+          ...(cacheControl ? { "cache-control": cacheControl } : {}),
+        },
+      });
+    return Effect.gen(function* () {
+      upstream.current = new Response("Not found", { status: 404 });
+      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, no-store");
+      // Bytes at an upload never change, so they keep the signed URL's lifetime.
+      upstream.current = image("max-age=300");
+      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, max-age=3600");
+      upstream.current = image("no-store");
+      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, no-store");
+      // One that outlives the signed URL is not cached at all.
+      upstream.millis = 3_600_000;
+      upstream.current = image("max-age=300");
+      expect((yield* mediaResponse(upload)).headers["cache-control"]).toBe("private, no-store");
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          layerTest,
+          gitLabMediaDriver(
+            () => upstream.current,
+            () => upstream.millis,
+          ),
+          Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
+        ),
+      ),
+    );
+  });
 });

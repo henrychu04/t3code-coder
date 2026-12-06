@@ -33,5 +33,6 @@ const threadVisitTracker = createThreadVisitTracker({
 // it outside React, so ChatView keeps reading the quiet shell.
 export function ThreadVisitWatermark(props: { readonly threadRef: ScopedThreadRef }) {
   useAtomMount(threadVisitTracker(props.threadRef));
+  // Coder: no html_preview theme subscription (#45877); html_preview is cut.
   return null;
 }

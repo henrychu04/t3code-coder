@@ -226,6 +226,8 @@ describe("searchSettings", () => {
     }
   });
 
+  // Coder: no voice settings, so upstream's Japanese shared-dictionary case is not carried.
+
   it("finds the project page for its Pin switch", () => {
     for (const query of ["pin", "pin project", "pinned projects"]) {
       expect(

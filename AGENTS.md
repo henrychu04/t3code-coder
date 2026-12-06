@@ -30,8 +30,8 @@ runtime boundary or syncing upstream.
    telemetry or trace export, WSL, generic user-facing SSH, reverse forwarding, or arbitrary tunnels.
    The web client contacts no service of its own; linked content (Markdown images and videos, link
    favicons, GitLab avatars) loads from its own host as on upstream. The gateway may route a T3
-   tool call between two workspace helpers it holds; that is local stdio-to-stdio routing, not a
-   relay.
+   tool call, and carry a thread handoff's bundle, between two workspace helpers it holds; that
+   is local stdio-to-stdio routing, not a relay.
 4. Port forwards are foreground `coder port-forward` processes bound to `127.0.0.1`, built from
    structured fields only; stop only the exact child process captured at spawn.
 5. Coder owns authentication: never ask for, read, copy, log, or persist Coder tokens. GitLab and
@@ -39,7 +39,10 @@ runtime boundary or syncing upstream.
 6. The workspace helper runs in the foreground over `coder ssh` and speaks newline-delimited RPC
    over stdio. T3 tools reach agents over the workspace file bridge, never an MCP server, because
    work Claude Code and Codex policies block custom MCP servers. The gateway subscribes to each
-   helper's hub outbox and forwards calls between connected helpers per workspace link rules.
+   helper's hub outbox and forwards calls between connected helpers per workspace link rules. A
+   hub transfer (a handoff's git bundle) moves in `CODER_HUB_TRANSFER_CHUNK_BYTES` chunks through
+   gateway memory, at most `CODER_HUB_TRANSFER_MAX_BYTES`, only over a link rule, and is refused
+   when the target is not connected.
 7. Codex, Claude Code, Pi, and Kilo Code are the only providers; they exist only in the workspace,
    and T3 never probes for or launches a local provider. Kilo Code runs through upstream's ACP
    Registry driver from its local `kilo acp` command only: no registry index, installs, or agent

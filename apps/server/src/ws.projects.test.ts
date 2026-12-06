@@ -86,6 +86,7 @@ import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
+import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 
 // Unused services fail loudly if an RPC starts depending on them.
@@ -260,6 +261,7 @@ const harness = (
       stub(ThreadIssueService.ThreadIssueService),
       stub(ThreadViewers.ThreadViewers),
       stub(WorkspacePreviewRevisions.WorkspacePreviewRevisions),
+      stub(ThreadHandoff.ThreadHandoff),
       Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
       ServerConfig.layer(config),
       WorkspacePaths.layer,

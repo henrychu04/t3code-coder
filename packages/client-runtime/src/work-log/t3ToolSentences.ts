@@ -109,6 +109,14 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
+    "Search\nSearching\nSearched\nmerge requests",
+    {
+      detail: msg(
+        "{status, select, inProgress {Searching merge requests} completed {Searched merge requests} failed {Failed to search merge requests} declined {Declined to search merge requests} stopped {Stopped searching merge requests} other {Searching merge requests}}",
+      ),
+    },
+  ],
+  [
     "List\nListing\nListed\nissues",
     {
       detail: msg(

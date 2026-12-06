@@ -4,21 +4,30 @@
  * Upstream links two T3 Code servers over HTTP `/mcp`. Here the laptop gateway holds every
  * workspace's helper connection, so a call bound for another workspace goes out through this
  * outbox: the gateway subscribes to it (`coder.hub.outbox`), runs the call on the other
- * workspace's helper (`coder.hub.invoke`), and answers here (`coder.hub.reply`). Nothing
- * listens and nothing leaves the workspace except this helper's stdio.
+ * workspace's helper (`coder.hub.invoke`), and answers here (`coder.hub.reply`). A transfer
+ * (helper protocol v5) carries a file the same way: the gateway reads it from here
+ * (`coder.hub.transferRead`) and posts it to the other workspace's attachment upload route
+ * (`coder.hub.receive`, then `coder.serveAsset`). Nothing listens and nothing leaves the workspace
+ * except this helper's stdio.
  *
  * @module coderHub
  */
 import {
   CODER_HUB_INVOKE_METHOD,
   CODER_HUB_OUTBOX_METHOD,
+  CODER_HUB_RECEIVE_METHOD,
   CODER_HUB_REPLY_METHOD,
+  CODER_HUB_TRANSFER_CHUNK_BYTES,
+  CODER_HUB_TRANSFER_MAX_BYTES,
+  CODER_HUB_TRANSFER_READ_METHOD,
   type CoderHubCallLimits,
   type CoderHubCallOutcome,
   type CoderHubLink,
+  type CoderHubReceiveOutcome,
   type CoderHubReply,
   type CoderHubRequest,
   CoderHubRpcGroup,
+  type CoderHubTransferUpload,
 } from "@t3tools/coder-cli/rpc";
 import {
   type EnvironmentId,
@@ -36,6 +45,9 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import * as AssetSigner from "./assets/AssetSigner.ts";
+import { issueAttachmentUploadUrl } from "./assets/AttachmentUpload.ts";
+import * as ServerConfig from "./config.ts";
 import { ServerEnvironmentIdentity } from "./coderEnvironment.ts";
 import { T3ToolDispatch } from "./mcp/bridge/T3ToolDispatch.ts";
 import type * as McpInvocationContext from "./mcp/McpInvocationContext.ts";
@@ -43,6 +55,15 @@ import * as ServerSettings from "./serverSettings.ts";
 
 /** How long one call waits for the gateway's answer; forwarded waits go in 50 s pieces. */
 export const CODER_HUB_CALL_TIMEOUT = Duration.minutes(2);
+
+/** How long a transfer waits for the gateway's answer: up to `CODER_HUB_TRANSFER_MAX_BYTES` over two `coder ssh` sessions. */
+export const CODER_HUB_TRANSFER_TIMEOUT = Duration.minutes(10);
+
+/**
+ * How long a request made before the gateway's first subscription waits for it: startup work
+ * (upstream's handoff sweep, delegation follow-up) runs before the gateway has subscribed.
+ */
+export const CODER_HUB_FIRST_GATEWAY_WAIT = Duration.seconds(30);
 
 /** The gateway's answer before it is matched to a request kind. */
 type Pending = Deferred.Deferred<CoderHubReply, OrchestratorMcpFailure>;
@@ -76,6 +97,18 @@ export class CoderHub extends Context.Service<
     }) => Effect.Effect<CoderHubCallOutcome, OrchestratorMcpFailure>;
     /** The gateway's link rules from this workspace. */
     readonly listLinks: Effect.Effect<ReadonlyArray<CoderHubLink>, OrchestratorMcpFailure>;
+    /**
+     * Stores `bytes` in another workspace as a pending attachment and returns its id there.
+     * The gateway reads the bytes from here with `transferRead` while the request is open.
+     */
+    readonly transfer: (input: {
+      readonly environmentId: EnvironmentId;
+      readonly name: string;
+      readonly mimeType: CoderHubTransferUpload["mimeType"];
+      readonly bytes: Uint8Array;
+    }) => Effect.Effect<string, OrchestratorMcpFailure>;
+    /** An open transfer's bytes, in chunks of `CODER_HUB_TRANSFER_CHUNK_BYTES`; empty once it closed. */
+    readonly transferRead: (id: string) => Stream.Stream<{ readonly dataBase64: string }>;
   }
 >()("t3/coderHub") {}
 
@@ -87,7 +120,10 @@ interface Subscriber {
 
 export const make = Effect.gen(function* () {
   const subscriber = yield* Ref.make<Subscriber | undefined>(undefined);
+  const firstSubscriber = yield* Deferred.make<void>();
   const pending = new Map<string, Pending>();
+  // Open transfers' bytes by request id, held only while the gateway may read them.
+  const transfers = new Map<string, Uint8Array>();
   let nextGeneration = 0;
   let nextId = 0;
   let closed = false;
@@ -117,6 +153,7 @@ export const make = Effect.gen(function* () {
       const queue = yield* Queue.unbounded<CoderHubRequest, Cause.Done>();
       const own: Subscriber = { generation: nextGeneration++, queue, pending: new Set() };
       const previous = yield* Ref.getAndSet(subscriber, own);
+      yield* Deferred.succeed(firstSubscriber, undefined);
       if (previous !== undefined) {
         yield* Queue.end(previous.queue);
         yield* failPending(previous.pending, noGateway);
@@ -142,8 +179,13 @@ export const make = Effect.gen(function* () {
   const request = <A>(
     build: (id: string) => CoderHubRequest,
     read: (reply: CoderHubReply) => A | undefined,
+    options: { readonly timeout?: Duration.Duration; readonly bytes?: Uint8Array } = {},
   ): Effect.Effect<A, OrchestratorMcpFailure> =>
     Effect.gen(function* () {
+      if (closed) return yield* shuttingDown;
+      yield* Deferred.await(firstSubscriber).pipe(
+        Effect.timeoutOption(CODER_HUB_FIRST_GATEWAY_WAIT),
+      );
       if (closed) return yield* shuttingDown;
       const current = yield* Ref.get(subscriber);
       if (current === undefined) return yield* noGateway;
@@ -151,16 +193,18 @@ export const make = Effect.gen(function* () {
       const deferred = yield* Deferred.make<CoderHubReply, OrchestratorMcpFailure>();
       pending.set(id, deferred);
       current.pending.add(id);
+      if (options.bytes !== undefined) transfers.set(id, options.bytes);
       const answer = yield* Queue.offer(current.queue, build(id)).pipe(
         Effect.andThen(Deferred.await(deferred)),
         Effect.timeoutOrElse({
-          duration: CODER_HUB_CALL_TIMEOUT,
+          duration: options.timeout ?? CODER_HUB_CALL_TIMEOUT,
           orElse: () => Effect.fail(timedOut),
         }),
         Effect.ensuring(
           Effect.sync(() => {
             pending.delete(id);
             current.pending.delete(id);
+            transfers.delete(id);
           }),
         ),
       );
@@ -187,6 +231,50 @@ export const make = Effect.gen(function* () {
       (id) => ({ _tag: "ListLinks", id }),
       (reply) => (reply._tag === "ListLinks" ? reply.links : undefined),
     ),
+    transfer: Effect.fn("CoderHub.transfer")(function* (input) {
+      if (input.bytes.byteLength === 0 || input.bytes.byteLength > CODER_HUB_TRANSFER_MAX_BYTES) {
+        return yield* hubFailure(
+          `A transfer carries 1 byte to ${CODER_HUB_TRANSFER_MAX_BYTES / 1024 / 1024} MiB; this file is ${input.bytes.byteLength} bytes.`,
+        );
+      }
+      const outcome = yield* request(
+        (id) => ({
+          _tag: "Transfer",
+          id,
+          environmentId: input.environmentId,
+          upload: { name: input.name, mimeType: input.mimeType, sizeBytes: input.bytes.byteLength },
+        }),
+        (reply) => (reply._tag === "Transfer" ? reply.outcome : undefined),
+        { timeout: CODER_HUB_TRANSFER_TIMEOUT, bytes: input.bytes },
+      );
+      if (outcome._tag === "Failure") return yield* outcome.failure;
+      const attachmentId = (outcome.value as { readonly attachmentId?: unknown } | null)
+        ?.attachmentId;
+      if (typeof attachmentId !== "string") {
+        return yield* hubFailure("T3 Coder's gateway answered with the wrong kind of reply.");
+      }
+      return attachmentId;
+    }),
+    transferRead: (id) =>
+      Stream.suspend(() => {
+        const bytes = transfers.get(id);
+        if (bytes === undefined) return Stream.empty;
+        const offsets: Array<number> = [];
+        for (let offset = 0; offset < bytes.byteLength; offset += CODER_HUB_TRANSFER_CHUNK_BYTES) {
+          offsets.push(offset);
+        }
+        // Encoded as the gateway acks each one, so a single chunk is held as base64 at a time.
+        return Stream.fromIterable(offsets).pipe(
+          Stream.rechunk(1),
+          Stream.map((offset) => ({
+            dataBase64: Buffer.from(
+              bytes.buffer,
+              bytes.byteOffset + offset,
+              Math.min(CODER_HUB_TRANSFER_CHUNK_BYTES, bytes.byteLength - offset),
+            ).toString("base64"),
+          })),
+        );
+      }),
   });
 });
 
@@ -219,6 +307,19 @@ export const makeHandlers = Effect.gen(function* () {
   const environmentId = yield* ServerEnvironmentIdentity.pipe(
     Effect.flatMap((identity) => identity.getEnvironmentId),
   );
+  const uploadServices = yield* Effect.context<
+    ServerConfig.ServerConfig | AssetSigner.AssetSigner
+  >();
+
+  const linkedEnvironmentsEnabled = settings.getSettings.pipe(
+    Effect.map((value) => value.linkedEnvironmentsEnabled),
+    Effect.orElseSucceed(() => false),
+  );
+  const linkedEnvironmentsOff = new OrchestratorMcpFailure({
+    code: "orchestration_error",
+    message:
+      "The linked workspace has Linked environments turned off. Turn it on in its Settings → Labs.",
+  });
 
   const invoke = Effect.fn("CoderHub.invoke")(function* (input: {
     readonly link: {
@@ -231,21 +332,10 @@ export const makeHandlers = Effect.gen(function* () {
     readonly limits: CoderHubCallLimits;
     readonly sender?: OrchestrationV2LinkedSender | undefined;
   }) {
-    const enabled = yield* settings.getSettings.pipe(
-      Effect.map((value) => value.linkedEnvironmentsEnabled),
-      Effect.orElseSucceed(() => false),
-    );
-    if (!enabled) {
-      return {
-        _tag: "Failure",
-        // As upstream's PeerMcpClient: not final, so a task already running here resumes once
-        // the beta is on here again.
-        failure: new OrchestratorMcpFailure({
-          code: "orchestration_error",
-          message:
-            "The linked workspace has Linked environments turned off. Turn it on in its Settings → Labs.",
-        }),
-      } satisfies CoderHubCallOutcome;
+    if (!(yield* linkedEnvironmentsEnabled)) {
+      // As upstream's PeerMcpClient: not final, so a task already running here resumes once
+      // the beta is on here again.
+      return { _tag: "Failure", failure: linkedEnvironmentsOff } satisfies CoderHubCallOutcome;
     }
     const binding = yield* tools.binding;
     if (binding === undefined) {
@@ -289,10 +379,47 @@ export const makeHandlers = Effect.gen(function* () {
       );
   });
 
+  /**
+   * Accepts a file over a link, as upstream's `t3_attachment_prepare_upload` does for a linked
+   * caller: a pending attachment's upload URL, which only the gateway posts to. A read-only link
+   * moves nothing, as upstream's handoff refuses one.
+   */
+  const receive = Effect.fn("CoderHub.receive")(function* (input: {
+    readonly link: { readonly access: McpInvocationContext.McpClientCaller["access"] };
+    readonly upload: CoderHubTransferUpload;
+  }) {
+    if (!(yield* linkedEnvironmentsEnabled)) {
+      return { _tag: "Failure", failure: linkedEnvironmentsOff } satisfies CoderHubReceiveOutcome;
+    }
+    if (input.link.access === "read-only") {
+      return {
+        _tag: "Failure",
+        failure: new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message: "This link is read-only, so nothing can be moved over it.",
+        }),
+      } satisfies CoderHubReceiveOutcome;
+    }
+    return yield* issueAttachmentUploadUrl({ type: "file", ...input.upload }).pipe(
+      Effect.provideContext(uploadServices),
+      Effect.map(({ attachmentId, relativeUrl }): CoderHubReceiveOutcome => ({
+        _tag: "Success",
+        attachmentId,
+        relativeUrl,
+      })),
+      Effect.orElseSucceed((): CoderHubReceiveOutcome => ({
+        _tag: "Failure",
+        failure: hubFailure("The linked workspace could not accept the file."),
+      })),
+    );
+  });
+
   return CoderHubRpcGroup.of({
     [CODER_HUB_OUTBOX_METHOD]: () => hub.outbox,
     [CODER_HUB_REPLY_METHOD]: (reply) => hub.reply(reply),
     [CODER_HUB_INVOKE_METHOD]: invoke,
+    [CODER_HUB_TRANSFER_READ_METHOD]: ({ id }) => hub.transferRead(id),
+    [CODER_HUB_RECEIVE_METHOD]: receive,
   });
 });
 

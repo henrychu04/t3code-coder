@@ -49,7 +49,13 @@ vi.mock("./ui/tooltip", async () => {
     TooltipPopup: () => null,
     // The shared tooltip (#27866) tracks scrolling; these renders never scroll.
     useTooltipScrollTracker: () => undefined,
+    useTooltipHoldPositionOnExit: () => false,
   };
+});
+// #46111's theme store has no server snapshot for the static renders; the base theme stands in.
+vi.mock(import("../lib/diffRendering"), async (original) => {
+  const actual = await original();
+  return { ...actual, useDiffThemeName: (theme) => actual.DIFF_THEME_NAMES[theme] };
 });
 vi.mock("../assets/assetUrls", () => ({
   useAssetUrlState: () => ({ _tag: "Loading" }),

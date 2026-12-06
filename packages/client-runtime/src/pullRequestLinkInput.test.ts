@@ -110,6 +110,8 @@ describe("parsePullRequestReference", () => {
     expect(parsePullRequestReference("#42")).toBe("42");
   });
 
+  // Coder: Azure DevOps is not a carried host, so upstream's spaced Azure URL case is not carried.
+
   it.each([
     "https://code.example.com/group/project/-/merge_requests/42",
     "http://git.internal/group/sub/project/-/merge_requests/7",

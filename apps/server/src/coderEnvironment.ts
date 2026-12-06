@@ -109,6 +109,8 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   // Links are the gateway's workspace link rules; calls between workspaces go through its hub.
   peerLinks: true,
   linkFence: true,
+  // A handoff's bundle arrives through the gateway hub's transfer (`coderHub.ts`).
+  threadImport: true,
 } satisfies ExecutionEnvironmentCapabilities;
 
 export const CODER_OMITTED_CAPABILITIES = {
@@ -143,6 +145,8 @@ export const CODER_OMITTED_CAPABILITIES = {
   shellThreadFamilies:
     "The browser reads no descriptor before the gateway socket opens, so it never loads the shell over HTTP first (#35071); the shell config carries these flags.",
   shellOlderSettled: "As `shellThreadFamilies`.",
+  htmlPreviewTheme:
+    "No html_preview (work workspaces cannot obtain a browser), the only reader of `subscribeHtmlPreviewTheme` (#45877).",
 } satisfies Partial<Record<keyof ExecutionEnvironmentCapabilities, string>>;
 
 const makeIdentity = Effect.gen(function* () {
