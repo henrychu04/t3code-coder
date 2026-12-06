@@ -837,6 +837,9 @@ checks that every name here still exists and that every modified upstream file i
   stdout and stderr ignored (`patches/@effect__platform-node-shared@4.2.0.patch`): the helper's
   stdio is its RPC transport, which an inherited fd would turn blocking and a command inheriting
   stdin would read. Upstream's #47067 (bba81027ff, taken early) ignores stdout and stderr only.
+  The same patch makes the proxy ignore `SIGHUP`: Coder 2.25 runs the helper on a remote PTY, and
+  the hangup when a killed helper's session ends reaches the proxy's process group before its
+  `disconnect` handler (#45965) can stop the helper's commands.
 - `provider/ProviderHostPathWatcher.ts` (#31169: a desktop login-shell PATH that arrives after
   startup) is not carried; `ProviderRegistry.ts`'s `rebuildMissingAndRefresh` stays as upstream's.
 - Kilo Code runs text generation through upstream's explicit ACP text generation (#41289).

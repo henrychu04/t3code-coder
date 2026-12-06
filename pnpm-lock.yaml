@@ -264,7 +264,7 @@ overrides:
 packageExtensionsChecksum: sha256-uRNSOmZGMbxiey/el3j86YmdH2m8/ap2Y34J3dVkBNY=
 
 patchedDependencies:
-  '@effect/platform-node-shared@4.2.0': 23f93b5904ba2d6b829e521fd5bbd9fe2fe93342222849fc598b0852c79038dd
+  '@effect/platform-node-shared@4.2.0': 0841e6e1077d64b7af6858a8e1fb6cf8fc709032905b40f5c8e0270d88257330
   '@effect/vitest@4.2.0': ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0
   '@ff-labs/fff-node@0.11.0': 3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6
   '@legendapp/list@3.9.0': c25646442029896901845e418ade4eaebb33cc101dc3bb4a38201f6923cf5e67
@@ -357,7 +357,7 @@ importers:
         version: 4.2.0(effect@4.2.0)
       '@effect/platform-node-shared':
         specifier: 4.2.0
-        version: 4.2.0(patch_hash=23f93b5904ba2d6b829e521fd5bbd9fe2fe93342222849fc598b0852c79038dd)(effect@4.2.0)
+        version: 4.2.0(patch_hash=0841e6e1077d64b7af6858a8e1fb6cf8fc709032905b40f5c8e0270d88257330)(effect@4.2.0)
       '@ff-labs/fff-node':
         specifier: 0.11.0
         version: 0.11.0(patch_hash=3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6)
@@ -5593,7 +5593,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@effect/platform-node-shared@4.2.0(patch_hash=23f93b5904ba2d6b829e521fd5bbd9fe2fe93342222849fc598b0852c79038dd)(effect@4.2.0)':
+  '@effect/platform-node-shared@4.2.0(patch_hash=0841e6e1077d64b7af6858a8e1fb6cf8fc709032905b40f5c8e0270d88257330)(effect@4.2.0)':
     dependencies:
       '@types/ws': 8.18.2
       effect: 4.2.0
@@ -5604,7 +5604,7 @@ snapshots:
 
   '@effect/platform-node@4.2.0(effect@4.2.0)':
     dependencies:
-      '@effect/platform-node-shared': 4.2.0(patch_hash=23f93b5904ba2d6b829e521fd5bbd9fe2fe93342222849fc598b0852c79038dd)(effect@4.2.0)
+      '@effect/platform-node-shared': 4.2.0(patch_hash=0841e6e1077d64b7af6858a8e1fb6cf8fc709032905b40f5c8e0270d88257330)(effect@4.2.0)
       effect: 4.2.0
     transitivePeerDependencies:
       - bufferutil
