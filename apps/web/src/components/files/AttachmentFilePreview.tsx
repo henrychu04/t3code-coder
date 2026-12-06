@@ -132,8 +132,10 @@ export function AttachmentFilePreview(props: {
   const attachmentId =
     props.asset && "attachmentId" in props.asset ? props.asset.attachmentId : undefined;
   const gt = useGT();
-  const sizeFormat = new Intl.NumberFormat(useFormattingLocale());
+  const locale = useFormattingLocale();
+  const sizeFormat = new Intl.NumberFormat(locale);
   const messages = useMessages();
+  // Coder: no "show in file manager" (#48518); the workspace's files have no local file manager.
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: namedClipboardTarget(props.name),
   });
@@ -429,7 +431,7 @@ export function AttachmentFilePreview(props: {
           </span>
           {props.sizeBytes > 0 ? (
             <span className="ml-2 shrink-0 text-muted-foreground">
-              {formatAttachmentSize(props.sizeBytes, messages)}
+              {formatAttachmentSize(props.sizeBytes, messages, locale)}
             </span>
           ) : null}
         </div>

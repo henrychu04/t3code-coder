@@ -165,8 +165,8 @@ settings:
 catalogs:
   default:
     '@effect/openapi-generator':
-      specifier: 4.1.6
-      version: 4.1.6
+      specifier: 4.2.0
+      version: 4.2.0
     '@noble/hashes':
       specifier: 1.8.0
       version: 1.8.0
@@ -242,10 +242,10 @@ overrides:
   node-pty: 1.2.0-beta.15
   '@vitest/browser': 5.1.1
   '@exodus/bytes>@noble/hashes': 1.8.0
-  '@effect/atom-react': 4.1.6
-  '@effect/platform-node': 4.1.6
-  '@effect/platform-node-shared': 4.1.6
-  '@effect/vitest': 4.1.6
+  '@effect/atom-react': 4.2.0
+  '@effect/platform-node': 4.2.0
+  '@effect/platform-node-shared': 4.2.0
+  '@effect/vitest': 4.2.0
   '@effect/vitest>vitest': '-'
   '@effect/platform-node>undici': '-'
   remark-math>micromark-extension-math: npm:micromark-extension-llm-math@3.1.0
@@ -254,7 +254,7 @@ overrides:
   '@tailwindcss/oxide': 4.3.3
   '@tailwindcss/vite': 4.3.3
   '@types/node': 24.12.4
-  effect: 4.1.6
+  effect: 4.2.0
   lightningcss: 1.33.0
   tailwindcss: 4.3.3
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
@@ -264,11 +264,11 @@ overrides:
 packageExtensionsChecksum: sha256-uRNSOmZGMbxiey/el3j86YmdH2m8/ap2Y34J3dVkBNY=
 
 patchedDependencies:
-  '@effect/platform-node-shared@4.1.6': a733234b8948b216e1086847ff8e2e18fff23bab0e7dd62e709bf8d701efd2a9
-  '@effect/vitest@4.1.6': f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2
+  '@effect/platform-node-shared@4.2.0': 0841e6e1077d64b7af6858a8e1fb6cf8fc709032905b40f5c8e0270d88257330
+  '@effect/vitest@4.2.0': ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0
   '@ff-labs/fff-node@0.11.0': 3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6
   '@legendapp/list@3.9.0': c25646442029896901845e418ade4eaebb33cc101dc3bb4a38201f6923cf5e67
-  '@pierre/diffs@1.7.0-beta.4': 3229d59831bde31e09028665d5284dc87e64488c1f3fe8665640f9331b44acf5
+  '@pierre/diffs@1.7.0-beta.4': 4049ef539b1447c496191f698c811bf1c54112e8a3512d4cc3eadfe3a5158948
   '@vitest/browser@5.1.1': 92f36cbf5b1f90691fa696db358eaaf7be96c34fb051b218348437998005cf36
   mdast-util-math@3.0.0: afe6b2c89e1eaddfd3c90cf2723f12c9a17d513e65beff51653781486013251c
   mdast-util-to-hast@13.2.1: 57ea46c73aea3c876ab8d351fe0482ddd081dcb4a0610576e399dbe5eb59d2b1
@@ -300,8 +300,8 @@ importers:
   apps/coder-gateway:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@t3tools/coder-cli':
         specifier: workspace:*
         version: link:../../packages/coder-cli
@@ -309,8 +309,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
       ws:
         specifier: 8.21.0
         version: 8.21.0
@@ -325,8 +325,8 @@ importers:
   apps/coder-helper:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@t3tools/coder-cli':
         specifier: workspace:*
         version: link:../../packages/coder-cli
@@ -337,8 +337,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
       t3:
         specifier: workspace:*
         version: link:../server
@@ -353,11 +353,11 @@ importers:
   apps/server:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@effect/platform-node-shared':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=a733234b8948b216e1086847ff8e2e18fff23bab0e7dd62e709bf8d701efd2a9)(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=0841e6e1077d64b7af6858a8e1fb6cf8fc709032905b40f5c8e0270d88257330)(effect@4.2.0)
       '@ff-labs/fff-node':
         specifier: 0.11.0
         version: 0.11.0(patch_hash=3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6)
@@ -395,8 +395,8 @@ importers:
         specifier: 8.0.3
         version: 8.0.3
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
       node-pty:
         specifier: 1.2.0-beta.15
         version: 1.2.0-beta.15(patch_hash=ff8117509663fe1d5a07ef2648c324e80a9349b7d90401a00a591702615b8b30)
@@ -426,8 +426,8 @@ importers:
         specifier: 0.93.0
         version: 0.93.0(zod@4.4.3)
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -495,8 +495,8 @@ importers:
         specifier: ^3.2.2
         version: 3.2.2(react@19.3.0)
       '@effect/atom-react':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)(react@19.3.0)(scheduler@0.28.0)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(react@19.3.0)(scheduler@0.28.0)
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
@@ -511,7 +511,7 @@ importers:
         version: 1.8.0
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
-        version: 1.7.0-beta.4(patch_hash=3229d59831bde31e09028665d5284dc87e64488c1f3fe8665640f9331b44acf5)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 1.7.0-beta.4(patch_hash=4049ef539b1447c496191f698c811bf1c54112e8a3512d4cc3eadfe3a5158948)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@pierre/trees':
         specifier: 'catalog:'
         version: 1.0.0(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
@@ -597,8 +597,8 @@ importers:
         specifier: ^3.4.17
         version: 3.4.17
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
       entities:
         specifier: 8.1.0
         version: 8.1.0
@@ -670,8 +670,8 @@ importers:
         version: 5.0.14(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.6.0(react@19.3.0))
     devDependencies:
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@generaltranslation/compiler':
         specifier: 2.0.0-samsara.14
         version: 2.0.0-samsara.14(typescript@6.0.3)
@@ -737,7 +737,7 @@ importers:
     dependencies:
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
-        version: 1.7.0-beta.4(patch_hash=3229d59831bde31e09028665d5284dc87e64488c1f3fe8665640f9331b44acf5)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 1.7.0-beta.4(patch_hash=4049ef539b1447c496191f698c811bf1c54112e8a3512d4cc3eadfe3a5158948)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -763,8 +763,8 @@ importers:
         specifier: 2.25.0
         version: 2.25.0
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
       gt-i18n:
         specifier: 2.0.0-samsara.15
         version: 2.0.0-samsara.15(typescript@6.0.3)
@@ -776,8 +776,8 @@ importers:
         version: 5.0.0
     devDependencies:
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@types/mdast':
         specifier: ^4.0.4
         version: 4.0.4
@@ -800,8 +800,8 @@ importers:
         specifier: workspace:*
         version: link:../contracts
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@types/node':
         specifier: 24.12.4
@@ -810,12 +810,12 @@ importers:
   packages/contracts:
     dependencies:
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       vite-plus:
         specifier: 1.8.0
         version: 1.8.0(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
@@ -823,18 +823,18 @@ importers:
   packages/effect-acp:
     dependencies:
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/openapi-generator':
         specifier: 'catalog:'
-        version: 4.1.6(@effect/platform-node@4.1.6(effect@4.1.6))(effect@4.1.6)
+        version: 4.2.0(@effect/platform-node@4.2.0(effect@4.2.0))(effect@4.2.0)
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
@@ -845,18 +845,18 @@ importers:
   packages/effect-codex-app-server:
     dependencies:
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/openapi-generator':
         specifier: 'catalog:'
-        version: 4.1.6(@effect/platform-node@4.1.6(effect@4.1.6))(effect@4.1.6)
+        version: 4.2.0(@effect/platform-node@4.2.0(effect@4.2.0))(effect@4.2.0)
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
@@ -879,15 +879,15 @@ importers:
         specifier: 8.0.3
         version: 8.0.3
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
@@ -913,15 +913,15 @@ importers:
         specifier: workspace:*
         version: link:../shared
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@t3tools/provider-testing':
         specifier: workspace:*
         version: link:../provider-testing
@@ -944,15 +944,15 @@ importers:
         specifier: workspace:*
         version: link:../shared
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
@@ -972,15 +972,15 @@ importers:
         specifier: workspace:*
         version: link:../shared
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@t3tools/provider-testing':
         specifier: workspace:*
         version: link:../provider-testing
@@ -994,8 +994,8 @@ importers:
   packages/provider-testing:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -1006,12 +1006,12 @@ importers:
         specifier: workspace:*
         version: link:../shared
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
@@ -1028,8 +1028,8 @@ importers:
         specifier: workspace:*
         version: link:../contracts
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
       get-east-asian-width:
         specifier: ^1.6.0
         version: 1.6.0
@@ -1092,11 +1092,11 @@ importers:
         version: 2.9.0
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@types/hast':
         specifier: ^3.0.5
         version: 3.0.5
@@ -1125,12 +1125,12 @@ importers:
         specifier: workspace:*
         version: link:../shared
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
@@ -1159,15 +1159,15 @@ importers:
         specifier: workspace:*
         version: link:../source-control-core
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@effect/vitest':
-        specifier: 4.1.6
-        version: 4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
       '@t3tools/source-control-testing':
         specifier: workspace:*
         version: link:../source-control-testing
@@ -1181,8 +1181,8 @@ importers:
   packages/source-control-testing:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.1.6
-        version: 4.1.6(effect@4.1.6)
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -1193,8 +1193,8 @@ importers:
         specifier: workspace:*
         version: link:../source-control-core
       effect:
-        specifier: 4.1.6
-        version: 4.1.6
+        specifier: 4.2.0
+        version: 4.2.0
     devDependencies:
       '@types/node':
         specifier: 24.12.4
@@ -1451,31 +1451,31 @@ packages:
     peerDependencies:
       react: '>=16.8.0'
 
-  '@effect/atom-react@4.1.6':
-    resolution: {integrity: sha512-Df4DXCrI6T7im/iObhLtZAvVCvXmXApjh/Xj+iVeRlIshUdzDrAgPpJgpa0m8Ti7sf5vO2cj2LDcxdQCx/wl9A==}
+  '@effect/atom-react@4.2.0':
+    resolution: {integrity: sha512-nOax5yBTt7wPDx5D5+IfmIphpLJE6zchpBZy2EMgKG46M9b8o3apcbegSOfL5SNb8xrzHA+fzIfSNiuQTi5nsA==}
     peerDependencies:
-      effect: 4.1.6
+      effect: 4.2.0
       react: '>=19.0.0 <20.0.0'
       scheduler: '>=0.25.0 <0.29.0'
 
-  '@effect/openapi-generator@4.1.6':
-    resolution: {integrity: sha512-7S0Ik8FyuP36+7idsytZbEeUgPzpkX9TwqNULqFlXvPtsPqoaWEev2/YygbnBaCGXRX5zxe1iL4vORTKB4iL9w==}
+  '@effect/openapi-generator@4.2.0':
+    resolution: {integrity: sha512-HIfEXO/LKM/dUR3Vlmr8XpumQLFbUkTyrzNdhgl+LPxvoZn73OSpWQPHRHmeq5MILmuy8+2KfHx7bzwaUIjvYg==}
     hasBin: true
     peerDependencies:
-      '@effect/platform-node': 4.1.6
-      effect: 4.1.6
+      '@effect/platform-node': 4.2.0
+      effect: 4.2.0
 
-  '@effect/platform-node-shared@4.1.6':
-    resolution: {integrity: sha512-RWKHX5TEZet2KC/NlBu5prBkZT30m6h8YTSWfJM0wIw0BNMkfEzCuH6N5HOw8mUudclWp5z1XTzsZ7xg0h+6Qw==}
+  '@effect/platform-node-shared@4.2.0':
+    resolution: {integrity: sha512-jDUwIMXXv+K0cGVg/3P/rFeDNbmPZw1gMwLBXIl8YWo4tExNtE2BI6fSpiFG2ivF8vQ80ee9IZZ0D2YMoTXIEg==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: 4.1.6
+      effect: 4.2.0
 
-  '@effect/platform-node@4.1.6':
-    resolution: {integrity: sha512-DNHzWIRARCCoK6Ez5MOqJ6H81e5FbQecH8GY41ftJGqATENUOVOLkT1iNgxBt6zPi36iF1EpraBen+MjKUqHpw==}
+  '@effect/platform-node@4.2.0':
+    resolution: {integrity: sha512-WkG7WrPHMqwt4qEZJ7areQD3jrCqErPsfcwpi/qqgC2aw5ylkIf5iabNxKxzVyyqkkrM6Dmp5BKwZZ+9SXQKHw==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: 4.1.6
+      effect: 4.2.0
       ioredis: '*'
       redis: '>=5.1.0 <7.0.0'
     peerDependenciesMeta:
@@ -1521,10 +1521,10 @@ packages:
     resolution: {integrity: sha512-rQLQ3vAStYEPQX3+gCv4AM9ehhmJjWYwY9itqFKVs9NEtRQg6msKH6qo9VYebikDPUDiKOaJJwQAeRcYeybCug==}
     hasBin: true
 
-  '@effect/vitest@4.1.6':
-    resolution: {integrity: sha512-Knb13gPhDbtOuNUnPXE/Sl+UvrKFHRATwU2vy+DGQCpjK1yI3oy1feQo1g2X8ZdOdc63sJB7HJXCMNsDy8xYvg==}
+  '@effect/vitest@4.2.0':
+    resolution: {integrity: sha512-Aifs7PrGY+6tSYrUjHsnWsdA/DY3RmPiwom0kIbF4U7pf3KwVPe5OllrBhUTQabdFiS4+trc76rPbPEwQBWIfA==}
     peerDependencies:
-      effect: 4.1.6
+      effect: 4.2.0
 
   '@emnapi/core@1.11.2':
     resolution: {integrity: sha512-TC8MkTuZUtcTSiFeuC0ksCh9QIJ5+F21MvZ4Wn4ORfYaFJ/0dsiudv5tVkejgwZlwQ39jL9WWDe2lz8x0WglOA==}
@@ -3627,8 +3627,8 @@ packages:
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
 
-  effect@4.1.6:
-    resolution: {integrity: sha512-P3CxMsdcSCle/7/FnPILd9GJkNqGtduKam2LX9Xsb8LoOjmeQ9Kmsuh16JwtIthaxLyiTCOzUUt+PZsXIohl+A==}
+  effect@4.2.0:
+    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
 
   electron-to-chromium@1.5.364:
     resolution: {integrity: sha512-G/dYE3+AYhyHwzTwg8UbnXf7zqMERYh7l2jJ3QujhFsH8agSYwtnGAR2aZ7f0AakIKJXd5En/Hre4igIUrdlYw==}
@@ -5579,33 +5579,33 @@ snapshots:
       react: 19.3.0
       tslib: 2.8.1
 
-  '@effect/atom-react@4.1.6(effect@4.1.6)(react@19.3.0)(scheduler@0.28.0)':
+  '@effect/atom-react@4.2.0(effect@4.2.0)(react@19.3.0)(scheduler@0.28.0)':
     dependencies:
-      effect: 4.1.6
+      effect: 4.2.0
       react: 19.3.0
       scheduler: 0.28.0
 
-  '@effect/openapi-generator@4.1.6(@effect/platform-node@4.1.6(effect@4.1.6))(effect@4.1.6)':
+  '@effect/openapi-generator@4.2.0(@effect/platform-node@4.2.0(effect@4.2.0))(effect@4.2.0)':
     dependencies:
-      '@effect/platform-node': 4.1.6(effect@4.1.6)
-      effect: 4.1.6
+      '@effect/platform-node': 4.2.0(effect@4.2.0)
+      effect: 4.2.0
       swagger2openapi: 7.0.8
     transitivePeerDependencies:
       - encoding
 
-  '@effect/platform-node-shared@4.1.6(patch_hash=a733234b8948b216e1086847ff8e2e18fff23bab0e7dd62e709bf8d701efd2a9)(effect@4.1.6)':
+  '@effect/platform-node-shared@4.2.0(patch_hash=0841e6e1077d64b7af6858a8e1fb6cf8fc709032905b40f5c8e0270d88257330)(effect@4.2.0)':
     dependencies:
       '@types/ws': 8.18.2
-      effect: 4.1.6
+      effect: 4.2.0
       ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.1.6(effect@4.1.6)':
+  '@effect/platform-node@4.2.0(effect@4.2.0)':
     dependencies:
-      '@effect/platform-node-shared': 4.1.6(patch_hash=a733234b8948b216e1086847ff8e2e18fff23bab0e7dd62e709bf8d701efd2a9)(effect@4.1.6)
-      effect: 4.1.6
+      '@effect/platform-node-shared': 4.2.0(patch_hash=0841e6e1077d64b7af6858a8e1fb6cf8fc709032905b40f5c8e0270d88257330)(effect@4.2.0)
+      effect: 4.2.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -5641,9 +5641,9 @@ snapshots:
       '@effect/tsgo-win32-arm64': 0.67.1
       '@effect/tsgo-win32-x64': 0.67.1
 
-  '@effect/vitest@4.1.6(patch_hash=f87ba071dd4f5cfa3b1ba14d5d59363e64372cd49af4d8282c322939e6bf3af2)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.1.6)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)':
+  '@effect/vitest@4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)':
     dependencies:
-      effect: 4.1.6
+      effect: 4.2.0
       vite-plus: 1.8.0(@types/node@24.12.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
     transitivePeerDependencies:
       - '@arethetypeswrong/core'
@@ -6256,7 +6256,7 @@ snapshots:
 
   '@oxlint/plugins@1.94.0': {}
 
-  '@pierre/diffs@1.7.0-beta.4(patch_hash=3229d59831bde31e09028665d5284dc87e64488c1f3fe8665640f9331b44acf5)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@pierre/diffs@1.7.0-beta.4(patch_hash=4049ef539b1447c496191f698c811bf1c54112e8a3512d4cc3eadfe3a5158948)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@pierre/highlights': 0.5.1
       '@pierre/patches': 0.0.1
@@ -7335,7 +7335,7 @@ snapshots:
 
   ee-first@1.1.1: {}
 
-  effect@4.1.6: {}
+  effect@4.2.0: {}
 
   electron-to-chromium@1.5.364: {}
 

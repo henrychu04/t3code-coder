@@ -199,7 +199,7 @@ const layerWorkspaceFileSystem = WorkspaceFileSystem.layer.pipe(
 
 // Coder: upstream merges this into `layerWorkspace`; the helper composes it in `coderServer.ts`.
 const layerWorkspaceFolders = WorkspaceFolders.layer.pipe(
-  Layer.provide(Layer.merge(ProjectStore.layer, TaskFolderStore.layer)),
+  Layer.provide(Layer.mergeAll(ProjectStore.layer, TaskFolderStore.layer, GitVcsDriver.layer)),
 );
 
 const layerTaskFolders = TaskFolders.layer.pipe(

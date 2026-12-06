@@ -1,12 +1,11 @@
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 
 import { contextMenuSourceOf } from "./contextMenuSource";
-import { resolveDiffPathForWorkspace } from "./diffFileActions";
+import { joinDiffFilePath, resolveDiffPathForWorkspace } from "./diffFileActions";
 import { namedClipboardTarget, useCopyToClipboard } from "./hooks/useCopyToClipboard";
 import { readLocalApi } from "./localApi";
 import type { ContextMenuItem } from "./localApiTypes";
 import { useRightPanelStore } from "./rightPanelStore";
-import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 
 // Coder: upstream's reveal, open, and open-with actions need a local editor or file manager, so
 // the menu opens the file in the Files surface and copies its path instead.
@@ -32,7 +31,7 @@ export function resolveFileContextMenuAbsolutePath(target: FileContextMenuTarget
       ? workspaceFilePath
       : null;
   }
-  return resolvePathLinkTarget(workspaceFilePath, target.workspaceRoot);
+  return joinDiffFilePath(target.workspaceRoot, workspaceFilePath);
 }
 
 function buildFileContextMenuItems(

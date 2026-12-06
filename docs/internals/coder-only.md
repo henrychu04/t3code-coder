@@ -27,7 +27,9 @@ project's chosen workspace repositories and base branch (#35925), and
 `connection/threadTriageOutboxStore.ts` keeps settle and snooze requests made while a workspace is
 offline (`t3code:thread-triage-outbox`, #24917) until they reach it. As on main, merge request
 review comment drafts and summaries (`t3code:pull-request-review-drafts:v1`, #42090) and the
-Workflows question-kind filter (`t3code:workflows:question-kind`) are kept there. As on main, composer drafts and prompt stashes keep their text,
+Workflows question-kind filter (`t3code:workflows:question-kind`) are kept there, and session
+storage holds dismissed app-modal entries (`t3code:dismissed-app-modal-entries`, #48040) and a side
+chat's unconfirmed fork (`t3code.side-chat-unconfirmed-fork.<environmentId>.<threadId>`, #47803). As on main, composer drafts and prompt stashes keep their text,
 images, and upload ids in browser storage, and IndexedDB caches each
 environment's shell, settled thread snapshots, server config, and full branch lists so a reload
 renders before the workspace answers; the workspace remains the source of truth. Open Files tabs and
@@ -768,8 +770,6 @@ checks that every name here still exists and that every modified upstream file i
   thread's provider event log (#45058), and upstream's shared `logging.ts` rotating writer
   (with #44546) is not carried, since every user of it is cut. provider-core's `maintenanceResolver.ts` and
   `providerStatusCache.ts` log the first cause tag in place of the omitted observability helper.
-- No `lastErrorCode`: the server's `threadErrorSummary`, `ProjectionStore.ts`'s shell state,
-  client-runtime's `ThreadRuntimeSummary` and `state/models.ts` drop it (the contract field stays).
 - `mcp/toolkits/orchestrator/handlers.ts` has no `t3_environment_link` or `t3_environment_unlink`.
 - `mcp/toolkits/attachment/tools.ts`: `t3_attachment_prepare_upload` takes a `path` beside
   `upload`, needs storage's services, returns only `attachmentId`, and its description names the
@@ -836,9 +836,13 @@ checks that every name here still exists and that every modified upstream file i
 - `coderServer.ts` provides upstream's `ProcessLauncher.layerServer` (#31488) in place of the
   non-blocking spawner; the helper's Node runs Effect's proxy process from inline source (#44095),
   so `apps/coder-helper/src/build.ts` bundles no launcher file. The proxy is spawned with stdin,
-  stdout and stderr ignored (`patches/@effect__platform-node-shared@4.1.6.patch`): the helper's
+  stdout and stderr ignored (`patches/@effect__platform-node-shared@4.2.0.patch`): the helper's
   stdio is its RPC transport, which an inherited fd would turn blocking and a command inheriting
   stdin would read. Upstream's #47067 (bba81027ff, taken early) ignores stdout and stderr only.
+  The same patch makes the proxy ignore `SIGHUP`: Coder 2.25 runs the helper on a remote PTY, and
+  the hangup when a killed helper's session ends reaches the proxy's process group before its
+  `disconnect` handler (#45965) can stop the helper's commands. A no-op handler rather than an ignored
+  signal, so launched commands still die of `SIGHUP` by default; tracked as an upstream bug in issue #331.
 - `provider/ProviderHostPathWatcher.ts` (#31169: a desktop login-shell PATH that arrives after
   startup) is not carried; `ProviderRegistry.ts`'s `rebuildMissingAndRefresh` stays as upstream's.
 - Kilo Code runs text generation through upstream's explicit ACP text generation (#41289).
@@ -908,7 +912,10 @@ checks that every name here still exists and that every modified upstream file i
   `server.ts`'s `ServerStartupStatus` and `DatabaseMigrationProgress` (#37209). From the
   99582d429f sync: `providerUsageLimits.ts`'s `unreadProviders` (#43782, with usage sources), and
   `resourceTelemetry.ts` stays deleted (#43212's process identities). `rpc.ts`'s
-  `CoderWsRpcGroup` adds #43162's `WsServerGetProviderRuntimeModeLimitsRpc`.
+  `CoderWsRpcGroup` adds #43162's `WsServerGetProviderRuntimeModeLimitsRpc`. From the
+  c2e3cec139 sync: `sourceControl.ts`'s `SourceControlFailureReason` and the `reason` on
+  `SourceControlProviderError` and `pullRequest.ts`'s `PullRequestListProjectError` (#47725,
+  telemetry).
   `clientRpcPermissions.ts` has no `peerLinks.pairLink` scope check (#41742; pairing is cut).
 - `server.ts` (contracts) mirrors `ipc.ts`'s `DesktopUpdateChannelSchema` for
   `ServerSelfUpdateInput`, because `ipc.ts` is not carried; `preview.ts` likewise holds the
@@ -1414,7 +1421,7 @@ checks that every name here still exists and that every modified upstream file i
   stays upstream's. These pure substitutions are not marked line by line; the seams check recognizes
   them.
 - Translated text (#37893) keeps that wording inside the wrapped call: `msg()`, `gt()`, and `<T>`
-  sentences say "merge request" and `!` before a number (`` !${{ number }} `` in General Translation
+  sentences say "merge request" and `!` before a number (`!${{ number }}` in General Translation
   v12's `msg`/`gt`/`part` templates, `!<Var>` in `<T>` text in `PullRequestThreadDialog.tsx`, `PullRequestStackHeader.tsx`, and
   `PullRequestStackPopover.tsx`). Sentences that upstream made fixed where the fork had read GitLab's
   terminology are reworded too: `SavedViewsMenu.tsx`'s `pullRequest` branch, `copyThreadReference.ts`'s
@@ -1589,6 +1596,13 @@ checks that every name here still exists and that every modified upstream file i
   `Sidebar.search.browser.test.tsx` (#30278) needs upstream's cut fake environment harness, and
   `SourceControlAccountSettings.browser.test.tsx` (#41180) tests a cut settings section; neither is
   carried.
+  From c2e3cec139: the watch race cases in `PullRequestWatchService.test.ts` and
+  `runtimeLayer.test.ts` watch a GitLab merge request URL, and client-runtime
+  `threadPullRequests.test.ts`'s branch search case expects a `!N` label.
+  `CommandPalette.workspaceFolder.browser.test.tsx` (#47852) mocks the Coder context,
+  `DiffPanel.browser.test.tsx`'s nested-repository case (#47394) expects no editor open, and the
+  batch-close (#47464) and tooltip (#48117) cases in `usePullRequestActions.browser.test.tsx` and
+  `ThreadDetailsPrRow.browser.test.tsx` expect merge request wording.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,
@@ -2001,7 +2015,7 @@ them, the file is named here.
     `pnpm-workspace.yaml`.
   - MCP events for outside agents (#40774): no `milestones/MilestoneEvents.ts`,
     `McpInvocationContext.hiddenFromThreads`, or MCP Events extension in
-    upstream's `patches/effect@4.1.6.patch`, which the fork does not carry: effect 4.1.6 ships
+    upstream's `patches/effect@4.2.0.patch`, which the fork does not carry: effect 4.2.0 ships
     #41379's SqlClient transaction fix, the only part the fork's earlier effect patch kept. The
     milestone hub #40774 adds is carried (see Providers and orchestration).
   - Reading a linked environment's threads through this one (#39406's relay, and #39515's linked
@@ -2106,6 +2120,41 @@ them, the file is named here.
     writes no provider event logs), #44462's Antigravity native goal command (`provider-acp`
     `adapter.ts`), #39938's standalone tracker branch (`IssueService.ts`), #43541's secret source
     scope check, and #44547's "ChatGPT account" settings search term.
+- **Cut in the c2e3cec139 sync** (reverted whole in upstream's context, except where a carried
+  part is named):
+  - Upstream's Blume docs site (#44630): no `apps/docs/`, page frontmatter in `docs/user/`, or
+    its guide images (`docs/user/images/`), which show desktop, phone, and cut panel tabs.
+  - GitHub HTTPS clones retried over SSH (#47239): `SourceControlRepositoryService.ts` keeps its
+    SSH-to-HTTPS fallback only; the registry parses no GitHub remote.
+  - Uploads and HTTP requests rechecking a stale host route (#47906): the gateway is the one route,
+    so client-runtime `connection/supervisor.ts` has no `checkHttpOrigin` or `activeLease` reset,
+    `state/connections.ts` no `createCheckHttpOriginCommand`, and web
+    `lib/attachmentUploadQueue.ts` no transport-failure origin check.
+  - Pull request tool failure reasons (#47725, telemetry codes): no `reason` on the
+    `pullRequests` toolkit's `PullRequestForgeError` (`tools.ts`, `handlers.ts`) or in
+    `PullRequestService.ts`'s project list errors (see Contracts).
+  - The desktop app's `.asar`-safe file system (#48001): no `AsarSafeFileSystem.ts`; `server.ts`
+    keeps Node's file system.
+  - Later commits on cut surfaces: #47289's dropped-folder path (desktop folder drops,
+    `ChatComposer.tsx`), #47714's base refresh in web draft routing (load balancing;
+    `GitVcsDriverCore.ts`'s refresh is carried), #48335's binary install lock (registry installs),
+    #48338's and #48407's session-delete parts (`driver.ts`, `AcpSessionManagementSection.tsx`,
+    `sessionPages.ts`'s `forgetSession` with its test case and call;
+    #48407's import ownership is carried), #47677's panel find check and #47830's `previewOpen`
+    (browser preview), #47693's and #47748's address-bar URL parsing (shared `preview.ts`),
+    #48148's dictation cancel (`DiffCommentAnnotation.tsx`), #47463's Antigravity HTTP MCP
+    (provider-acp `AcpSessionRuntime.ts`), #48531's Cursor SDK bump, #47610's editor-open path in
+    `GitActionsControl.tsx` (local editor), #47789's browser and access settings redirects,
+    #47234's WSL and file manager folder picks in `CommandPalette.tsx` (desktop folder picker),
+    #47883's dictation check in `lib/moveDraftToProject.ts`, #48518's show-in-file-manager action
+    in `AttachmentFilePreview.tsx` (its disk image preview is carried), #47677's panel find
+    responder in `FileBrowserPanel.tsx` and its `chatRouteCommands.browser.test.ts` case, and the
+    `feedback_request` item in client-runtime `turnFoldReplies.ts` (agent feedback).
+  - Upstream's new browser tests that need the fake app environment (`test/fakeEnvironment.ts`, not
+    carried): `ChatView.citationDraft.browser.test.tsx` (#47282) and
+    `workflows/WorkflowsPage.browser.test.tsx` (#47997).
+  - #47997's wait for a primary environment in `workflows/useWorkflowEnvironmentIds.ts`: there is
+    none, since every workspace is remote.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and

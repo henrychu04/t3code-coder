@@ -96,6 +96,9 @@ export function ReopenClosedViewShortcut() {
   );
   // Coder: there is no browser preview, so its focus and panel never apply.
   const previewOpen = false;
+  const rightPanelOpen = useRightPanelStore(
+    (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).isOpen,
+  );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const pending = useRef(Promise.resolve());
   type ReopenNavigation = { location: typeof router.history.location };
@@ -310,6 +313,7 @@ export function ReopenClosedViewShortcut() {
           terminalOpen,
           previewFocus: false,
           previewOpen,
+          rightPanelOpen,
           editableFocus: isEditableFocused(event.target),
           modelPickerOpen: isModelPickerOpen(),
         },
@@ -324,7 +328,7 @@ export function ReopenClosedViewShortcut() {
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [keybindings, previewOpen, terminalOpen]);
+  }, [keybindings, previewOpen, rightPanelOpen, terminalOpen]);
 
   // Coder: no desktop browser guest forwards shortcuts.
 

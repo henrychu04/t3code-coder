@@ -1,5 +1,11 @@
 import * as Schema from "effect/Schema";
-import { GitRefName, NonNegativeInt, PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  GitRefName,
+  NonBlankString,
+  NonNegativeInt,
+  PositiveInt,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import { GitCommandError } from "./git.ts";
 import { VcsError } from "./vcs.ts";
 
@@ -18,7 +24,7 @@ export const ReviewDiffChangeType = Schema.Literals([
 export type ReviewDiffChangeType = typeof ReviewDiffChangeType.Type;
 
 export const ReviewDiffPreviewInput = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
+  cwd: NonBlankString,
   baseRef: Schema.optional(GitRefName),
   // A branch-range file read reuses its preview's merge base instead of resolving it again.
   mergeBase: Schema.optionalKey(ReviewMergeBase),
@@ -42,7 +48,7 @@ export const ReviewDiffPreviewInput = Schema.Struct({
 export type ReviewDiffPreviewInput = typeof ReviewDiffPreviewInput.Type;
 
 export const ReviewBranchCommitsInput = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
+  cwd: NonBlankString,
   baseRef: Schema.optional(GitRefName),
 });
 export type ReviewBranchCommitsInput = typeof ReviewBranchCommitsInput.Type;
@@ -94,7 +100,7 @@ export const ReviewDiffPreviewSource = Schema.Struct({
 export type ReviewDiffPreviewSource = typeof ReviewDiffPreviewSource.Type;
 
 export const ReviewDiffFileContentsInput = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
+  cwd: NonBlankString,
   sourceKind: ReviewDiffPreviewSourceKind,
   changeType: ReviewDiffChangeType,
   baseRef: Schema.NullOr(GitRefName),
@@ -118,7 +124,7 @@ export const MAX_REVIEW_DIFF_FILE_CHUNK_BYTES = 512 * 1024;
 export class ReviewDiffFileTooLargeError extends Schema.TaggedError<ReviewDiffFileTooLargeError>()(
   "ReviewDiffFileTooLargeError",
   {
-    path: TrimmedNonEmptyString,
+    path: Schema.NonEmptyString,
     maxBytes: PositiveInt,
   },
 ) {
@@ -140,7 +146,7 @@ export const ReviewDiffFileSnapshotResult = Schema.Union([
     newFile: Schema.NullOr(ReviewDiffFileSnapshotReference),
   }),
   Schema.TaggedStruct("tooLarge", {
-    path: TrimmedNonEmptyString,
+    path: Schema.NonEmptyString,
     maxBytes: PositiveInt,
   }),
 ]);
@@ -165,7 +171,7 @@ export const ReviewDiffFileChunkResult = Schema.Struct({
 export type ReviewDiffFileChunkResult = typeof ReviewDiffFileChunkResult.Type;
 
 export const ReviewDiffPreviewResult = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
+  cwd: NonBlankString,
   generatedAt: Schema.DateTimeUtc,
   sources: Schema.Array(ReviewDiffPreviewSource),
   incomplete: Schema.optionalKey(Schema.Boolean),

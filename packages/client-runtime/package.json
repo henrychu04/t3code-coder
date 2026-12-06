@@ -7,6 +7,10 @@
       "types": "./src/pullRequestDiffFold.ts",
       "default": "./src/pullRequestDiffFold.ts"
     },
+    "./turn-fold-replies": {
+      "types": "./src/turnFoldReplies.ts",
+      "default": "./src/turnFoldReplies.ts"
+    },
     "./highlighting-extensions": {
       "types": "./src/highlightingExtensions.ts",
       "default": "./src/highlightingExtensions.ts"
@@ -314,6 +318,10 @@
       "types": "./src/imageAttachmentSize.ts",
       "default": "./src/imageAttachmentSize.ts"
     },
+    "./upload-progress": {
+      "types": "./src/uploadProgress.ts",
+      "default": "./src/uploadProgress.ts"
+    },
     "./handoff": {
       "types": "./src/handoff.ts",
       "default": "./src/handoff.ts"
@@ -521,6 +529,10 @@
     "./side-thread": {
       "types": "./src/sideThread.ts",
       "default": "./src/sideThread.ts"
+    },
+    "./unconfirmed-side-chat-fork": {
+      "types": "./src/unconfirmedSideChatFork.ts",
+      "default": "./src/unconfirmedSideChatFork.ts"
     },
     "./providerSubProviders": {
       "types": "./src/providerSubProviders.ts",

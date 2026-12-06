@@ -101,6 +101,7 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   environmentIcon: true,
   projectCloneTracking: true,
   projectOrganization: true,
+  threadWorkspaceMoves: true,
   threadProjectFromScratch: true,
   oneTimeSchedules: true,
   freshContext: true,

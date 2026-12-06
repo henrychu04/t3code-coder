@@ -481,8 +481,8 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   shells alias `grep` to tools that reject `\b`), and include the source-control packages and
   `#${` references, which the `!123` seam replaces:
   `git diff "$MB" "$SHA" -- apps/web/src packages/client-runtime/src packages/shared/src apps/server/src docs/user packages/source-control-core/src packages/source-control-gitlab/src ':!*.test.*' ':!**/translations/**' | rg '^\+.*([Pp]ull [Rr]equest|\bPRs?\b|T3 Code\b|#\$\{|#\{|#<Var>)'`.
-  Translated sentences write numbers as `` #${{ number }} `` in `msg`/`gt`/`part` templates (General
-  Translation v12) or `<T>` text `#<Var>`; the fork's form is `` !${{ number }} `` and `!<Var>`. A fixed sentence can also replace text the fork computed from GitLab's
+  Translated sentences write numbers as `#${{ number }}` in `msg`/`gt`/`part` templates (General
+  Translation v12) or `<T>` text `#<Var>`; the fork's form is `!${{ number }}` and `!<Var>`. A fixed sentence can also replace text the fork computed from GitLab's
   terminology (#37893: `SavedViewsMenu.tsx`'s `kind.noun`), so compare each new sentence with the
   fork's previous rendering, not only with the fork's source lines.
   Upstream tests that assert merge-request summaries (`runtimeLayer.test.ts`'s watch tests) spell

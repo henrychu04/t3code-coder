@@ -71,7 +71,7 @@ export const coderHelperStdioLayer = RpcServer.layer(
   Layer.provide(Layer.mergeAll(coderHelperHandlers, makeCoderRuntimeLayer(), DefectReporter.layer)),
   Layer.provide(
     Layer.effect(RpcServer.Protocol, Effect.map(RpcServer.Protocol, withOutputWindow)).pipe(
-      Layer.provide(RpcServer.layerProtocolStdio),
+      Layer.provide(RpcServer.layerProtocolStdio()),
     ),
   ),
   Layer.provide(RpcSerialization.layerNdjson),
