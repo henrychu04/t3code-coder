@@ -144,14 +144,14 @@ function ThreadServersList(props: ThreadServersPanelProps) {
     });
     setStoppingKey(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure(gt("Could not stop server"), squashAtomCommandFailure(result));
+      reportFailure(gt`Could not stop server`, squashAtomCommandFailure(result));
     }
   };
 
   return (
     <ThreadDetailsSection
       headingId="thread-details-servers-heading"
-      title={gt("Servers", { $context: "thread details section: running dev servers" })}
+      title={gt({ context: "thread details section: running dev servers" })`Servers`}
     >
       <ul className="m-0 list-none p-0">
         {servers.slice(0, visibleCount).map((server, index) => {
@@ -215,8 +215,8 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                       ) : null}
                       {[
                         server.terminal === null
-                          ? gt("Agent", { $context: "who started a dev server" })
-                          : gt("Terminal", { $context: "who started a dev server" }),
+                          ? gt({ context: "who started a dev server" })`Agent`
+                          : gt({ context: "who started a dev server" })`Terminal`,
                         server.processName,
                       ]
                         .filter(Boolean)
@@ -239,7 +239,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                         variant="ghost"
                         part="icon"
                         tone="destructive"
-                        aria-label={gt("Stop localhost:{port}", { port: server.port })}
+                        aria-label={gt`Stop localhost:${{ port: server.port }}`}
                         disabled={stoppingKey !== null}
                         onClick={() => void stop(server)}
                       />

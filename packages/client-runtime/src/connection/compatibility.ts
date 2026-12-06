@@ -23,13 +23,8 @@ export function orchestrationProtocolCompatibilityError(
     reason: "unsupported",
     ...translatableDetail(
       serverProtocolVersion > ORCHESTRATION_PROTOCOL_VERSION
-        ? msg(
-            "This client is not supported by this server. Update your app or use a compatible release to connect to {host}.",
-            { host: descriptor.label },
-          )
-        : msg("This client requires a newer server. Update T3 Coder on {host} to connect.", {
-            host: descriptor.label,
-          }),
+        ? msg`This client is not supported by this server. Update your app or use a compatible release to connect to ${{ host: descriptor.label }}.`
+        : msg`This client requires a newer server. Update T3 Coder on ${{ host: descriptor.label }} to connect.`,
     ),
   });
 }

@@ -106,8 +106,8 @@ export function RightPanelSurfaceContent(props: {
       if (!pullRequest.supported) {
         return (
           <PullRequestsUnavailableState
-            title={gt("Merge requests unavailable")}
-            error={gt("Update this Coder workspace's T3 server to browse GitLab merge requests.")}
+            title={gt`Merge requests unavailable`}
+            error={gt`Update this Coder workspace's T3 server to browse GitLab merge requests.`}
           />
         );
       }
@@ -164,8 +164,8 @@ export function RightPanelSurfaceContent(props: {
       if (!props.issuesSupported) {
         return (
           <PullRequestsUnavailableState
-            title={gt("Issues unavailable")}
-            error={gt("Update this environment's T3 Coder server to browse issues.")}
+            title={gt`Issues unavailable`}
+            error={gt`Update this environment's T3 Coder server to browse issues.`}
           />
         );
       }

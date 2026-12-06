@@ -1,11 +1,11 @@
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type Msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import type { SearchMatchHintField } from "./paletteSearch.ts";
 
-const MATCH_HINT_LABELS: Readonly<Record<SearchMatchHintField, string>> = {
+const MATCH_HINT_LABELS: Readonly<Record<SearchMatchHintField, string | Msg>> = {
   // Coder: GitLab merge request wording.
-  "pull-request": msg("MR", { $context: "abbreviation of merge request" }),
+  "pull-request": msg({ context: "abbreviation of merge request" })`MR`,
   branch: msg("Branch"),
   project: msg("Project"),
   environment: msg("Environment"),
@@ -13,9 +13,6 @@ const MATCH_HINT_LABELS: Readonly<Record<SearchMatchHintField, string>> = {
 };
 
 /** @public */
-export function searchMatchHintLabel(
-  field: SearchMatchHintField,
-  resolve: MFunctionType = mFallback,
-): string {
+export function searchMatchHintLabel(field: SearchMatchHintField, resolve: M = mFallback): string {
   return resolve(MATCH_HINT_LABELS[field]);
 }

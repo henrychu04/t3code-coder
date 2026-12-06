@@ -101,7 +101,7 @@ function PendingHandoffRequest(props: {
     });
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : gt("The thread could not be moved."));
+    setError(failure instanceof Error ? failure.message : gt`The thread could not be moved.`);
   };
   const disabled = submitting || !canMove;
 
@@ -145,12 +145,12 @@ function PendingHandoffRequest(props: {
           if (value) setPicked(value);
         }}
       >
-        <SelectTrigger size="sm" aria-label={gt("Machine to continue on")}>
+        <SelectTrigger size="sm" aria-label={gt`Machine to continue on`}>
           <SelectValue>
             {target?.label ??
               (targets.data === null && targets.error === null
-                ? gt("Asking linked machines…")
-                : gt("Choose a machine"))}
+                ? gt`Asking linked machines…`
+                : gt`Choose a machine`)}
           </SelectValue>
         </SelectTrigger>
         <SelectPopup alignItemWithTrigger={false}>
@@ -170,7 +170,7 @@ function PendingHandoffRequest(props: {
       {project.picker}
       {needsProject && project.picker === null ? (
         <p className="text-xs text-muted-foreground">
-          {chosen?.reason ?? gt("No project is available on this machine.")}
+          {chosen?.reason ?? gt`No project is available on this machine.`}
         </p>
       ) : null}
       {(error ?? targets.error) !== null ? (

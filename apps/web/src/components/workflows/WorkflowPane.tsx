@@ -89,7 +89,7 @@ export default function WorkflowPane({
       >
         <div
           role="tablist"
-          aria-label={gt("Open beside the run")}
+          aria-label={gt`Open beside the run`}
           className={cn(
             "me-auto flex min-w-0 gap-0.5 overflow-x-auto",
             electron && "[-webkit-app-region:no-drag]",
@@ -128,7 +128,7 @@ export default function WorkflowPane({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={gt("Close tab")}
+                aria-label={gt`Close tab`}
                 onClick={() => onChange(closeWorkflowPaneTab(state, index))}
               >
                 <XIcon />
@@ -142,8 +142,8 @@ export default function WorkflowPane({
             size="icon-xs"
             aria-label={
               active !== undefined && "thread" in active
-                ? gt("Open as a full thread")
-                : gt("Open on its own page")
+                ? gt`Open as a full thread`
+                : gt`Open on its own page`
             }
             onClick={openFull}
           >
@@ -153,7 +153,7 @@ export default function WorkflowPane({
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label={gt("Close the pane")}
+          aria-label={gt`Close the pane`}
           onClick={() => onChange({})}
         >
           <XIcon />
@@ -174,7 +174,7 @@ export default function WorkflowPane({
         ) : (
           <p className="p-3 text-xs text-muted-foreground" role="status">
             {detail.error ??
-              (detail.data === null ? gt("Loading…") : gt("This run no longer lists it."))}
+              (detail.data === null ? gt`Loading…` : gt`This run no longer lists it.`)}
           </p>
         )}
       </div>

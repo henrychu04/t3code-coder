@@ -70,9 +70,9 @@ function CheckoutWorktreeLayout({
   // A failed first read is not a project without commands.
   if (query.data === null && query.error !== null) {
     return (
-      <SettingsSection id="project-worktree-layout" title={gt("Worktree layout")}>
+      <SettingsSection id="project-worktree-layout" title={gt`Worktree layout`}>
         <SettingsRow
-          title={gt("Could not load the worktree layout commands")}
+          title={gt`Could not load the worktree layout commands`}
           description={query.error}
           control={
             <Button size="xs" variant="outline" onClick={query.refresh}>
@@ -101,7 +101,7 @@ function CheckoutWorktreeLayout({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: approved ? gt("Could not approve the command") : gt("Could not revoke the approval"),
+        title: approved ? gt`Could not approve the command` : gt`Could not revoke the approval`,
         ...(error instanceof Error ? { description: error.message } : {}),
       });
     }
@@ -109,7 +109,7 @@ function CheckoutWorktreeLayout({
   };
 
   return (
-    <SettingsSection id="project-worktree-layout" title={gt("Worktree layout")}>
+    <SettingsSection id="project-worktree-layout" title={gt`Worktree layout`}>
       <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
         <T>
           This project's <code>t3.json</code> sets up worktree threads with its own commands. They
@@ -118,7 +118,7 @@ function CheckoutWorktreeLayout({
         </T>
         {showCheckout ? (
           <span className="mt-1 block truncate">
-            {member.environmentLabel ?? gt("Environment")} · {member.workspaceRoot}
+            {member.environmentLabel ?? gt`Environment`} · {member.workspaceRoot}
           </span>
         ) : null}
       </p>
@@ -147,8 +147,8 @@ function CheckoutWorktreeLayout({
               disabled={!canApprove || !isConnected || savingKind !== null || query.isPending}
               aria-label={
                 command.approved
-                  ? gt("Revoke approval of the {kind} command", { kind: command.kind })
-                  : gt("Approve the {kind} command", { kind: command.kind })
+                  ? gt`Revoke approval of the ${{ kind: command.kind }} command`
+                  : gt`Approve the ${{ kind: command.kind }} command`
               }
               onClick={() => void save(command, !command.approved)}
             >

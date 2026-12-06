@@ -180,7 +180,7 @@ export function AppRouteModalClose() {
     <SharedTooltipTrigger
       render={
         <DialogPrimitive.Close
-          aria-label={gt("Close")}
+          aria-label={gt`Close`}
           render={<Button size="icon-sm" variant="ghost" />}
         />
       }

@@ -1,6 +1,6 @@
 import type { PullRequestContextMetadata } from "@t3tools/contracts";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { useGT, useMessages } from "gt-react";
+import { useGT, useMessages, select } from "gt-react";
 import { ArrowRightIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
@@ -25,10 +25,14 @@ export function PullRequestContextDetails({ metadata }: { metadata: PullRequestC
         <state.Icon className={cn("size-3.5 shrink-0", state.toneClassName)} />
         <span className="text-foreground">
           {/* Coder: GitLab references merge requests as `!123`. */}
-          {gt(
-            "{term, select, mr {Merge request} cr {Change request} other {Pull request}} !{number}",
-            { term, number: metadata.number },
-          )}
+          {gt`${select(
+            { term },
+            {
+              mr: "Merge request",
+              cr: "Change request",
+              other: "Pull request",
+            },
+          )} !${{ number: metadata.number }}`}
         </span>
         <span className={state.toneClassName}>{state.label}</span>
       </div>

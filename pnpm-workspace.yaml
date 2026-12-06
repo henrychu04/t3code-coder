@@ -137,15 +137,10 @@ patchedDependencies:
   # The spawner takes an injected spawn function (and uses it for taskkill) so Windows launches
   # can run on worker threads: apps/server/src/process/SpawnWorker.ts.
   "@effect/platform-node-shared@4.1.6": patches/@effect__platform-node-shared@4.1.6.patch
-  "@generaltranslation/format@0.1.9": patches/@generaltranslation__format@0.1.9.patch
-  gt-i18n@1.0.40: patches/gt-i18n@1.0.40.patch
   # A browser test's first tester socket can close before opening on a busy runner; the
   # reconnect then opens but the tester keeps waiting on the dead attempt and fails after 60s.
   # https://github.com/vitest-dev/vitest/issues/10166
   "@vitest/browser@5.1.1": patches/@vitest__browser@5.1.1.patch
-  # Every translated string reparsed its message and re-resolved its locale on each render, which
-  # crosses JNI on Android and stalled taps for seconds; cache both per locale.
-  "@generaltranslation/icu@0.1.2": patches/@generaltranslation__icu@0.1.2.patch
 
 # Unmet peers fail resolution, so a pin outside a dependency's peer range is
 # caught when the lockfile changes instead of scrolling past as a warning.
@@ -206,3 +201,11 @@ minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.8.0"
   - "@voidzero-dev/vite-plus-win32-x64-msvc@1.8.0"
   - vite-plus@1.8.0
+  - "@generaltranslation/api@0.7.0-samsara.4"
+  - "@generaltranslation/compiler@2.0.0-samsara.14"
+  - "@generaltranslation/format@1.0.0-samsara.13"
+  - "@generaltranslation/icu@1.0.0-samsara.11"
+  - "@generaltranslation/react-core@12.0.0-samsara.15"
+  - generaltranslation@10.0.0-samsara.14
+  - gt-i18n@2.0.0-samsara.15
+  - gt-react@12.0.0-samsara.15
