@@ -1133,9 +1133,11 @@ checks that every name here still exists and that every modified upstream file i
   translation cache belongs to its single-page setup in development with credentials, so it never
   runs here.
   `<GTProvider locale>` reads the generaltranslation.locale, .region and .enable-i18n cookies and
-  writes them only when a locale is chosen without the `locale` prop, which the fork never does;
-  such cookies have `path=/` and would also reach forwarded workspace apps on `127.0.0.1`, holding
-  a locale only, no credential. Upstream dropped its GT patches with v12; the fork carried the
+  writes them only through its locale, region and enable-i18n setters, which the fork never calls;
+  such cookies have `path=/` and are shared by host, not port, so a forwarded workspace app on
+  `127.0.0.1` that uses General Translation can set .region or .enable-i18n=false and change or
+  switch off T3 Coder's UI language until the cookie is cleared, as on upstream. They hold a
+  locale only, no credential. Upstream dropped its GT patches with v12; the fork carried the
   format, icu and gt-i18n ones, all render-cost caches that v12 does itself. The `gt` CLI and
   upstream's `i18n:generate` and `i18n:translate` scripts are not carried (`apps/web/package.json`):
   they call General Translation's service, and no build or test needs them. Fork-only strings stay
@@ -1412,8 +1414,8 @@ checks that every name here still exists and that every modified upstream file i
   stays upstream's. These pure substitutions are not marked line by line; the seams check recognizes
   them.
 - Translated text (#37893) keeps that wording inside the wrapped call: `msg()`, `gt()`, and `<T>`
-  sentences say "merge request" and `!` before a number (`!{number}` in ICU messages, `!<Var>` in
-  `<T>` text in `PullRequestThreadDialog.tsx`, `PullRequestStackHeader.tsx`, and
+  sentences say "merge request" and `!` before a number (`` !${{ number }} `` in General Translation
+  v12's `msg`/`gt`/`part` templates, `!<Var>` in `<T>` text in `PullRequestThreadDialog.tsx`, `PullRequestStackHeader.tsx`, and
   `PullRequestStackPopover.tsx`). Sentences that upstream made fixed where the fork had read GitLab's
   terminology are reworded too: `SavedViewsMenu.tsx`'s `pullRequest` branch, `copyThreadReference.ts`'s
   clipboard messages, shared `paletteSearchCopy.ts`'s match hint ("MR"), `KeybindingsSettings.logic.ts`'s
