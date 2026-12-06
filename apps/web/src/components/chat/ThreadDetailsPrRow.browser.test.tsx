@@ -533,7 +533,8 @@ it("replaces the focused pull request card with the hovered action tooltip", asy
   expect(popups()).toHaveLength(1);
 
   await userEvent.hover(screen.getByRole("button", { name: "Merge", exact: true }));
-  await expect.element(page.getByText(/Merge this pull request/)).toBeVisible();
+  // Coder: GitLab wording.
+  await expect.element(page.getByText(/Merge this merge request/)).toBeVisible();
   await expect.element(page.getByText("main ← feature")).not.toBeInTheDocument();
   expect(popups()).toHaveLength(1);
 });

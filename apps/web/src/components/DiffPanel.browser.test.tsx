@@ -373,7 +373,8 @@ it.each([
     context.threadRef,
   );
   expect(activeSurfaceId?.startsWith("file:") ? activeSurfaceId : null).toBe(surface);
-  expect(state.editorOpens).toEqual(surface === null ? [`${repository}/${path}`] : []);
+  // Coder: there is no local editor fallback, so a repository outside the thread folder opens nothing.
+  expect(state.editorOpens).toEqual([]);
 });
 
 // A repository the picker selects in a plain task folder has a status of its own.

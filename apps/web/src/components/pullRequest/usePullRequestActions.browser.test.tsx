@@ -463,8 +463,9 @@ it("uses singular wording when a single-entry batch close fails and plural for m
 
   await userEvent.click(screen.getByRole("button", { name: "Close batch" }));
   const firstToast = page.getByRole("dialog");
+  // Coder: the default host's terminology is GitLab's.
   await expect
-    .element(page.getByRole("dialog", { name: "Closed 0 of 1 pull request", exact: true }))
+    .element(page.getByRole("dialog", { name: "Closed 0 of 1 merge request", exact: true }))
     .toBeVisible();
   await userEvent.click(firstToast.getByRole("button", { name: "Dismiss notification" }));
   await expect.element(firstToast).not.toBeInTheDocument();
@@ -477,6 +478,6 @@ it("uses singular wording when a single-entry batch close fails and plural for m
 
   await userEvent.click(screen.getByRole("button", { name: "Close batch" }));
   await expect
-    .element(page.getByRole("dialog", { name: "Closed 1 of 2 pull requests", exact: true }))
+    .element(page.getByRole("dialog", { name: "Closed 1 of 2 merge requests", exact: true }))
     .toBeVisible();
 });

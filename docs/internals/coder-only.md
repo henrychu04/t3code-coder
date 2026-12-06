@@ -1593,6 +1593,10 @@ checks that every name here still exists and that every modified upstream file i
   From c2e3cec139: the watch race cases in `PullRequestWatchService.test.ts` and
   `runtimeLayer.test.ts` watch a GitLab merge request URL, and client-runtime
   `threadPullRequests.test.ts`'s branch search case expects a `!N` label.
+  `CommandPalette.workspaceFolder.browser.test.tsx` (#47852) mocks the Coder context,
+  `DiffPanel.browser.test.tsx`'s nested-repository case (#47394) expects no editor open, and the
+  batch-close (#47464) and tooltip (#48117) cases in `usePullRequestActions.browser.test.tsx` and
+  `ThreadDetailsPrRow.browser.test.tsx` expect merge request wording.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,

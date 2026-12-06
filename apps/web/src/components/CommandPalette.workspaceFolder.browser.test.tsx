@@ -39,6 +39,14 @@ vi.mock("../state/environments", async (original) => ({
   }),
   usePrimaryEnvironmentId: () => "local",
 }));
+// Coder: Add project also lists each deployment's Coder workspaces, read from the Coder context.
+vi.mock("../coder/CoderBootstrap", () => ({
+  useCoder: () => ({
+    config: { deployments: [], workspaces: [] },
+    saveConfig: async () => undefined,
+    connectWorkspace: async () => undefined,
+  }),
+}));
 vi.mock("../state/session", async (original) => ({
   ...(await original<typeof import("../state/session")>()),
   useEnvironmentScope: () => true,
