@@ -36,7 +36,13 @@ vi.mock("../state/entities", () => ({
     autoSettleDisabledAt: null,
     titleRegeneration: null,
     session: null,
+    lineage: { relationshipToParent: null },
+    handoff: null,
   }),
+}));
+vi.mock("../state/threadWorkspace", () => ({
+  openThreadWorkspaceDialog: vi.fn(),
+  readCanMoveThreadWorkspace: () => false,
 }));
 vi.mock("../localApi", () => ({
   readLocalApi: () => ({

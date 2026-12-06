@@ -8,7 +8,10 @@ const { navigate, openExternal } = vi.hoisted(() => ({
   navigate: vi.fn(),
   openExternal: vi.fn(async () => undefined),
 }));
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => navigate,
+  useRouter: () => ({ subscribe: () => () => undefined }),
+}));
 vi.mock("~/localApi", () => ({ readLocalApi: () => ({ shell: { openExternal } }) }));
 vi.mock("../state/entities", () => {
   const projects = [
