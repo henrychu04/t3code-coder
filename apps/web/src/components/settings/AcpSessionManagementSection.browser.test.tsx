@@ -1,6 +1,7 @@
 // Coder: only the native session list and import are carried, so the deletion, provider
 // configuration, and logout cases are not.
 import {
+  AcpRegistryOperationError,
   EnvironmentId,
   ProjectId,
   ProviderDriverKind,
@@ -8,6 +9,7 @@ import {
   ThreadId,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { AsyncResult } from "effect/reactivity";
 import type { ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -124,6 +126,72 @@ it("does not import with provider management alone", async () => {
   await screen.click("Import");
   expect(commands.import).not.toHaveBeenCalled();
 });
+
+it("keeps Import retryable after a failed history copy", async () => {
+  setup();
+  commands.import.mockResolvedValueOnce(
+    AsyncResult.fail(
+      new AcpRegistryOperationError({
+        reason: "session_import_failed",
+        message: "Could not import the ACP session history.",
+        threadId: ThreadId.make("thread-history-pending"),
+      }),
+    ),
+  );
+  await using screen = await renderSection();
+  await screen.click("List sessions");
+  await screen.click("Import");
+  await expect.element(screen.getByRole("button", { name: "Import", exact: true })).toBeEnabled();
+});
+
+// Coder: upstream asserts ownership through the Delete button, which is not carried; the
+// Import button shows the same ownership.
+it.each([
+  {
+    name: "a failed history copy",
+    result: AsyncResult.fail(
+      new AcpRegistryOperationError({
+        reason: "session_import_failed",
+        message: "Could not import the ACP session history.",
+        threadId: ThreadId.make("thread-history-pending"),
+      }),
+    ),
+    importLabel: "Import",
+    importEnabled: true,
+  },
+  {
+    name: "an import",
+    result: AsyncResult.success({ threadId: ThreadId.make("thread-imported"), imported: true }),
+    importLabel: "Imported",
+    importEnabled: false,
+  },
+])(
+  "keeps ownership from $name through a stale refresh",
+  async ({ result, importLabel, importEnabled }) => {
+    setup();
+    await using screen = await renderSection();
+    await screen.click("List sessions");
+    let finishRefresh!: (value: unknown) => void;
+    commands.list.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRefresh = resolve;
+      }),
+    );
+    await screen.click("Refresh");
+    commands.import.mockResolvedValueOnce(result);
+    await screen.click("Import");
+    await act(async () =>
+      finishRefresh({ _tag: "Success", value: { sessions: [session], nextCursor: null } }),
+    );
+    const importButton = screen.getByRole("button", { name: importLabel, exact: true });
+    await expect.element(importButton).toBeInTheDocument();
+    if (importEnabled) await expect.element(importButton).toBeEnabled();
+    else await expect.element(importButton).toBeDisabled();
+
+    await screen.click("Refresh");
+    await expect.element(screen.getByRole("button", { name: "Import", exact: true })).toBeEnabled();
+  },
+);
 
 it("ignores a late listing after project replacement", async () => {
   setup();

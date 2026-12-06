@@ -5,6 +5,7 @@ import type {
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { CircleAlertIcon, ImageIcon, PaperclipIcon, PlayIcon, XIcon } from "lucide-react";
 import { type Ref } from "react";
@@ -343,6 +344,7 @@ export function ComposerAttachmentFileList({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const locale = useFormattingLocale();
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
   return (
     <div className="mb-3 flex flex-col gap-1">
@@ -379,10 +381,10 @@ export function ComposerAttachmentFileList({
                 <ComposerAttachmentUploadProgress
                   id={file.id}
                   upload={upload}
-                  fallback={formatAttachmentSize(file.sizeBytes, messages)}
+                  fallback={formatAttachmentSize(file.sizeBytes, messages, locale)}
                 />
               ) : (
-                formatAttachmentSize(file.sizeBytes, messages)
+                formatAttachmentSize(file.sizeBytes, messages, locale)
               )}
             </span>
             {!needsReattach && upload?.status === "failed" ? (
@@ -605,12 +607,10 @@ export function ComposerQueuedAttachmentRow({
 // footer unmounts, and a detached input never delivers its change event.
 export function ComposerAttachInput({
   ref,
-  addComposerAttachments,
-  focusComposer,
+  onPickFiles,
 }: {
   readonly ref: Ref<HTMLInputElement>;
-  readonly addComposerAttachments: (files: File[]) => Promise<boolean>;
-  readonly focusComposer: () => void;
+  readonly onPickFiles: (files: File[]) => void;
 }) {
   return (
     <input
@@ -621,12 +621,7 @@ export function ComposerAttachInput({
       onChange={(event) => {
         const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = "";
-        // Inserting a chip refocuses the editor after the draft renders;
-        // focusing synchronously here would report the editor's stale text
-        // over the prompt that was just written.
-        void addComposerAttachments(files).then((inserted) => {
-          if (!inserted) focusComposer();
-        });
+        onPickFiles(files);
       }}
     />
   );

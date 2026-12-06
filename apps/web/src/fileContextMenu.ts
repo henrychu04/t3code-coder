@@ -1,7 +1,7 @@
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 
 import { contextMenuSourceOf } from "./contextMenuSource";
-import { resolveDiffPathForWorkspace } from "./diffFileActions";
+import { joinDiffFilePath, resolveDiffPathForWorkspace } from "./diffFileActions";
 import { namedClipboardTarget, useCopyToClipboard } from "./hooks/useCopyToClipboard";
 import { readLocalApi } from "./localApi";
 import type { ContextMenuItem } from "./localApiTypes";
@@ -32,7 +32,7 @@ export function resolveFileContextMenuAbsolutePath(target: FileContextMenuTarget
       ? workspaceFilePath
       : null;
   }
-  return resolvePathLinkTarget(workspaceFilePath, target.workspaceRoot);
+  return joinDiffFilePath(target.workspaceRoot, workspaceFilePath);
 }
 
 function buildFileContextMenuItems(

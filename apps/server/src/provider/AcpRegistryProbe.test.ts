@@ -5,7 +5,7 @@ import * as NodeURL from "node:url";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ACP_REGISTRY_SESSION_CURSOR_MAX_LENGTH, ProviderInstanceId } from "@t3tools/contracts";
 import { AcpRegistrySettings } from "@t3tools/provider-acp-registry/settings";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -360,7 +360,8 @@ describe("ACP Registry probe", () => {
   });
 
   // Coder: the registry catalog resolves only a local command, and logout is not carried.
-  it.effect("lists native sessions through generic ACP lifecycle methods", () => {
+  const pathCase = it.effect.each(["project", "project "]);
+  pathCase("preserves edge whitespace in native session directory paths (%j)", (name) => {
     const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
       inspect: () => Effect.die("unused inspect"),
       resolve: () =>
@@ -373,18 +374,22 @@ describe("ACP Registry probe", () => {
               ...process.env,
               T3_ACP_SESSION_LIFECYCLE: "1",
               T3_ACP_AUTH_METHOD_ID: "mock-login",
+              T3_ACP_LIST_ADDITIONAL_DIRECTORY: "/tmp/extra ",
             },
           },
         }),
     });
-    const input = {
-      instanceId,
-      settings: decodeSettings({}),
-      cwd: process.cwd(),
-      environment: process.env,
-    };
-
     return Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "acp-session-path-" });
+      const cwd = NodePath.join(directory, name);
+      yield* fs.makeDirectory(cwd);
+      const input = {
+        instanceId,
+        settings: decodeSettings({}),
+        cwd,
+        environment: process.env,
+      };
       const listed = yield* listAcpRegistrySessions(input);
       expect(listed).toMatchObject({
         canLoad: true,
@@ -393,12 +398,59 @@ describe("ACP Registry probe", () => {
         sessions: [
           {
             sessionId: "mock-session-1",
-            cwd: process.cwd(),
+            cwd,
+            additionalDirectories: ["/tmp/extra "],
             importedThreadId: null,
           },
         ],
       });
     }).pipe(
+      Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog),
+      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+    );
+  });
+
+  it.effect.each([
+    {
+      name: "an unaltered cursor at the limit",
+      cursor: ` ${"c".repeat(ACP_REGISTRY_SESSION_CURSOR_MAX_LENGTH - 2)} `,
+      expected: [null, ` ${"c".repeat(ACP_REGISTRY_SESSION_CURSOR_MAX_LENGTH - 2)} `],
+    },
+    {
+      name: "an error for a cursor past the limit",
+      cursor: "c".repeat(ACP_REGISTRY_SESSION_CURSOR_MAX_LENGTH + 1),
+      expected: "The ACP agent returned a session page cursor that is too long.",
+    },
+  ])("returns $name for the next session page", ({ cursor, expected }) => {
+    // Coder: the catalog resolves only a local command.
+    const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
+      inspect: () => Effect.die("unused inspect"),
+      resolve: () =>
+        Effect.succeed({
+          distribution: "local" as const,
+          spawn: {
+            command: "node",
+            args: [mockAgentPath],
+            env: {
+              ...process.env,
+              T3_ACP_SESSION_LIFECYCLE: "1",
+              T3_ACP_SESSION_LIST_NEXT_CURSOR: cursor,
+            },
+          },
+        }),
+    });
+
+    return listAcpRegistrySessions({
+      instanceId,
+      settings: decodeSettings({}),
+      cwd: process.cwd(),
+      environment: process.env,
+    }).pipe(
+      Effect.match({
+        onSuccess: (listed) => [listed.nextCursor, listed.longNextCursor],
+        onFailure: (error) => error.message,
+      }),
+      Effect.map((nextCursor) => expect(nextCursor).toEqual(expected)),
       Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog),
       Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     );

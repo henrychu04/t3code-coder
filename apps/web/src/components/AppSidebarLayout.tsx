@@ -27,6 +27,7 @@ import {
 import { isEditableFocused } from "../lib/editableFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
+import { isRightPanelOpen } from "../rightPanelStore";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { cn } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
@@ -93,15 +94,16 @@ function isKeybindingCaptureTarget(event: KeyboardEvent) {
   return event.target instanceof HTMLElement && event.target.closest("[data-keybinding-capture]");
 }
 
-// Coder: no browser preview panel, so only the terminal's state is reported.
+// Coder: no browser preview panel, so only the terminal and right panel states are reported.
 function readRoutePanelsOpen(router: AnyRouter) {
   const routeThreadRef = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
-  if (!routeThreadRef) return { terminalOpen: false };
+  if (!routeThreadRef) return { terminalOpen: false, rightPanelOpen: false };
   return {
     terminalOpen: selectThreadTerminalUiState(
       useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
       routeThreadRef,
     ).terminalOpen,
+    rightPanelOpen: isRightPanelOpen(routeThreadRef),
   };
 }
 
@@ -121,6 +123,7 @@ function registerNavigationHistoryCommands(router: AnyRouter): () => void {
       },
     },
     {
+      capture: true,
       when: (event) => !isKeybindingCaptureTarget(event),
       context: () => ({
         ...readRoutePanelsOpen(router),

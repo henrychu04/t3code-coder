@@ -39,7 +39,7 @@ export default workflow(
 Ask an agent to start it ("start the release workflow with name v1.4"), then answer its question in the app.
 
 - `T3`, `Effect`, `Schema`, and `Option` are globals—no imports needed.
-- Filenames may use letters, digits, `-`, `_`, and `.`. Dot-files and subfolders are ignored (put shared helpers in a subfolder; reconnect the workspace after editing imported helpers).
+- Filenames may use letters, digits, `-`, `_`, and `.`. Dot-files and subfolders are ignored (put shared helpers in a subfolder; edits to them reload the workflows that import them).
 - **Versioning**: Keep older workflow versions defined while they have unfinished runs; bump `version` to deploy new steps alongside active runs.
 
 ## The workflow tool
@@ -55,7 +55,7 @@ There is no `t3` command line in T3 Coder. Agents in the workspace's threads dri
 
 - **Question kinds & tags**: Declare `asks: { kindKey: "Label" }` in workflow options and pass `kind` to `ask(...)` to filter open questions under **Needs you** (and the workflow tool's `questions` action with a `kind`). Use `tags([...])` to label runs for filtering.
 - **Rich choices & links**: Pass `links: [{ label, url }]` and choice objects `{ value, description, requireReason }` to require an explanation before answering. Answers record `answeredAt`.
-- **Subjects**: Call `subject(issueOrMergeRequestOrThreadOrUrl)` (or pass `{ subject }` to `start(...)`) to display and link the target item in run lists, issue and merge request views, and the workflow tool's `list` with a `subject`.
+- **Subjects**: Call `subject(issueOrMergeRequestOrThreadOrUrl)` (or pass `{ subject }` to `start(...)`) to display and link the target item in run lists, issue and merge request views, and the workflow tool's `list` with a `subject`. An issue or merge request view, and `list` with a `subject`, also show the runs that opened or touched that item, not only the run it is the subject of.
 
 ## Concurrency limits
 

@@ -800,6 +800,29 @@ const DELETED_PATHS = {
     "apps/web/src/components/Sidebar.folderRow.browser.test.tsx",
     "apps/server/src/mcp/ToolFailures.ts",
   ],
+  // Cut in the c2e3cec139 sync: upstream's Blume docs site and its guide images (#44630), the
+  // desktop app's `.asar`-safe worktree removal (#48001), and files the fork had already dropped
+  // that upstream went on changing: Codex replay recording, the libghostty build script, device
+  // sources, the usage page shortcut test, the Codex provider guide, release and signing scripts,
+  // dev sharing, and two contracts tests.
+  "c2e3cec139 cuts": [
+    "apps/docs/",
+    "docs/user/images/drag-to-settle.webp",
+    "docs/user/images/how-it-works.svg",
+    "docs/user/images/provider-instance-card.webp",
+    "docs/user/images/right-panel.webp",
+    "apps/server/src/AsarSafeFileSystem.ts",
+    "apps/server/scripts/codexReplayRecordingRecords.ts",
+    "apps/web/scripts/build-libghostty-wasm.sh",
+    "apps/web/src/components/settings/DeviceSourcesSettings.tsx",
+    "apps/web/src/components/UsageToggleShortcut.browser.test.tsx",
+    "docs/user/providers-codex.md",
+    "packages/contracts/src/filesystem.test.ts",
+    "packages/contracts/src/project.test.ts",
+    "scripts/lib/dev-share.test.ts",
+    "scripts/lib/windows-jsign.test.ts",
+    "scripts/resolve-previous-release-tag.ts",
+  ],
   // Upstream repository tooling: vendored sources, CI, hooks, editor and agent configuration,
   // and operations docs. The fork's .github/ keeps only SECURITY.md.
   "upstream repository tooling": [

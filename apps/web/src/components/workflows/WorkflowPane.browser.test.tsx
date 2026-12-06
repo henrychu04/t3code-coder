@@ -77,6 +77,22 @@ describe("WorkflowPane", () => {
       .toHaveTextContent("Workflow run not found.");
   });
 
+  it("says a reference without its run cannot load instead of Loading forever", async () => {
+    state.detail = null;
+    await using screen = await render(
+      <WorkflowPane
+        environmentId={environmentId}
+        runId={null}
+        state={{ pane: [{ kind: "issue", key: "demo" }] }}
+        onChange={vi.fn()}
+      />,
+    );
+
+    await expect
+      .element(screen.getByRole("tabpanel").getByRole("status"))
+      .toHaveTextContent("This link does not say which run this is from.");
+  });
+
   it("opens a thread on the run's own environment directly", async () => {
     state.openThreadPage = vi.fn();
     await using screen = await render(pane(undefined));

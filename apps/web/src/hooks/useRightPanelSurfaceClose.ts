@@ -5,7 +5,7 @@ import {
   AuthTerminalOperateScope,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useClosedViewStore } from "../closedViewStore";
 import { useThreadTerminalActions } from "../components/terminal/useThreadTerminalActions";
@@ -66,16 +66,7 @@ export function useRightPanelSurfaceClose(input: {
         input: { threadId: surface.threadId, onlyIfUnused: true },
       }).then(async (result) => {
         if (result._tag !== "Success" || !(await waitForThreadShellRemoval(sideChatRef))) return;
-        const closedViews = useClosedViewStore.getState();
-        for (const entry of closedViews.entries) {
-          if (
-            entry.kind === "panel-tab" &&
-            entry.surface.id === surface.id &&
-            scopedThreadKey(entry.threadRef) === scopedThreadKey(ref)
-          ) {
-            closedViews.remove(entry.id);
-          }
-        }
+        useClosedViewStore.getState().forget({ kind: "panel-tab", threadRef: ref, surface });
       });
     }
   };

@@ -28,11 +28,11 @@ allowBuilds:
   utf-8-validate: false
 
 catalog:
-  "@effect/atom-react": 4.1.6
-  "@effect/openapi-generator": 4.1.6
-  "@effect/platform-node": 4.1.6
-  "@effect/platform-node-shared": 4.1.6
-  "@effect/vitest": 4.1.6
+  "@effect/atom-react": 4.2.0
+  "@effect/openapi-generator": 4.2.0
+  "@effect/platform-node": 4.2.0
+  "@effect/platform-node-shared": 4.2.0
+  "@effect/vitest": 4.2.0
   "@legendapp/list": 3.9.0
   "@noble/hashes": 1.8.0
   "@pierre/diffs": 1.7.0-beta.4
@@ -46,7 +46,7 @@ catalog:
   pele: ^1.8.0
   react: 19.3.0
   react-dom: 19.3.0
-  effect: 4.1.6
+  effect: 4.2.0
   lightningcss: 1.33.0
   tailwindcss: 4.3.3
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
@@ -129,14 +129,14 @@ patchedDependencies:
   micromark@4.0.2: patches/micromark@4.0.2.patch
   mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
   node-pty@1.2.0-beta.15: patches/node-pty@1.2.0-beta.15.patch
-  "@effect/vitest@4.1.6": patches/@effect__vitest@4.1.6.patch
+  "@effect/vitest@4.2.0": patches/@effect__vitest@4.2.0.patch
   "@ff-labs/fff-node@0.11.0": patches/@ff-labs__fff-node@0.11.0.patch
   # Coder: the patch also lets a contents loader return null (`FileDiffContentsLoader`), which the
   # chunked review loader does for a file over its limit.
   "@pierre/diffs@1.7.0-beta.4": patches/@pierre__diffs@1.7.0-beta.4.patch
   # The spawner takes an injected spawn function (and uses it for taskkill) so Windows launches
   # can run on worker threads: apps/server/src/process/SpawnWorker.ts.
-  "@effect/platform-node-shared@4.1.6": patches/@effect__platform-node-shared@4.1.6.patch
+  "@effect/platform-node-shared@4.2.0": patches/@effect__platform-node-shared@4.2.0.patch
   # A browser test's first tester socket can close before opening on a busy runner; the
   # reconnect then opens but the tester keeps waiting on the dead attempt and fails after 60s.
   # https://github.com/vitest-dev/vitest/issues/10166
@@ -185,12 +185,12 @@ minimumReleaseAgeExclude:
   - "@anthropic-ai/claude-agent-sdk@0.3.321"
   - "@pierre/diffs@1.7.0-beta.4"
   - "@pierre/highlights@0.5.0"
-  - "@effect/atom-react@4.1.6"
-  - "@effect/openapi-generator@4.1.6"
-  - "@effect/platform-node-shared@4.1.6"
-  - "@effect/platform-node@4.1.6"
-  - "@effect/vitest@4.1.6"
-  - effect@4.1.6
+  - "@effect/atom-react@4.2.0"
+  - "@effect/openapi-generator@4.2.0"
+  - "@effect/platform-node-shared@4.2.0"
+  - "@effect/platform-node@4.2.0"
+  - "@effect/vitest@4.2.0"
+  - effect@4.2.0
   - "@voidzero-dev/vite-plus-core@8.3.8001"
   - "@voidzero-dev/vite-plus-darwin-arm64@1.8.0"
   - "@voidzero-dev/vite-plus-darwin-x64@1.8.0"

@@ -180,13 +180,13 @@ agent again with the new setup.
 
 Press `ArrowUp` in an empty composer to recall the last prompt sent in this thread. Press it
 again to go further back, and `ArrowDown` to move forward. Moving past the newest prompt clears
-the composer. Recall uses only the prompts currently loaded in the thread and restores text,
-not pasted images, terminal context, or appended review comments. Pending questions, approvals,
-and attached terminal context keep their normal keyboard behavior.
+the composer. Older prompts load as you reach them. Recall restores prompt text along with thread
+and workspace mentions, not pasted images, terminal context, or appended review comments. Pending
+questions, approvals, and attached terminal context keep their normal keyboard behavior.
 
 In an unedited recalled prompt, recall works from the first visual line with `ArrowUp` or the
 last visual line with `ArrowDown`, including wrapped lines. Elsewhere the keys move the caret.
-Editing a recalled prompt turns it into a normal draft. Recall is derived from loaded conversation
+Editing a recalled prompt turns it into a normal draft. Recall is derived from conversation
 messages; it does not keep a separate prompt-history store in the browser.
 
 ## Suggested next prompt
