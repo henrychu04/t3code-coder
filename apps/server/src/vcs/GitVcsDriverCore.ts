@@ -7334,7 +7334,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
               env: lockedIndex,
               // Killing a slow checkout partway through strands a half-updated working tree.
               timeoutMs: null,
-              fallbackErrorDetail: "git failed to move the checkout onto the pull request head",
+              fallbackErrorDetail: "git failed to move the checkout onto the merge request head",
             },
           );
         // Uninterruptible so a cancelled refresh cannot leave the files, branch and index apart.
@@ -7353,7 +7353,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
                 input.targetCommit,
                 headCommit,
               ],
-              { fallbackErrorDetail: "git failed to move the branch onto the pull request head" },
+              { fallbackErrorDetail: "git failed to move the branch onto the merge request head" },
             ).pipe(
               Effect.tapError(() => checkout(input.targetCommit, headCommit).pipe(Effect.ignore)),
             );

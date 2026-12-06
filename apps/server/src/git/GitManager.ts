@@ -1442,7 +1442,7 @@ export const make = Effect.gen(function* () {
       return yield* new GitManagerError({
         operation: "preparePullRequestThread",
         cwd,
-        detail: `Pull request #${pullRequest.number} is no longer open, and the commit it ended on is gone from its host, so it can't be checked out.`,
+        detail: `Merge request !${pullRequest.number} is no longer open, and the commit it ended on is gone from its host, so it can't be checked out.`,
         cause: new AggregateError(fetchFailures),
       });
     }
@@ -3948,7 +3948,7 @@ export const make = Effect.gen(function* () {
                 return yield* new GitManagerError({
                   operation: "preparePullRequestThread",
                   cwd: worktreePath,
-                  detail: "The settled pull request has no recorded head for this checkout.",
+                  detail: "The settled merge request has no recorded head for this checkout.",
                 });
               }
               const expectedBranchRef = `refs/heads/${localPullRequestBranch}`;
