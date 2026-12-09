@@ -428,7 +428,13 @@ describe("pull request body segmentation", () => {
     const recording = "https://example.test/recording.mp4";
     expect(split(`${code}\n\n${recording}`)).toEqual([
       { id: "markdown:0", kind: "markdown", text: code, sourceOffset: 0 },
-      { id: "attachment:1", kind: "attachment", url: recording, media: "video" },
+      {
+        id: "attachment:1",
+        kind: "attachment",
+        url: recording,
+        hostLabel: "example.test",
+        media: "video",
+      },
     ]);
     const attachments = (body: string) =>
       split(body).filter((segment) => segment.kind === "attachment");
@@ -515,7 +521,13 @@ describe("pull request body segmentation", () => {
     const visible = "https://example.test/recording.mp4";
     expect(splitPullRequestBody(`${pre}\n\n${visible}`, () => [])).toEqual([
       { id: "markdown:0", kind: "markdown", text: pre, sourceOffset: 0 },
-      { id: "attachment:1", kind: "attachment", url: visible, media: "video" },
+      {
+        id: "attachment:1",
+        kind: "attachment",
+        url: visible,
+        hostLabel: "example.test",
+        media: "video",
+      },
     ]);
   });
 
