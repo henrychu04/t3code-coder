@@ -550,6 +550,14 @@ Check that no `patch` backup or reject file was staged:
 `git ls-files | grep -E '\.(orig|rej)$'` must print nothing (a `BranchToolbar.tsx.orig` slipped
 into the fb990765a4 merge).
 
+Check that the merge adds no binary file the work download scanner may block. It blocked the
+c2e3cec139 archive over upstream's password-protected documents and a `.dmg`, and still did with
+them base64-encoded. List every added file that is not plain text:
+`git diff --name-only --diff-filter=A "$PREV" HEAD | grep -vE '\.(ts|tsx|mts|mjs|cjs|js|json|jsonc|md|css|html|svg|txt|yml|yaml|ndjson|patch)$'`.
+Leave out an encrypted document, disk image, archive of executables, or shell script (add it to
+`DELETED_PATHS` and skip or drop the test that reads it), and ask the owner to test the branch
+ZIP at work before merging when unsure.
+
 Finish with `pnpm knip:check`. Upstream's test pruning can leave an export used only by a cut
 surface (mobile, relay, other providers) once the test that imported it is gone; list that file
 in `knip.jsonc`'s `ignoreIssues`, and delete the export instead when it is in a fork-only file.
