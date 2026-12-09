@@ -681,7 +681,6 @@ it.each([
   );
 });
 
-
 it("keeps the source list visible after a dismissed repository lookup succeeds", async () => {
   setup(undefined, gitlabAvailable);
   const repository = AsyncResult.success({
