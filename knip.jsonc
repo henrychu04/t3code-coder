@@ -194,6 +194,15 @@
     "packages/shared/src/textDirection.ts": ["exports", "nsExports"],
     // c2e3cec139 sync: mobile's thread start turn (cut) reads trimCutPrefix (#47630).
     "packages/shared/src/String.ts": ["exports", "nsExports"],
+    // 70ec4c2d73 sync: the mobile apps (cut) read the thread list model web's sidebar shares
+    // (#48707, #49141); the MCP gateway's policy (cut) reads REFERENCE; managed policy (cut)
+    // reads isNonBlank.
+    "packages/client-runtime/src/state/threadList.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadListEnvironments.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadListV2.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadOrder.ts": ["exports", "nsExports"],
+    "apps/server/src/mcp/mcpEnvironmentReferences.ts": ["exports", "nsExports"],
+    "packages/contracts/src/baseSchemas.ts": ["exports", "nsExports"],
   },
   "workspaces": {
     ".": {

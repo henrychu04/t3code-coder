@@ -865,6 +865,8 @@ const DELETED_PATHS = {
     "scripts/export-android-icons.ts",
     "scripts/i18n-untranslated.ts",
     "scripts/lib/linux-arm64-sea.ts",
+    // #48540's CLI asset list, read only by the cut server CLI build and linux-arm64-sea.ts.
+    "scripts/lib/cli-assets.ts",
     // Browser tests built on cut surfaces: the fake environment harness and peer-link pairing.
     "apps/web/src/components/Sidebar.wokeRow.browser.test.tsx",
     "apps/web/src/components/settings/LinkEnvironmentDialog.browser.test.tsx",
