@@ -2173,7 +2173,8 @@ describe("readableFailure", () => {
     expect(readableFailure(failure("Comments are locked."), "Try again.")).toBe(
       "Comments are locked.",
     );
-    expect(readableFailure(failure("GitHub CLI failed."), "Try again.")).toBe("Try again.");
+    // Coder: GitLab is the only shipped host, so its tool's bare failure is the one replaced.
+    expect(readableFailure(failure("GitLab CLI failed."), "Try again.")).toBe("Try again.");
   });
 });
 
