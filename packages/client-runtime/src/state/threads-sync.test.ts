@@ -1452,23 +1452,18 @@ describe("EnvironmentThreads", () => {
           const harness = yield* makeHarness({
             cached: cachedItem(command("tail", "completed", 0, 3)),
             cachedHistory: { historyCursor: "3", hasMoreHistory: true },
-            historyHttpClient: HttpClient.make((request, url) => {
-              const cursor = url.searchParams.get("cursor")!;
+            historyPage: (input) => {
+              const cursor = input.cursor;
               requests.push(cursor);
               const entry = pages[cursor]!;
-              return Effect.succeed(
-                HttpClientResponse.fromWeb(
-                  request,
-                  Response.json({
-                    snapshotSequence: CACHED_SNAPSHOT_SEQUENCE,
-                    items: entry.items.map(localRow),
-                    nextCursor: entry.nextCursor,
-                    hasMoreHistory: entry.nextCursor !== null,
-                    ...(entry.hasEarlierUserMessage ? { hasEarlierUserMessage: true } : {}),
-                  }),
-                ),
-              );
-            }),
+              return Effect.succeed({
+                snapshotSequence: CACHED_SNAPSHOT_SEQUENCE,
+                items: entry.items.map(localRow),
+                nextCursor: entry.nextCursor,
+                hasMoreHistory: entry.nextCursor !== null,
+                ...(entry.hasEarlierUserMessage ? { hasEarlierUserMessage: true } : {}),
+              } as unknown as OrchestrationV2ThreadHistoryPage);
+            },
           });
           expect(yield* harness.loadEarlier()).toEqual({ _tag: "loaded" });
           expect(requests).toEqual(["3", "2", "1"]);
@@ -1492,36 +1487,31 @@ describe("EnvironmentThreads", () => {
           const harness = yield* makeHarness({
             cached: cachedItem(command("tail", "completed", 0, totalPages + 1)),
             cachedHistory: { historyCursor: String(totalPages), hasMoreHistory: true },
-            historyHttpClient: HttpClient.make((request, url) => {
-              const cursor = url.searchParams.get("cursor")!;
+            historyPage: (input) => {
+              const cursor = input.cursor;
               requests.push(cursor);
               const ordinal = Number(cursor);
               const isPrompt = ordinal === 1;
-              return Effect.succeed(
-                HttpClientResponse.fromWeb(
-                  request,
-                  Response.json({
-                    snapshotSequence: CACHED_SNAPSHOT_SEQUENCE,
-                    items: [
-                      localRow(
-                        (isPrompt
-                          ? userPrompt
-                          : command(
-                              `step-${ordinal}`,
-                              "completed",
-                              0,
-                              ordinal,
-                            )) as OrchestrationV2TurnItem,
-                        0,
-                      ),
-                    ],
-                    nextCursor: isPrompt ? null : String(ordinal - 1),
-                    hasMoreHistory: !isPrompt,
-                    ...(isPrompt ? {} : { hasEarlierUserMessage: true }),
-                  }),
-                ),
-              );
-            }),
+              return Effect.succeed({
+                snapshotSequence: CACHED_SNAPSHOT_SEQUENCE,
+                items: [
+                  localRow(
+                    (isPrompt
+                      ? userPrompt
+                      : command(
+                          `step-${ordinal}`,
+                          "completed",
+                          0,
+                          ordinal,
+                        )) as OrchestrationV2TurnItem,
+                    0,
+                  ),
+                ],
+                nextCursor: isPrompt ? null : String(ordinal - 1),
+                hasMoreHistory: !isPrompt,
+                ...(isPrompt ? {} : { hasEarlierUserMessage: true }),
+              } as unknown as OrchestrationV2ThreadHistoryPage);
+            },
           });
           const expectedFirst = Array.from(
             { length: MAX_AUTO_CONTINUE_HISTORY_PAGES },
@@ -1557,34 +1547,29 @@ describe("EnvironmentThreads", () => {
           const harness = yield* makeHarness({
             cached: cachedItem(command("tail", "completed", 0, 6)),
             cachedHistory: { historyCursor: "5", hasMoreHistory: true },
-            historyHttpClient: HttpClient.make((request, url) => {
-              const cursor = url.searchParams.get("cursor")!;
+            historyPage: (input) => {
+              const cursor = input.cursor;
               requests.push(cursor);
               const ordinal = Number(cursor);
               const isPrompt = ordinal === 1;
-              return Effect.succeed(
-                HttpClientResponse.fromWeb(
-                  request,
-                  Response.json({
-                    snapshotSequence: CACHED_SNAPSHOT_SEQUENCE,
-                    items: [
-                      localRow(
-                        (isPrompt
-                          ? userPrompt
-                          : {
-                              ...command(`heavy-${ordinal}`, "completed", 0, ordinal),
-                              output: largeOutput,
-                            }) as OrchestrationV2TurnItem,
-                        0,
-                      ),
-                    ],
-                    nextCursor: isPrompt ? null : String(ordinal - 1),
-                    hasMoreHistory: !isPrompt,
-                    ...(isPrompt ? {} : { hasEarlierUserMessage: true }),
-                  }),
-                ),
-              );
-            }),
+              return Effect.succeed({
+                snapshotSequence: CACHED_SNAPSHOT_SEQUENCE,
+                items: [
+                  localRow(
+                    (isPrompt
+                      ? userPrompt
+                      : {
+                          ...command(`heavy-${ordinal}`, "completed", 0, ordinal),
+                          output: largeOutput,
+                        }) as OrchestrationV2TurnItem,
+                    0,
+                  ),
+                ],
+                nextCursor: isPrompt ? null : String(ordinal - 1),
+                hasMoreHistory: !isPrompt,
+                ...(isPrompt ? {} : { hasEarlierUserMessage: true }),
+              } as unknown as OrchestrationV2ThreadHistoryPage);
+            },
           });
           expect(yield* harness.loadEarlier()).toEqual({ _tag: "loaded" });
           expect(requests).toEqual(["5", "4", "3", "2"]);
@@ -1629,11 +1614,11 @@ describe("EnvironmentThreads", () => {
         const harness = yield* makeHarness({
           cached: cachedItem(below),
           cachedHistory: { historyCursor: "gap-100", hasMoreHistory: true },
-          historyHttpClient: HttpClient.make((request, url) => {
-            const cursor = url.searchParams.get("cursor")!;
+          historyPage: (input) => {
+            const cursor = input.cursor;
             requests.push(cursor);
             const body =
-              cursor === "gap-100" && url.searchParams.get("detach") === "1"
+              cursor === "gap-100" && input.detach === true
                 ? {
                     snapshotSequence: CACHED_SNAPSHOT_SEQUENCE,
                     items: [localRow(above, 0)],
@@ -1658,8 +1643,8 @@ describe("EnvironmentThreads", () => {
                       nextCursor: "gap-30",
                       hasMoreHistory: true,
                     };
-            return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json(body)));
-          }),
+            return Effect.succeed(body as unknown as OrchestrationV2ThreadHistoryPage);
+          },
         });
         expect(yield* harness.loadEarlier(above.id, { detach: true })).toEqual({ _tag: "loaded" });
         requests.length = 0;
