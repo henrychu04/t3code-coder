@@ -522,7 +522,8 @@ it("shows the stacked Merge quick action's tooltip without letting it merge", as
         <PullRequestSpeedActions
           entry={{ ...batchPullRequestEntry(1), stack: { number: 1, position: 1, size: 2 } }}
           hostActions={hostActions}
-          terminology={sourceControlClients.get("github").changeRequest}
+          // Coder: GitLab is the only carried host.
+          terminology={sourceControlClients.get("gitlab").changeRequest}
           closing={closing}
         />
       </PullRequestSpeedModeContext>
@@ -530,12 +531,12 @@ it("shows the stacked Merge quick action's tooltip without letting it merge", as
   );
 
   await using screen = await render(renderActions(false));
-  const merge = screen.getByRole("button", { name: "Merge #1" });
+  const merge = screen.getByRole("button", { name: "Merge !1" });
   await expect.element(merge).toHaveAttribute("aria-disabled", "true");
 
   await userEvent.hover(merge);
   await expect
-    .element(page.getByText("Open this pull request to merge its stack", { exact: true }))
+    .element(page.getByText("Open this merge request to merge its stack", { exact: true }))
     .toBeVisible();
   await userEvent.click(merge, { force: true });
   expect(state.runAction).not.toHaveBeenCalled();

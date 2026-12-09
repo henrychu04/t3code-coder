@@ -100,8 +100,9 @@ it("clears the submit error when editing the reference after a failed link", asy
   await userEvent.keyboard("{Enter}");
   await expect.element(page.getByText("link failed")).toBeVisible();
 
-  await dialog.input.fill("https://github.com/acme/demo-app/pull/42");
-  await expect.element(page.getByText("github.com/acme/demo-app #42")).toBeVisible();
+  // Coder: GitLab is the only registered host.
+  await dialog.input.fill("https://gitlab.com/acme/demo-app/-/merge_requests/42");
+  await expect.element(page.getByText("gitlab.com/acme/demo-app !42")).toBeVisible();
   await expect.element(page.getByText("link failed")).not.toBeInTheDocument();
 });
 
