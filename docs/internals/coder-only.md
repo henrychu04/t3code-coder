@@ -384,7 +384,9 @@ site uses.
 
 The gateway serves a workspace's asset URLs at `/api/workspaces/<id>/api/assets/*`
 (`apps/coder-gateway/src/assetProxy.ts`). It forwards `GET` and `HEAD`, with only `Range` and
-`If-Range`, over the helper's gateway-only `coder.serveAsset` stream (`coderAssets.ts`), which runs
+`If-Range`, and the `Origin` and `Sec-Fetch-Mode`/`Sec-Fetch-Dest` that tell an MCP app's frame
+navigation from a readable fetch (#49267), over the helper's gateway-only `coder.serveAsset` stream
+(`coderAssets.ts`), which runs
 upstream's route in process and returns its status, an allowlist of its headers (type, length,
 range, disposition, caching, validators, and its document CSP), and the body in acknowledged chunks
 of at most `CODER_ASSET_BODY_CHUNK_BYTES`. It answers 503 unless the workspace is already connected,
@@ -648,6 +650,16 @@ checks that every name here still exists and that every modified upstream file i
   `codexUserMcpServers`, contracts `agentTools.ts`, `serverSettings.ts`, `mcpServerSecrets.ts`,
   `mcpEnvironmentReferences.ts`, and the environment toolkit have no `oauth`; its `serverUrl`
   alias is carried. `CoderWsRpcGroup` carries `tools.list`.
+- Settings → Tools (#47948) is carried without #47943's MCP gateway and its OAuth sign-ins.
+  `ToolsSettingsPanel.tsx` lists the servers in settings, with upstream's statuses short of the
+  sign-in ones, reads the providers permission from the scope itself, and starts no sign-in after
+  an add; `McpServerDialog.tsx` and `mcpServerForm.logic.ts` have no sign-out or OAuth client
+  fields. `CoderWsRpcGroup` carries `tools.agentMcpServers` and `mcpGateway.serverIcons`, which
+  `ws.ts` serves from settings' HTTP servers through `McpServerIcons.ts` without a token
+  (contracts `provider.ts` keeps only `McpServerIcons`, `rpc.ts` its `WsMcpServerIconsRpc`), and
+  `coderServer.ts` provides `AgentMcpServers` and `McpServerIcons`. `AgentMcpServers.ts` reads
+  only Claude's and Codex's configs. `McpServerIconsContext.tsx` asks for icons without the Labs
+  switch, and the environment toolkit saves a server straight to settings (no `McpSignIn`).
 - provider-core's `server/t3ToolBridgeInstructions.ts` reuses upstream's orchestration sections
   (`t3CodeOrchestrationSections()`), rewriting "`html_preview`, then `html_render`" to
   "`html_render`" and dropping the `preview_*` bullet; its test fails if upstream rewords them.
@@ -822,9 +834,10 @@ checks that every name here still exists and that every modified upstream file i
   helper has no client sessions to name (#42515), and the workflow toolkit's `signal` names an
   agent thread's answer `thread <id>`, as `withdraw` does, since agents answer over the file
   bridge rather than a CLI client. Web `useWorkflowThreadOpen.ts`,
-  `WorkflowThreadPane.tsx`, and `WorkflowPane.tsx` open an agent step's thread only through this
-  client's own connection (#41614's linked-thread reads are cut with #39406). The user guide is an
-  adapted `docs/user/workflows.md`, which `WorkflowRunsView.tsx`'s `WORKFLOWS_GUIDE_URL` links to.
+  `WorkflowThreadPane.tsx`, and `WorkflowInbox.tsx` (no `viaEnvironmentId`) open an agent step's
+  thread only through this client's own connection (#41614's linked-thread reads are cut with
+  #39406). The user guide is an adapted `docs/user/workflows.md`, which `WorkflowInbox.tsx`'s
+  `WORKFLOWS_GUIDE_URL` links to.
 - No managed runtime ceiling (#27197 is cut): `Orchestrator.ts` reads `DispatchModeLimit` without
   `narrowToCeiling` (#41746), `mcp/threadAccess.ts`'s `assertBroadestAccess` compares with full
   access and `McpInvocationContext.ts` has no `runtimeModeCeiling` (#41977), and
@@ -1358,8 +1371,7 @@ checks that every name here still exists and that every modified upstream file i
 - Upstream's layout, pages, navigation, and search with Coder's Connections, Providers, GitLab, and
   background-activity panels; no access, browser, devices, SnapShot, diagnostics, Integrations,
   secrets, pairing, or `keybindings.json` editor pages. `_chat.settings.connections.tsx` renders the
-  Coder deployments, workspaces, port forwards, and workspace links; `settingsLayout.tsx`'s
-  `SettingsSection` takes a `description` for them. `SettingsSidebarNav.tsx` and
+  Coder deployments, workspaces, port forwards, and workspace links. `SettingsSidebarNav.tsx` and
   `useAvailableSettingsSearchItems.ts` take no settings scope search and have no T3 Connect sign-in,
   local backend, cloud, or WSL entries; `movedSettingsPath` never points at a cut page; Labs' Beta
   section has no guest links, Simlock, or Fast worktree checkout row; About has no
@@ -1430,7 +1442,7 @@ checks that every name here still exists and that every modified upstream file i
   fork's merge-request tool labels and has no rows for the cut environment-link and theme tools.
   `composerContextRecords.ts`'s `reviewCommentSectionText` matches the fork's `MR !123 review`
   titles. A reworded sentence has no translation and renders English. Settings'
-  `sidebarRowPreviewThreads.ts` samples GitLab merge requests and issues, so its preview shows a
+  `threadRowPreviewThreads.ts` samples GitLab merge requests and issues, so its preview shows a
   row's real badges.
 
 ### Build tooling and tests
@@ -1983,7 +1995,12 @@ them, the file is named here.
     `sourceControlDefinitions.ts`, `PullRequestDetailLayout.tsx`, `PullRequestDetailPanel.tsx`,
     `PullRequestRow.tsx`, contracts `pullRequest.ts`, source-control-core
     `PullRequestProvider.ts` and `SourceControlProvider.ts`, source-control-definitions'
-    `registry.ts`, and client-runtime `contractLabels.ts`.
+    `registry.ts`, and client-runtime `contractLabels.ts`. #49105's private pull requests on
+    Source are cut with it: `GitManager.ts`, `Orchestrator.ts`, `GitVcsDriver.ts`,
+    `GitVcsDriverCore.ts`, `PullRequestThreadDialog.tsx`, `useRightPanelActions.ts`,
+    `PullRequestDetailPanel.tsx`, `pullRequestDetail.logic.ts`, `useThreadLinkedPullRequest.ts`,
+    `useOpenPanelPullRequestUrl.ts`, `useProactivePanels.ts` (no `withPullRequestUrlHost`),
+    `rightPanelStore.ts`, and source-control-core `threadPullRequests.ts`.
   - Feature flags (#40594), whose only flags gate cut surfaces: no shared `FeatureFlags.ts`;
     `os-jank.ts`, `server.ts`, `ws.ts`, `SourceControlProviderRegistry.ts`, `builtInDrivers.ts`,
     `sourceControlDefinitions.ts`, `SecretRequestCard.tsx`, `SettingsSidebarNav.tsx`,
@@ -2160,6 +2177,29 @@ them, the file is named here.
     `workflows/WorkflowsPage.browser.test.tsx` (#47997).
   - #47997's wait for a primary environment in `workflows/useWorkflowEnvironmentIds.ts`: there is
     none, since every workspace is remote.
+- From the 70ec4c2d73 sync:
+  - #47943's Labs MCP gateway (`McpGateway.ts`, `McpGatewayHttp.ts`, `McpClientOAuth.ts`,
+    `mcpGatewayPolicy.ts`, `McpSignIn.ts`, web `McpSignInDialog.tsx`, client-runtime
+    `mcpGatewayRevision.ts`), whose agents would reach a T3 MCP server (boundary 6) and whose
+    sign-ins T3 would hold. `mcpUpstreamDestination.ts` stays for `McpServerIcons.ts`.
+  - #49141's Nitro mobile port (`apps/mobile-nitro/`) and the shared modules only it imports:
+    client-runtime `pullRequestAgentTasks.ts`, `pullRequestList.ts`, `pullRequestStack.ts`,
+    `rpc/backgroundActivity.ts`, `state/homeProjectScopes.ts`, `threadOrderHold.ts`,
+    `threadOutbox.ts`, `threadProviderInstance.ts`, `state/workspace.ts`, and shared
+    `mobileTheme.ts`, and its additions to `issueList.ts`, `operations/projects.ts`,
+    `reviewGuideTour.ts`, `state/checkpointDiff.ts`, `state/threadRepositories.ts`,
+    `state/threadSubagents.ts`, shared `composerContextReferences.ts`, and `markdownLinks.ts`.
+    Carried code imports `threadListV2.ts`, `threadOrder.ts`, and `threadListEnvironments.ts`,
+    which stay. The history paging cases in `threads-sync.test.ts` (#48561, #48720) use the
+    fork's `historyPage` RPC harness.
+  - #48468's mobile resume replacement socket in client-runtime `connection/supervisor.ts`.
+  - #48244's host pressure split: web `presentation.ts` reads the config as is and has no
+    `environmentHostPressureAtom`; `ChatCanvas.tsx`'s `previewEndInset` is always null, since no
+    floating preview covers the timeline.
+  - #45136's usage navigation entry: client-runtime `navigationEntries.ts` and
+    `SidebarNavigationSettings.tsx` list only merge requests and issues.
+  - Upstream's browser tests on cut harnesses: `Sidebar.wokeRow.browser.test.tsx` (fake app
+    environment) and `settings/LinkEnvironmentDialog.browser.test.tsx` (peer-link pairing).
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
