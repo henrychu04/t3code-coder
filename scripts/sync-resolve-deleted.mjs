@@ -824,6 +824,13 @@ const DELETED_PATHS = {
     "apps/web/src/components/ChatView.citationDraft.browser.test.tsx",
     "apps/web/src/components/workflows/WorkflowsPage.browser.test.tsx",
   ],
+  // Test fixtures the work download scanner blocks, even base64-encoded, and the test that only
+  // reads one of them.
+  "download scanner": [
+    "apps/web/test/fixtures/file-passwords/",
+    "apps/web/test/fixtures/disk-images/",
+    /^apps\/web\/src\/components\/files\/diskImage\.test\.ts$/,
+  ],
   // Upstream repository tooling: vendored sources, CI, hooks, editor and agent configuration,
   // and operations docs. The fork's .github/ keeps only SECURITY.md.
   "upstream repository tooling": [

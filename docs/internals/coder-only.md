@@ -1478,6 +1478,11 @@ checks that every name here still exists and that every modified upstream file i
 - No tracked shell scripts (a corporate download scanner rejects archives with one):
   `ProviderInstanceRegistry.test.ts` and `GitVcsDriverCore.test.ts` write upstream's
   `codexCollabMockPeer.sh` and `GitVcsDriverCore.fixture.sh` into their temp directories.
+- No password-protected or disk-image test fixtures: the same scanner blocked the archive while it
+  held upstream's `test/fixtures/file-passwords/` (#44008) and `test/fixtures/disk-images/demo.dmg`
+  (#48518), even base64-encoded. `AttachmentFilePreview.office.browser.test.tsx` skips its
+  password-protected document cases, `PdfViewer.browser.test.tsx` drops the encrypted-PDF unlock
+  test, and `diskImage.test.ts` is not carried.
 - The real-Coder live harness (`scripts/coder-live-test.mjs`, `scripts/coder-live-template/`) is
   local only and listed in `.gitignore`; `scripts/coder-live-images.mjs` and
   `scripts/coder-live-provider-images.mjs` (`pnpm coder:live:providers`) are tracked;
