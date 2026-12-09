@@ -43,8 +43,6 @@ export function useMcpServerDialog(options: {
   readonly environmentId: EnvironmentId;
   /** The environment's server names. */
   readonly names: ReadonlySet<string>;
-  /** After a server is added, by hand or from an agent's config. */
-  readonly onAdded?: (name: string, config: McpServerConfig) => void;
 }) {
   const [session, setSession] = useState<{ readonly mode: Mode; readonly id: number } | null>(null);
   // Never reset, so a save that finishes late can't match a dialog opened after it.
@@ -64,7 +62,6 @@ export function useMcpServerDialog(options: {
             mode={session.mode}
             environmentId={options.environmentId}
             names={options.names}
-            {...(options.onAdded === undefined ? {} : { onAdded: options.onAdded })}
             // A save that finishes after this dialog was replaced leaves the new one open.
             onClose={() => setSession((current) => (current?.id === session.id ? null : current))}
           />
@@ -95,20 +92,17 @@ function McpServerForm({
   mode,
   environmentId,
   names,
-  onAdded,
   onClose,
 }: {
   readonly mode: Mode;
   readonly environmentId: EnvironmentId;
   readonly names: ReadonlySet<string>;
-  readonly onAdded?: (name: string, config: McpServerConfig) => void;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const formId = useId();
   const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  const signOut = useAtomCommand(serverEnvironment.mcpGatewaySignOut, { reportFailure: false });
   const [draft, setDraft] = useState(() => initialDraft(mode));
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -132,27 +126,17 @@ function McpServerForm({
     const config = configOf(draft, mode.kind === "edit" ? mode.config : undefined);
     setSaving(true);
     setFailure(null);
-    // T3's sign-in belongs to the server's address: a new one would strand the old grant, out of
-    // reach of Sign out and Remove, and moving back would revive it. So it goes first.
-    const previous = mode.kind === "edit" ? mode.config.transport : undefined;
-    const moved =
-      previous?.type === "http" &&
-      (config.transport.type !== "http" || config.transport.url !== previous.url);
-    const signedOut = moved ? await signOut({ environmentId, input: { server: name } }) : undefined;
-    const result =
-      signedOut?._tag === "Failure"
-        ? signedOut
-        : await save({
-            environmentId,
-            input: { patch: { mcpServers: { [name]: config } } },
-          });
+    // Coder: saved alone; T3 holds no sign-in to clear first when the address moves (#47943 is cut).
+    const result = await save({
+      environmentId,
+      input: { patch: { mcpServers: { [name]: config } } },
+    });
     setSaving(false);
     if (result._tag === "Failure") {
       setFailure(formatEnvironmentQueryError(result.cause, m));
       return;
     }
     onClose();
-    if (mode.kind !== "edit") onAdded?.(name, config);
     toastManager.add({
       type: "success",
       title: mode.kind === "edit" ? gt`Saved ${{ server: name }}` : gt`Added ${{ server: name }}`,
@@ -288,111 +272,7 @@ function McpServerForm({
               </T>
             </p>
           </div>
-          {http ? (
-            <div className="grid gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label render={<span />}>
-                  <T>Client registration</T>
-                </Label>
-                <ToggleGroup
-                  aria-label={gt`Client registration`}
-                  value={[draft.oauth.manual ? "manual" : "automatic"]}
-                  onValueChange={(values) => {
-                    const choice = values[0];
-                    if (choice === "automatic" || choice === "manual") {
-                      update({ oauth: { ...draft.oauth, manual: choice === "manual" } });
-                    }
-                  }}
-                >
-                  <ToggleGroupItem value="automatic">
-                    <T>Automatic</T>
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="manual">
-                    <T>Manual</T>
-                  </ToggleGroupItem>
-                </ToggleGroup>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {draft.oauth.manual ? (
-                  <T>
-                    Use a client you registered with the server, for servers such as Google's that
-                    don't let T3 Code register one.
-                  </T>
-                ) : (
-                  <T>
-                    T3 Code registers a client itself when the server signs in with OAuth and allows
-                    it.
-                  </T>
-                )}
-              </p>
-              {draft.oauth.manual ? (
-                <>
-                  <Field
-                    label={<T>Client ID</T>}
-                    problem={problem?.field === "clientId" ? problem : undefined}
-                  >
-                    <Input
-                      value={draft.oauth.clientId}
-                      autoComplete="off"
-                      spellCheck={false}
-                      aria-invalid={problem?.field === "clientId"}
-                      onChange={(event) =>
-                        update({ oauth: { ...draft.oauth, clientId: event.target.value } })
-                      }
-                    />
-                  </Field>
-                  <Field label={<T>Client secret</T>}>
-                    <Input
-                      type="password"
-                      value={draft.oauth.clientSecret}
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder={
-                        draft.oauth.secretSaved
-                          ? gt`Saved. Type to replace it.`
-                          : gt`Only if the client has one`
-                      }
-                      onChange={(event) =>
-                        update({ oauth: { ...draft.oauth, clientSecret: event.target.value } })
-                      }
-                    />
-                  </Field>
-                  <Field
-                    label={<T>Issuer, if not the server's own</T>}
-                    problem={problem?.field === "issuer" ? problem : undefined}
-                  >
-                    <Input
-                      value={draft.oauth.issuer}
-                      inputMode="url"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="https://"
-                      aria-invalid={problem?.field === "issuer"}
-                      onChange={(event) =>
-                        update({ oauth: { ...draft.oauth, issuer: event.target.value } })
-                      }
-                    />
-                  </Field>
-                  <Field
-                    label={<T>Token endpoint, if not on the issuer's address</T>}
-                    problem={problem?.field === "tokenEndpoint" ? problem : undefined}
-                  >
-                    <Input
-                      value={draft.oauth.tokenEndpoint}
-                      inputMode="url"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="https://"
-                      aria-invalid={problem?.field === "tokenEndpoint"}
-                      onChange={(event) =>
-                        update({ oauth: { ...draft.oauth, tokenEndpoint: event.target.value } })
-                      }
-                    />
-                  </Field>
-                </>
-              ) : null}
-            </div>
-          ) : null}
+          {/* Coder: no OAuth client registration; #46510's client settings are not carried. */}
           {mode.kind === "import" && mode.server.dropped.length > 0 ? (
             <p className="text-xs text-muted-foreground">
               {gt`T3 Code doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`}
@@ -452,11 +332,6 @@ function ProblemText({ problem }: { readonly problem: McpServerDraftProblem }) {
         ) : (
           <T>Enter an http:// or https:// URL.</T>
         );
-      case "clientId":
-        return <T>Enter the client ID you registered.</T>;
-      case "issuer":
-      case "tokenEndpoint":
-        return <T>Enter an http:// or https:// URL.</T>;
       case "variable":
         return problem.reason === "name" ? (
           <T>Give it a name without spaces.</T>

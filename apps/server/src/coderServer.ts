@@ -295,9 +295,9 @@ const CoderRuntimeDependenciesLive = CoderRuntimeCoreLive.pipe(
   // Coder: credentials are workspace file bridges that carry upstream's T3 toolkits.
   Layer.provideMerge(McpSessionRegistry.layer.pipe(Layer.provide(CoderEnvironment.layer))),
   // As upstream: the Tools page lists the agents' own servers and HTTP servers' icons.
-  Layer.provideMerge(AgentMcpServers.layer),
-  Layer.provideMerge(McpServerIcons.layer),
-  Layer.provideMerge(T3ToolDispatch.layer),
+  Layer.provideMerge(
+    Layer.mergeAll(AgentMcpServers.layer, McpServerIcons.layer, T3ToolDispatch.layer),
+  ),
   Layer.provideMerge(CoderProviderSupportLive),
   Layer.provideMerge(
     ProviderMaintenanceRunner.layer.pipe(
