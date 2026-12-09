@@ -99,6 +99,8 @@ test("streams the helper's asset response, acknowledging each chunk", async () =
       method: "GET",
       path: "/api/assets/token/shot.png",
       range: "bytes=0-3",
+      // Node's fetch sends Sec-Fetch-Mode: cors, which the gateway forwards.
+      secFetchMode: "cors",
     });
     helper.emit({
       _tag: "Chunk",
@@ -184,6 +186,7 @@ test("streams an upload body to the helper in acknowledged chunks", async () => 
       method: "POST",
       path: "/api/attachments/upload/token",
       contentType: "application/octet-stream",
+      secFetchMode: "cors",
       contentLength: body.byteLength,
       bodyId: (serve.payload as { bodyId: string }).bodyId,
     });
