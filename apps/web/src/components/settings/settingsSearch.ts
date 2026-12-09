@@ -23,6 +23,7 @@ export type SettingsPath =
   | "/settings/diffs"
   | "/settings/keybindings"
   | "/settings/providers"
+  | "/settings/tools"
   | "/settings/threads"
   | "/settings/scheduled-tasks"
   | "/settings/source-control"
@@ -83,6 +84,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
+  "/settings/tools": msg("Tools"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
@@ -118,7 +120,12 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   },
   {
     heading: msg("Agents"),
-    paths: ["/settings/providers", "/settings/threads", "/settings/scheduled-tasks"],
+    paths: [
+      "/settings/providers",
+      "/settings/tools",
+      "/settings/threads",
+      "/settings/scheduled-tasks",
+    ],
   },
   {
     heading: msg("Code"),
@@ -426,6 +433,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Project grouping"),
     to: "/settings/general",
     searchTerms: [msg("combine matching repositories environments sidebar")],
+  },
+  {
+    id: "navigation-entries",
+    title: msg("Navigation entries"),
+    to: "/settings/general",
+    searchTerms: [msg("hide show sidebar tabs pull requests issues usage")],
   },
   {
     id: "project-order",
@@ -826,6 +839,19 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/scheduled-tasks",
   },
   {
+    id: "mcp-servers",
+    title: msg("MCP servers"),
+    to: "/settings/tools",
+    scope: "environment",
+    // Coder: Tools shows for every workspace; upstream shows it only with the Labs MCP gateway
+    // (#47943), which is cut.
+    // One entry: Found in your agents is hidden from connections that can't add servers.
+    searchTerms: [
+      msg("tools mcp server add edit remove sign in sign out oauth gateway connector token revoke"),
+      msg("import mcp servers claude codex grok cursor kiro antigravity config"),
+    ],
+  },
+  {
     id: "automatic-pull",
     title: msg("Automatically pull"),
     to: "/settings/source-control",
@@ -1002,6 +1028,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",
   "/settings/scheduled-tasks": null,
+  "/settings/tools": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
   "/settings/about": null,

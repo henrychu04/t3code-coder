@@ -20,6 +20,10 @@
       "types": "./src/themeCss.ts",
       "import": "./src/themeCss.ts"
     },
+    "./mobileTheme": {
+      "types": "./src/mobileTheme.ts",
+      "import": "./src/mobileTheme.ts"
+    },
     "./themePreview": {
       "types": "./src/themePreview.ts",
       "import": "./src/themePreview.ts"
@@ -31,6 +35,10 @@
     "./projectFavicon": {
       "types": "./src/projectFavicon.ts",
       "import": "./src/projectFavicon.ts"
+    },
+    "./projectFaviconColorScheme": {
+      "types": "./src/projectFaviconColorScheme.ts",
+      "import": "./src/projectFaviconColorScheme.ts"
     },
     "./projectMonogram": {
       "types": "./src/projectMonogram.ts",

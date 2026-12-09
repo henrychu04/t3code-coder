@@ -17,8 +17,10 @@ export function isApplicationActiveWakeup(reason: ConnectionWakeup): boolean {
   );
 }
 
+// A mobile resume leaves freshness to the supervisor's probe: a socket that answers it has
+// delivered every earlier update, and a socket that fails it is replaced, which resubscribes.
 export function shouldResubscribeAfterWakeup(reason: ConnectionWakeup): boolean {
-  return isApplicationActiveWakeup(reason);
+  return reason === "application-active";
 }
 
 export class ConnectionWakeups extends Context.Service<

@@ -3,6 +3,7 @@ import {
   ArchiveIcon,
   FlaskConicalIcon,
   BotIcon,
+  PlugIcon,
   CalendarClockIcon,
   FileDiffIcon,
   FolderTreeIcon,
@@ -60,6 +61,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/projects": PanelsTopLeftIcon,
   "/settings/keybindings": KeyboardIcon,
   "/settings/providers": BotIcon,
+  "/settings/tools": PlugIcon,
   "/settings/threads": MessagesSquareIcon,
   "/settings/scheduled-tasks": CalendarClockIcon,
   "/settings/source-control": GitBranchIcon,
@@ -76,7 +78,6 @@ const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
   "/settings/open-source-licenses": "/settings/about",
 };
 
-// Attached only to the highlighted result, so it runs whenever the highlight lands on a row.
 function scrollResultIntoView(row: HTMLElement | null) {
   row?.scrollIntoView({ block: "nearest" });
 }
@@ -99,6 +100,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   // Below md the nav is an icon rail; searching expands it over the page.
   const [compactSearchOpen, setCompactSearchOpen] = useState(false);
   const [activeResultIndex, setActiveResultIndex] = useState(0);
+  const [scrollActiveResult, setScrollActiveResult] = useState(true);
   const searchableItems = useAvailableSettingsSearchItems();
   const results = searchSettings(query, searchableItems, m);
   const isSearching = query.trim().length > 0;
@@ -106,6 +108,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const maxResultIndex = Math.max(results.length - 1, 0);
   // Persist the clamp so a shrink-then-recover of results keeps the clamped highlight.
   if (activeResultIndex > maxResultIndex) {
+    setScrollActiveResult(true);
     setActiveResultIndex(maxResultIndex);
   }
 
@@ -165,6 +168,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
 
   const clearSearch = () => {
     setQuery("");
+    setScrollActiveResult(true);
     setActiveResultIndex(0);
   };
   const handleSearchResultClick = (item: SettingsSearchItem) => {
@@ -197,6 +201,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       const next = (activeResultIndex + 1) % results.length;
+      setScrollActiveResult(true);
       setActiveResultIndex(next);
       const result = results[next];
       if (result) preloadSection(result.to);
@@ -205,6 +210,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
     if (event.key === "ArrowUp") {
       event.preventDefault();
       const next = (activeResultIndex - 1 + results.length) % results.length;
+      setScrollActiveResult(true);
       setActiveResultIndex(next);
       const result = results[next];
       if (result) preloadSection(result.to);
@@ -245,6 +251,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 value={query}
                 onChange={(event) => {
                   setQuery(event.currentTarget.value);
+                  setScrollActiveResult(true);
                   setActiveResultIndex(0);
                 }}
                 onKeyDown={handleSearchKeyDown}
@@ -301,7 +308,11 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                   <SidebarMenuItem
                     key={item.id}
                     role="presentation"
-                    ref={index === activeResultIndex ? scrollResultIntoView : undefined}
+                    ref={
+                      scrollActiveResult && index === activeResultIndex
+                        ? scrollResultIntoView
+                        : undefined
+                    }
                   >
                     <SidebarMenuButton
                       id={`settings-search-result-${item.id}`}
@@ -311,7 +322,10 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                       size="sm"
                       isActive={index === activeResultIndex}
                       className="h-auto min-h-10"
-                      onMouseMove={() => setActiveResultIndex(index)}
+                      onMouseMove={() => {
+                        setScrollActiveResult(false);
+                        setActiveResultIndex(index);
+                      }}
                       onPointerEnter={() => preloadSection(item.to)}
                       onClick={() => handleSearchResultClick(item)}
                     >

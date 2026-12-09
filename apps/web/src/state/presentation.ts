@@ -4,17 +4,31 @@ import {
   createEnvironmentPresentationAtoms,
   createEnvironmentSummaryAtoms,
 } from "@t3tools/client-runtime/state/presentation";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
+import { shallow } from "zustand/shallow";
 
 import { environmentCatalog } from "../connection/catalog";
 import { serverEnvironment } from "./server";
 
+const presentationConfigAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    const config = get(serverEnvironment.configValueAtom(environmentId));
+    if (config === null) return null;
+    const { hostPressure: _hostPressure, ...presentation } = config;
+    const previous = Option.getOrNull(get.self<Omit<ServerConfig, "hostPressure"> | null>());
+    return previous !== null && shallow(previous, presentation) ? previous : presentation;
+  }).pipe(Atom.withLabel(`web-environment-presentation-config:${environmentId}`)),
+);
+
 export const environmentPresentations = createEnvironmentPresentationAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   stateAtom: environmentCatalog.stateAtom,
-  serverConfigValueAtom: serverEnvironment.configValueAtom,
+  serverConfigValueAtom: presentationConfigAtom,
 });
+
+// Coder: no `environmentHostPressureAtom`; its pressure widgets are not carried.
 
 export const environmentSummaries = createEnvironmentSummaryAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,

@@ -170,8 +170,16 @@ export function rehypePreserveImageSourceMeta() {
 }
 
 const IMAGE_SRC_PROTOCOLS = [...(defaultSchema.protocols?.src ?? []), "file", "t3-context"];
+const NORMALIZED_HREF_SCHEMES = new Set([...(defaultSchema.protocols?.href ?? []), "file"]);
 
-// The sanitizer compares schemes case-sensitively, so lowercase accepted file link schemes first.
+// The sanitizer compares schemes case-sensitively, so lowercase accepted link schemes first.
+function normalizeHrefScheme(href: string): string {
+  return href.replace(/^([a-z][a-z0-9+.-]*):/i, (match, scheme: string) => {
+    const lower = scheme.toLowerCase();
+    return NORMALIZED_HREF_SCHEMES.has(lower) ? `${lower}:` : match;
+  });
+}
+
 // Coder: `cursor://file/…` and `vscode://file/…` links (#23486) stay inert, since they would open
 // a laptop editor on a workspace path, so the schema keeps no editor schemes and nothing
 // normalizes them.
@@ -187,7 +195,7 @@ export function rehypeNormalizeLocalFileLinks() {
     const visit = (node: MarkdownImageHastNode) => {
       const href = node.properties?.href;
       if (node.type === "element" && node.tagName === "a" && typeof href === "string") {
-        const normalized = normalizeLocalFileHref(normalizeUrlScheme(href));
+        const normalized = normalizeLocalFileHref(normalizeHrefScheme(href));
         if (normalized !== href) node.properties = { ...node.properties, href: normalized };
       }
       node.children?.forEach(visit);

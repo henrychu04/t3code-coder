@@ -8,6 +8,8 @@ import * as NodeCrypto from "node:crypto";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as McpServerIcons from "./mcp/McpServerIcons.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
@@ -58,6 +60,7 @@ import {
   type ServerConfigStreamEvent,
   type ServerLifecycleStreamEvent,
   type ServerProvider,
+  compactProviderModelCapabilities,
   serverProviderDeltas,
   type FilesystemBrowseFailure,
   FilesystemBrowseError,
@@ -195,6 +198,9 @@ import { exceedsHelperStdioFrame } from "./coderWs.ts";
 
 // Coder: the synthesized ready event carries the current time.
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
+const isOrchestratorThreadAlreadyExistsError = Schema.is(
+  Orchestrator.OrchestratorThreadAlreadyExistsError,
+);
 
 // A failed scan leaves no cwd snapshot, so a client without the machine catalog gets it
 // as a pending snapshot, which it shows while it retries the scan.
@@ -270,6 +276,61 @@ function withoutWorkspaceSnapshots(
   });
 }
 
+// A probe that finds nothing new still restamps `checkedAt`. Clients that opt into deltas get that
+// stamp only once the one they hold is this old, so a quiet provider costs a push per interval
+// instead of one per probe.
+const CHECKED_AT_ONLY_REFRESH_MS = 5 * 60_000;
+
+const onlyCheckedAtChanged = (
+  held: ReadonlyArray<ServerProvider>,
+  next: ReadonlyArray<ServerProvider>,
+) =>
+  held.length === next.length &&
+  next.every((provider, index) => {
+    const base = held[index];
+    if (base === undefined || base.instanceId !== provider.instanceId) return false;
+    const elapsed = Date.parse(provider.checkedAt) - Date.parse(base.checkedAt);
+    if (!(elapsed >= 0 && elapsed < CHECKED_AT_ONLY_REFRESH_MS)) {
+      return false;
+    }
+    return (
+      JSON.stringify({ ...base, checkedAt: "" }) === JSON.stringify({ ...provider, checkedAt: "" })
+    );
+  });
+
+// Runs after provider deltas so those compare lists as the provider registry reports them.
+const withModelCapabilityProfiles = (event: ServerConfigStreamEvent): ServerConfigStreamEvent => {
+  if (event.type === "snapshot") {
+    const { providers, modelCapabilityProfiles } = compactProviderModelCapabilities(
+      event.config.providers,
+    );
+    return modelCapabilityProfiles === undefined
+      ? event
+      : {
+          version: 1,
+          type: "compactSnapshot",
+          config: { ...event.config, providers, modelCapabilityProfiles },
+        };
+  }
+  if (event.type === "providerStatuses") {
+    const { providers, modelCapabilityProfiles } = compactProviderModelCapabilities(
+      event.payload.providers,
+    );
+    return modelCapabilityProfiles === undefined
+      ? event
+      : { ...event, payload: { providers, modelCapabilityProfiles } };
+  }
+  if (event.type === "providerStatusDeltas") {
+    const { providers, modelCapabilityProfiles } = compactProviderModelCapabilities(
+      event.payload.providers,
+    );
+    return modelCapabilityProfiles === undefined
+      ? event
+      : { ...event, payload: { providers, modelCapabilityProfiles } };
+  }
+  return event;
+};
+
 // Deltas are taken from the list this client last received, which a late snapshot replaces.
 const withProviderStatusDeltas = (sent: ReadonlyArray<ServerProvider>) =>
   Stream.mapAccum(
@@ -281,6 +342,7 @@ const withProviderStatusDeltas = (sent: ReadonlyArray<ServerProvider>) =>
       if (event.type === "snapshot") return [event.config.providers, [event]];
       if (event.type !== "providerStatuses") return [previous, [event]];
       const { providers } = event.payload;
+      if (onlyCheckedAtChanged(previous, providers)) return [previous, []];
       return [
         providers,
         [
@@ -1061,6 +1123,9 @@ const layerWsRpc = () =>
 
       const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
       // Coder: helper stdio has no client-origin attribution or analytics.
+      const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
+      // Coder: icons come straight from McpServerIcons; #47943's gateway (McpSignIn) is cut.
+      const mcpServerIcons = yield* McpServerIcons.McpServerIcons;
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
       const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
       const threadViewers = yield* ThreadViewers.ThreadViewers;
@@ -1314,12 +1379,14 @@ const layerWsRpc = () =>
       // Rows the shell can omit, read with the same snapshot sequence the shell uses.
       const readOmittableShellRows = Effect.fn("ws.orchestrationV2.readOmittableShellRows")(
         function* (
-          options: { readonly familyOf: ThreadId } | { readonly worktreePath: string },
+          options:
+            | { readonly location: "active"; readonly familyOf: ThreadId }
+            | { readonly worktreePath: string },
           message: string,
         ) {
           const { threads, snapshotSequence } = yield* loadShellSnapshotParts({
             sql,
-            readThreads: threadManagement.readShellSnapshot({ location: "active", ...options }),
+            readThreads: threadManagement.readShellSnapshot(options),
             listProjects: Effect.succeed([]),
             latestSequence: applicationEvents.latestApplicationSequence,
           }).pipe(
@@ -1327,7 +1394,7 @@ const layerWsRpc = () =>
               (cause) => new OrchestrationV2GetShellSnapshotError({ message, cause }),
             ),
           );
-          return { snapshotSequence, threads: threads.threads };
+          return { snapshotSequence, threads: [...threads.threads, ...threads.archivedThreads] };
         },
       );
 
@@ -1460,7 +1527,10 @@ const layerWsRpc = () =>
         [ORCHESTRATION_V2_WS_METHODS.getArchivedShellSnapshot]: (_input) =>
           getOrchestrationV2ArchivedShellSnapshot,
         [ORCHESTRATION_V2_WS_METHODS.getThreadFamily]: (input) =>
-          readOmittableShellRows({ familyOf: input.threadId }, "Failed to load the thread family"),
+          readOmittableShellRows(
+            { location: "active", familyOf: input.threadId },
+            "Failed to load the thread family",
+          ),
         [ORCHESTRATION_V2_WS_METHODS.getThreadLinkMetadata]: (input) =>
           threadManagement.getThreadLinkMetadata(input.threadIds).pipe(
             Effect.mapError(
@@ -1498,6 +1568,7 @@ const layerWsRpc = () =>
             ),
           ),
         [ORCHESTRATION_V2_WS_METHODS.getWorktreeThreadIds]: (input) =>
+          // Archived threads still own their checkout, so they keep the worktree too.
           readOmittableShellRows(
             { worktreePath: input.worktreePath },
             "Failed to load the worktree's threads",
@@ -1597,6 +1668,9 @@ const layerWsRpc = () =>
                       projectId: input.projectId,
                       message: "Failed to launch thread",
                       cause,
+                      ...(isOrchestratorThreadAlreadyExistsError(cause.cause)
+                        ? { threadIdTaken: true as const }
+                        : {}),
                     }),
                   ThreadManagementProviderInstanceDisabledError: (cause) =>
                     new OrchestrationV2ThreadLaunchError({
@@ -1627,6 +1701,13 @@ const layerWsRpc = () =>
                       cause,
                     }),
                   ThreadLaunchNotRepositoryError: (cause) =>
+                    new OrchestrationV2ThreadLaunchError({
+                      commandId: input.commandId,
+                      projectId: input.projectId,
+                      message: cause.message,
+                      cause,
+                    }),
+                  ThreadLaunchRepositoryUnusableError: (cause) =>
                     new OrchestrationV2ThreadLaunchError({
                       commandId: input.commandId,
                       projectId: input.projectId,
@@ -1788,6 +1869,28 @@ const layerWsRpc = () =>
         [WS_METHODS.mcpAppsToolInfo]: (input) => mcpAppRequests.toolInfo(input),
         [WS_METHODS.mcpAppsUpdateModelContext]: (input) => mcpAppRequests.updateModelContext(input),
         [WS_METHODS.mcpAppsReadResource]: (input) => mcpAppRequests.readResource(input),
+        // Coder: the HTTP servers in settings, looked up without a sign-in token: T3 holds none
+        // (#47943's gateway and its OAuth sign-ins are cut).
+        [WS_METHODS.mcpServerIcons]: () =>
+          serverSettings.getSettings.pipe(
+            Effect.flatMap((settings) =>
+              Effect.forEach(
+                Object.entries(settings.mcpServers),
+                ([name, config]) =>
+                  config.transport.type === "http"
+                    ? mcpServerIcons
+                        .iconFor(config.transport.url)
+                        .pipe(
+                          Effect.map((icon) =>
+                            icon === undefined ? [] : [[name, icon] as const],
+                          ),
+                        )
+                    : Effect.succeed([]),
+                { concurrency: 4 },
+              ),
+            ),
+            Effect.map((found) => ({ icons: Object.fromEntries(found.flat()) })),
+          ),
         [WS_METHODS.serverUpdateProvider]: (input) =>
           providerMaintenanceRunner.updateProvider(input),
         [WS_METHODS.serverUpsertKeybinding]:
@@ -1804,6 +1907,7 @@ const layerWsRpc = () =>
         [WS_METHODS.serverGetStorageCleanupReport]: () => storageCleanup.reports,
         [WS_METHODS.serverGetDatabaseStorage]: () => databaseStorage.status,
         [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
+        [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
         [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
           const thread =
             input.threadId === undefined
@@ -2280,15 +2384,9 @@ const layerWsRpc = () =>
           Stream.callback<
             GitActionProgressEvent,
             GitManagerServiceError,
-            | GitWorkflowService.GitWorkflowService
-            | ProjectService.ProjectService
-            | ThreadManagementService.ThreadManagementService
+            Effect.Services<ReturnType<typeof assertCheckoutIdle>>
           >((queue) =>
-            Effect.context<
-              | GitWorkflowService.GitWorkflowService
-              | ProjectService.ProjectService
-              | ThreadManagementService.ThreadManagementService
-            >().pipe(
+            Effect.context<Effect.Services<ReturnType<typeof assertCheckoutIdle>>>().pipe(
               Effect.flatMap((services) =>
                 gitWorkflow.runStackedAction(input, {
                   actionId: input.actionId,
@@ -2576,12 +2674,15 @@ const layerWsRpc = () =>
                 ),
               );
 
-              return Stream.concat(
+              const events = Stream.concat(
                 Stream.make({ version: 1 as const, type: "snapshot" as const, config }),
                 input.providerStatusDeltas === true
                   ? liveUpdates.pipe(withProviderStatusDeltas(config.providers))
                   : liveUpdates,
               );
+              return input.modelCapabilityProfiles === true
+                ? events.pipe(Stream.map(withModelCapabilityProfiles))
+                : events;
             }),
           ),
         // Coder: synthesize welcome/ready from workspace projections because helper lifecycle has no

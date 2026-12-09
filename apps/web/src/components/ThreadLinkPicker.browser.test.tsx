@@ -21,6 +21,11 @@ it("waits for the local search before explaining that a match is elsewhere", asy
     title: "Deploy fix",
     archivedAt: null,
     updatedAt: "2026-12-01T00:00:00.000Z",
+    lineage: {
+      rootThreadId: ThreadId.make("deploy"),
+      parentThreadId: null,
+      relationshipToParent: null,
+    },
   } as ReturnType<typeof entities.useVisibleThreadShells>[number];
   using _threads = vi.spyOn(entities, "useVisibleThreadShells").mockReturnValue([remoteThread]);
   using _environments = vi
@@ -31,6 +36,7 @@ it("waits for the local search before explaining that a match is elsewhere", asy
     matches: [],
     query,
     isPending: ids.includes(here) && query !== "" && localSearch === "pending",
+    isSettled: true,
     failed: ids.length === 1 && ids[0] === here && query !== "" && localSearch === "failed",
   }));
   const picker = () => (
@@ -52,4 +58,61 @@ it("waits for the local search before explaining that a match is elsewhere", asy
   localSearch = "settled";
   await screen.rerender(picker());
   await expect.element(screen.getByText(/No matching active threads on/)).toBeVisible();
+});
+
+it("keeps searching while another environment may still hold a match", async () => {
+  const here = EnvironmentId.make("laptop");
+  const remote = EnvironmentId.make("remote");
+  using _threads = vi.spyOn(entities, "useVisibleThreadShells").mockReturnValue([]);
+  using _environments = vi
+    .spyOn(environments, "useConnectedEnvironmentIds")
+    .mockReturnValue([here, remote]);
+  let remotePending = true;
+  let localFailed = false;
+  using _search = vi.spyOn(queries, "useThreadSearch").mockImplementation((ids, query) => ({
+    matches: [],
+    query,
+    isPending: ids.includes(remote) && query !== "" && remotePending,
+    isSettled: true,
+    failed: ids.includes(here) && query !== "" && localFailed,
+  }));
+  const picker = () => (
+    <ThreadLinkPicker
+      environmentId={here}
+      pending={false}
+      isLinked={() => false}
+      onSelect={vi.fn()}
+    />
+  );
+  await using screen = await render(picker());
+  await screen.getByPlaceholder("Search threads or projects...").fill("older notes");
+  await expect.element(screen.getByRole("status")).toHaveTextContent("Searching…");
+
+  localFailed = true;
+  await screen.rerender(picker());
+  await expect.element(screen.getByRole("status")).toHaveTextContent("Search failed");
+
+  localFailed = false;
+  _threads.mockReturnValue([
+    {
+      environmentId: remote,
+      id: ThreadId.make("older"),
+      projectId: ProjectId.make("application"),
+      title: "Older notes",
+      archivedAt: null,
+      updatedAt: "2026-12-01T00:00:00.000Z",
+      lineage: {
+        rootThreadId: ThreadId.make("older"),
+        parentThreadId: null,
+        relationshipToParent: null,
+      },
+    } as ReturnType<typeof entities.useVisibleThreadShells>[number],
+  ]);
+  await screen.rerender(picker());
+  await expect.element(screen.getByText(/No matching active threads on/)).toBeVisible();
+
+  _threads.mockReturnValue([]);
+  remotePending = false;
+  await screen.rerender(picker());
+  await expect.element(screen.getByRole("status")).toHaveTextContent("No active threads found.");
 });

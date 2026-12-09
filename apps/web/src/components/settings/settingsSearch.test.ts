@@ -17,6 +17,7 @@ import {
   isSettingsSearchScopeAvailable,
   movedSettingsPath,
   searchSettings,
+  SETTINGS_NAV_GROUPS,
   SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
   SETTINGS_SEARCH_ITEMS,
@@ -117,6 +118,25 @@ describe("searchSettings", () => {
 
     expect(ids("Sprache")).toEqual(["language", "speech-language", "dictation"]);
     expect(ids("Language")).toEqual(["language", "speech-language", "dictation"]);
+  });
+
+  // Coder: Tools shows for every workspace; upstream gates it on the Labs MCP gateway (#47943),
+  // which is cut.
+  it("shows the Tools page in nav and search", () => {
+    const navPaths = SETTINGS_NAV_GROUPS.flatMap((group) => group.paths);
+    const searchPaths = searchSettings(
+      "mcp",
+      filterAvailableSettingsSearchItems({
+        hasCloudPublicConfig: false,
+        hasEnvironment: true,
+        hasProviderSettingsEnvironment: true,
+        canManageLocalBackend: false,
+        isWslSettingsRowVisible: false,
+        hasThreadAutoSettlement: false,
+      }),
+    ).map((item) => item.to);
+    expect(navPaths.includes("/settings/tools")).toBe(true);
+    expect(searchPaths.includes("/settings/tools")).toBe(true);
   });
 
   it("finds where subagents and side chats open by any of its names", () => {

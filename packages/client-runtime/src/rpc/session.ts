@@ -37,6 +37,7 @@ import type {
 import { ConnectionTransientError as ConnectionTransientErrorClass } from "../connection/model.ts";
 import {
   applyServerConfigProjection,
+  expandServerConfigStreamEvent,
   withoutEnvironmentThemes,
   type ServerConfigProjection,
 } from "../state/serverConfigProjection.ts";
@@ -268,8 +269,9 @@ const make = Effect.gen(function* () {
     const serverConfigSource = protocolClient[WS_METHODS.subscribeServerConfig](
       onDemandSnapshots(serverConfigInput),
     ).pipe(
-      Stream.runForEach((event) =>
+      Stream.runForEach((wireEvent) =>
         Effect.gen(function* () {
+          const event = expandServerConfigStreamEvent(wireEvent);
           const isInitialConfig =
             event.type === "snapshot" && !Deferred.isDoneUnsafe(initialConfigDeferred);
           // Coder: no RpcSessionOptions, so no onInitialConfig hook (#46295 serves mobile).

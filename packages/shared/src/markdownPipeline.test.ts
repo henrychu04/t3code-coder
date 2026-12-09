@@ -494,7 +494,7 @@ it("builds the tree rehype-raw builds for markdown without HTML", () => {
   }
 });
 
-it("keeps uppercase HTTP(S) link and image URLs by lowercasing the scheme before sanitizing", () => {
+it("keeps uppercase HTTP(S) and mailto link and image URLs by lowercasing approved schemes before sanitizing", () => {
   const processor = unified()
     .use(remarkParse)
     .use(CHAT_MARKDOWN_REMARK_PLUGINS)
@@ -508,7 +508,7 @@ it("keeps uppercase HTTP(S) link and image URLs by lowercasing the scheme before
   const tree = processor.runSync(
     processor.parse(
       [
-        "[upper](HTTPS://Example.com/A?Key=Value#Part) [mixed](hTtP://Example.com/B) [js](JAVASCRIPT:alert(1))",
+        "[upper](HTTPS://Example.com/A?Key=Value#Part) [mixed](hTtP://Example.com/B) [mail](MAILTO:Hello@Example.com) [js](JAVASCRIPT:alert(1))",
         "",
         "![shot](HTTPS://Example.com/Shot.png)",
         "",
@@ -519,6 +519,7 @@ it("keeps uppercase HTTP(S) link and image URLs by lowercasing the scheme before
   expect(elements(tree).map((node) => node.properties)).toEqual([
     { href: "https://Example.com/A?Key=Value#Part" },
     { href: "http://Example.com/B" },
+    { href: "mailto:Hello@Example.com" },
     {},
     { src: "https://Example.com/Shot.png", alt: "shot", dataStandalone: true },
     {
@@ -1092,6 +1093,11 @@ it.each([
     expect(
       links("<a>/Users/me/closed.ts</a> <a/>/Users/me/also-closed.ts</a> /Users/me/after.ts"),
     ).toEqual(["/Users/me/after.ts"]);
+    expect(links("<a x>one<a y>two</a> /tmp/a.ts <a x><a></a> /tmp/b.ts")).toEqual([
+      "/tmp/a.ts",
+      "/tmp/b.ts",
+    ]);
+    expect(links("<a x>see <a> /tmp/a.ts")).toEqual([]);
     expect(links("Use <textarea><a></textarea> and /Users/me/app.ts:42")).toEqual([
       "/Users/me/app.ts:42",
     ]);

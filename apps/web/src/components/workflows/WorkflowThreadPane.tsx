@@ -17,16 +17,6 @@ export function useOpenThreadPage(): (threadRef: ScopedThreadRef) => void {
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
 }
 
-/** What a transcript's tab is called: the step its agent did, or the thread's own title. */
-export function WorkflowThreadTabLabel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
-  const gt = useGT();
-  const shell = useQuietThreadShell(threadRef);
-  const step = shell?.workflowRun?.step;
-  return step === undefined
-    ? (shell?.title ?? gt({ context: "fallback title of a coding agent's thread" })`Agent`)
-    : gt({ context: "tab: the agent thread of a workflow step" })`${{ step }} · transcript`;
-}
-
 /**
  * An agent step's thread beside its run: the same chat as anywhere, composer included, so a
  * person can read what the agent did and talk to it without leaving the run.
