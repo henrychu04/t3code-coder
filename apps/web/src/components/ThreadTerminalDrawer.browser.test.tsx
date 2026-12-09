@@ -11,10 +11,10 @@ import {
   type TerminalSummary,
 } from "@t3tools/contracts";
 import { Cause } from "effect";
-import { Atom, AsyncResult } from "effect/reactivity";
 import { compileResolvedKeybindingsConfig, DEFAULT_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import { Atom, AsyncResult } from "effect/reactivity";
 import type { GhosttyTerminalSurfaceOptions } from "~/terminal/ghostty/surface";
-import { appAtomRegistry } from "../rpc/atomRegistry";
+import { AppAtomRegistryProvider, appAtomRegistry } from "../rpc/atomRegistry";
 import { useRightPanelStore } from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { expect, it, vi } from "vite-plus/test";

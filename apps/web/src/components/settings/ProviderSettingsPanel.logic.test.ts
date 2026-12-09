@@ -118,8 +118,9 @@ describe("remote operate access", () => {
 describe("providerInstanceFieldsDropped", () => {
   const driver = ProviderDriverKind.make("claudeAgent");
 
+  // Coder: an accent color in place of `usageAccess`, which usage dashboards' cut leaves out.
   it("reports a field a server without it saved away", () => {
-    expect(providerInstanceFieldsDropped({ driver, usageAccess: "allowed" }, { driver })).toBe(
+    expect(providerInstanceFieldsDropped({ driver, accentColor: "#336699" }, { driver })).toBe(
       true,
     );
   });
@@ -127,8 +128,8 @@ describe("providerInstanceFieldsDropped", () => {
   it("accepts an instance saved with every field it was sent", () => {
     expect(
       providerInstanceFieldsDropped(
-        { driver, usageAccess: "allowed", config: { binaryPath: "claude" } },
-        { driver, usageAccess: "allowed", config: {} },
+        { driver, accentColor: "#336699", config: { binaryPath: "claude" } },
+        { driver, accentColor: "#336699", config: {} },
       ),
     ).toBe(false);
   });

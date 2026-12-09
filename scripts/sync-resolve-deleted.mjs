@@ -865,6 +865,9 @@ const DELETED_PATHS = {
     "scripts/export-android-icons.ts",
     "scripts/i18n-untranslated.ts",
     "scripts/lib/linux-arm64-sea.ts",
+    // Browser tests built on cut surfaces: the fake environment harness and peer-link pairing.
+    "apps/web/src/components/Sidebar.wokeRow.browser.test.tsx",
+    "apps/web/src/components/settings/LinkEnvironmentDialog.browser.test.tsx",
   ],
   // Test fixtures the work download scanner blocks, even base64-encoded, and the test that only
   // reads one of them.

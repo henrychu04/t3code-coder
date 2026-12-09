@@ -1107,7 +1107,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         }).pipe(
           Effect.provide(
             Layer.fresh(ServerSettingsModule.layer).pipe(
-              Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layerTest())),
+              // Coder: no managed policy layer; #27197's managed settings are not carried.
+              Layer.provide(ServerSecretStore.layer),
             ),
           ),
         );
@@ -1990,31 +1991,23 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         // Even a key typed into the file is left where it is.
         assert.equal(yield* fileSystem.readFileString(serverConfig.settingsPath), file);
 
-        // A client sees the header and client secret redacted; saving that view keeps their values.
+        // A client sees the header redacted; saving that view keeps its value.
+        // Coder: no OAuth client secret; #46510's registered clients are not carried.
         const forClient = ServerSettingsModule.redactServerSettingsForClient(settings, {
           secretReferences: true,
         });
         const headers = (server: (typeof settings.mcpServers)[string] | undefined) =>
           server?.transport.type === "http" ? server.transport.headers : [];
-        const clientSecret = (server: (typeof settings.mcpServers)[string] | undefined) =>
-          server?.transport.type === "http" ? server.transport.oauth?.clientSecret : undefined;
         assert.deepEqual(headers(forClient.mcpServers.linear), [
           { name: "Authorization", value: "", sensitive: true, valueRedacted: true },
         ]);
-        assert.deepEqual(clientSecret(forClient.mcpServers.gmail), {
-          value: "",
-          sensitive: true,
-          valueRedacted: true,
-        });
         yield* serverSettings.updateSettings({
           mcpServers: { linear: forClient.mcpServers.linear!, gmail: forClient.mcpServers.gmail! },
         });
         const saved = yield* serverSettings.getSettings;
         assert.equal(headers(saved.mcpServers.linear)[0]?.value, "Bearer hand-edited");
-        assert.equal(clientSecret(saved.mcpServers.gmail)?.value, "hand-edited-secret");
         const savedFile = yield* fileSystem.readFileString(serverConfig.settingsPath);
         assert.notInclude(savedFile, "Bearer hand-edited");
-        assert.notInclude(savedFile, "hand-edited-secret");
       }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 

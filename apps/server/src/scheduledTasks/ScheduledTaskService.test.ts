@@ -303,7 +303,7 @@ const restartAfterInterruptedOnceRun = (accepted: boolean) =>
           Layer.provideMerge(
             ScheduledTaskService.layer,
             Layer.mergeAll(
-              ManagedPolicy.layerTest(),
+              // Coder: no managed policy layer; #27197's managed settings are not carried.
               Layer.mock(ThreadLaunchService.ThreadLaunchService)({
                 launch: (input) =>
                   Ref.update(launches, (all) => [...all, input.initialMessage?.text ?? ""]).pipe(

@@ -23,6 +23,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { rpcInitialItems } from "./rpcInitialItems.ts";
 import {
@@ -1322,7 +1323,6 @@ const layerWsRpc = () =>
           issues: keybindingsConfig.issues,
           providers,
           settings,
-          reasoningMessages: true,
           shellResumeCompletionMarker: true,
           shellThreadFamilies: true,
           threadLinkMetadata: true,
@@ -1881,9 +1881,7 @@ const layerWsRpc = () =>
                     ? mcpServerIcons
                         .iconFor(config.transport.url)
                         .pipe(
-                          Effect.map((icon) =>
-                            icon === undefined ? [] : [[name, icon] as const],
-                          ),
+                          Effect.map((icon) => (icon === undefined ? [] : [[name, icon] as const])),
                         )
                     : Effect.succeed([]),
                 { concurrency: 4 },
@@ -2674,11 +2672,18 @@ const layerWsRpc = () =>
                 ),
               );
 
+              // Coder: typed as the stream event, so either branch joins the fork's `Stream.make`
+              // snapshot.
+              const updates: Stream.Stream<
+                ServerConfigStreamEvent,
+                Stream.Error<typeof liveUpdates>,
+                Stream.Services<typeof liveUpdates>
+              > = input.providerStatusDeltas === true
+                ? liveUpdates.pipe(withProviderStatusDeltas(config.providers))
+                : liveUpdates;
               const events = Stream.concat(
                 Stream.make({ version: 1 as const, type: "snapshot" as const, config }),
-                input.providerStatusDeltas === true
-                  ? liveUpdates.pipe(withProviderStatusDeltas(config.providers))
-                  : liveUpdates,
+                updates,
               );
               return input.modelCapabilityProfiles === true
                 ? events.pipe(Stream.map(withModelCapabilityProfiles))

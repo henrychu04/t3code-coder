@@ -90,7 +90,9 @@ const isWorkflowRequestError = Schema.is(WorkflowRequestError);
 const EVERY_KIND = "*";
 const EVERY_WORKFLOW = "";
 const SKELETON_ROWS = Array.from({ length: 14 }, (_, index) => index);
-const WORKFLOWS_GUIDE_URL = "https://github.com/pingdotgg/t3code/blob/main/docs/user/workflows.md";
+// Coder: the fork's guide, which has no `t3 workflow` CLI and names the workspace's T3 home.
+const WORKFLOWS_GUIDE_URL =
+  "https://github.com/henrychu04/t3code-coder/blob/coder-only/docs/user/workflows.md";
 
 const isEditable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -2016,9 +2018,9 @@ function LinkedViewer({
         className="flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
       >
         {"thread" in tab && runProblem === null ? (
+          // Coder: no `viaEnvironmentId`; no linked-thread relay (#39406 is cut).
           <WorkflowThreadPane
             key={tab.thread}
-            viaEnvironmentId={environmentId}
             threadRef={scopeThreadRef(
               tab.env === undefined ? environmentId : EnvironmentId.make(tab.env),
               ThreadId.make(tab.thread),

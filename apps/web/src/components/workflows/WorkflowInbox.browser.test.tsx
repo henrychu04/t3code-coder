@@ -150,10 +150,7 @@ vi.mock("./WorkflowThreadPane", () => ({
   WorkflowThreadTabLabel: () => "Agent",
   useOpenThreadPage: () => vi.fn(),
 }));
-vi.mock(import("../../state/peerLinks"), async (original) => ({
-  ...(await original()),
-  useLinkedEnvironments: (() => new Map()) as never,
-}));
+// Coder: no `state/peerLinks` to mock; linked environments (#39406) are cut.
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
   useEnvironment: ((id: EnvironmentId | null) =>

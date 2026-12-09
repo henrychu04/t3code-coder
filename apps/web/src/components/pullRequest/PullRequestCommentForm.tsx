@@ -72,7 +72,7 @@ export function PullRequestCommentForm({
     if (action !== "comment") {
       const result = await onCommentAction(trimmed, action);
       if (result.commentPosted) {
-        clearCommentBody(reviewKey, text);
+        clearCommentBody(reviewKey, body);
         onClose();
       }
       setSubmitting(null);
@@ -90,7 +90,7 @@ export function PullRequestCommentForm({
       toastManager.add({ type: "error", title: m(msg("Could not post the comment")) });
       return;
     }
-    clearCommentBody(reviewKey, text);
+    clearCommentBody(reviewKey, body);
     setSubmitting(null);
     onClose();
     onCommented();

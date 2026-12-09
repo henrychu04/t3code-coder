@@ -216,8 +216,6 @@ export function SettingsSection({
   ...sectionProps
 }: ComponentPropsWithoutRef<"section"> & {
   title: string;
-  /** Coder: a sentence under the title for sections that have no single row to carry it. */
-  description?: ReactNode;
   hideTitle?: boolean;
   icon?: ReactNode;
   titleAction?: ReactNode;
@@ -248,11 +246,6 @@ export function SettingsSection({
               {icon}
               {title}
             </h2>
-            {description ? (
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                {description}
-              </p>
-            ) : null}
             {titleAction}
           </div>
           {headerAction ? (
