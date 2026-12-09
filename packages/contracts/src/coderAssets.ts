@@ -20,6 +20,10 @@ export const CoderServeAssetInput = Schema.Struct({
   contentType: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(256))),
   contentLength: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   bodyId: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
+  // Upstream's asset route reads these to tell a frame navigation from a readable fetch (#49267).
+  origin: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2048))),
+  secFetchMode: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+  secFetchDest: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
 });
 export type CoderServeAssetInput = typeof CoderServeAssetInput.Type;
 

@@ -108,6 +108,10 @@ export function proxyWorkspaceAsset(
   const range = method === "GET" ? singleHeader(request.headers.range) : undefined;
   const ifRange = method === "POST" ? undefined : singleHeader(request.headers["if-range"]);
   const contentType = upload ? singleHeader(request.headers["content-type"]) : undefined;
+  // The asset route serves an MCP app's document proof only to a frame navigation (#49267).
+  const origin = singleHeader(request.headers.origin);
+  const secFetchMode = singleHeader(request.headers["sec-fetch-mode"]);
+  const secFetchDest = singleHeader(request.headers["sec-fetch-dest"]);
   const bodyId = upload ? `gateway-body:${String(nextBodyId++)}` : undefined;
   const payload: CoderServeAssetInput = {
     method,
@@ -115,6 +119,9 @@ export function proxyWorkspaceAsset(
     ...(range === undefined ? {} : { range }),
     ...(ifRange === undefined ? {} : { ifRange }),
     ...(contentType === undefined ? {} : { contentType }),
+    ...(origin === undefined ? {} : { origin }),
+    ...(secFetchMode === undefined ? {} : { secFetchMode }),
+    ...(secFetchDest === undefined ? {} : { secFetchDest }),
     ...(upload && bodyId !== undefined ? { contentLength: upload.contentLength, bodyId } : {}),
   };
 
