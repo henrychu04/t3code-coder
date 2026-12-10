@@ -192,7 +192,11 @@ const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState
 
     yield* runCachePersistence(persistence, persistPending).pipe(Effect.forkScoped);
 
-    yield* subscribe(WS_METHODS.subscribeServerConfig, { environmentThemes: true }).pipe(
+    // Coder: the session's input, so this reuses its stream (`rpc/session.ts`).
+    yield* subscribe(WS_METHODS.subscribeServerConfig, {
+      environmentThemes: true,
+      modelCapabilityProfiles: true,
+    }).pipe(
       Stream.runForEach((event) =>
         Effect.gen(function* () {
           const next = applyServerConfigProjection(

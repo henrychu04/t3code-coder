@@ -1355,8 +1355,9 @@ checks that every name here still exists and that every modified upstream file i
   disconnected workspaces also leave the platform registrations); the mapping is memory-only.
 - client-runtime's RPC session sends no `providerCatalogsOnDemand` subscribe option (#28487), nor
   #35072's `providerCatalogDigests` or `providerStatusDeltas`; only upstream's mobile app sets
-  them, so the server keeps sending every catalog. `state/server.ts` subscribes with no options,
-  so its refresh asks for no `omitProviders` or `machineCatalog` and holds no fetched machine
+  them, so the server keeps sending every catalog. The session and `state/server.ts` subscribe with
+  upstream web's `environmentThemes` and `modelCapabilityProfiles` (#46798) only, without its
+  usage-limit and host-pressure options, so its refresh asks for no `omitProviders` or `machineCatalog` and holds no fetched machine
   catalogs, and `snapshotBasis` compares the full lists. The server side (`ws.ts`'s
   `catalogsPerCwd`, catalog digests, and status deltas) and `serverConfigProjection.ts` are
   upstream's.

@@ -147,8 +147,11 @@ function mapSessionRpcError(
 
 const make = Effect.gen(function* () {
   const webSocketConstructor = yield* Socket.WebSocketConstructor;
-  // Coder: supported config negotiation includes themes, without quota-source protocols.
-  const serverConfigInput: ServerConfigSubscriptionInput = { environmentThemes: true };
+  // Coder: upstream web's config negotiation without its usage-limit and host-pressure options.
+  const serverConfigInput: ServerConfigSubscriptionInput = {
+    environmentThemes: true,
+    modelCapabilityProfiles: true,
+  };
   // Config state merges the snapshots it fetches back in, so no subscriber needs them broadcast.
   const onDemandSnapshots = (input: ServerConfigSubscriptionInput) => ({
     ...input,
