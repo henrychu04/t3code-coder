@@ -2236,7 +2236,7 @@ them, the file is named here.
     `mayContainMath`).
   - Install and sign-in from Welcome (#49783) and renaming an environment (#49799): Coder names
     workspaces, and providers are configured in the workspace.
-  - #49448's headless host approval (relay), #48440's Ack batching and idle pings (see Contracts),
+  - #49448's headless host approval (relay), #48440's Ack batching (see Contracts; its idle pings are carried),
     #48474's response compression, #48486's and #48507's mobile and incremental usage parts, and
     #48443's device and preview stream changes.
   - Later commits on cut surfaces: #49966's no-copy-on-write probe for `t3 service`
