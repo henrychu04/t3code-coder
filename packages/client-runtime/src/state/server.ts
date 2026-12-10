@@ -5,6 +5,7 @@ import {
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig,
   type ServerConfigStreamEvent,
+  type ServerLifecycleLegacyThreadMigrationPayload,
   type ServerLifecycleWelcomePayload,
   type ServerProviderWorkspaceSnapshot,
   applyWorkflowRunsUpdate,
@@ -27,8 +28,13 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
-import { requestGuarded, subscribe, type EnvironmentRpcInput } from "../rpc/client.ts";
-import { SESSION_SERVER_CONFIG_INPUT } from "../rpc/session.ts";
+import {
+  requestGuarded,
+  subscribe,
+  subscribeDynamicWithSession,
+  type EnvironmentRpcInput,
+} from "../rpc/client.ts";
+import { SESSION_SERVER_CONFIG_INPUT, type RpcSession } from "../rpc/session.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
 import { sameData } from "./sameData.ts";
 import { workflowRunRefreshKey } from "../workflows.ts";
@@ -306,19 +312,152 @@ function serverConfigStateChanges(
   );
 }
 
-function projectServerWelcome(
-  current: Option.Option<ServerLifecycleWelcomePayload>,
+export interface EnvironmentServerWelcomeState {
+  readonly currentSession: RpcSession | null;
+  readonly welcomeSession: RpcSession | null;
+  readonly welcome: ServerLifecycleWelcomePayload | null;
+}
+
+// Coder: no `updateOutcome`; the server self-update flow is cut.
+interface EnvironmentServerLifecycleState extends EnvironmentServerWelcomeState {
+  readonly legacyThreadMigration: Option.Option<ServerLifecycleLegacyThreadMigrationPayload>;
+}
+
+const EMPTY_SERVER_LIFECYCLE_STATE: EnvironmentServerLifecycleState = {
+  currentSession: null,
+  welcomeSession: null,
+  welcome: null,
+  legacyThreadMigration: Option.none(),
+};
+
+function applyServerLifecycleEvent(
+  current: EnvironmentServerLifecycleState,
+  session: RpcSession,
   event: {
     readonly type: "welcome" | "ready" | "legacyThreadMigration";
     readonly payload: unknown;
   },
-): readonly [
-  Option.Option<ServerLifecycleWelcomePayload>,
-  ReadonlyArray<ServerLifecycleWelcomePayload>,
-] {
-  if (event.type !== "welcome") return [current, []];
-  const welcome = event.payload as ServerLifecycleWelcomePayload;
-  return [Option.some(welcome), [welcome]];
+): EnvironmentServerLifecycleState {
+  if (current.currentSession !== session) return current;
+  switch (event.type) {
+    case "welcome":
+      return {
+        ...current,
+        welcomeSession: session,
+        welcome: event.payload as ServerLifecycleWelcomePayload,
+      };
+    case "ready":
+      return current;
+    case "legacyThreadMigration":
+      return {
+        ...current,
+        legacyThreadMigration: Option.some(
+          event.payload as ServerLifecycleLegacyThreadMigrationPayload,
+        ),
+      };
+  }
+}
+
+export function resolveServerWelcomeState(
+  state: EnvironmentServerWelcomeState,
+): ServerLifecycleWelcomePayload | null {
+  return state.currentSession === state.welcomeSession ? state.welcome : null;
+}
+
+export const makeEnvironmentServerWelcomeState = Effect.fn("EnvironmentServerLifecycleState.make")(
+  function* () {
+    const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+    const initialSession = Option.getOrNull(yield* SubscriptionRef.get(supervisor.session));
+    const state = yield* SubscriptionRef.make<EnvironmentServerLifecycleState>({
+      ...EMPTY_SERVER_LIFECYCLE_STATE,
+      currentSession: initialSession,
+    });
+
+    const updateWithCurrentSession = Effect.fn(
+      "EnvironmentServerLifecycleState.updateWithCurrentSession",
+    )(function* (
+      update: (
+        current: EnvironmentServerLifecycleState,
+        currentSession: RpcSession | null,
+      ) => EnvironmentServerLifecycleState,
+    ) {
+      return yield* SubscriptionRef.modifyEffect(state, (current) =>
+        SubscriptionRef.get(supervisor.session).pipe(
+          Effect.map(
+            (latestSession) =>
+              [undefined, update(current, Option.getOrNull(latestSession))] as const,
+          ),
+        ),
+      );
+    });
+
+    yield* SubscriptionRef.changes(supervisor.session).pipe(
+      Stream.runForEach(() =>
+        updateWithCurrentSession((current, currentSession) =>
+          current.currentSession === currentSession ? current : { ...current, currentSession },
+        ),
+      ),
+      Effect.forkScoped,
+    );
+
+    yield* subscribeDynamicWithSession(
+      WS_METHODS.subscribeServerLifecycle,
+      Effect.fn("EnvironmentServerLifecycleState.makeSubscribeInput")(function* (session) {
+        yield* updateWithCurrentSession((current, currentSession) =>
+          currentSession === session
+            ? {
+                ...current,
+                currentSession,
+                welcomeSession: session,
+                welcome: null,
+              }
+            : current.currentSession === currentSession
+              ? current
+              : { ...current, currentSession },
+        );
+        return {};
+      }),
+    ).pipe(
+      Stream.runForEach(([session, event]) =>
+        updateWithCurrentSession((current, currentSession) =>
+          applyServerLifecycleEvent(
+            current.currentSession === currentSession ? current : { ...current, currentSession },
+            session,
+            event,
+          ),
+        ),
+      ),
+      Effect.forkScoped,
+    );
+
+    return state;
+  },
+);
+
+function serverLifecycleStateChanges(environmentId: EnvironmentId) {
+  return followStreamInEnvironment(
+    environmentId,
+    Stream.unwrap(
+      makeEnvironmentServerWelcomeState().pipe(
+        Effect.map((state) =>
+          SubscriptionRef.changes(state).pipe(Stream.changesWith((a, b) => a === b)),
+        ),
+      ),
+    ),
+  );
+}
+
+function mapLifecycleResult<A, E>(
+  result: AsyncResult.AsyncResult<EnvironmentServerLifecycleState, E>,
+  select: (state: EnvironmentServerLifecycleState) => A | null,
+): AsyncResult.AsyncResult<A, E> {
+  return AsyncResult.flatMap(result, (state): AsyncResult.AsyncResult<A, E> => {
+    const value = select(state);
+    if (value === null) return AsyncResult.initial(result.waiting);
+    return result._tag === "Success"
+      ? AsyncResult.success(value, result)
+      : AsyncResult.success(value, { waiting: result.waiting });
+  });
 }
 
 function resolveServerConfigValue(
@@ -583,6 +722,34 @@ export function createServerEnvironmentAtoms<R, E>(
         .join("\n");
     }),
   );
+  const lifecycleStateFamily = Atom.family((environmentId: EnvironmentId) =>
+    runtime
+      .atom(serverLifecycleStateChanges(environmentId), {
+        initialValue: EMPTY_SERVER_LIFECYCLE_STATE,
+      })
+      .pipe(
+        Atom.setIdleTTL(5 * 60_000),
+        Atom.withLabel(`environment-data:server:lifecycle-state:${environmentId}`),
+      ),
+  );
+  const welcomeFamily = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) =>
+      mapLifecycleResult(get(lifecycleStateFamily(environmentId)), resolveServerWelcomeState),
+    ).pipe(
+      Atom.withEquality(Equal.equals),
+      Atom.withLabel(`environment-data:server:welcome:${environmentId}`),
+    ),
+  );
+  const legacyThreadMigrationFamily = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) =>
+      mapLifecycleResult(get(lifecycleStateFamily(environmentId)), (state) =>
+        Option.getOrNull(state.legacyThreadMigration),
+      ),
+    ).pipe(
+      Atom.withEquality(Equal.equals),
+      Atom.withLabel(`environment-data:server:legacy-thread-migration:${environmentId}`),
+    ),
+  );
   const databaseStorage = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
     label: "environment-data:server:database-storage",
     tag: WS_METHODS.serverGetDatabaseStorage,
@@ -651,6 +818,14 @@ export function createServerEnvironmentAtoms<R, E>(
     key: ({ environmentId, input }: { environmentId: EnvironmentId; input: { name: string } }) =>
       JSON.stringify([environmentId, input.name]),
   };
+  const welcome = (target: {
+    readonly environmentId: EnvironmentId;
+    readonly input: EnvironmentRpcInput<typeof WS_METHODS.subscribeServerLifecycle>;
+  }) => welcomeFamily(target.environmentId);
+  const legacyThreadMigration = (target: {
+    readonly environmentId: EnvironmentId;
+    readonly input: EnvironmentRpcInput<typeof WS_METHODS.subscribeServerLifecycle>;
+  }) => legacyThreadMigrationFamily(target.environmentId);
   const updateSettings = createEnvironmentRpcCommand(runtime, {
     label: "environment-data:server:update-settings",
     tag: WS_METHODS.serverUpdateSettings,
@@ -822,26 +997,8 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.scheduledTasksSubscribe,
     }),
     configProjection,
-    welcome: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:server:welcome",
-      tag: WS_METHODS.subscribeServerLifecycle,
-      transform: (stream) =>
-        stream.pipe(
-          Stream.mapAccum(Option.none<ServerLifecycleWelcomePayload>, projectServerWelcome),
-        ),
-    }),
-    legacyThreadMigration: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:server:legacy-thread-migration",
-      tag: WS_METHODS.subscribeServerLifecycle,
-      transform: (stream) =>
-        stream.pipe(
-          Stream.filterMap((event) =>
-            event.type === "legacyThreadMigration"
-              ? Result.succeed(event.payload)
-              : Result.failVoid,
-          ),
-        ),
-    }),
+    welcome,
+    legacyThreadMigration,
     updateSettings,
     mutateProviderInstance: updateSettings,
     // Coder: of upstream's ACP Registry commands, only Kilo Code's native session list and

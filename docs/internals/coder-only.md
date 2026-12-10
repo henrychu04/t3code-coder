@@ -1760,7 +1760,8 @@ them, the file is named here.
 - **Server self-update and CLI.** No npm release check (`cloud/npmRelease.ts`), "Update
   everything", update tracks, `t3 doctor` (`persistence/DatabaseMaintenance.ts` is carried for
   Settings' Reclaim, so its `inspect` and `removeLegacyDatabase` have no caller), `t3 triage`, or
-  desktop update button in `lib/bootError.ts`. Neither is the `t3` command installer (#33150,
+  desktop update button in `lib/bootError.ts`; client-runtime `state/server.ts`'s shared lifecycle
+  state (#48443) has no `updateOutcome`. Neither is the `t3` command installer (#33150,
   #33153): shared `shell.ts` has no `readUserLoginShell`, `pathSetup`, or `pathSetupCommand`.
   `t3 service` on Windows (#34524) is cut with it (`docs/user/install.md` keeps the fork's text),
   and #26763's CLI ownership check: `persistence/Sqlite.ts` has no `ServerOwnsDatabaseError`,
