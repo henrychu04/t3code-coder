@@ -4970,6 +4970,9 @@ packages:
   tldts-core@7.4.18:
     resolution: {integrity: sha512-KI2PKvCmvQI/xD6ypPqkU0i7oxNXR/O58RLRaHR4svsgVUQ2JE/XC8BtMbG6PSehD27I8sZJRcC1ASnCy6lp3g==}
 
+  tldts-core@7.4.2:
+    resolution: {integrity: sha512-nwEyF4vl4RSJjwSjBUmOSxc3BFPoIFdlRthJ6e+5v9P3bHNsoD06UjuqMUspqp7vsEZ1beaHi1km+optiE17yA==}
+
   tldts@7.4.18:
     resolution: {integrity: sha512-somxA8xKAUzlAxl0TX/jMSYIbRNFIVGnI96pVGJPeMc5BsHmfVXn6mOJT6U++ELnl04eGfzpfcEuZe8WiASkXg==}
     hasBin: true
@@ -9197,13 +9200,15 @@ snapshots:
 
   tldts-core@7.4.18: {}
 
+  tldts-core@7.4.2: {}
+
   tldts@7.4.18:
     dependencies:
       tldts-core: 7.4.18
 
   tldts@7.4.2:
     dependencies:
-      tldts-core: 7.4.18
+      tldts-core: 7.4.2
 
   toidentifier@1.0.1: {}
 
