@@ -1627,6 +1627,8 @@ checks that every name here still exists and that every modified upstream file i
   From c2e3cec139: the watch race cases in `PullRequestWatchService.test.ts` and
   `runtimeLayer.test.ts` watch a GitLab merge request URL, and
   `DiffPanel.browser.test.tsx`'s nested-repository case (#47394) expects no editor open.
+  From 43c58fae01: `PullRequestService.test.ts` drops #48507's two Azure DevOps selector-identity
+  cases.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,
