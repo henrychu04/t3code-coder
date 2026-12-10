@@ -163,20 +163,8 @@ describe("wordsHast", () => {
     visit(tree);
     expect(slices).toEqual(["[a](u)", "- [ ] task", "```sh\nls\n```", "-      [b](./b.ts)"]);
 
-    const withInsight = "★ Insight ─────\nInside $x^2$ and\n\n$$\ny = 1\n$$\n─────\n\nAfter $z$.";
-    const mathSlices: string[] = [];
-    const visitMath = (node: Root | Element) => {
-      for (const child of node.children) {
-        if (child.type !== "element") continue;
-        const { dataMathStart, dataMathEnd } = child.properties;
-        if (typeof dataMathStart === "number" && typeof dataMathEnd === "number") {
-          mathSlices.push(withInsight.slice(dataMathStart, dataMathEnd));
-        }
-        visitMath(child);
-      }
-    };
-    visitMath(wordsHast(withInsight, { ...ASSISTANT, math: true, insights: true }));
-    expect(mathSlices).toEqual(["$x^2$", "$$\ny = 1\n$$", "$z$"]);
+    // Coder: read-aloud is cut, so math wrappers carry no source range and #50217's math-offset
+    // checks are not carried.
   });
 
   it("drops the line ending right after a raw HTML <pre>, as an HTML parser does", () => {

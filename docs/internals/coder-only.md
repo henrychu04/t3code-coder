@@ -2226,7 +2226,8 @@ them, the file is named here.
 - From the 43c58fae01 sync:
   - Read-aloud (#35910 and its follow-ups), like voice input: carried files keep none of its
     hunks (`AssistantSelectionToolbar.tsx`'s read-from-here action, `markdownRenderer.ts`'s speech
-    offsets, `ChatMarkdown.tsx`'s and `MarkdownFileLink.tsx`'s `spoken` prop, shared
+    offsets, `wordsHast.ts`'s math source range and #50217's checks of it in `wordsHast.test.ts`,
+    `ChatMarkdown.tsx`'s and `MarkdownFileLink.tsx`'s `spoken` prop, shared
     `fileLinks.ts`'s `fileLinkLabelParts`, and the export of `markdownMath.ts`'s
     `mayContainMath`).
   - Install and sign-in from Welcome (#49783) and renaming an environment (#49799): Coder names
