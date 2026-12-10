@@ -1591,12 +1591,9 @@ checks that every name here still exists and that every modified upstream file i
   helper's typed provider kind; `PullRequestSyncReactor.test.ts`'s heredoc cases (#44728) run
   `glab mr` commands with GitLab URLs; `pullRequestMarkdown.test.ts`'s new video, line-break,
   list-fence, and comment cases (#44620, #44726, #44798, #44887, #44658) expect the fork's
-  `hostLabel`; `WorkflowPane.browser` has no
-  Windows window-controls case (#44873); `storageCleanup.coder.test.ts` provides `PendingSettleScripts`;
+  `hostLabel`; `storageCleanup.coder.test.ts` provides `PendingSettleScripts`;
   `BackgroundWorkDetails.browser` mocks `coder/remoteThreadOpener.ts` for #44393's remote subagent
-  case; `WorkflowPane.browser`'s window-controls case (#44873) sets no linked environments;
-  `composerCommandKey.test.ts` and `useComposerStash.browser` pass no preview annotations;
-  `reconcileV2PreviewMigration.test.ts` expects migration 120; and `ChatMarkdown.test.tsx` stands
+  case; `useComposerStash.browser` passes no preview annotations; and `ChatMarkdown.test.tsx` stands
   in for #44452's `ChatMarkdown.permissions.browser` localhost case with a saved Coder forward.
   `Sidebar.search.browser.test.tsx` (#30278) needs upstream's cut fake environment harness, so it
   is not carried.
