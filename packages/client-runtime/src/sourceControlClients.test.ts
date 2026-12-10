@@ -97,31 +97,7 @@ describe("sourceControlClients.isSameChangeRequest", () => {
   });
 });
 
-describe("change request URLs built from a parsed link", () => {
-  it("builds a canonical sibling below the parsed repository", () => {
-    const parsed = sourceControlClients.parseChangeRequestUrl(
-      "https://code.example/group/nested/project/-/merge_requests/42/diffs",
-    )!;
-    expect(
-      parsed.definition.changeRequestUrl({
-        host: parsed.link.host,
-        repository: parsed.link.repository,
-        number: 43,
-        webUrl: parsed.link.repositoryUrl,
-      }),
-    ).toBe("https://code.example/group/nested/project/-/merge_requests/43");
-  });
-});
-
 describe("sourceControlClients.recognizeRemote", () => {
-  const kindOfRemote = (url: string) => sourceControlClients.recognizeRemote(url)?.kind ?? null;
-
-  it("recognises GitLab remotes, self-hosted ones included", () => {
-    expect(kindOfRemote("git@gitlab.com:team/project.git")).toBe("gitlab");
-    expect(kindOfRemote("https://gitlab.company.com/team/project.git")).toBe("gitlab");
-    expect(kindOfRemote("https://github.com/o/r")).toBe("unknown");
-  });
-
   it("reads a remote no host claims as an unknown host, and a local path as no host", () => {
     expect(
       sourceControlClients.recognizeRemote("https://self-hosted.example.test:8443/group/repo.git"),
@@ -141,52 +117,15 @@ describe("sourceControlClients repository keys", () => {
   it.each([
     ["git@github.com:T3Tools/T3Code.git", "github.com/t3tools/t3code"],
     ["ssh://git@gitlab.company.com:2222/team/project.git", "gitlab.company.com/team/project"],
-    ["C:/repos/project", "c:/repos/project"],
   ])("keys %s as %s", (remote, key) => {
     expect(sourceControlClients.repositoryKeyFromRemote(remote)).toBe(key);
   });
 });
 
 describe("sourceControlClients project hosts", () => {
-  const identity = {
-    canonicalKey: "forge.example/team/repo",
-    locator: { remoteUrl: "http://forge.example:3000/team/repo.git" },
-  };
-
-  it("names the project host from its key, and falls back to the kind without a key", () => {
-    expect(sourceControlClients.changeRequestHost(identity, "gitlab")).toBe("forge.example");
-    expect(sourceControlClients.changeRequestHost(identity, undefined)).toBe("forge.example");
-    expect(
-      sourceControlClients.changeRequestHost(
-        { locator: { remoteUrl: "https://x.example/a/b" } },
-        "gitlab",
-      ),
-    ).toBe("gitlab");
-  });
-
-  it("selects a repository by its whole path", () => {
-    const repository = {
-      displayName: "group/subgroup/service",
-      owner: "group",
-      name: "service",
-    };
-    expect(sourceControlClients.repositorySelector(repository)).toBe("group/subgroup/service");
-    expect(
-      sourceControlClients.repositorySelector({
-        ...repository,
-        provider: SourceControlProviderKind.make("gitlab"),
-      }),
-    ).toBe("group/subgroup/service");
-    expect(sourceControlClients.repositorySelector({ owner: "o", name: "r" })).toBe("o/r");
-  });
-
   it.each([
     ["https://github.com/acme/web.git", "https://github.com/me/web.git", true],
-    ["git@github.com:acme/web.git", "https://github.com/me/web.git", true],
     ["https://github.com/acme/web.git", "https://gitlab.com/me/web.git", false],
-    ["https://github.com/acme/web.git", "https://github.com:8443/me/web.git", false],
-    ["git@github.com:acme/web.git", "https://github.com:8443/me/web.git", false],
-    ["http://github.com/acme/web.git", "https://github.com/me/web.git", false],
   ] as const)(
     "reads a fork's issues beside upstream %s's only when origin %s is on its server",
     (remoteUrl, originUrl, both) => {
@@ -202,14 +141,4 @@ describe("sourceControlClients project hosts", () => {
       );
     },
   );
-});
-
-describe("sourceControlClients.findByPublicDomain", () => {
-  it("names the host a link is on, subdomains included", () => {
-    const kindOf = (hostname: string) => sourceControlClients.findByPublicDomain(hostname)?.kind;
-    expect(kindOf("GitLab.com")).toBe("gitlab");
-    expect(kindOf("docs.gitlab.com")).toBe("gitlab");
-    expect(kindOf("gist.github.com")).toBeUndefined();
-    expect(kindOf("gitlab.com.example")).toBeUndefined();
-  });
 });

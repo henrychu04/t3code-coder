@@ -499,8 +499,8 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   fields one by one, as upstream does.
 - **Root scripts' imports.** `scripts/package.json` is not carried, so a root script may import
   only node builtins and the root devDependencies. #46016 made `knip-schemas.ts` import Effect
-  packages, and `knip:check` failed with `ERR_MODULE_NOT_FOUND`. Run `pnpm knip:check` and
-  `pnpm test:knip` after a sync that touches `scripts/`.
+  packages, and `knip:check` failed with `ERR_MODULE_NOT_FOUND`. Run `pnpm knip:check` after a
+  sync that touches `scripts/`.
 - **Translation catalogs.** The fork keeps `apps/web/src/i18n/translations/` verbatim:
   `git diff "$SHA" -- apps/web/src/i18n/translations` must print nothing. The 1e6e7d745a merge
   dropped two keys there, which `seams-check` reported as unmarked upstream files.
@@ -598,13 +598,9 @@ minutes, under the limit). Known results:
   statements" (node:sqlite binds an ArrayBuffer parameter as NULL) and "checkpoints the WAL on the
   worker instead of the writer" (its SQLite predates 3.51). Check `node -p process.version`
   against `engines.node` before blaming the merge; do not skip them.
-- `apps/server/src/serverSettings.test.ts` "follows a settings link that is repointed to another
-  directory" and "reloads when a dangling settings link gets its destination" can hit their
-  2-second watcher timeout under full-suite load; #236 lists the other known flakes. Rerun it
-  alone:
+- #236 lists the known flakes. Rerun a watcher test that times out under full-suite load alone:
   `pnpm exec vp test run --config vite.coder.config.ts apps/server/src/serverSettings.test.ts`.
-- On macOS, `TMPDIR` sits under the `/var` symlink, which upstream's `ClaudeSkills.test.ts` and
-  `GitVcsDriverCore.test.ts` trip over (#235). `vite.coder.config.ts` loads
+- On macOS, `TMPDIR` sits under the `/var` symlink, which upstream's tests trip over (#235). `vite.coder.config.ts` loads
   `apps/server/src/testUtils/darwinTempDir.setup.ts`, which points `TMPDIR` at its real path; a
   new macOS-only path failure in another suite belongs in that setup, not in upstream's tests.
 - Read the suite's own exit status from its log. A background run like
@@ -616,36 +612,26 @@ minutes, under the limit). Known results:
   `pnpm test:web:coder` until no reload is logged; failures that remain are real.
 - Browser tests time out in large numbers when they share the machine with the unit project
   (15fe283272: 105 failures, all passing alone), so `pnpm test:web:coder` runs the unit and browser
-  projects one after the other. `pnpm test:server` likewise runs `ClaudeAdapterV2.test.ts` after
-  the other server files: its "persists a todo_list from inline Claude task-tool frames" replays a
-  scenario whose harness re-reads the thread projection on every poll (about 40 s alone), and the
-  harness's own 60-second wait (`OrchestratorScenario.ts`'s `SCENARIO_WAIT_DEADLINE_MS`) ran out in
-  every parallel run of abac6837e9. Upstream runs every server file one at a time
-  (`fileParallelism: false`); that passes too but takes about 15 minutes instead of 4.
-  `VcsStatusBroadcaster.test.ts` runs in the same tail: its HEAD-watch tests wait on a real file
+  projects one after the other. `pnpm test:server` likewise runs a few watcher-bound files after
+  the other server files, one at a time (`--no-file-parallelism`). Upstream runs every server file
+  one at a time (`fileParallelism: false`); that passes too but takes about 15 minutes instead of 4.
+  `VcsStatusBroadcaster.test.ts` is in that tail: its HEAD-watch tests wait on a real file
   rename, and on macOS the parallel pass saturates `fseventsd`, so the event never arrived in
   two full runs of 724f5c6bec (each time the file passed alone). `environmentTheme.test.ts` and
   `serverSettings.test.ts` joined the tail in 83119ae8bd for the same reason: #39598's directory
-  replacement tests timed out in both parallel runs and passed alone, and the tail now runs its
-  files one at a time (`--no-file-parallelism`). `watchDirectoryReplacements.test.ts` joined it in 30a7aae9a3
-  (#41325's probe rebuild case times out now and then, in upstream's checkout too), and its
-  backoff case returns early on macOS: it passes only under TMPDIR's `/var` symlink, which
-  `darwinTempDir.setup.ts` resolves. `workflows/WorkflowRuntime.test.ts` joined it too: its
-  definition-verification case checks several workflow files (about 12 s for the file alone) and
-  ran past 120 s in two parallel runs of 30a7aae9a3. `vcs/GitVcsDriverCore.test.ts` joined in the same stage: its
-  worktree index refresh case waits on a recursive `fs.watch` of `.git/worktrees`, and with
-  `fseventsd` saturated by the parallel pass the event never came (2–8 s alone).
+  replacement tests timed out in both parallel runs and passed alone.
+  `workflows/WorkflowRuntime.test.ts` joined it in 30a7aae9a3: its definition-verification case
+  checks several workflow files (about 12 s for the file alone) and ran past 120 s in two parallel
+  runs. c4c0b716c2 (#49319) deleted the cases that had put `ClaudeAdapterV2.test.ts`,
+  `watchDirectoryReplacements.test.ts`, and `vcs/GitVcsDriverCore.test.ts` in the tail, so they
+  run in the parallel pass again.
   Rerun failed files alone: `pnpm exec vp test run --project browser <files>` from `apps/web`.
   Failures that repeat across runs are real.
-- On macOS, upstream tests that create two folders differing only in case (`ClaudeSkills.test.ts`'s
-  `pstack` and `PSTACK`, c0b67b7631) fail on the default case-insensitive volume; skip them there
-  with a `Coder:` note. (`VcsStatusBroadcaster.test.ts`'s index.lock retry case no longer needs a
-  macOS skip: since abac6837e9 it drives a fake watch queue.) abac6837e9 added four more that fail
-  on macOS in upstream's own unmodified checkout too: `GitVcsDriver.test.ts`'s checkpoint pack
-  tests (#23715), `PortScanner.test.ts`'s job-group stop (#36501), and
-  `ProjectSetupScriptRunner.test.ts`'s syntax-error exit code (zsh exits 1, not 2), and shared
-  `shell.test.ts`'s DEBUG-trap PATH capture (#35617). 83119ae8bd added `GitVcsDriverCore.test.ts`'s background
-  Git lane test to that list. To tell such a
+- On macOS, upstream tests that create two folders differing only in case fail on the default
+  case-insensitive volume; skip them there with a `Coder:` note. Some upstream tests fail on macOS
+  in upstream's own unmodified checkout too: `GitVcsDriver.test.ts`'s checkpoint pack tests
+  (#23715) and `GitVcsDriverCore.test.ts`'s background Git lane test (83119ae8bd) return early
+  there. (c4c0b716c2 deleted the others this list named.) To tell such a
   failure from a merge loss, run the same file in a detached worktree at `$SHA`
   (`pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm exec vp test run <file>` from
   `apps/server`); when it fails there too, skip it on macOS with a `Coder:` note.

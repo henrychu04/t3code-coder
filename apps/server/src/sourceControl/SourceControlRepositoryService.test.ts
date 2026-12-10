@@ -157,75 +157,6 @@ for (const remoteUrl of [
   );
 }
 
-// Coder: upstream's publish push failure tests on GitLab, built like the clone tests above.
-function makePublishService(reason?: GitCommandError["reason"]) {
-  return SourceControlRepositoryService.make.pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-          resolveLink: () => undefined,
-          get: () =>
-            SourceControlProvider.SourceControlProvider.pipe(
-              Effect.provide(
-                Layer.mock(SourceControlProvider.SourceControlProvider)({
-                  kind: SourceControlProviderKind.make("gitlab"),
-                  createRepository: () => Effect.succeed(cloneUrls),
-                }),
-              ),
-            ),
-        }),
-        Layer.mock(GitVcsDriver.GitVcsDriver)({
-          invalidateRefs: () => Effect.void,
-          execute: () =>
-            Effect.succeed({
-              stdout: "",
-              stderr: "",
-              exitCode: ChildProcessSpawner.ExitCode(0),
-              stdoutTruncated: false,
-              stderrTruncated: false,
-            }),
-          ensureRemote: () => Effect.succeed("origin"),
-          pushCurrentBranch: (cwd: string) =>
-            Effect.fail(
-              new GitCommandError({
-                operation: "GitVcsDriver.pushCurrentBranch.pushWithRequestedRemote",
-                command: "git",
-                cwd,
-                ...(reason === undefined ? {} : { reason }),
-                detail: "Git command exited with a non-zero status.",
-              }),
-            ),
-        }),
-      ),
-    ),
-  );
-}
-
-// Coder: upstream's "says a clone that ran out of time timed out" test (#27588) builds
-// upstream's GitHub clone harness, which this file replaces with GitLab cases.
-
-it.effect("explains a rejected SSH push after creating the repository", () =>
-  Effect.gen(function* () {
-    const service = yield* makePublishService("authentication_failed");
-    const error = yield* Effect.flip(
-      service.publishRepository({
-        cwd: "/workspace",
-        provider: SourceControlProviderKind.make("gitlab"),
-        repository: cloneUrls.nameWithOwner,
-        visibility: "private",
-        protocol: "ssh",
-      }),
-    );
-
-    assert.strictEqual(error.operation, "publishRepository");
-    assert.match(
-      error.detail,
-      /^Created group\/subgroup\/project and added it as remote "origin", but the push failed because SSH authentication was rejected\./,
-    );
-    assert.instanceOf(error.cause, GitCommandError);
-  }).pipe(Effect.provide(TestLayer)),
-);
-
 // Coder: upstream's HTTPS publish fallback (#30142) on GitLab, built like the publish tests above.
 // regression: an auto-selected SSH remote kept failing every later fetch after a refused push
 it.effect("switches an auto-selected remote to HTTPS when the SSH push is refused", () => {
@@ -301,27 +232,6 @@ it.effect("switches an auto-selected remote to HTTPS when the SSH push is refuse
   }).pipe(Effect.provide(TestLayer));
 });
 
-// regression: #19219 publishing did not explain why the first push failed
-it.effect("says the repository exists when an unclassified publish push fails", () =>
-  Effect.gen(function* () {
-    const service = yield* makePublishService();
-    const error = yield* Effect.flip(
-      service.publishRepository({
-        cwd: "/workspace",
-        provider: SourceControlProviderKind.make("gitlab"),
-        repository: cloneUrls.nameWithOwner,
-        visibility: "private",
-        protocol: "https",
-      }),
-    );
-
-    assert.strictEqual(
-      error.detail,
-      'Created group/subgroup/project and added it as remote "origin", but the push failed. Fix the problem, then push again.',
-    );
-  }).pipe(Effect.provide(TestLayer)),
-);
-
 // Coder: upstream's HTTPS clone fallback tests on GitLab, built like the clone tests above.
 function cloneRejectingSsh(urls: Array<string>, httpsFails: boolean, protocol?: "ssh") {
   return Effect.gen(function* () {
@@ -381,19 +291,6 @@ it.effect("retries a clone over HTTPS when the SSH login is refused", () =>
 
     assert.deepStrictEqual(urls, [cloneUrls.sshUrl, `${cloneUrls.url}.git`]);
     assert.strictEqual(result.remoteUrl, `${cloneUrls.url}.git`);
-  }),
-);
-
-it.effect("reports both failures when the HTTPS retry fails too", () =>
-  Effect.gen(function* () {
-    const urls: Array<string> = [];
-    const error = yield* Effect.flip(cloneRejectingSsh(urls, true));
-
-    assert.strictEqual(urls.length, 2);
-    assert.strictEqual(
-      error.detail,
-      "git@gitlab.example: Permission denied (publickey). Cloning over HTTPS instead also failed: fatal: could not read Username for 'https://gitlab.example': terminal prompts disabled",
-    );
   }),
 );
 

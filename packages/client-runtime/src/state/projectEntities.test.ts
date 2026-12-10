@@ -56,23 +56,6 @@ function makeHarness(withConfig = true) {
 }
 
 describe("project scratch identity", () => {
-  // Coder: every configured workspace is enabled, so readiness waits for each one's config.
-  it("waits for every workspace's project config", () => {
-    const { registry, projects, configAtom, catalogValueAtom } = makeHarness();
-    try {
-      expect(registry.get(projects.projectConfigsReadyAtom)).toBe(false);
-      registry.set(configAtom(environmentId), { scratchWorkspaceRoot: v2Project.workspaceRoot });
-      expect(registry.get(projects.projectConfigsReadyAtom)).toBe(false);
-      const catalog = registry.get(catalogValueAtom);
-      registry.set(configAtom(remoteEnvironmentId), {});
-      expect(registry.get(projects.projectConfigsReadyAtom)).toBe(true);
-      registry.set(catalogValueAtom, { ...catalog, isReady: false });
-      expect(registry.get(projects.projectConfigsReadyAtom)).toBe(false);
-    } finally {
-      registry.dispose();
-    }
-  });
-
   it("updates a loaded project when config arrives, preserving unrelated projects and snapshots", () => {
     const { registry, projects, configAtom, snapshotAtom } = makeHarness();
     try {

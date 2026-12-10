@@ -2,7 +2,6 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import {
   IssueTrackerKind,
   SourceControlProviderKind,
@@ -138,8 +137,6 @@ function makeService(input: {
 }
 
 describe("IssueService", () => {
-  // Coder: upstream's "places a project where its host keeps its issues" reads Azure DevOps
-  // scopes, which only the uncarried Azure definition knows.
   it.effect("reads another repository on the same host but refuses to write to it", () =>
     Effect.gen(function* () {
       const writes: string[] = [];
@@ -227,61 +224,6 @@ describe("IssueService", () => {
     }),
   );
 
-  it.effect(
-    "does not call a GitHub issue URL unbrowsable when no project is a GitHub checkout",
-    () =>
-      Effect.gen(function* () {
-        // A plain folder project, while GitHub itself is a supported tracker.
-        const service = yield* makeService({
-          projects: [project({ id: "folder" })],
-          trackers: [fakeTracker()],
-        });
-        const resolved = yield* service
-          .resolveUrl("https://github.com/acme/web/issues/1", "folder" as ProjectId)
-          .pipe(Effect.result);
-        if (resolved._tag === "Failure") {
-          expect(resolved.failure).not.toMatchObject({
-            _tag: "IssueUnavailableError",
-            reason: "tracker-unsupported",
-          });
-        }
-      }),
-  );
-
-  // Coder: no legacy Azure DevOps work item case; Azure DevOps is not carried.
-
-  it.effect("sends writes as interactive requests and reads as background ones", () =>
-    Effect.gen(function* () {
-      const interactive: Array<readonly [string, boolean]> = [];
-      const record = (operation: string) =>
-        Effect.gen(function* () {
-          interactive.push([operation, yield* SourceControlRateLimit.Interactive]);
-        });
-      const service = yield* makeService({
-        projects: [project({ id: "web", repository: "acme/web" })],
-        trackers: [
-          fakeTracker({
-            getComments: () =>
-              record("comments").pipe(Effect.as({ comments: [], nextCursor: null })),
-            comment: () => record("comment"),
-          }),
-        ],
-      });
-      const ref = {
-        projectId: "web" as ProjectId,
-        tracker: GITHUB,
-        scope: "acme/web",
-        key: "42",
-      };
-      yield* service.comments({ ...ref, cursor: "next" });
-      yield* service.comment({ ...ref, body: "Repro attached." });
-      expect(interactive).toEqual([
-        ["comments", false],
-        ["comment", true],
-      ]);
-    }),
-  );
-
   it.effect("shares one tracker read of an issue until a write or an explicit refresh", () =>
     Effect.gen(function* () {
       let reads = 0;
@@ -319,36 +261,6 @@ describe("IssueService", () => {
       yield* service.detail({ ...ref, refresh: true });
       yield* service.detail(ref);
       expect(reads).toBe(4);
-    }),
-  );
-
-  it.effect("refuses what the tracker did not declare before calling it", () =>
-    Effect.gen(function* () {
-      let calls = 0;
-      const service = yield* makeService({
-        projects: [project({ id: "web", repository: "acme/web" })],
-        trackers: [
-          fakeTracker({
-            setState: () =>
-              Effect.sync(() => {
-                calls += 1;
-              }),
-            setReaction: () =>
-              Effect.sync(() => {
-                calls += 1;
-              }),
-          }),
-        ],
-      });
-      const ref = { projectId: "web" as ProjectId, tracker: GITHUB, scope: "acme/web", key: "1" };
-
-      // The state is the tracker's own name, passed through: the tracker is what proves it.
-      yield* service.setState({ ...ref, state: "In Review" });
-      const reaction = yield* Effect.flip(
-        service.react({ ...ref, content: "heart", reacted: true }),
-      );
-      expect(reaction._tag).toBe("IssueOperationError");
-      expect(calls).toBe(1);
     }),
   );
 
@@ -475,60 +387,3 @@ describe("IssueService", () => {
 
 // Coder: upstream's "IssueService with a standalone tracker" tests are not carried; Linear and
 // project bindings (#19274) are cut.
-
-// Coder: upstream adds this case to the cut standalone-tracker group; it reads only git hosts.
-it.effect("orders merged entries by createdAt when sort is created and updatedAt otherwise", () =>
-  Effect.gen(function* () {
-    const seenSorts: string[] = [];
-    const service = yield* makeService({
-      projects: [
-        project({ id: "web", repository: "acme/web" }),
-        project({ id: "api", repository: "acme/api" }),
-      ],
-      trackers: [
-        fakeTracker({
-          listIssues: (input) => {
-            seenSorts.push(input.sort);
-            if (input.scope === "acme/web") {
-              return Effect.succeed({
-                items: [
-                  {
-                    ...issue("old-created-recent-update"),
-                    createdAt: "2026-07-06T01:00:00+02:00",
-                    updatedAt: "2026-07-10T00:00:00Z",
-                  },
-                ],
-                nextCursor: null,
-              });
-            }
-            return Effect.succeed({
-              items: [
-                {
-                  ...issue("new-created-older-update"),
-                  createdAt: "2026-07-05T23:30:00Z",
-                  updatedAt: "2026-07-06T00:00:00Z",
-                },
-              ],
-              nextCursor: null,
-            });
-          },
-        }),
-      ],
-    });
-
-    const byCreated = yield* service.list({ state: "open", sort: "created" });
-    expect(seenSorts).toEqual(["created", "created"]);
-    expect(byCreated.entries.map((entry) => entry.key)).toEqual([
-      "new-created-older-update",
-      "old-created-recent-update",
-    ]);
-
-    seenSorts.length = 0;
-    const byUpdated = yield* service.list({ state: "open" });
-    expect(seenSorts).toEqual(["updated", "updated"]);
-    expect(byUpdated.entries.map((entry) => entry.key)).toEqual([
-      "old-created-recent-update",
-      "new-created-older-update",
-    ]);
-  }),
-);

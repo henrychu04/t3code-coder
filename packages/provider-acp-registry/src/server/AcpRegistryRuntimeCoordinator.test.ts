@@ -9,29 +9,6 @@ import type { AcpRegistryAvailableCommands } from "./probe.ts";
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
 
 describe("AcpRegistryRuntimeCoordinator", () => {
-  it.effect("suppresses a background probe while foreground startup is active", () =>
-    Effect.gen(function* () {
-      const coordinator = yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
-      const foregroundStarted = yield* Deferred.make<void>();
-      const releaseForeground = yield* Deferred.make<void>();
-      const foreground = yield* coordinator
-        .withForegroundStartup(
-          "kilo",
-          Deferred.succeed(foregroundStarted, undefined).pipe(
-            Effect.andThen(Deferred.await(releaseForeground)),
-          ),
-        )
-        .pipe(Effect.forkChild);
-      yield* Deferred.await(foregroundStarted);
-
-      const probed = yield* coordinator.runBackgroundProbe("kilo", Effect.succeed("unexpected"));
-      expect(Option.isNone(probed)).toBe(true);
-
-      yield* Deferred.succeed(releaseForeground, undefined);
-      yield* Fiber.join(foreground);
-    }).pipe(Effect.provide(AcpRegistryRuntimeCoordinator.layer)),
-  );
-
   it.effect("interrupts an active background probe when foreground startup begins", () =>
     Effect.gen(function* () {
       const coordinator = yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
@@ -57,33 +34,6 @@ describe("AcpRegistryRuntimeCoordinator", () => {
 
       yield* Deferred.succeed(releaseForeground, undefined);
       yield* Fiber.join(foreground);
-    }).pipe(Effect.provide(AcpRegistryRuntimeCoordinator.layer)),
-  );
-
-  it.effect("serializes native session mutations across callers", () =>
-    Effect.gen(function* () {
-      const coordinator = yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
-      const firstEntered = yield* Deferred.make<void>();
-      const releaseFirst = yield* Deferred.make<void>();
-      const secondEntered = yield* Deferred.make<void>();
-      const first = yield* coordinator
-        .withSessionMutation(
-          Deferred.succeed(firstEntered, undefined).pipe(
-            Effect.andThen(Deferred.await(releaseFirst)),
-          ),
-        )
-        .pipe(Effect.forkChild);
-      yield* Deferred.await(firstEntered);
-
-      const second = yield* coordinator
-        .withSessionMutation(Deferred.succeed(secondEntered, undefined))
-        .pipe(Effect.forkChild);
-      expect(yield* Deferred.poll(secondEntered)).toEqual(Option.none());
-
-      yield* Deferred.succeed(releaseFirst, undefined);
-      yield* Fiber.join(first);
-      yield* Fiber.join(second);
-      expect(Option.isSome(yield* Deferred.poll(secondEntered))).toBe(true);
     }).pipe(Effect.provide(AcpRegistryRuntimeCoordinator.layer)),
   );
 

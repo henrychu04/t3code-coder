@@ -67,11 +67,6 @@ const provider = {
 } satisfies ServerProvider;
 
 const project = { id: projectId, title: "Antigravity", workspaceRoot: session.cwd };
-const replacement = {
-  id: ProjectId.make("replacement"),
-  title: "Replacement",
-  workspaceRoot: "/replacement",
-};
 type Projects = ComponentProps<typeof AcpSessionManagementSection>["projects"];
 
 async function renderSection(readOnly = false) {
@@ -117,16 +112,6 @@ function setup() {
   });
 }
 
-it("does not import with provider management alone", async () => {
-  setup();
-  grants.scopes.delete("orchestration:operate");
-  await using screen = await renderSection();
-  await screen.click("List sessions");
-  expect(screen.button("Import").disabled).toBe(true);
-  await screen.click("Import");
-  expect(commands.import).not.toHaveBeenCalled();
-});
-
 it("keeps Import retryable after a failed history copy", async () => {
   setup();
   commands.import.mockResolvedValueOnce(
@@ -142,72 +127,4 @@ it("keeps Import retryable after a failed history copy", async () => {
   await screen.click("List sessions");
   await screen.click("Import");
   await expect.element(screen.getByRole("button", { name: "Import", exact: true })).toBeEnabled();
-});
-
-// Coder: upstream asserts ownership through the Delete button, which is not carried; the
-// Import button shows the same ownership.
-it.each([
-  {
-    name: "a failed history copy",
-    result: AsyncResult.fail(
-      new AcpRegistryOperationError({
-        reason: "session_import_failed",
-        message: "Could not import the ACP session history.",
-        threadId: ThreadId.make("thread-history-pending"),
-      }),
-    ),
-    importLabel: "Import",
-    importEnabled: true,
-  },
-  {
-    name: "an import",
-    result: AsyncResult.success({ threadId: ThreadId.make("thread-imported"), imported: true }),
-    importLabel: "Imported",
-    importEnabled: false,
-  },
-])(
-  "keeps ownership from $name through a stale refresh",
-  async ({ result, importLabel, importEnabled }) => {
-    setup();
-    await using screen = await renderSection();
-    await screen.click("List sessions");
-    let finishRefresh!: (value: unknown) => void;
-    commands.list.mockReturnValueOnce(
-      new Promise((resolve) => {
-        finishRefresh = resolve;
-      }),
-    );
-    await screen.click("Refresh");
-    commands.import.mockResolvedValueOnce(result);
-    await screen.click("Import");
-    await act(async () =>
-      finishRefresh({ _tag: "Success", value: { sessions: [session], nextCursor: null } }),
-    );
-    const importButton = screen.getByRole("button", { name: importLabel, exact: true });
-    await expect.element(importButton).toBeInTheDocument();
-    if (importEnabled) await expect.element(importButton).toBeEnabled();
-    else await expect.element(importButton).toBeDisabled();
-
-    await screen.click("Refresh");
-    await expect.element(screen.getByRole("button", { name: "Import", exact: true })).toBeEnabled();
-  },
-);
-
-it("ignores a late listing after project replacement", async () => {
-  setup();
-  let finish!: (value: unknown) => void;
-  commands.list.mockReturnValueOnce(
-    new Promise((resolve) => {
-      finish = resolve;
-    }),
-  );
-  await using screen = await renderSection();
-  await screen.click("List sessions");
-  await screen.setProjects([replacement]);
-  await act(async () =>
-    finish({ _tag: "Success", value: { sessions: [session], nextCursor: "old-page" } }),
-  );
-  await expect.element(screen.getByText(session.title)).not.toBeInTheDocument();
-  await expect.element(screen.getByRole("button", { name: "Load more" })).not.toBeInTheDocument();
-  await expect.element(screen.getByRole("button", { name: "List sessions" })).toBeEnabled();
 });

@@ -107,7 +107,6 @@ function readRoutePanelsOpen(router: AnyRouter) {
   };
 }
 
-// Coder: not exported, since upstream's usage shortcut test is not carried.
 function registerNavigationHistoryCommands(router: AnyRouter): () => void {
   return registerCommands(
     {

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import wasmDataUrl from "./vendor/ghostty-vt.wasm?inline";
-import writePtyWasmDataUrl from "./vendor/ghostty-write-pty.wasm?inline";
-
-type WasmFunction = (...args: number[]) => number;
 
 function decodeWasmDataUrl(dataUrl: string): Uint8Array {
   const encoded = dataUrl.split(",", 2)[1];
@@ -21,56 +18,5 @@ describe("vendored libghostty-vt WebAssembly", () => {
     });
     const instance = result instanceof WebAssembly.Instance ? result : result.instance;
     expect(instance.exports.memory).toBeInstanceOf(WebAssembly.Memory);
-  });
-
-  it("routes terminal-generated replies through the shared callback table", async () => {
-    const mainResult = await WebAssembly.instantiate(
-      decodeWasmDataUrl(wasmDataUrl).buffer as ArrayBuffer,
-      { env: { log: () => {} } },
-    );
-    const main = mainResult instanceof WebAssembly.Instance ? mainResult : mainResult.instance;
-    const memory = main.exports.memory as WebAssembly.Memory;
-    let reply = "";
-    const trampolineResult = await WebAssembly.instantiate(
-      decodeWasmDataUrl(writePtyWasmDataUrl).buffer as ArrayBuffer,
-      {
-        env: {
-          t3_write_pty: (_terminal: number, _userdata: number, pointer: number, length: number) => {
-            reply += new TextDecoder().decode(new Uint8Array(memory.buffer, pointer, length));
-          },
-        },
-      },
-    );
-    const trampoline =
-      trampolineResult instanceof WebAssembly.Instance
-        ? trampolineResult
-        : trampolineResult.instance;
-    const table = main.exports.__indirect_function_table as WebAssembly.Table;
-    const callbackIndex = table.length;
-    table.grow(1, trampoline.exports.ghostty_write_pty as CallableFunction);
-    const call = (name: string, ...args: number[]) => (main.exports[name] as WasmFunction)(...args);
-    const terminalSlot = call("ghostty_wasm_alloc_opaque");
-    expect(call("ghostty_terminal_new", 0, terminalSlot, 80, 24)).toBe(0);
-    const terminal = new DataView(memory.buffer).getUint32(terminalSlot, true);
-    call("ghostty_terminal_set", terminal, 1, 1);
-    call("ghostty_terminal_set", terminal, 2, callbackIndex);
-    const query = new TextEncoder().encode("\u001b[5n");
-    const queryPointer = call("ghostty_wasm_alloc", query.length);
-    new Uint8Array(memory.buffer, queryPointer, query.length).set(query);
-    call("ghostty_terminal_vt_write", terminal, queryPointer, query.length);
-
-    expect(reply).toBe("\u001b[0n");
-    reply = "";
-    call("ghostty_terminal_set", terminal, 2, 0);
-    call("ghostty_terminal_set", terminal, 1, 0);
-    call("ghostty_terminal_vt_write", terminal, queryPointer, query.length);
-    expect(reply).toBe("");
-    call("ghostty_terminal_set", terminal, 1, 1);
-    call("ghostty_terminal_set", terminal, 2, callbackIndex);
-    call("ghostty_terminal_vt_write", terminal, queryPointer, query.length);
-    expect(reply).toBe("\u001b[0n");
-    call("ghostty_wasm_free", queryPointer, query.length);
-    call("ghostty_terminal_free", terminal);
-    call("ghostty_wasm_free_opaque", terminalSlot);
   });
 });

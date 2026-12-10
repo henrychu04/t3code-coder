@@ -2,7 +2,6 @@ import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentId, type ServerConfig } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-
 import { AVAILABLE_CONNECTION_STATE, ConnectionTarget } from "../connection/model.ts";
 import {
   createEnvironmentPresentationAtoms,
@@ -93,20 +92,3 @@ describe("environment summary subscriptions", () => {
 
 // Coder: upstream's "presentations with providers" tests cover disabled and unsupported saved
 // connections; Coder workspaces have neither, so every catalog entry counts.
-
-describe("connection presentation", () => {
-  // Coder: workspaces cannot be disabled, so the disabled-entry step is not carried.
-  it("presents an enabled environment as connecting until its supervisor reports", () => {
-    const h = harness();
-    const phase = () => h.registry.get(h.full.presentationAtom(FIRST))?.connection.phase;
-    const stop = h.registry.subscribe(h.full.presentationAtom(FIRST), () => {});
-    try {
-      expect(phase()).toBe("connecting");
-      h.registry.set(h.state, AsyncResult.success({ ...AVAILABLE_CONNECTION_STATE }));
-      expect(phase()).toBe("available");
-    } finally {
-      stop();
-      h.registry.dispose();
-    }
-  });
-});

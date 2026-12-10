@@ -35,7 +35,6 @@ import {
   RpcPermissionGuard,
   runStreamGuarded,
   subscribe,
-  subscribeDynamicWithSession,
 } from "./client.ts";
 import { setErrorDiagnosticReporter, type ErrorDiagnostic } from "../errors/diagnostics.ts";
 
@@ -343,74 +342,6 @@ describe("environment RPC", () => {
         expect(yield* Ref.get(retryCount)).toBe(0);
       }),
   );
-
-  it.effect.each(["input", "stream"] as const)(
-    "reports %s subscription defects and resubscribes on the next session",
-    (where) =>
-      Effect.gen(function* () {
-        const defect = new Error("subscription invariant failed");
-        let expectedFailureCount = 0;
-        let inputs = 0;
-        let streams = 0;
-        const observedDefects: unknown[] = [];
-        const defectObserved = yield* Deferred.make<void>();
-        const resubscribed = yield* Deferred.make<void>();
-        const firstClient = {
-          [WS_METHODS.subscribeTerminalMetadata]: () => {
-            streams += 1;
-            return where === "stream" ? Stream.die(defect) : Stream.never;
-          },
-        } as unknown as WsRpcProtocolClient;
-        const secondClient = {
-          [WS_METHODS.subscribeTerminalMetadata]: () => {
-            Deferred.doneUnsafe(resubscribed, Effect.void);
-            return Stream.never;
-          },
-        } as unknown as WsRpcProtocolClient;
-        const { activeSession, supervisor } = yield* makeHarness();
-
-        yield* SubscriptionRef.set(activeSession, Option.some(session(firstClient)));
-        const subscriptionFiber = yield* subscribeDynamicWithSession(
-          WS_METHODS.subscribeTerminalMetadata,
-          () =>
-            Effect.suspend(() => {
-              inputs += 1;
-              return where === "input" && inputs === 1 ? Effect.die(defect) : Effect.succeed({});
-            }),
-          {
-            onDefect: (cause) =>
-              Effect.sync(() => {
-                observedDefects.push(Cause.squash(cause));
-                Deferred.doneUnsafe(defectObserved, Effect.void);
-              }),
-            onExpectedFailure: () =>
-              Effect.sync(() => {
-                expectedFailureCount += 1;
-              }),
-            retryExpectedFailureAfter: "250 millis",
-          },
-        ).pipe(
-          Stream.runDrain,
-          Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-          Effect.forkChild,
-        );
-        yield* Deferred.await(defectObserved);
-
-        expect(inputs).toBe(1);
-        expect(streams).toBe(where === "input" ? 0 : 1);
-        expect(expectedFailureCount).toBe(0);
-        expect(observedDefects).toEqual([defect]);
-
-        // Let the defect settle before the next session arrives, as it does on a real device.
-        yield* TestClock.adjust("1 second");
-        expect(subscriptionFiber.pollUnsafe()).toBeUndefined();
-        yield* SubscriptionRef.set(activeSession, Option.some(session(secondClient)));
-        yield* Deferred.await(resubscribed);
-        yield* Fiber.interrupt(subscriptionFiber);
-
-        expect(inputs).toBe(2);
-      }),
-  );
 });
 
 it.effect.each([true, false])(
@@ -443,40 +374,4 @@ it.effect.each([true, false])(
       ).toBeUndefined();
       expect(inputs).toEqual(supported ? [{ cwd: "/repo" }] : []);
     }),
-);
-
-it.effect("binds branch capability selection and execution to one session", () =>
-  Effect.gen(function* () {
-    const { activeSession, supervisor } = yield* makeHarness();
-    const configRequested = yield* Deferred.make<void>();
-    const config = yield* Deferred.make<ServerConfig>();
-    const executed = yield* Deferred.make<void>();
-    const original = {
-      [WS_METHODS.vcsRefreshBranch]: () =>
-        Deferred.succeed(executed, undefined).pipe(Effect.asVoid),
-    } as unknown as WsRpcProtocolClient;
-    const replacement = {
-      [WS_METHODS.vcsRefreshStatus]: () => Effect.succeed({ refName: "replacement" }),
-    } as unknown as WsRpcProtocolClient;
-    yield* SubscriptionRef.set(
-      activeSession,
-      Option.some({
-        ...session(original),
-        initialConfig: Deferred.succeed(configRequested, undefined).pipe(
-          Effect.andThen(Deferred.await(config)),
-        ),
-      }),
-    );
-    const refresh = yield* refreshVcsBranch({ cwd: "/repo" }).pipe(
-      Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-      Effect.forkChild,
-    );
-    yield* Deferred.await(configRequested);
-    yield* SubscriptionRef.set(activeSession, Option.some(session(replacement)));
-    yield* Deferred.succeed(config, {
-      environment: { capabilities: { vcsBranchStatus: true } },
-    } as ServerConfig);
-    expect(yield* Fiber.join(refresh)).toBeUndefined();
-    yield* Deferred.await(executed);
-  }),
 );

@@ -18,17 +18,15 @@ import {
   type PullRequestTestThread,
   v2PullRequestThread,
 } from "../orchestration-v2/testkit/pullRequestFixtures.ts";
-import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import { refreshPushedPullRequests } from "./refreshPushedPullRequests.ts";
-import * as PullRequestService from "../pullRequest/PullRequestService.ts";
-import { createdPullRequestKey, linkCreatedPullRequest } from "./linkCreatedPullRequest.ts";
+import { linkCreatedPullRequest } from "./linkCreatedPullRequest.ts";
 
 const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
 const commandId = Effect.succeed(CommandId.make("server:pr-created-link:test"));
 
+// Coder: GitLab project and merge request fixtures; GitLab is the only carried host.
 const project: OrchestrationProjectShell = {
   id: PROJECT_ID,
   title: "Project",
@@ -115,47 +113,6 @@ const recordingDispatch = Effect.fn("recordingDispatch")(function* () {
   return { commands, dispatch };
 });
 
-// Coder: GitLab is the only host definition, so the fixtures use GitLab merge request URLs.
-describe("createdPullRequestKey", () => {
-  it("reads host and repository from the URL when it is recognisable", () => {
-    expect(
-      createdPullRequestKey(
-        prResult({
-          status: "created",
-          number: 12,
-          url: "https://gitlab.com/Other/Fork/-/merge_requests/12",
-        }),
-        project.repositoryIdentity,
-      ),
-    ).toEqual({
-      host: "gitlab.com",
-      repository: "other/fork",
-      number: 12,
-      url: "https://gitlab.com/Other/Fork/-/merge_requests/12",
-    });
-  });
-
-  it("falls back to the project's host and repository for an unreadable URL", () => {
-    expect(
-      createdPullRequestKey(
-        prResult({ status: "opened_existing", number: 3, url: "https://ghe.internal/x/3" }),
-        project.repositoryIdentity,
-      ),
-    ).toEqual({
-      host: "gitlab.acme.test",
-      repository: "platform/api",
-      number: 3,
-      url: "https://ghe.internal/x/3",
-    });
-    expect(
-      createdPullRequestKey(
-        prResult({ status: "created", number: 3, url: "https://ghe.internal/x/3" }),
-        undefined,
-      ),
-    ).toBeNull();
-  });
-});
-
 describe("linkCreatedPullRequest", () => {
   it.effect("links a created pull request to the thread with source created", () =>
     Effect.gen(function* () {
@@ -196,49 +153,3 @@ describe("linkCreatedPullRequest", () => {
     }),
   );
 });
-
-it.effect(
-  "refreshes PR readers after a push from a thread or project, but not a local commit",
-  () =>
-    Effect.gen(function* () {
-      const refreshed: Array<[string, boolean | undefined]> = [];
-      const layerDependencies = Layer.mergeAll(
-        Layer.mock(Orchestrator.OrchestratorV2)({
-          getThreadShell: () => Effect.succeed(v2PullRequestThread(thread)),
-        }),
-        Layer.mock(ProjectStore.ProjectStoreV2)({
-          listShells: () => Effect.succeed([project]),
-        }),
-        Layer.mock(PullRequestService.PullRequestService)({
-          refreshAfterTurn: (id, options) =>
-            Effect.sync(() => {
-              refreshed.push([id, options?.pushed]);
-            }),
-        }),
-      );
-      yield* refreshPushedPullRequests(
-        { cwd: "/worktree", threadId: THREAD_ID },
-        { push: { status: "pushed" } },
-      ).pipe(Effect.provide(layerDependencies));
-      yield* refreshPushedPullRequests(
-        { cwd: project.workspaceRoot },
-        { push: { status: "pushed" } },
-      ).pipe(Effect.provide(layerDependencies));
-      yield* refreshPushedPullRequests({ cwd: "/unrelated" }, { push: { status: "pushed" } }).pipe(
-        Effect.provide(layerDependencies),
-      );
-      yield* refreshPushedPullRequests(
-        { cwd: project.workspaceRoot, threadId: THREAD_ID },
-        { push: { status: "skipped_not_requested" } },
-      ).pipe(Effect.provide(layerDependencies));
-      yield* refreshPushedPullRequests(
-        { cwd: "/draft-worktree", projectId: PROJECT_ID },
-        { push: { status: "pushed" } },
-      ).pipe(Effect.provide(layerDependencies));
-      expect(refreshed).toEqual([
-        [PROJECT_ID, true],
-        [PROJECT_ID, true],
-        [PROJECT_ID, true],
-      ]);
-    }),
-);

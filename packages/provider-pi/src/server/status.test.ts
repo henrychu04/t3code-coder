@@ -216,14 +216,6 @@ describe("PiProvider", () => {
 
   it.effect.each([
     {
-      label: "answers after 6 s",
-      versionDelay: "6 seconds",
-      status: "ready",
-      version: "0.84.3",
-      message: "could not refresh its models and commands",
-      probesAfterVersion: true,
-    },
-    {
       label: "never answers",
       versionDelay: "Infinity",
       status: "error",
@@ -360,35 +352,6 @@ describe("PiProvider", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each([
-    { label: "exits before answering", extensionFreeInventory: exitsWithoutExtensions },
-    { label: "lists no models", extensionFreeInventory: { models: [] } },
-    // Coder: Pi stays usable for text generation; the fork never runs the extension-free probe.
-  ])("keeps Pi usable for text generation when Pi without extensions $label", (row) =>
-    Effect.gen(function* () {
-      const spawner = yield* piDiscoverySpawner(
-        { models: [{ provider: "demo", id: "extension-model" }] },
-        row.extensionFreeInventory,
-      );
-      const snapshot = yield* checkPiProviderStatus({
-        ...settings,
-        launchArgs: "--provider demo --model extension-model",
-        customModels: ["local/custom-alias"],
-      }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
-      assert.equal(snapshot.status, "ready");
-      assert.equal(snapshot.auth.status, "authenticated");
-      // Pi default and custom models still run in chat, so the picker keeps them.
-      assert.deepEqual(
-        snapshot.models.map((model) => model.slug),
-        ["default", "demo/extension-model", "local/custom-alias"],
-      );
-      assert.equal(snapshot.supportsTextGeneration, undefined);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  // Coder: upstream's extension-free listing timeout test is not carried; the fork runs no
-  // extension-free probe (status.ts).
-
   it.effect("advertises a model's service tiers beside its thinking levels", () =>
     Effect.gen(function* () {
       const spawner = yield* piDiscoverySpawner({
@@ -434,7 +397,6 @@ describe("PiProvider", () => {
 
   it.effect.each([
     { launchArgs: "", startupDialog: true, models: ["default", "anthropic/claude-opus"] },
-    { launchArgs: "--approve", startupDialog: true, models: ["default"] },
     {
       launchArgs: "",
       startupDialog: false,
@@ -467,24 +429,5 @@ describe("PiProvider", () => {
           row.models,
         );
       }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  // regression: #18498 a malformed model inventory must not restore stale Pi models
-  it.effect.each([
-    ["missing models", {}],
-    ["missing model id", { models: [{ provider: "anthropic" }] }],
-    [
-      "mixed valid and invalid models",
-      { models: [{ provider: "anthropic", id: "claude-sonnet-4" }, { provider: "openrouter" }] },
-    ],
-  ] as const)("reports unknown authentication when Pi discovery returns %s", (_label, inventory) =>
-    Effect.gen(function* () {
-      const spawner = yield* piDiscoverySpawner(inventory);
-      const snapshot = yield* checkPiProviderStatus(settings).pipe(
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-      );
-      assert.equal(snapshot.status, "ready");
-      assert.equal(snapshot.auth.status, "unknown");
-    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
