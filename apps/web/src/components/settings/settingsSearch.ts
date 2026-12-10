@@ -438,7 +438,8 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "navigation-entries",
     title: msg("Navigation entries"),
     to: "/settings/general",
-    searchTerms: [msg("hide show sidebar tabs pull requests issues usage")],
+    // Coder: no Usage entry to hide.
+    searchTerms: [msg("hide show sidebar tabs pull requests issues")],
   },
   {
     id: "project-order",
@@ -844,11 +845,11 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/tools",
     scope: "environment",
     // Coder: Tools shows for every workspace; upstream shows it only with the Labs MCP gateway
-    // (#47943), which is cut.
+    // (#47943), which is cut, as are its sign-ins and the other agents' import sources.
     // One entry: Found in your agents is hidden from connections that can't add servers.
     searchTerms: [
-      msg("tools mcp server add edit remove sign in sign out oauth gateway connector token revoke"),
-      msg("import mcp servers claude codex grok cursor kiro antigravity config"),
+      msg("tools mcp server add edit remove connector token"),
+      msg("import mcp servers claude codex config"),
     ],
   },
   {
