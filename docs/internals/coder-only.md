@@ -487,7 +487,9 @@ checks that every name here still exists and that every modified upstream file i
   on-demand workspace-snapshot stripping (`workspaceSnapshotsOnDemand`) has no usage-limit commands;
   settings redaction gets a constant `settingsClient` (`secretReferences: true`), because the helper
   has no WebSocket query to read upstream's `clientCapabilities` from (#27760), and its one client
-  is the fork's web build.
+  is the fork's web build. A shell or thread snapshot that cannot fit one helper stdio frame
+  (`exceedsHelperStdioFrame`) fails its subscription instead of ending the helper connection; the
+  shell snapshot is measured as the RPC encodes it, after negotiated compaction.
 - `persistence/DatabaseStorage.ts` is built beside `StorageCleanup` once startup completes. The
   helper has no `t3` CLI, so `compactCommand` is empty instead of a `t3 doctor` command; Settings
   always offers **Reclaim** instead (the helper provides `ServerRestart` and every scope is granted).

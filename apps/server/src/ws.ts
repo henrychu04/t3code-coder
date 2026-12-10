@@ -52,7 +52,7 @@ import {
   type OrchestrationProjectShell,
   type OrchestrationV2GetArchivedShellSnapshotInput,
   type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ShellStreamItem,
+  OrchestrationV2ShellStreamItem,
   type OrchestrationV2ThreadStreamItem,
   type ApplicationStoredEvent,
   type ProjectEntriesFailure,
@@ -223,6 +223,8 @@ import { exceedsHelperStdioFrame } from "./coderWs.ts";
 
 // Coder: the synthesized ready event carries the current time.
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
+// Coder: encodes a shell item as the RPC does, to size it against the helper stdio frame.
+const encodeShellStreamItem = Schema.encodeSync(OrchestrationV2ShellStreamItem);
 const isOrchestratorThreadAlreadyExistsError = Schema.is(
   Orchestrator.OrchestratorThreadAlreadyExistsError,
 );
@@ -1132,12 +1134,6 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
         ...forSubscriber.snapshot,
         projects: enriched.projects,
       } as OrchestrationV2ShellSnapshot;
-      // Coder: a full shell snapshot must fit one helper stdio frame, including RPC overhead.
-      if (exceedsHelperStdioFrame(snapshot)) {
-        return yield* new OrchestrationV2GetShellSnapshotError({
-          message: "The shell snapshot exceeds the helper stdio frame limit.",
-        });
-      }
       return {
         snapshot,
         resolvedRepositoryIdentityRoots: enriched.resolvedRepositoryIdentityRoots,
@@ -1425,6 +1421,17 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
             message: "Failed while streaming the application shell",
             cause,
           }),
+      ),
+      // Coder: a shell snapshot must fit one helper stdio frame, measured as encoded for the wire
+      // (after the negotiated compaction), so a large workspace that compacts still opens.
+      Stream.tap((item) =>
+        item.kind === "snapshot" && exceedsHelperStdioFrame(encodeShellStreamItem(item))
+          ? Effect.fail(
+              new OrchestrationV2GetShellSnapshotError({
+                message: "The shell snapshot exceeds the helper stdio frame limit.",
+              }),
+            )
+          : Effect.void,
       ),
     );
   },
