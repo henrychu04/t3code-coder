@@ -385,7 +385,8 @@ site uses.
 The gateway serves a workspace's asset URLs at `/api/workspaces/<id>/api/assets/*`
 (`apps/coder-gateway/src/assetProxy.ts`). It forwards `GET` and `HEAD`, with only `Range` and
 `If-Range`, and the `Origin` and `Sec-Fetch-Mode`/`Sec-Fetch-Dest` that tell an MCP app's frame
-navigation from a readable fetch (#49267), over the helper's gateway-only `coder.serveAsset` stream
+navigation from a readable fetch (#49267; one longer than `CODER_ASSET_ORIGIN_MAX_LENGTH` or
+`CODER_ASSET_SEC_FETCH_MAX_LENGTH` gets a 400 rather than being dropped), over the helper's gateway-only `coder.serveAsset` stream
 (`coderAssets.ts`), which runs
 upstream's route in process and returns its status, an allowlist of its headers (type, length,
 range, disposition, caching, validators, and its document CSP), and the body in acknowledged chunks
