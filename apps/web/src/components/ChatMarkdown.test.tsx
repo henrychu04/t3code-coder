@@ -911,8 +911,8 @@ describe("ChatMarkdown heading levels", () => {
   });
 });
 
-// Coder: upstream's MarkdownFileLink.logic.test.ts covers the browser primary action since
-// PDF links open in the file viewer (#37064).
+// Coder: the browser primary-action cases are not carried; upstream moved them to
+// MarkdownFileLink.logic.test.ts (#37064), which #49319 deleted.
 
 describe("ChatMarkdown Windows file links", () => {
   const environmentId = EnvironmentId.make("env-windows");

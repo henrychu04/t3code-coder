@@ -1547,21 +1547,17 @@ checks that every name here still exists and that every modified upstream file i
   `AgentScope.test.ts` drops the launcher check (`agentScopeLauncherScript` is cut);
   `ProviderReplayFixtures.ts` lists only the carried drivers; `CodexAdapterV2.test.ts` expects `T3CODE_THREAD_ID` without
   the MCP servers (through `codexThreadRuntimeParams`, exported for it); client-runtime's `assets.test.ts` builds the gateway `ConnectionTarget` in
-  place of upstream's primary target; `ChatView.logic.test.ts` drops preview annotations,
-  `useThreadActions.permissions.test.ts` the mini-player state, `mediaContent.test.ts` the desktop
+  place of upstream's primary target; `useThreadActions.permissions.test.ts` drops the
+  mini-player state, `mediaContent.test.ts` the desktop
   media read, and `settingsSearch.test.ts` the browser search row.
   From abac6837e9: `PullRequestService.test.ts` keeps the single-host check-cache test (#31146's Azure cases are
   cut); provider-acp-registry's `driver.test.ts` runs #35458's learned-models test on a local Kilo
-  Code command; shared `serverSettings.test.ts` checks #35489's object-key guard without voice;
-  client-runtime `pullRequests.test.ts`'s linked-thread refresh test (#35865) reads its config
-  from the harness's `serverGetConfig`; `AgentSessionImporter.test.ts` builds the importer without
-  the managed-policy settings layer; `useShownThreadRouteTarget.browser` and
-  `ThreadRelationshipsControl.remote-parent.browser` reach `/new` by `href` (no Usage page or
-  prompt-link route); `DraftHeroHeadline.browser.test.tsx` (#29846) is not carried, since it needs
+  Code command; `AgentSessionImporter.test.ts` builds the importer without
+  the managed-policy settings layer; `useShownThreadRouteTarget.browser` reaches `/new` by `href`
+  (no Usage page or prompt-link route); `DraftHeroHeadline.browser.test.tsx` (#29846) is not carried, since it needs
   upstream's cut fake environment harness; `pendingUserInput.test.ts` has no preview annotation;
   `useComposerSelection.browser` runs on a Claude instance without #24872's two Cursor catalog-gap
-  cases; the `CommandPalette.composition` publish test and `GitActionsControl.composition` use a
-  GitLab host; `PullRequestWatchService.test.ts` uses GitLab fixtures; `pullRequestWatch.test.ts`
+  cases; `PullRequestWatchService.test.ts` uses GitLab fixtures; `pullRequestWatch.test.ts`
   and shared `orchestrationV2PendingBackgroundWork.test.ts` expect `!N`; `runtimeLayer.test.ts`'s
   queued-edit cleanup (#29699) expects the removed attachment to stay; `ProjectionStore.test.ts`
   guards #36146's VM step count on Node 24.
@@ -1581,37 +1577,21 @@ checks that every name here still exists and that every modified upstream file i
   (#38912); shared `orchestrationV2PendingBackgroundWork.test.ts`'s new watch case expects `!4`.
   `VcsStatusBroadcaster.test.ts`'s Coder ref-status and auto-pull mocks stub upstream's
   `readStatusRefreshRefs` and `readStatusPoll` (#43027).
-  Tests from 99582d429f: `CommandPalette.composition`'s dismissed-lookup case (#43427) picks the
-  workspace first and looks up a GitLab repository; `ComposerPromptEditorTiptap.input.browser`'s
-  harness passes `importContextFragment` for #42469's thread-link paste case (the SnapShot import
-  case stays cut); `useRenderedSettingsPathname.browser` lazy-loads Appearance in place of the cut
-  Voice page; `settingsSearch.test.ts` drops the secret-provider nav case and the access and voice
-  dictionary rows; `useHandleNewThread.test.ts` takes only #43401's machine-move case;
-  client-runtime `t3ToolSummary.test.ts` and `work-log/presentation.test.ts` expect merge request
-  wording; `issueLinks.test.ts` drops #43211's Linear host case; and
-  `ClaudeAdapterV2.test.ts`'s auto-mode settings case passes no `customHome`;
+  Tests from 99582d429f: `ComposerPromptEditorTiptap.input.browser`'s harness passes
+  `importContextFragment` for #42469's thread-link paste case (the SnapShot import case stays
+  cut); `settingsSearch.test.ts` drops the secret-provider nav case and the access and voice
+  dictionary rows; `issueLinks.test.ts` drops #43211's Linear host case; and
   `CodexAdapterV2.test.ts`'s kept-context compaction case (#43771) gives the session a bridge
-  command and builds its turn without the browser section; `KeybindingsSettings.logic.test.ts`'s
-  every-command-labelled case (#43657) skips the Usage metric and period commands, which have no
-  labels without a Usage page; and shared `threadLinks.test.ts` runs #44213's deeply-nested-quotes
-  case only on Node 26 or later, since the tree walk overflows Node 24's stack there (#323);
-  `tablePng.browser.test.ts`'s cross-origin image case (#43435) skips the page's own hostname and
-  falls back to `localhost`, because the fork's Vite server binds 127.0.0.1;
-  `LinkPullRequestDialog.browser.test.tsx` drops #44188's German number-error case, whose merge
-  request wording has no catalog translation; and `useRightPanelSurfaceClose.browser.test.tsx`
-  drops #43965's browser-tab reopen-order case (no browser surfaces). The
+  command and builds its turn without the browser section. The
   fork-only `RightPanelTabs.test.tsx` passes #43946's `onCloseSelectedSurfaces`, and the fork-only
   `SettingsSidebarNav.test.tsx` mocks #42567's section prefetch hook.
-  Tests from 72d700a78c: `CommandPalette.composition`'s corrected-name lookup case (#43427) picks
-  the workspace first and looks up a GitLab repository; `ThreadLaunchService.test.ts`'s ACP
+  Tests from 72d700a78c: `ThreadLaunchService.test.ts`'s ACP
   re-import case (#44863) mocks no `ServerRuntimeStartup`, which the fork's `AcpRegistrySessions`
   does not read; `PullRequestService.test.ts`'s multi-repository cases (#44399) pass the fork
   helper's typed provider kind; `PullRequestSyncReactor.test.ts`'s heredoc cases (#44728) run
   `glab mr` commands with GitLab URLs; `pullRequestMarkdown.test.ts`'s new video, line-break,
   list-fence, and comment cases (#44620, #44726, #44798, #44887, #44658) expect the fork's
-  `hostLabel`; `CommandPalette.composition`'s Tab and late project-add cases (#32468, #44530, #44930) pick
-  the workspace first and drop the late desktop folder pick case; `PullRequestThreadDialog.browser`'s
-  stale-error case (#45095) reads "Resolving merge request..."; `WorkflowPane.browser` has no
+  `hostLabel`; `WorkflowPane.browser` has no
   Windows window-controls case (#44873); `storageCleanup.coder.test.ts` provides `PendingSettleScripts`;
   `BackgroundWorkDetails.browser` mocks `coder/remoteThreadOpener.ts` for #44393's remote subagent
   case; `WorkflowPane.browser`'s window-controls case (#44873) sets no linked environments;
@@ -1621,11 +1601,8 @@ checks that every name here still exists and that every modified upstream file i
   `Sidebar.search.browser.test.tsx` (#30278) needs upstream's cut fake environment harness, so it
   is not carried.
   From c2e3cec139: the watch race cases in `PullRequestWatchService.test.ts` and
-  `runtimeLayer.test.ts` watch a GitLab merge request URL, and client-runtime
-  `threadPullRequests.test.ts`'s branch search case expects a `!N` label.
-  `DiffPanel.browser.test.tsx`'s nested-repository case (#47394) expects no editor open, and the
-  batch-close (#47464) and tooltip (#48117) cases in `usePullRequestActions.browser.test.tsx` and
-  `ThreadDetailsPrRow.browser.test.tsx` expect merge request wording.
+  `runtimeLayer.test.ts` watch a GitLab merge request URL, and
+  `DiffPanel.browser.test.tsx`'s nested-repository case (#47394) expects no editor open.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,
@@ -1660,8 +1637,7 @@ checks that every name here still exists and that every modified upstream file i
   Jira, Antigravity, voice, relay-target, and `/linked/` route cases (`handlers.test.ts`,
   `pullRequestLinkInput.test.ts`, `pullRequests.test.ts`, `IssueDetailPanel.browser`,
   `ThreadRelationshipsControl.browser`, `settingsSearch.test.ts`, `shell-sync.test.ts`,
-  `MessagesTimeline.browser`); `ThreadDetailsBlocks.browser` drags version control blocks, as there
-  is no "openIn" block; `ChatMarkdown.test.tsx` mocks `useDiffThemeName` (#46111) for its static
+  `MessagesTimeline.browser`); `ChatMarkdown.test.tsx` mocks `useDiffThemeName` (#46111) for its static
   renders; and the fork-only `projectAutoPull.test.ts` mocks #45904's remote and local status reads.
 
 ## Cut surfaces

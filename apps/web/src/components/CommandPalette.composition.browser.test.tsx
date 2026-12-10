@@ -204,8 +204,6 @@ async function submitProjectAdd(source: string, input: string, draftId?: DraftId
 
 const environmentId = EnvironmentId.make("local");
 
-// Coder: no late folder pick case (#44516); the desktop folder picker is not carried.
-
 it.each([
   {
     submits: ["next", "right"],
