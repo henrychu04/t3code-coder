@@ -27,7 +27,9 @@ export const CoderServeAssetInput = Schema.Struct({
   contentLength: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   bodyId: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
   // Upstream's asset route reads these to tell a frame navigation from a readable fetch (#49267).
-  origin: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(CODER_ASSET_ORIGIN_MAX_LENGTH))),
+  origin: Schema.optionalKey(
+    Schema.String.check(Schema.isMaxLength(CODER_ASSET_ORIGIN_MAX_LENGTH)),
+  ),
   secFetchMode: Schema.optionalKey(
     Schema.String.check(Schema.isMaxLength(CODER_ASSET_SEC_FETCH_MAX_LENGTH)),
   ),
