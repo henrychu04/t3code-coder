@@ -1663,7 +1663,10 @@ checks that every name here still exists and that every modified upstream file i
   client-runtime `pullRequests.test.ts` builds its runtime without a query store, and
   `AcpRegistryAdapterV2.test.ts`'s thread-env case (#30361) checks only `T3CODE_THREAD_ID`.
   Upstream's server tests for cut surfaces are dropped: `ws.test.ts`'s failed-publish refresh
-  (#29688, it builds the session `layerWsRpc`), `PullRequestService.test.ts`'s pinned-account
+  (#29688, it builds the session `layerWsRpc`) and the eight #48446/#48467/#48480/#48483/#48486
+  cases on that layer or its `callOmittableShellWire` harness, named in its note (its
+  text-delta resume parity case is carried with upstream's `applyThreadStreamItem` inlined),
+  `PullRequestService.test.ts`'s pinned-account
   preview, `AssetAccess.test.ts`'s GitHub repository-preservation case, and
   `ScheduledTaskService.test.ts`'s policy ceiling (and the managed-policy layer in its named-task
   case). `modelSelection.test.ts` runs

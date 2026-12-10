@@ -11,6 +11,8 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2StoredEvent,
+  type OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadStreamItem,
   type OrchestrationV2ThreadShell,
   type OrchestrationProjectShell,
   type ServerProvider,
@@ -23,6 +25,7 @@ import * as Fiber from "effect/Fiber";
 import * as Cause from "effect/Cause";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -31,6 +34,11 @@ import {
   mergeShellSnapshotProjects,
 } from "../../../packages/client-runtime/src/state/shellReducer.ts";
 import * as Statement from "effect/sql/Statement";
+import { boundedSnapshotProjection } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
+import {
+  applyOrchestrationV2ProjectionEvent,
+  applyOrchestrationV2ThreadTextDelta,
+} from "../../../packages/client-runtime/src/state/orchestrationV2Projection.ts";
 import { vi } from "vite-plus/test";
 
 import { exceedsHelperStdioFrame } from "./coderWs.ts";
@@ -1418,7 +1426,15 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
 // helper does not serve; the helper's `subscribeServerConfig` keeps upstream's
 // subscribe-before-snapshot order and strips workspace snapshots the same way. Upstream's
 // failed-publish remote refresh test (#29688) and missing-worktree skills test (#32471) build
-// the same layer, so they are not carried either.
+// the same layer, so they are not carried either. Nor are these upstream cases on that layer (or
+// on its `callOmittableShellWire` harness): "compact ServerConfig cuts bootstrap and
+// settings-edit RX bytes…" (#48486), "falls back to full settings and keybindings when defaults
+// digests are missing or mismatched" (#48446), "subscribeServerConfig with checkStampDeltas…"
+// (#48446), "getThreadFamily with compactShell and compactIds…" (#48483), "getWorktreeThreadIds
+// returns both active and archived threads…" (#48483), "getThreadProjection serves targeted
+// slices…" (#48480), "searchThread and searchThreadStream resolve skills from
+// ProviderRegistry…" (#48467), and "vcs.refreshStatus omits the full status payload when
+// omitResult is true" (#48467). Its discoveryDeltas case is cut with discovery (see Contracts).
 
 // Pruned history cannot be replayed: a cursor below the boundary must resync from a snapshot,
 // or, for a shell client that loads it over HTTP, be told to without the server building one.
@@ -1812,8 +1828,427 @@ it.effect(
     }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
-// Coder: the text-delta resume parity test reduces with client-runtime `state/threadStream.ts`,
-// which the fork does not carry (linked-environment client reads are cut).
+// Coder: upstream reduces with client-runtime `state/threadStream.ts`'s `applyThreadStreamItem`,
+// which the fork does not carry (linked-environment client reads are cut); this is that reducer,
+// over the same carried projection functions the workspace's thread state uses.
+interface ThreadStreamState {
+  readonly projection: OrchestrationV2ThreadProjection | null;
+  readonly sequence: number;
+  readonly partial: { readonly latestLocalTurnOrdinal: number | null } | null;
+}
+const initialThreadStreamState: ThreadStreamState = {
+  projection: null,
+  sequence: 0,
+  partial: null,
+};
+function applyThreadStreamItem(
+  state: ThreadStreamState,
+  item: OrchestrationV2ThreadStreamItem,
+): ThreadStreamState {
+  if (item.kind === "snapshot") {
+    return {
+      projection: boundedSnapshotProjection(item),
+      sequence: item.snapshotSequence,
+      partial:
+        item.hasMoreHistory === true || (item.historyCursor ?? null) !== null
+          ? { latestLocalTurnOrdinal: item.latestLocalTurnOrdinal ?? null }
+          : null,
+    };
+  }
+  if (item.kind === "synchronized" || item.sequence <= state.sequence) return state;
+  if (item.kind === "unknown-event") return { ...state, sequence: item.sequence };
+  if (item.kind === "text-delta") {
+    const projection = applyOrchestrationV2ThreadTextDelta(
+      state.projection,
+      item,
+      state.partial === null ? undefined : { partialTimeline: true, ...state.partial },
+    );
+    if (projection === null) return state;
+    return { ...state, projection, sequence: item.sequence };
+  }
+  const projection =
+    applyOrchestrationV2ProjectionEvent(
+      state.projection,
+      item.event,
+      state.partial === null ? undefined : { partialTimeline: true, ...state.partial },
+    ) ?? state.projection;
+  const turnItem = item.event.type === "turn-item.updated" ? item.event.payload : null;
+  const watermark = state.partial?.latestLocalTurnOrdinal ?? null;
+  return {
+    ...state,
+    projection,
+    sequence: item.sequence,
+    partial:
+      state.partial !== null &&
+      turnItem !== null &&
+      (watermark === null || turnItem.ordinal > watermark)
+        ? { latestLocalTurnOrdinal: turnItem.ordinal }
+        : state.partial,
+  };
+}
+
+it.effect(
+  "mid-turn socket drop and afterSequence resume with text-deltas matches legacy projection",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const t0 = DateTime.makeUnsafe("2026-10-13T00:00:00.000Z");
+      const t1 = DateTime.makeUnsafe("2026-10-13T00:00:01.000Z");
+      const t2 = DateTime.makeUnsafe("2026-10-13T00:00:02.000Z");
+      const t3 = DateTime.makeUnsafe("2026-10-13T00:00:03.000Z");
+      const t4 = DateTime.makeUnsafe("2026-10-13T00:00:04.000Z");
+      const threadId = ThreadId.make("thread:text-deltas-resume");
+      const projectId = ProjectId.make("project:text-deltas-resume");
+      const messageId = MessageId.make("message:text-deltas-resume");
+      const itemId = TurnItemId.make("item:text-deltas-resume");
+      const makeMessage = (text: string, streaming: boolean, updatedAt: DateTime.Utc) => ({
+        id: messageId,
+        threadId,
+        runId: null,
+        nodeId: null,
+        role: "assistant" as const,
+        text,
+        attachments: [],
+        streaming,
+        createdBy: "agent" as const,
+        creationSource: "provider" as const,
+        createdAt: t0,
+        updatedAt,
+      });
+      const makeReplyItem = (text: string, streaming: boolean, updatedAt: DateTime.Utc) => ({
+        id: itemId,
+        type: "assistant_message" as const,
+        threadId,
+        runId: null,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        status: streaming ? ("running" as const) : ("completed" as const),
+        title: null,
+        startedAt: t0,
+        completedAt: streaming ? null : updatedAt,
+        updatedAt,
+        messageId,
+        text,
+        streaming,
+      });
+      const makeToolItem = (id: string, ordinal: number, updatedAt: DateTime.Utc) => ({
+        id: TurnItemId.make(id),
+        type: "command_execution" as const,
+        threadId,
+        runId: null,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal,
+        status: "completed" as const,
+        title: `Check ${ordinal}`,
+        input: "pwd",
+        exitCode: 0,
+        startedAt: updatedAt,
+        completedAt: updatedAt,
+        updatedAt,
+      });
+
+      let streamVersion = 0;
+      const persistEvent = (
+        event:
+          | {
+              readonly type: "message.updated";
+              readonly occurredAt: DateTime.Utc;
+              readonly payload: ReturnType<typeof makeMessage>;
+            }
+          | {
+              readonly type: "turn-item.updated";
+              readonly occurredAt: DateTime.Utc;
+              readonly payload: ReturnType<typeof makeReplyItem> | ReturnType<typeof makeToolItem>;
+            },
+      ) =>
+        Effect.gen(function* () {
+          const version = streamVersion++;
+          const eventId = EventId.make(`resume-delta:${version}`);
+          const [row] = yield* sql<{ sequence: number }>`
+            INSERT INTO orchestration_events (
+              event_id, aggregate_kind, stream_id, stream_version, event_type,
+              occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+            ) VALUES (
+              ${eventId}, 'thread', ${threadId}, ${version}, ${event.type},
+              ${DateTime.formatIso(event.occurredAt)}, 'server',
+              ${JSON.stringify(event.payload)}, '{}', 2
+            ) RETURNING sequence
+          `;
+          return row!.sequence;
+        });
+
+      // Pre-drop turn: seq 1-3 already persisted, seq 4-5 arrive live as a fused text-delta before drop.
+      yield* persistEvent({
+        type: "message.updated",
+        occurredAt: t0,
+        payload: makeMessage("Hel", true, t0),
+      });
+      yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t0,
+        payload: makeReplyItem("Hel", true, t0),
+      });
+      const initialHighWater = yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t0,
+        payload: makeToolItem("item:resume-tool-1", 2, t0),
+      });
+      const preDropLive: ReadonlyArray<OrchestrationV2StoredEvent> = [
+        {
+          sequence: initialHighWater + 1,
+          commandId: null,
+          event: {
+            id: EventId.make("resume-delta:3"),
+            threadId,
+            type: "message.updated",
+            occurredAt: t1,
+            payload: makeMessage("Hello", true, t1),
+          },
+        },
+        {
+          sequence: initialHighWater + 2,
+          commandId: null,
+          event: {
+            id: EventId.make("resume-delta:4"),
+            threadId,
+            type: "turn-item.updated",
+            occurredAt: t1,
+            payload: makeReplyItem("Hello", true, t1),
+          },
+        },
+      ];
+
+      const makeLiveTailService = (
+        events: ReadonlyArray<OrchestrationV2StoredEvent>,
+        onAfterSequence?: (afterSequence: number | undefined) => void,
+      ) =>
+        ({
+          ensureLegacyTranscript: () => Effect.void,
+          streamStoredEventsFrom: (
+            input: Parameters<
+              ThreadManagement.ThreadManagementService["Service"]["streamStoredEventsFrom"]
+            >[0],
+          ) => {
+            onAfterSequence?.(input?.afterSequence);
+            const afterSequence = input?.afterSequence ?? 0;
+            return Stream.fromIterable(events.filter((event) => event.sequence > afterSequence));
+          },
+        }) as unknown as ThreadManagement.ThreadManagementService["Service"];
+
+      let preDropTailAfterSequence: number | undefined;
+      const preDropItems = yield* subscribeOrchestrationV2Thread({
+        threadId,
+        afterSequence: 0,
+        requestCompletionMarker: true,
+        acceptDedupedBodies: true,
+        acceptTextDeltas: true,
+      }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.map((items) => Array.from(items)),
+        Effect.provideService(
+          ThreadManagement.ThreadManagementService,
+          makeLiveTailService(preDropLive, (afterSequence) => {
+            preDropTailAfterSequence = afterSequence;
+          }),
+        ),
+      );
+      assert.equal(preDropTailAfterSequence, initialHighWater);
+
+      // Persist the two pre-drop live events plus missed mid-turn events recorded while disconnected.
+      yield* persistEvent({
+        type: "message.updated",
+        occurredAt: t1,
+        payload: makeMessage("Hello", true, t1),
+      });
+      const dropSequence = yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t1,
+        payload: makeReplyItem("Hello", true, t1),
+      });
+      assert.equal(dropSequence, initialHighWater + 2);
+      yield* persistEvent({
+        type: "message.updated",
+        occurredAt: t2,
+        payload: makeMessage("Hello, ", true, t2),
+      });
+      yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t2,
+        payload: makeReplyItem("Hello, ", true, t2),
+      });
+      yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t2,
+        payload: makeToolItem("item:resume-tool-2", 3, t2),
+      });
+      yield* persistEvent({
+        type: "message.updated",
+        occurredAt: t3,
+        payload: makeMessage("Hello, world", true, t3),
+      });
+      yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t3,
+        payload: makeReplyItem("Hello, world", true, t3),
+      });
+      const replayEndSequence = yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t3,
+        payload: makeToolItem("item:resume-tool-3", 4, t3),
+      });
+
+      // Live tail events arriving after resume completes the turn.
+      const liveTail: ReadonlyArray<OrchestrationV2StoredEvent> = [
+        {
+          sequence: replayEndSequence + 1,
+          commandId: null,
+          event: {
+            id: EventId.make("resume-delta:live-msg"),
+            threadId,
+            type: "message.updated",
+            occurredAt: t4,
+            payload: makeMessage("Hello, world!", false, t4),
+          },
+        },
+        {
+          sequence: replayEndSequence + 2,
+          commandId: null,
+          event: {
+            id: EventId.make("resume-delta:live-item"),
+            threadId,
+            type: "turn-item.updated",
+            occurredAt: t4,
+            payload: makeReplyItem("Hello, world!", false, t4),
+          },
+        },
+      ];
+
+      let resumedTailAfterSequence: number | undefined;
+      const resumedItems = yield* subscribeOrchestrationV2Thread({
+        threadId,
+        afterSequence: dropSequence,
+        requestCompletionMarker: true,
+        acceptDedupedBodies: true,
+        acceptTextDeltas: true,
+      }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.map((items) => Array.from(items)),
+        Effect.provideService(
+          ThreadManagement.ThreadManagementService,
+          makeLiveTailService(liveTail, (afterSequence) => {
+            resumedTailAfterSequence = afterSequence;
+          }),
+        ),
+      );
+      assert.equal(resumedTailAfterSequence, replayEndSequence);
+
+      // Unbroken legacy non-delta stream over the exact same sequence of events.
+      let legacyTailAfterSequence: number | undefined;
+      const legacyItems = yield* subscribeOrchestrationV2Thread({
+        threadId,
+        afterSequence: 0,
+        requestCompletionMarker: true,
+        acceptDedupedBodies: true,
+      }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.map((items) => Array.from(items)),
+        Effect.provideService(
+          ThreadManagement.ThreadManagementService,
+          makeLiveTailService(liveTail, (afterSequence) => {
+            legacyTailAfterSequence = afterSequence;
+          }),
+        ),
+      );
+      assert.equal(legacyTailAfterSequence, replayEndSequence);
+
+      const codec = Schema.toCodecJson(OrchestrationV2ThreadStreamItem);
+      const wireRoundTrip = (items: ReadonlyArray<OrchestrationV2ThreadStreamItem>) =>
+        items.map((item) =>
+          Schema.decodeSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(item)))),
+        );
+
+      const initialProjection: OrchestrationV2ThreadProjection = {
+        thread: {
+          id: threadId,
+          projectId,
+          title: "Resume delta test",
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "default" },
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          activeProviderThreadId: null,
+          lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+          forkedFrom: null,
+          createdBy: "user",
+          creationSource: "web",
+          createdAt: t0,
+          updatedAt: t0,
+          archivedAt: null,
+          deletedAt: null,
+          settledOverride: null,
+          settledAt: null,
+          lastVisitedAt: null,
+        },
+        runs: [],
+        attempts: [],
+        nodes: [],
+        messages: [],
+        turnItems: [],
+        visibleTurnItems: [],
+        checkpointScopes: [],
+        checkpoints: [],
+        plans: [],
+        subagents: [],
+        runtimeRequests: [],
+        contextHandoffs: [],
+        contextTransfers: [],
+        providerSessions: [],
+        providerThreads: [],
+        providerTurns: [],
+        updatedAt: t0,
+      };
+      const seed = applyThreadStreamItem(initialThreadStreamState, {
+        kind: "snapshot",
+        snapshotSequence: 0,
+        projection: initialProjection,
+      });
+
+      const afterDrop = wireRoundTrip(preDropItems).reduce(applyThreadStreamItem, seed);
+      const preDropSyncIndex = preDropItems.findIndex((item) => item.kind === "synchronized");
+      assert.isAbove(preDropSyncIndex, 0);
+      assert.equal(afterDrop.sequence, dropSequence);
+      assert.isTrue(
+        preDropItems
+          .slice(preDropSyncIndex + 1)
+          .some((item) => item.kind === "text-delta" && item.sequence === dropSequence),
+      );
+
+      const afterResume = wireRoundTrip(resumedItems).reduce(applyThreadStreamItem, afterDrop);
+      const legacyFinal = wireRoundTrip(legacyItems).reduce(applyThreadStreamItem, seed);
+
+      assert.isTrue(legacyItems.every((item) => item.kind !== "text-delta"));
+      const syncIndex = resumedItems.findIndex((item) => item.kind === "synchronized");
+      assert.isAbove(syncIndex, 0);
+      assert.isTrue(resumedItems.slice(0, syncIndex).some((item) => item.kind === "text-delta"));
+      assert.isTrue(
+        resumedItems
+          .slice(syncIndex + 1)
+          .some((item) => item.kind === "text-delta" && item.target === "message" && item.done),
+      );
+      assert.equal(afterResume.sequence, replayEndSequence + 2);
+      assert.deepEqual(afterResume.projection, legacyFinal.projection);
+    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+);
 
 // A prune pass can delete replayed rows after the boundary check; the read must not be trusted.
 it.effect.each(["thread", "shell"] as const)(
