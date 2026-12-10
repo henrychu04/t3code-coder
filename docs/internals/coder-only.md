@@ -1578,8 +1578,7 @@ checks that every name here still exists and that every modified upstream file i
   place of upstream's primary target; `useThreadActions.permissions.test.ts` drops the
   mini-player state, `mediaContent.test.ts` the desktop
   media read, and `settingsSearch.test.ts` the browser search row.
-  From abac6837e9: `PullRequestService.test.ts` keeps the single-host check-cache test (#31146's Azure cases are
-  cut); provider-acp-registry's `driver.test.ts` runs #35458's learned-models test on a local Kilo
+  From abac6837e9: provider-acp-registry's `driver.test.ts` runs #35458's learned-models test on a local Kilo
   Code command; `AgentSessionImporter.test.ts` builds the importer without
   the managed-policy settings layer; `useShownThreadRouteTarget.browser` reaches `/new` by `href`
   (no Usage page or prompt-link route); `DraftHeroHeadline.browser.test.tsx` (#29846) is not carried, since it needs
