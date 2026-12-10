@@ -406,13 +406,14 @@ it("surfaces activity load failure on Fix findings, refreshes expired cached act
     });
 
   await using screen = await render(<ToastProvider>{panel(true)}</ToastProvider>);
+  // Coder: the generic "change request", as above.
   const openActions = () =>
-    screen.getByRole("button", { name: "More pull request actions" }).click();
+    screen.getByRole("button", { name: "More change request actions" }).click();
 
   // First click: activity fetch fails -> error toast shown, no empty handoff written, action stays retryable.
   await openActions();
   await page.getByRole("menuitem", { name: "Fix findings in this thread" }).click();
-  await expect.element(page.getByText("Could not load pull request activity")).toBeVisible();
+  await expect.element(page.getByText("Could not load change request activity")).toBeVisible();
   await expect.element(page.getByText("Host rate limited")).toBeVisible();
   expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.prompt ?? "").toBe("");
 
