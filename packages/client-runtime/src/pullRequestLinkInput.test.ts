@@ -96,6 +96,8 @@ describe("parsePullRequestReference", () => {
 
   it("rejects other providers and non-MR input", () => {
     expect(parsePullRequestReference("gh pr checkout 42")).toBeNull();
+    expect(parsePullRequestReference("https://github.com/acme/project/pull/42")).toBeNull();
+    expect(parsePullRequestReference("az repos pr checkout --id 42")).toBeNull();
     expect(parsePullRequestReference("feature/my-branch")).toBeNull();
   });
 });

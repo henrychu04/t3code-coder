@@ -160,6 +160,7 @@ it.layer(NodeServices.layer)("workspace theme bounds", (it) => {
       }),
     ),
   );
+  // Coder: fork-only case; T3 Coder rejects a symlinked themes directory (see "Workspace themes").
   it.effect.skipIf(!symlinksSupported)("rejects a symlinked themes directory", () =>
     withEnvironmentThemes(
       {},

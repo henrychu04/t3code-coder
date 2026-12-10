@@ -26,6 +26,7 @@ const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
 const commandId = Effect.succeed(CommandId.make("server:pr-created-link:test"));
 
+// Coder: GitLab project and merge request fixtures; GitLab is the only carried host.
 const project: OrchestrationProjectShell = {
   id: PROJECT_ID,
   title: "Project",

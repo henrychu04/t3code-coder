@@ -179,6 +179,7 @@ const seedOwner = Effect.fn(function* (
   return threadId;
 });
 
+// Coder: no `settings` layer and no policy-ceiling import case; the managed policy ceiling is cut.
 const makeImporter = Effect.fn(function* (
   candidates: ReadonlyArray<AgentSessionScanner.AgentSessionRecentThread>,
   beforeTransaction: Effect.Effect<void> = Effect.void,
