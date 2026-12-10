@@ -216,7 +216,7 @@ const inlineSuccessExpiresAt = () => Date.now() + GIT_ACTION_SUCCESS_VISIBLE_MS;
 
 type RefreshVcsStatus = (target: {
   readonly environmentId: ScopedThreadRef["environmentId"];
-  readonly input: { readonly cwd: string };
+  readonly input: { readonly cwd: string; readonly omitResult?: boolean };
 }) => Promise<unknown>;
 
 function requestVcsStatusRefresh(
@@ -227,7 +227,7 @@ function requestVcsStatusRefresh(
   if (environmentId === null || cwd === null) {
     return;
   }
-  void refresh({ environmentId, input: { cwd } });
+  void refresh({ environmentId, input: { cwd, omitResult: true } });
 }
 const RUNNING_SOURCE_CONTROL_ACTIONS = ["runStackedAction", "pull", "publishRepository"] as const;
 
@@ -1100,25 +1100,57 @@ function CheckoutGitActionsControl({
       : gt`vs ${{ ref: resolvedChangesTotals.baseRef }}`
     : null;
 
-  const [selectionBranch, setSelectionBranch] = useState(gitStatusForActions?.refName ?? null);
+  const commitFilesStatusQuery = useEnvironmentQuery(
+    isCommitDialogOpen && activeEnvironmentId !== null && gitCwd !== null
+      ? vcsEnvironment.status({
+          environmentId: activeEnvironmentId,
+          input: { cwd: gitCwd, omitWorkingTreeFiles: false },
+        })
+      : null,
+  );
+  const fullCommitFilesStatus = isCommitDialogOpen ? commitFilesStatusQuery.data : null;
+  // Retained full-file status can lag behind slim status across the idle TTL after a branch change.
+  const hasStaleBranchFullStatus =
+    fullCommitFilesStatus !== null &&
+    gitStatusForActions !== null &&
+    fullCommitFilesStatus.refName !== gitStatusForActions.refName;
+  const commitFilesStatus = hasStaleBranchFullStatus
+    ? gitStatusForActions
+    : (fullCommitFilesStatus ?? gitStatusForActions);
+  const commitDialogIsDefaultRef = commitFilesStatus?.isDefaultRef ?? false;
+  const hasFullCommitFiles =
+    commitFilesStatus !== null && commitFilesStatus.workingTree.filesOmitted !== true;
+  const isAwaitingBranchCommitFiles = hasStaleBranchFullStatus && !hasFullCommitFiles;
+  const [selectionBranch, setSelectionBranch] = useState(commitFilesStatus?.refName ?? null);
   // Status can announce the checkout before the commit action reports its outcome.
   if (
-    gitStatusForActions &&
-    selectionBranch !== gitStatusForActions.refName &&
+    !isAwaitingBranchCommitFiles &&
+    commitFilesStatus &&
+    selectionBranch !== commitFilesStatus.refName &&
     featureCommitSelection?.createdBranch !== null
   ) {
-    setSelectionBranch(gitStatusForActions.refName);
+    setSelectionBranch(commitFilesStatus.refName);
     setFeatureCommitSelection(null);
-    if (featureCommitSelection?.createdBranch !== gitStatusForActions.refName) {
+    if (featureCommitSelection?.createdBranch !== commitFilesStatus.refName) {
       setExcludedFiles(new Set());
     }
   }
-  const allFiles = gitStatusForActions?.workingTree.files ?? [];
+  const rawCommitFilesError = isCommitDialogOpen
+    ? (commitFilesStatusQuery.error ?? (!hasFullCommitFiles ? gitStatusError : null) ?? null)
+    : null;
+  const isCommitFilesLoading =
+    isCommitDialogOpen &&
+    ((Boolean(commitFilesStatusQuery.isPending) &&
+      (!hasFullCommitFiles || rawCommitFilesError !== null)) ||
+      (commitFilesStatus !== null && !hasFullCommitFiles && rawCommitFilesError === null));
+  const commitFilesError = isCommitFilesLoading ? null : rawCommitFilesError;
+  const hasCurrentCommitFiles = hasFullCommitFiles && rawCommitFilesError === null;
+  const allFiles = hasCurrentCommitFiles ? commitFilesStatus.workingTree.files : [];
   // Coder: status paths are repository-relative, and the Files surface opens paths relative to
   // the thread's folder, which can be a subfolder of the repository; a file outside it opens by
-  // its absolute path.
+  // its absolute path. The root comes from the same status snapshot as the paths.
   const changedFileOpenPath = (filePath: string): string => {
-    const rootPath = gitStatusForActions?.workingTree.rootPath;
+    const rootPath = commitFilesStatus?.workingTree.rootPath;
     if (!rootPath || !gitCwd) return filePath;
     const root = rootPath.replace(/\/+$/, "");
     const base = gitCwd.replace(/\/+$/, "");
@@ -1218,7 +1250,7 @@ function CheckoutGitActionsControl({
       return false;
     const actionStatus = statusOverride ?? gitStatusForActions;
     const actionBranch = actionStatus?.refName ?? null;
-    const actionIsDefaultBranch = featureBranch ? false : isDefaultRef;
+    const actionIsDefaultBranch = featureBranch ? false : (actionStatus?.isDefaultRef ?? false);
     const actionCanCommit =
       action === "commit" || action === "commit_push" || action === "commit_push_pr";
     const includesCommit =
@@ -1343,7 +1375,7 @@ function CheckoutGitActionsControl({
   };
 
   const runDialogAction = async (featureBranch: boolean) => {
-    if (!isCommitDialogOpen) return;
+    if (!isCommitDialogOpen || !hasCurrentCommitFiles || noneSelected) return;
     const commitMessage = dialogCommitMessage.trim();
 
     setIsCommitDialogOpen(false);
@@ -1354,6 +1386,8 @@ function CheckoutGitActionsControl({
       action: "commit",
       ...(commitMessage ? { commitMessage } : {}),
       ...(!allSelected ? { filePaths: selectedFiles.map((f) => f.path) } : {}),
+      ...(commitFilesStatus?.refName ? { expectedBranch: commitFilesStatus.refName } : {}),
+      statusOverride: commitFilesStatus,
       featureBranch,
       skipDefaultBranchPrompt: featureBranch,
     });
@@ -1797,9 +1831,9 @@ function CheckoutGitActionsControl({
                 </span>
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-medium">
-                    {gitStatusForActions?.refName ?? gt`(detached HEAD)`}
+                    {commitFilesStatus?.refName ?? gt`(detached HEAD)`}
                   </span>
-                  {isDefaultRef && (
+                  {commitDialogIsDefaultRef && (
                     <span className="text-right text-warning">
                       <T>Default branch</T>
                     </span>
@@ -1844,7 +1878,28 @@ function CheckoutGitActionsControl({
                     </Button>
                   )}
                 </div>
-                {!gitStatusForActions || allFiles.length === 0 ? (
+                {isCommitFilesLoading ? (
+                  <div className="flex items-center py-2">
+                    <Spinner size="sm" />
+                  </div>
+                ) : commitFilesError !== null ? (
+                  <div
+                    role="alert"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                  >
+                    <span className="min-w-0 break-words">{commitFilesError}</span>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        commitFilesStatusQuery.refresh();
+                        if (gitStatusError !== null) gitStatusQuery.refresh();
+                      }}
+                    >
+                      <T>Retry</T>
+                    </Button>
+                  </div>
+                ) : !hasCurrentCommitFiles || allFiles.length === 0 ? (
                   <p className="font-medium">
                     <T context="no files">none</T>
                   </p>

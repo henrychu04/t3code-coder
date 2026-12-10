@@ -2,6 +2,7 @@
 import {
   type EnvironmentId,
   type ProviderInstanceId,
+  SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerLifecycleWelcomePayload,
@@ -27,7 +28,9 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { requestGuarded, subscribe, type EnvironmentRpcInput } from "../rpc/client.ts";
+import { SESSION_SERVER_CONFIG_INPUT } from "../rpc/session.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
+import { sameData } from "./sameData.ts";
 import { workflowRunRefreshKey } from "../workflows.ts";
 import {
   createAtomCommandScheduler,
@@ -39,7 +42,6 @@ import {
 } from "./runtime.ts";
 import {
   applyServerConfigProjection,
-  expandServerConfigStreamEvent,
   reuseUnchanged,
   withoutEnvironmentThemes,
   type ServerConfigProjection,
@@ -193,16 +195,10 @@ const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState
     yield* runCachePersistence(persistence, persistPending).pipe(Effect.forkScoped);
 
     // Coder: the session's input, so this reuses its stream (`rpc/session.ts`).
-    yield* subscribe(WS_METHODS.subscribeServerConfig, {
-      environmentThemes: true,
-      modelCapabilityProfiles: true,
-    }).pipe(
+    yield* subscribe(WS_METHODS.subscribeServerConfig, SESSION_SERVER_CONFIG_INPUT).pipe(
       Stream.runForEach((event) =>
         Effect.gen(function* () {
-          const next = applyServerConfigProjection(
-            yield* SubscriptionRef.get(state),
-            expandServerConfigStreamEvent(event),
-          );
+          const next = applyServerConfigProjection(yield* SubscriptionRef.get(state), event);
           if (Option.isNone(next)) return;
           yield* Ref.set(pendingPersistence, Option.some(next.value.config));
           yield* SubscriptionRef.set(state, next);
@@ -451,10 +447,42 @@ export function createServerEnvironmentAtoms<R, E>(
 
   // Changes whenever what the tool list reads does: settings or the providers' skill scans.
   const toolsListInputs = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get) => [
-      get(settingsValueAtom(environmentId)),
-      get(providersValueAtom(environmentId)),
-    ]),
+    Atom.make((get) => {
+      const settings = get(settingsValueAtom(environmentId));
+      const providers = get(providersValueAtom(environmentId));
+      return {
+        mcpServers: settings?.mcpServers ?? null,
+        disabledSkills: settings?.disabledSkills ?? null,
+        projectToolOverrides:
+          settings === null
+            ? null
+            : Object.fromEntries(
+                Object.entries(settings.projectSettingsOverrides).flatMap(([projectId, override]) =>
+                  override.mcpServers === undefined && override.disabledSkills === undefined
+                    ? []
+                    : [
+                        [
+                          projectId,
+                          {
+                            mcpServers: override.mcpServers,
+                            disabledSkills: override.disabledSkills,
+                          },
+                        ],
+                      ],
+                ),
+              ),
+        providers:
+          providers?.map((provider) => ({
+            instanceId: provider.instanceId,
+            enabled: provider.enabled,
+            skills: provider.skills,
+            workspaceSnapshots: provider.workspaceSnapshots?.map((snapshot) => ({
+              cwd: snapshot.cwd,
+              skills: snapshot.skills,
+            })),
+          })) ?? null,
+      };
+    }).pipe(Atom.withEquality(sameData)),
   );
   // Only which servers sit at which addresses change an icon; other settings don't.
   // Coder: no sign-in revision; T3 holds no MCP sign-ins (#47943's gateway is cut).
@@ -542,6 +570,21 @@ export function createServerEnvironmentAtoms<R, E>(
     tag: WS_METHODS.serverUpdateSettings,
     scheduler: configScheduler,
     concurrency: configConcurrency,
+    execute: (input) => {
+      // Coder: the session always negotiates sparse settings (`rpc/session.ts`).
+      const requestSparse = input.sparseResult ?? true;
+      return requestGuarded(
+        WS_METHODS.serverUpdateSettings,
+        requestSparse === true
+          ? {
+              ...input,
+              sparseResult: true,
+              settingsDefaultsDigest:
+                input.settingsDefaultsDigest ?? SERVER_SETTINGS_DEFAULTS_DIGEST,
+            }
+          : input,
+      );
+    },
   });
 
   return {

@@ -8,12 +8,14 @@ import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  previewAnnotationTargetText,
   resolveUserMessageContext,
   selectedMessageContextFragment,
   reviewCommentContextRecord,
   terminalContextRecord,
   uploadedAttachmentContextRecord,
 } from "./composerContextRecords";
+import { m } from "~/i18n/messages";
 
 const decodeMessageContext = Schema.decodeUnknownSync(OrchestrationMessageContext);
 
@@ -100,6 +102,14 @@ describe("composerContextRecords", () => {
     expect(decodeMessageContext({ version: 1, records: [terminal] }).records).toMatchObject([
       { kind: "terminal", text: terminal.text },
     ]);
+  });
+
+  it("keeps marked regions and drawings that older messages list only in their summary", () => {
+    const targetText = (targetSummary: string) => previewAnnotationTargetText({ targetSummary }, m);
+    expect(targetText("1 selected element, 2 marked regions, 3 drawings.")).toBe(
+      "1 selected element, 2 marked regions, 3 drawings",
+    );
+    expect(targetText("1 marked region, 1 drawing.")).toBe("1 marked region, 1 drawing");
   });
 
   it("resolves structured context directly and upgrades legacy text otherwise", () => {

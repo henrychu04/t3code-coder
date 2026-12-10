@@ -159,6 +159,8 @@ linked-review panel state remain in browser memory while displayed.
 Agents can link their merge requests with the `link_pull_request` tool, and list or unlink them
 with `list_thread_pull_requests` and `unlink_pull_request`. An MR an agent creates with
 `glab mr create` is linked to the thread automatically. Plan mode allows listing only.
+For a custom review URL, give the agent the full URL, repository path, and numeric merge-request ID.
+Without a supported hosting integration, the link is saved but its status cannot be tracked.
 
 Agents can also read, open, update, reply on, and merge merge requests in the thread's repository
 through T3 Coder's own tools, which use the workspace's `glab` login as the Merge requests page

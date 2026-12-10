@@ -2,6 +2,11 @@
 // "Right panel and composer chrome" in docs/internals/coder-only.md.
 import { msg, T, useGT, useMessages } from "gt-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
+import {
+  preloadPullRequestDetailPanel,
+  preloadRightPanelSurface,
+  preloadThreadPullRequestsPanel,
+} from "./chat/rightPanelSurfacePreload";
 import { m, type MessageResolver } from "../i18n/messages";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
@@ -76,7 +81,7 @@ import {
 
 import { isElectron } from "~/env";
 import type { ContextMenuItem } from "~/localApiTypes";
-import type { RightPanelSurface } from "~/rightPanelStore";
+import { isPreviewFileSurface, type RightPanelSurface } from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
 import { issueStatePresentation } from "~/components/issue/issuePresentation";
 import { issueEnvironment } from "~/state/issues";
@@ -131,6 +136,7 @@ export interface RightPanelTabsProps {
   pendingSurfaceIds: ReadonlySet<string>;
   terminalLabelsById: ReadonlyMap<string, string>;
   onActivate: (surface: RightPanelSurface) => void;
+  onKeepFile?: (relativePath: string) => void;
   onCloseSurface: (surface: RightPanelSurface) => void;
   onCloseSelectedSurfaces: (surfaces: readonly RightPanelSurface[]) => void;
   /** Moves a subagent or side chat tab to the main screen. Coder: no linked-thread tabs. */
@@ -205,6 +211,7 @@ const SURFACE_UNAVAILABLE_HINTS = {
 
 type TabContextMenuAction =
   | "open-in-main-view"
+  | "keep-open"
   | "copy-path"
   | "close"
   | "close-selected"
@@ -254,12 +261,15 @@ function SurfaceMenuItem(props: {
   available: boolean;
   disabledReason?: string;
   shortcut: string;
+  onPreload?: () => void;
   onClick: () => void;
   children: ReactNode;
 }) {
   const item = (
     <MenuItem
       className={!props.available ? "data-disabled:pointer-events-auto" : undefined}
+      onPointerEnter={props.available ? props.onPreload : undefined}
+      onFocus={props.available ? props.onPreload : undefined}
       onClick={props.onClick}
       disabled={!props.available}
       aria-keyshortcuts={props.shortcut}
@@ -324,6 +334,7 @@ function RightPanelEmptyState(props: {
       shortcut: "P",
       available: props.pullRequestAvailable,
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequest),
+      onPreload: preloadPullRequestDetailPanel,
       onClick: props.onAddPullRequest,
     },
     {
@@ -332,6 +343,7 @@ function RightPanelEmptyState(props: {
       shortcut: "L",
       available: props.pullRequestsAvailable,
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.pullRequests),
+      onPreload: preloadThreadPullRequestsPanel,
       onClick: props.onAddPullRequests,
     },
 
@@ -446,6 +458,8 @@ function RightPanelEmptyState(props: {
               >
                 <button
                   type="button"
+                  onPointerEnter={"onPreload" in action ? action.onPreload : undefined}
+                  onFocus={"onPreload" in action ? action.onPreload : undefined}
                   onClick={action.onClick}
                   className={cn(
                     "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm transition-colors group-hover:bg-accent/60",
@@ -625,6 +639,7 @@ function RightPanelTabContent(props: {
   environmentId: EnvironmentId | null;
   pullRequestStatusSeeds: Readonly<Record<string, PullRequestTabStatusSeed>> | undefined;
   onActivate: (surface: RightPanelSurface, extendSelection: boolean) => void;
+  onKeepFile: (relativePath: string) => void;
   onClose: (surface: RightPanelSurface) => void;
 }) {
   const gt = useGT();
@@ -669,9 +684,18 @@ function RightPanelTabContent(props: {
                 ? undefined
                 : gt`${{ title }}, ${{ state: messages(SIDE_CHAT_STATE_LABELS[sideChatState]) }}`
             }
+            onDoubleClick={(event) => {
+              if (!event.shiftKey && isPreviewFileSurface(surface)) {
+                props.onKeepFile(surface.relativePath);
+              }
+            }}
+            onPointerEnter={props.active ? undefined : () => preloadRightPanelSurface(surface.kind)}
+            onFocus={props.active ? undefined : () => preloadRightPanelSurface(surface.kind)}
             onClick={(event) => props.onActivate(surface, event.shiftKey)}
           >
-            <span className="truncate">{title}</span>
+            <span className={cn("truncate", isPreviewFileSurface(surface) && "italic")}>
+              {title}
+            </span>
           </button>
         }
         label={title}
@@ -1029,6 +1053,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       shortcut: "P",
       available: props.pullRequestAvailable,
       disabledReason: messages(SURFACE_DISABLED_REASONS.pullRequest),
+      onPreload: preloadPullRequestDetailPanel,
       onClick: props.onAddPullRequest,
     },
     {
@@ -1037,6 +1062,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       shortcut: "L",
       available: props.pullRequestsAvailable,
       disabledReason: messages(SURFACE_DISABLED_REASONS.pullRequests),
+      onPreload: preloadThreadPullRequestsPanel,
       onClick: props.onAddPullRequests,
     },
 
@@ -1064,7 +1090,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if (event.defaultPrevented || event.isComposing) return;
     if (
       resolveShortcutCommand(event, props.keybindings, {
-        context: { ...props.getShortcutContext(), rightPanelOpen: true },
+        matchCommand: (candidate) => candidate === "rightPanel.new",
+        readContext: () => ({ ...props.getShortcutContext(), rightPanelOpen: true }),
       }) !== "rightPanel.new"
     )
       return;
@@ -1107,6 +1134,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if (surface.kind === "thread" && props.onOpenInMainView) {
       items.push({ id: "open-in-main-view", label: gt`Open in main view` });
     }
+    if (isPreviewFileSurface(surface) && props.onKeepFile) {
+      items.push({ id: "keep-open", label: gt`Keep open` });
+    }
 
     if (surface.kind === "file" && surface.attachment === undefined) {
       items.push({ id: "copy-path", label: gt`Copy path` });
@@ -1141,6 +1171,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     switch (action) {
       case "open-in-main-view":
         if (surface.kind === "thread") props.onOpenInMainView?.(surface);
+        break;
+      case "keep-open":
+        if (isPreviewFileSurface(surface)) {
+          props.onKeepFile?.(surface.relativePath);
+        }
         break;
       case "copy-path":
         if (surface.kind === "file" && surface.attachment === undefined) {
@@ -1191,6 +1226,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       props.onActivate(surface);
     },
   );
+  const onKeepFileTab = useStableCallback((relativePath: string) => {
+    props.onKeepFile?.(relativePath);
+  });
 
   // A newly active tab, or tabs that start overflowing, can sit outside the scrolled strip.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the active tab DOM node into view after it changes or the tab strip starts overflowing
@@ -1335,6 +1373,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                         environmentId={props.environmentId}
                         pullRequestStatusSeeds={props.pullRequestStatusSeeds}
                         onActivate={onActivateTab}
+                        onKeepFile={onKeepFileTab}
                         onClose={props.onCloseSurface}
                       />
                     </SortableTab>
@@ -1371,6 +1410,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                           available={action.available}
                           disabledReason={action.disabledReason}
                           shortcut={action.shortcut}
+                          {...("onPreload" in action ? { onPreload: action.onPreload } : {})}
                           onClick={action.onClick}
                         >
                           <Icon />

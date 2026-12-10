@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { m } from "../i18n/messages";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
+import { browserEnvironmentPinStore } from "./environmentPinStore";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 
 const DATABASE_NAME = "t3code:connection-runtime";
@@ -645,6 +646,8 @@ export const connectionStorageLayer = Layer.effectContext(
 
     return Context.make(Persistence.EnvironmentCacheStore, cacheStore).pipe(
       Context.add(ThreadTriageOutboxStore, browserThreadTriageOutboxStore),
+      // Coder: favorite-environment pins live in browser storage.
+      Context.add(Persistence.EnvironmentPinStore, browserEnvironmentPinStore),
     );
   }),
 );

@@ -113,3 +113,15 @@ export class EnvironmentOwnedDataCleanup extends Context.Reference<{
     clear: () => Effect.void,
   }),
 }) {}
+
+// Coder: with no connection catalog, favorite-environment pins are kept in browser storage
+// (non-secret). The default keeps them for the session only.
+export class EnvironmentPinStore extends Context.Reference<{
+  readonly listPinned: Effect.Effect<ReadonlyArray<EnvironmentId>>;
+  readonly setPinned: (environmentId: EnvironmentId, pinned: boolean) => Effect.Effect<void>;
+}>("@t3tools/client-runtime/platform/persistence/EnvironmentPinStore", {
+  defaultValue: () => ({
+    listPinned: Effect.succeed([]),
+    setPinned: () => Effect.void,
+  }),
+}) {}

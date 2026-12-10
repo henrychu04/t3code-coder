@@ -45,6 +45,9 @@ export interface TerminalSessionState {
   readonly updatedAt: string | null;
   readonly version: number;
   readonly lifecycleVersion: number;
+  readonly attachGeneration: number;
+  readonly sessionGeneration: string | null;
+  readonly lastSequence: number | null;
 }
 
 export interface TerminalBufferState {
@@ -57,10 +60,9 @@ export interface TerminalBufferState {
   readonly updatedAt: string | null;
   readonly version: number;
   readonly lifecycleVersion: number;
-  /** Coder: the last applied attach-event sequence, sent as `afterSequence` on reattach. */
-  readonly sequence?: number | null;
-  /** Coder: the shell session that sequence belongs to, sent as `afterEpoch`. */
-  readonly epoch?: string | null;
+  readonly attachGeneration: number;
+  readonly sessionGeneration: string | null;
+  readonly lastSequence: number | null;
 }
 
 export interface KnownTerminalSessionTarget {
@@ -92,6 +94,9 @@ export const EMPTY_TERMINAL_BUFFER_STATE = Object.freeze<TerminalBufferState>({
   updatedAt: null,
   version: 0,
   lifecycleVersion: 0,
+  attachGeneration: 0,
+  sessionGeneration: null,
+  lastSequence: null,
 });
 
 export const EMPTY_TERMINAL_SESSION_STATE = Object.freeze<TerminalSessionState>({
@@ -106,6 +111,9 @@ export const EMPTY_TERMINAL_SESSION_STATE = Object.freeze<TerminalSessionState>(
   updatedAt: null,
   version: 0,
   lifecycleVersion: 0,
+  attachGeneration: 0,
+  sessionGeneration: null,
+  lastSequence: null,
 });
 
 let terminalAttachGeneration = 0;
@@ -119,6 +127,11 @@ export function nextTerminalAttachSeedState(): TerminalBufferState {
       generation: ++terminalAttachGeneration,
     },
   };
+}
+
+function nextSequence(current: number | null, sequence: number | undefined): number | null {
+  if (sequence === undefined) return current;
+  return current === null || sequence > current ? sequence : current;
 }
 
 function terminalBufferStateFromSnapshot(
@@ -136,6 +149,9 @@ function terminalBufferStateFromSnapshot(
     updatedAt: snapshot.updatedAt,
     version: current.version + 1,
     lifecycleVersion: current.lifecycleVersion,
+    attachGeneration: current.attachGeneration + 1,
+    sessionGeneration: snapshot.sessionGeneration ?? null,
+    lastSequence: snapshot.sequence ?? null,
   };
 }
 
@@ -171,49 +187,51 @@ export function combineTerminalSessionState(
     updatedAt: latestTimestamp(summary?.updatedAt ?? null, buffer.updatedAt),
     version: buffer.version,
     lifecycleVersion: buffer.lifecycleVersion,
+    attachGeneration: buffer.attachGeneration,
+    sessionGeneration: buffer.sessionGeneration,
+    lastSequence: buffer.lastSequence,
   };
 }
 
-/**
- * Coder: applies an attach event and records its sequence for replay-window resume. A `resumed`
- * event means the replayed events were the gap since the client's last sequence.
- */
 export function applyTerminalAttachStreamEvent(
   current: TerminalBufferState,
   event: TerminalAttachStreamEvent,
   maxBufferBytes = DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
-): TerminalBufferState {
-  if (event.type === "resumed") return { ...current, sequence: event.sequence };
-  const next = applyUpstreamTerminalAttachStreamEvent(current, event, maxBufferBytes);
-  const sequence =
-    event.type === "snapshot" || event.type === "restarted"
-      ? (event.snapshot.sequence ?? null)
-      : "sequence" in event && typeof event.sequence === "number"
-        ? event.sequence
-        : (current.sequence ?? null);
-  const epoch =
-    event.type === "snapshot" || event.type === "restarted"
-      ? (event.snapshot.attachEpoch ?? null)
-      : (current.epoch ?? null);
-  return next === current &&
-    sequence === (current.sequence ?? null) &&
-    epoch === (current.epoch ?? null)
-    ? current
-    : { ...next, sequence, epoch };
-}
-
-function applyUpstreamTerminalAttachStreamEvent(
-  current: TerminalBufferState,
-  event: Exclude<TerminalAttachStreamEvent, { readonly type: "resumed" }>,
-  maxBufferBytes: number,
 ): TerminalBufferState {
   switch (event.type) {
     case "snapshot": {
       if (current.version === 0) {
         return terminalBufferStateFromSnapshot(event.snapshot, maxBufferBytes, current);
       }
-      // A later snapshot is a new server attachment, as after a socket reconnect. It starts a
-      // new generation because viewers replay their measured grid once per generation.
+      if (
+        event.snapshot.incremental === true &&
+        event.snapshot.sessionGeneration !== undefined &&
+        current.sessionGeneration === event.snapshot.sessionGeneration
+      ) {
+        const alreadyApplied =
+          event.snapshot.sequence !== undefined &&
+          current.lastSequence !== null &&
+          event.snapshot.sequence <= current.lastSequence;
+        return {
+          ...current,
+          pid: event.snapshot.pid,
+          supportsConditionalWrites: event.snapshot.supportsConditionalWrites === true,
+          output:
+            !alreadyApplied && event.snapshot.history.length > 0
+              ? appendOutput(current.output, event.snapshot.history, maxBufferBytes)
+              : current.output,
+          grid: nextGrid(current.grid, event.snapshot),
+          status: event.snapshot.status,
+          error: event.snapshot.error ?? null,
+          updatedAt: event.snapshot.updatedAt,
+          version: current.version + 1,
+          attachGeneration: current.attachGeneration + 1,
+          sessionGeneration: event.snapshot.sessionGeneration,
+          lastSequence: nextSequence(current.lastSequence, event.snapshot.sequence),
+        };
+      }
+      // A later full snapshot is a new server attachment, as after a socket reconnect or eviction.
+      // It starts a new generation because viewers replay their measured grid once per generation.
       const reattached = {
         ...current,
         output: { ...current.output, generation: ++terminalAttachGeneration },
@@ -229,12 +247,20 @@ function applyUpstreamTerminalAttachStreamEvent(
         lifecycleVersion: current.lifecycleVersion + 1,
       };
     case "output":
+      if (
+        event.sequence !== undefined &&
+        current.lastSequence !== null &&
+        event.sequence <= current.lastSequence
+      ) {
+        return current;
+      }
       return {
         ...current,
         output: appendOutput(current.output, event.data, maxBufferBytes),
         status: current.status === "closed" ? "running" : current.status,
         error: null,
         version: current.version + 1,
+        lastSequence: nextSequence(current.lastSequence, event.sequence),
       };
     case "cleared":
       return {
@@ -242,6 +268,9 @@ function applyUpstreamTerminalAttachStreamEvent(
         output: clearOutput(current.output, maxBufferBytes, event.pendingControlSequence),
         error: null,
         version: current.version + 1,
+        // Clear rotates the server's generation; drop the old token until the next snapshot.
+        sessionGeneration: null,
+        lastSequence: null,
       };
     case "exited":
       return {
@@ -256,6 +285,8 @@ function applyUpstreamTerminalAttachStreamEvent(
         status: "closed",
         error: null,
         version: current.version + 1,
+        sessionGeneration: null,
+        lastSequence: null,
       };
     case "error":
       return {
