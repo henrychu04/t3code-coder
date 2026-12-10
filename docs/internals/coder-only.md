@@ -384,17 +384,17 @@ site uses.
 
 The gateway serves a workspace's asset URLs at `/api/workspaces/<id>/api/assets/*`
 (`apps/coder-gateway/src/assetProxy.ts`). It forwards `GET` and `HEAD` with the path's query
-(upstream's HTML render fullscreen flag, #49356), only `Range` and `If-Range`, and the `Origin` and `Sec-Fetch-Mode`/`Sec-Fetch-Dest` that tell an MCP app's frame
+(upstream's HTML render fullscreen flag, #49356), only `Range`, `If-Range`, and `If-None-Match`
+(at most `CODER_ASSET_IF_NONE_MATCH_MAX_LENGTH`; a longer one is dropped), and the `Origin` and `Sec-Fetch-Mode`/`Sec-Fetch-Dest` that tell an MCP app's frame
 navigation from a readable fetch (#49267; one longer than `CODER_ASSET_ORIGIN_MAX_LENGTH` or
 `CODER_ASSET_SEC_FETCH_MAX_LENGTH` gets a 400 rather than being dropped), over the helper's gateway-only `coder.serveAsset` stream
 (`coderAssets.ts`), which runs
 upstream's route in process and returns its status, an allowlist of its headers (type, length,
-range, disposition, caching, validators, and its document CSP), and the body in acknowledged chunks
+range, disposition, caching, validators, `Vary`, and its document CSP), and the body in acknowledged chunks
 of at most `CODER_ASSET_BODY_CHUNK_BYTES`. It answers 503 unless the workspace is already connected,
 so an asset request never starts a connection. A closed request interrupts the read; the RPC bridge
 rejects the method from the browser. Responses keep upstream's caching (`private, max-age=3600`,
-and `no-store` for video and audio) and #48474's weak `ETag`, though the gateway forwards no
-`If-None-Match`, so it never gets a 304. `apps/server/src/httpConditional.ts` has no
+and `no-store` for video and audio) and #48474's weak `ETag` and 304 revalidation. `apps/server/src/httpConditional.ts` has no
 `matchesConditionalHeaders`, whose one caller is upstream's uncarried static web route.
 
 A workspace's `httpBaseUrl` is that gateway path, and client-runtime's `resolveAssetUrl` resolves
