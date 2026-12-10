@@ -34,7 +34,7 @@ import {
   ThreadHandoffError,
   PeerLinkSummary,
   PeerLinkThreadHistoryInput,
-  PeerLinkSubscribeThreadInput,
+  PeerLinkThreadInput,
   PeerLinkThreadItemInput,
   PeerLinkThreadReadError,
 } from "./peerLink.ts";
@@ -1068,8 +1068,9 @@ const WsPeerLinksUnlinkRpc = Rpc.make(WS_METHODS.peerLinksUnlink, {
 });
 
 /** A linked environment's thread, as its own thread subscription streams it. */
+// Coder: no compact peer reads (#48474's `PeerLinkSubscribeThreadInput`); the helper omits this RPC.
 const WsPeerLinksSubscribeThreadRpc = Rpc.make(WS_METHODS.peerLinksSubscribeThread, {
-  payload: PeerLinkSubscribeThreadInput,
+  payload: PeerLinkThreadInput,
   success: OrchestrationV2RpcSchemas.subscribeThread.output,
   error: Schema.Union([PeerLinkThreadReadError, EnvironmentAuthorizationError]),
   stream: true,

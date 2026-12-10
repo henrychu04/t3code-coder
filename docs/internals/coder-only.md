@@ -2237,9 +2237,16 @@ them, the file is named here.
     `mayContainMath`).
   - Install and sign-in from Welcome (#49783) and renaming an environment (#49799): Coder names
     workspaces, and providers are configured in the workspace.
-  - #49448's headless host approval (relay), #48440's Ack batching (see Contracts; its idle pings are carried),
-    #48474's response compression, #48486's and #48507's mobile and incremental usage parts, and
+  - #49448's headless host approval (relay), #48440's Ack batching (see Contracts; its idle pings
+    are carried), #48474's response compression and compact peer reads (contracts'
+    `PeerLinkSubscribeThreadInput`; `peerLinksSubscribeThread` keeps `PeerLinkThreadInput`),
+    #48486's and #48507's mobile and incremental usage parts (contracts'
+    `ServerProcessResourceHistoryInput.sinceTimestamp` and its result's `incremental`), and
     #48443's device and preview stream changes.
+  - #49422's Codex direct-tools MCP registration (provider-core `mcpSession.ts` has no
+    `MCP_DIRECT_TOOLS_HEADER` or `CODEX_DIRECT_ONLY_T3_TOOLS`), and #39930's Antigravity-only
+    `preferResumeSession` (provider-acp `adapter.ts` loads first) with its `acp-mock-agent.ts`
+    switches; its reset after a failed configure is carried.
   - Later commits on cut surfaces: #49966's no-copy-on-write probe for `t3 service`
     (`noCopyOnWrite.ts`'s `setNoCopyOnWrite`), #49745's oversize attachment local path (desktop;
     `useComposerAttachmentIntake.ts`), #49891's agent feedback inheritance label

@@ -812,8 +812,7 @@ export type ServerProcessDiagnosticsResult = typeof ServerProcessDiagnosticsResu
 export const ServerProcessResourceHistoryInput = Schema.Struct({
   windowMs: NonNegativeInt,
   bucketMs: NonNegativeInt,
-  /** Epoch milliseconds cursor; when set inside the window, returns only buckets covering and after it. */
-  sinceTimestamp: Schema.optional(NonNegativeInt),
+  // Coder: no incremental history (#48507's `sinceTimestamp` and `incremental` are cut).
 });
 export type ServerProcessResourceHistoryInput = typeof ServerProcessResourceHistoryInput.Type;
 
@@ -871,8 +870,6 @@ export const ServerProcessResourceHistoryResult = Schema.Struct({
       message: TrimmedNonEmptyString,
     }),
   ),
-  /** True when `buckets` contains only the recomputed leading boundary and incremental tail for `sinceTimestamp`. */
-  incremental: Schema.optional(Schema.Boolean),
 });
 export type ServerProcessResourceHistoryResult = typeof ServerProcessResourceHistoryResult.Type;
 
