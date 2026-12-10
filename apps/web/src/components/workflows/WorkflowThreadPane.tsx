@@ -11,7 +11,7 @@ import ChatView from "../ChatView";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
 
 /** Opens the thread as a full thread view. Coder: no linked-thread read route (#39406 is cut). */
-export function useOpenThreadPage(): (threadRef: ScopedThreadRef) => void {
+function useOpenThreadPage(): (threadRef: ScopedThreadRef) => void {
   const navigate = useNavigate();
   return (threadRef) =>
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
