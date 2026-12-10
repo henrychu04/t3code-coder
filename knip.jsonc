@@ -29,7 +29,8 @@
     // c4c0b716c2 sync: #49319 deleted the tests that read these here. Mobile and cloud (cut) read
     // findErrorTraceId, resolveMobileSideThreadPresentation, turnHasChanges,
     // resolveUserMessageGrouping, and the workflow ask helpers; upstream's ACP adapter test (cut)
-    // reads acpRegistryPromptFailure; fromYaml has no other reader upstream either.
+    // reads acpRegistryPromptFailure; the CLI archive, desktop artifact, and reference-repo sync
+    // scripts (cut) read fromYaml.
     "packages/client-runtime/src/errors/errorTrace.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/sideThread.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/state/threadRepositories.ts": ["exports", "nsExports"],
