@@ -937,7 +937,8 @@ checks that every name here still exists and that every modified upstream file i
   `CoderWsRpcGroup` adds #43162's `WsServerGetProviderRuntimeModeLimitsRpc`. From the
   c2e3cec139 sync: `sourceControl.ts`'s `SourceControlFailureReason` and the `reason` on
   `SourceControlProviderError` and `pullRequest.ts`'s `PullRequestListProjectError` (#47725,
-  telemetry).
+  telemetry). From the 70ec4c2d73 sync: `settings.ts`'s `mcpGatewayEnabled` (#47943, the Labs
+  MCP gateway).
   `clientRpcPermissions.ts` has no `peerLinks.pairLink` scope check (#41742; pairing is cut).
 - `server.ts` (contracts) mirrors `ipc.ts`'s `DesktopUpdateChannelSchema` for
   `ServerSelfUpdateInput`, because `ipc.ts` is not carried; `preview.ts` likewise holds the
@@ -2191,9 +2192,17 @@ them, the file is named here.
     none, since every workspace is remote.
 - From the 70ec4c2d73 sync:
   - #47943's Labs MCP gateway (`McpGateway.ts`, `McpGatewayHttp.ts`, `McpClientOAuth.ts`,
-    `mcpGatewayPolicy.ts`, `McpSignIn.ts`, web `McpSignInDialog.tsx`, `McpServerIconsContext.tsx`,
-    client-runtime `mcpGatewayRevision.ts`), whose agents would reach a T3 MCP server (boundary 6) and whose
-    sign-ins T3 would hold. `mcpUpstreamDestination.ts` stays for `McpServerIcons.ts`.
+    `mcpGatewayPolicy.ts`, `McpSignIn.ts`, `McpSignInNotices.ts`, web `McpSignInDialog.tsx`,
+    `McpSignInCard.tsx`, `McpServerIconsContext.tsx`, client-runtime `mcpGatewayRevision.ts`),
+    whose agents would reach a T3 MCP server (boundary 6) and whose sign-ins T3 would hold.
+    `mcpUpstreamDestination.ts` stays for `McpServerIcons.ts`. Carried files keep none of its
+    hunks, nor #47948's gateway sign-in hunks: `ProviderSessionManager.ts` (gateway routing and
+    revocation), `ClaudeAdapterV2.ts` and `CodexAdapterV2.ts` (`gatewaySignInRequired`, the
+    sign-in reconnect, the `failed` sign-in status), provider-acp `adapter.ts` (servers routed
+    through the gateway), provider-core `ProviderAdapter.ts` (`reconnect`) and `mcpSession.ts`
+    (`gatewaySignInRequired`), `runtimeLayer.ts` (`McpSignIn` and `McpSignInNotices` layers),
+    and contracts `clientRpcPermissions.ts` (the `mcpGateway.signIn*` and `signOut` scopes) and
+    `settings.ts` (`mcpGatewayEnabled`).
   - #49141's Nitro mobile port (`apps/mobile-nitro/`) and the shared modules only it imports:
     client-runtime `pullRequestAgentTasks.ts`, `pullRequestList.ts`, `pullRequestStack.ts`,
     `rpc/backgroundActivity.ts`, `state/homeProjectScopes.ts`, `threadOrderHold.ts`,
