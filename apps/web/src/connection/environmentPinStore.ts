@@ -18,7 +18,7 @@ function readPinnedEnvironmentIds(): ReadonlyArray<EnvironmentId> {
   }
 }
 
-export const browserEnvironmentPinStore: Persistence.EnvironmentPinStore["Service"] = {
+export const browserEnvironmentPinStore: Persistence.EnvironmentPinStoreService = {
   listPinned: Effect.sync(readPinnedEnvironmentIds),
   setPinned: (environmentId, pinned) =>
     Effect.sync(() => {

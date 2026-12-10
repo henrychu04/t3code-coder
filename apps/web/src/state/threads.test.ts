@@ -1,11 +1,4 @@
-import {
-  BearerConnectionProfile,
-  BearerConnectionTarget,
-  PrimaryConnectionTarget,
-  RelayConnectionTarget,
-  SshConnectionTarget,
-  type ConnectionCatalogEntry,
-} from "@t3tools/client-runtime/connection";
+import { ConnectionTarget, type ConnectionCatalogEntry } from "@t3tools/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
@@ -30,7 +23,6 @@ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
 import { resolveBackgroundThreadRequest } from "../components/backgroundThreadAnnouncement";
-import { desktopLocalConnectionId } from "../connection/desktopLocal";
 import { makeThreadProjectionFixture } from "../test-fixtures";
 import {
   createLocalKeepAliveEnvironmentIdsAtom,
@@ -39,10 +31,7 @@ import {
 } from "./threads";
 
 const LOCAL = EnvironmentId.make("local");
-const WSL = EnvironmentId.make("local-wsl");
 const REMOTE = EnvironmentId.make("remote");
-const RELAY = EnvironmentId.make("relay");
-const SSH = EnvironmentId.make("ssh");
 const NOW = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
 
 type Status = "running" | "starting" | "preparing" | "queued" | "waiting" | "idle";
@@ -140,79 +129,20 @@ function catalogState(
   };
 }
 
-function primaryEntry(
+// Coder: every workspace is a Coder target reached through its helper; there are no
+// primary, bearer, relay, or SSH targets.
+function workspaceEntry(
   environmentId: EnvironmentId,
-  overrides: Partial<ConnectionCatalogEntry> = {},
 ): readonly [EnvironmentId, ConnectionCatalogEntry] {
   return [
     environmentId,
     {
-      target: new PrimaryConnectionTarget({
+      target: new ConnectionTarget({
         environmentId,
-        label: "Local",
+        label: "Workspace",
         httpBaseUrl: "http://127.0.0.1:3773",
         wsBaseUrl: "ws://127.0.0.1:3773/ws",
       }),
-      profile: Option.none(),
-      enabled: true,
-      ...overrides,
-    },
-  ];
-}
-
-function bearerEntry(
-  environmentId: EnvironmentId,
-  connectionId: string,
-  httpBaseUrl: string,
-  overrides: Partial<ConnectionCatalogEntry> = {},
-): readonly [EnvironmentId, ConnectionCatalogEntry] {
-  return [
-    environmentId,
-    {
-      target: new BearerConnectionTarget({
-        environmentId,
-        label: connectionId,
-        connectionId,
-      }),
-      profile: Option.some(
-        new BearerConnectionProfile({
-          connectionId,
-          environmentId,
-          label: connectionId,
-          httpBaseUrl,
-          wsBaseUrl: httpBaseUrl.replace(/^http/, "ws"),
-        }),
-      ),
-      enabled: true,
-      ...overrides,
-    },
-  ];
-}
-
-function relayEntry(
-  environmentId: EnvironmentId,
-): readonly [EnvironmentId, ConnectionCatalogEntry] {
-  return [
-    environmentId,
-    {
-      target: new RelayConnectionTarget({ environmentId, label: "Relay" }),
-      profile: Option.none(),
-      enabled: true,
-    },
-  ];
-}
-
-function sshEntry(environmentId: EnvironmentId): readonly [EnvironmentId, ConnectionCatalogEntry] {
-  return [
-    environmentId,
-    {
-      target: new SshConnectionTarget({
-        environmentId,
-        label: "SSH",
-        connectionId: "ssh-1",
-      }),
-      profile: Option.none(),
-      enabled: true,
     },
   ];
 }
@@ -267,49 +197,10 @@ function makeHarness(environmentIdsAtom?: Atom.Atom<ReadonlyArray<EnvironmentId>
 }
 
 describe("localKeepAliveEnvironmentIds", () => {
-  it("selects only enabled desktop-local environments and excludes remote, relay, and ssh targets", () => {
-    const disabledLocal = EnvironmentId.make("disabled-local");
-    const unsupportedLocal = EnvironmentId.make("unsupported-local");
-    const catalog = catalogState([
-      primaryEntry(LOCAL),
-      bearerEntry(WSL, desktopLocalConnectionId("wsl-ubuntu"), "http://127.0.0.1:4100"),
-      primaryEntry(disabledLocal, { enabled: false }),
-      bearerEntry(unsupportedLocal, desktopLocalConnectionId("wsl-old"), "http://127.0.0.1:4101", {
-        unsupportedReason: "Server version mismatch",
-      }),
-      bearerEntry(REMOTE, "direct-remote", "https://remote.example.com"),
-      relayEntry(RELAY),
-      sshEntry(SSH),
-    ]);
-
-    expect(localKeepAliveEnvironmentIds(catalog)).toEqual([LOCAL, WSL]);
-  });
-
-  it("keeps the derived atom reference stable across remote catalog changes", () => {
-    const registry = AtomRegistry.make();
-    const catalogAtom = Atom.make(catalogState([primaryEntry(LOCAL), relayEntry(RELAY)])).pipe(
-      Atom.keepAlive,
-    );
-    const localIdsAtom = createLocalKeepAliveEnvironmentIdsAtom(catalogAtom);
-
-    const first = registry.get(localIdsAtom);
-    expect(first).toEqual([LOCAL]);
-
-    registry.set(
-      catalogAtom,
-      catalogState([primaryEntry(LOCAL), relayEntry(RELAY), sshEntry(SSH)]),
-    );
-    expect(registry.get(localIdsAtom)).toBe(first);
-
-    registry.set(
-      catalogAtom,
-      catalogState([
-        primaryEntry(LOCAL),
-        bearerEntry(WSL, desktopLocalConnectionId("wsl-ubuntu"), "http://127.0.0.1:4100"),
-      ]),
-    );
-    expect(registry.get(localIdsAtom)).toEqual([LOCAL, WSL]);
-    registry.dispose();
+  it("Coder: keeps no workspace alive, since every workspace is remote", () => {
+    expect(
+      localKeepAliveEnvironmentIds(catalogState([workspaceEntry(LOCAL), workspaceEntry(REMOTE)])),
+    ).toEqual([]);
   });
 });
 
@@ -370,16 +261,8 @@ describe("createRunningThreadKeepAliveAtom", () => {
     expect(h.openStreams()).toEqual([]);
   });
 
-  it("keeps local running threads warm while skipping remote detail streams and preserving shell approval/input alerts", () => {
-    const catalogAtom = Atom.make(
-      catalogState([
-        primaryEntry(LOCAL),
-        bearerEntry(WSL, desktopLocalConnectionId("wsl-ubuntu"), "http://127.0.0.1:4100"),
-        bearerEntry(REMOTE, "direct-remote", "https://remote.example.com"),
-        relayEntry(RELAY),
-        sshEntry(SSH),
-      ]),
-    ).pipe(Atom.keepAlive);
+  it("skips remote detail streams while preserving shell approval/input alerts", () => {
+    const catalogAtom = Atom.make(catalogState([workspaceEntry(REMOTE)])).pipe(Atom.keepAlive);
     const h = makeHarness(createLocalKeepAliveEnvironmentIdsAtom(catalogAtom));
 
     const remoteApprovalShell = fullShell("r-approval", "waiting", {
@@ -393,14 +276,14 @@ describe("createRunningThreadKeepAliveAtom", () => {
       createdAt: NOW,
     });
 
-    h.registry.set(h.threads(LOCAL), [fullShell("local-run", "running")]);
-    h.registry.set(h.threads(WSL), [fullShell("wsl-run", "running")]);
-    h.registry.set(h.threads(REMOTE), [fullShell("remote-run", "running"), remoteApprovalShell]);
-    h.registry.set(h.threads(RELAY), [fullShell("relay-run", "running"), remoteInputShell]);
-    h.registry.set(h.threads(SSH), [fullShell("ssh-run", "running")]);
+    h.registry.set(h.threads(REMOTE), [
+      fullShell("remote-run", "running"),
+      remoteApprovalShell,
+      remoteInputShell,
+    ]);
 
-    // Only desktop-local environments mount background detail streams.
-    expect(h.openStreams()).toEqual(["local-wsl:wsl-run", "local:local-run"]);
+    // Coder: no workspace is desktop-local, so none mounts background detail streams.
+    expect(h.openStreams()).toEqual([]);
 
     // Background approvals and user-input requests on hidden remote threads still arrive via the shell stream.
     const approvalThread = presentThreadShell(REMOTE, remoteApprovalShell);
@@ -411,7 +294,7 @@ describe("createRunningThreadKeepAliveAtom", () => {
       requestId: "req-approval",
     });
 
-    const inputThread = presentThreadShell(RELAY, remoteInputShell);
+    const inputThread = presentThreadShell(REMOTE, remoteInputShell);
     expect(inputThread.hasPendingUserInput).toBe(true);
     expect(resolveThreadListStatus(inputThread)).toBe("input");
     expect(resolveBackgroundThreadRequest(inputThread)).toEqual({

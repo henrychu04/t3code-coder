@@ -1,9 +1,6 @@
 import { createChildThreadApprovalsAtom } from "@t3tools/client-runtime/state/thread-requests";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type EnvironmentCatalogState,
-  enabledEnvironmentIds,
-} from "@t3tools/client-runtime/state/connections";
+import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
 import { arrayElementsEqual } from "@t3tools/client-runtime/state/entities";
 import {
   createEnvironmentThreadDetailAtoms,
@@ -20,7 +17,6 @@ import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
-import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
@@ -92,22 +88,14 @@ function isDetailDone<E>(result: AsyncResult.AsyncResult<EnvironmentThreadState,
  * Keep-alive only targets desktop-managed local backends (primary and local WSL):
  * local loopback streams preserve instant thread switches without burning wire
  * bandwidth on remote, relay, or SSH-tunnel environments.
+ *
+ * Coder: every workspace is remote (helper stdio over `coder ssh`), the active workspace that
+ * stands in for upstream's primary environment included, so none is kept alive.
  */
 export function localKeepAliveEnvironmentIds(
-  catalog: EnvironmentCatalogState,
+  _catalog: EnvironmentCatalogState,
 ): ReadonlyArray<EnvironmentId> {
-  const environmentIds: Array<EnvironmentId> = [];
-  for (const environmentId of enabledEnvironmentIds(catalog)) {
-    const entry = catalog.entries.get(environmentId);
-    if (
-      entry !== undefined &&
-      (entry.target._tag === "PrimaryConnectionTarget" ||
-        isDesktopLocalConnectionTarget(entry.target))
-    ) {
-      environmentIds.push(environmentId);
-    }
-  }
-  return environmentIds;
+  return [];
 }
 
 export function createLocalKeepAliveEnvironmentIdsAtom(
