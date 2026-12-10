@@ -78,6 +78,14 @@ export function createEnvironmentCatalogAtoms<R, E>(
 
   const sessionGenerationAtom = (environmentId: EnvironmentIdType) =>
     environmentSessionGenerationAtom(runtime, environmentId);
+  // Coder: environment pins are the only catalog change; they live in browser storage.
+  const setPinned = createRuntimeCommand(runtime, {
+    label: "environment-catalog:set-pinned",
+    execute: (input: { readonly environmentId: EnvironmentIdType; readonly pinned: boolean }) =>
+      EnvironmentRegistry.EnvironmentRegistry.pipe(
+        Effect.flatMap((registry) => registry.setPinned(input.environmentId, input.pinned)),
+      ),
+  });
   const retryNow = createRuntimeCommand(runtime, {
     label: "environment-catalog:retry-now",
     execute: (environmentId: EnvironmentIdType) =>
@@ -94,6 +102,7 @@ export function createEnvironmentCatalogAtoms<R, E>(
     stateAtom,
     sessionGenerationAtom,
     retryNow,
+    setPinned,
   };
 }
 

@@ -19,7 +19,7 @@ In [multi-repo projects](./multi-repo-projects.md), use the repository picker be
 
 Open files from agent file links, the file picker, or the Diff pane to read or edit them beside the conversation. Files are read from and saved to the Coder workspace.
 
-- Supports syntax-highlighted code/JSON, rendered and raw views for Markdown, HTML, CSV, and TSV, PDF previews, and ZIP browsing up to 50 MB.
+- Supports syntax-highlighted code/JSON, rendered and raw views for Markdown, HTML, CSV, and TSV, PDF previews, and ZIP browsing. If a file exceeds the preview download limit, select **Load anyway**.
 - Files outside the workspace open read-only.
 
 ## Inline review comments

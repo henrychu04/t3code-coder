@@ -1,11 +1,16 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import {
+  applyServerProviderCheckStamps,
+  applyServerProviderDeltas,
+  SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig,
   type ServerConfigStreamEvent,
+  type ServerProvider,
   WsSubscribeServerConfigRpc,
   WS_METHODS,
 } from "@t3tools/contracts";
+import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -46,6 +51,99 @@ import { ConnectionBlockedError } from "../connection/model.ts";
 import { recordServerClock } from "../clock.ts";
 
 const SOCKET_OPEN_TIMEOUT = "15 seconds";
+const DEFAULT_PING_INTERVAL = Duration.seconds(5);
+const CLIENT_PING_FRAME = '{"_tag":"Ping"}';
+
+const minBigInt = (a: bigint, b: bigint) => (a < b ? a : b);
+const maxBigInt = (a: bigint, b: bigint) => (a > b ? a : b);
+
+function withIdleOnlyClientPings(
+  socket: Socket.Socket,
+  clock: Clock.Clock,
+  options: {
+    readonly pingInterval: Duration.Duration;
+    readonly pingTimeout: Duration.Duration;
+    readonly onPingTimeout: () => void;
+  },
+): Socket.Socket {
+  const intervalMillis = Duration.toMillis(options.pingInterval);
+  const timeoutMillis = Duration.toMillis(options.pingTimeout);
+  if (!Number.isFinite(intervalMillis) || intervalMillis <= 0 || !Number.isFinite(timeoutMillis)) {
+    return socket;
+  }
+  const intervalNanos = Duration.toNanosUnsafe(options.pingInterval);
+  const timeoutNanos = Duration.toNanosUnsafe(options.pingTimeout);
+  const probeReplyWindowNanos = minBigInt(intervalNanos, timeoutNanos);
+  return Socket.make({
+    reader: Effect.gen(function* () {
+      const reader = yield* socket.reader;
+      const writer = yield* socket.writer;
+      const timedOut = yield* Deferred.make<never, Socket.SocketError>();
+      let lastInboundNanos = clock.monotonicTimeNanosUnsafe();
+      let firstPingSentNanos: bigint | undefined;
+      let lastPingSentNanos: bigint | undefined;
+
+      // Only arm ping timeout once a Ping frame is actually sent, so suppressed
+      // ticks or background-tab timer throttling never time out an unprobed socket.
+      const pingLoop = Effect.gen(function* () {
+        for (;;) {
+          const now = clock.monotonicTimeNanosUnsafe();
+          if (firstPingSentNanos !== undefined) {
+            const timeoutAt = maxBigInt(
+              lastInboundNanos + timeoutNanos,
+              firstPingSentNanos + probeReplyWindowNanos,
+            );
+            if (now >= timeoutAt) {
+              yield* Deferred.fail(
+                timedOut,
+                new Socket.SocketError({
+                  reason: new Socket.SocketReadError({
+                    cause: new Error("ping timeout"),
+                  }),
+                }),
+              );
+              return;
+            }
+            const nextPingAt = (lastPingSentNanos ?? firstPingSentNanos) + intervalNanos;
+            if (now >= nextPingAt) {
+              lastPingSentNanos = now;
+              yield* writer.write(CLIENT_PING_FRAME).pipe(Effect.ignore);
+              continue;
+            }
+            yield* Effect.sleep(Duration.nanos(minBigInt(timeoutAt, nextPingAt) - now));
+            continue;
+          }
+
+          const nextPingAt = lastInboundNanos + intervalNanos;
+          if (now < nextPingAt) {
+            yield* Effect.sleep(Duration.nanos(nextPingAt - now));
+            continue;
+          }
+          firstPingSentNanos = now;
+          lastPingSentNanos = now;
+          yield* writer.write(CLIENT_PING_FRAME).pipe(Effect.ignore);
+        }
+      });
+
+      yield* Effect.forkScoped(pingLoop);
+
+      return {
+        upgrade: reader.upgrade,
+        pull: Effect.raceFirst(
+          Effect.tap(reader.pull, () =>
+            Effect.sync(() => {
+              lastInboundNanos = clock.monotonicTimeNanosUnsafe();
+              firstPingSentNanos = undefined;
+              lastPingSentNanos = undefined;
+            }),
+          ),
+          Deferred.await(timedOut).pipe(Effect.tapError(() => Effect.sync(options.onPingTimeout))),
+        ),
+      };
+    }),
+    writer: socket.writer,
+  });
+}
 
 export interface RpcSession {
   readonly client: WsRpcProtocolClient;
@@ -111,6 +209,7 @@ function serverConfigReplayEvents(
   return [snapshot, ...(state.themesEvent === undefined ? [] : [state.themesEvent])];
 }
 
+const PING_TIMEOUT_DURATION = Duration.fromInputUnsafe(PING_TIMEOUT);
 const PING_TIMEOUT_SECONDS = Duration.toSeconds(PING_TIMEOUT);
 
 const isSocketErrorReason = Schema.is(Socket.SocketErrorReason);
@@ -145,18 +244,51 @@ function mapSessionRpcError(
   }
 }
 
+// Coder: upstream web's config negotiation without its usage-limit and host-pressure options.
+// Config-state subscribers pass this same input so they reuse the session's stream.
+export const SESSION_SERVER_CONFIG_INPUT: ServerConfigSubscriptionInput = {
+  keybindingsOverridesOnly: true,
+  sparseSettings: true,
+  environmentThemes: true,
+  providerCatalogsOnDemand: true,
+  providerCatalogDigests: true,
+  providerStatusDeltas: true,
+  modelCapabilityProfiles: true,
+};
+
 const make = Effect.gen(function* () {
   const webSocketConstructor = yield* Socket.WebSocketConstructor;
-  // Coder: upstream web's config negotiation without its usage-limit and host-pressure options.
-  const serverConfigInput: ServerConfigSubscriptionInput = {
-    environmentThemes: true,
-    modelCapabilityProfiles: true,
-  };
-  // Config state merges the snapshots it fetches back in, so no subscriber needs them broadcast.
-  const onDemandSnapshots = (input: ServerConfigSubscriptionInput) => ({
+  const serverConfigInput = SESSION_SERVER_CONFIG_INPUT;
+  // Config state merges fetched snapshots and check-stamp deltas back in,
+  // so no subscriber needs them broadcast. An explicit `false` opts a subscriber out.
+  // Coder: no discovery deltas; the fork's ServerConfig has no discovery fields.
+  const withSessionConfigDefaults = (
+    input: ServerConfigSubscriptionInput,
+  ): ServerConfigSubscriptionInput => ({
+    ...input,
+    checkStampDeltas: input.checkStampDeltas ?? true,
+  });
+  const withWireSubscriptionDefaults = (input: ServerConfigSubscriptionInput) => ({
     ...input,
     workspaceSnapshotsOnDemand: true,
+    ...(input.omitKeybindings !== true &&
+    input.keybindingsOverridesOnly === true &&
+    input.keybindingsDefaultsDigest === undefined
+      ? { keybindingsDefaultsDigest: KEYBINDINGS_DEFAULTS_DIGEST }
+      : {}),
+    ...(input.sparseSettings === true && input.settingsDefaultsDigest === undefined
+      ? { settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST }
+      : {}),
   });
+  const normalizedSubscriptionInput = (input: ServerConfigSubscriptionInput) =>
+    withWireSubscriptionDefaults(withSessionConfigDefaults(input));
+  const withoutDeltaOptions = (
+    input: ServerConfigSubscriptionInput,
+  ): ServerConfigSubscriptionInput => {
+    const { providerStatusDeltas: _deltas, checkStampDeltas: _checkStamps, ...rest } = input;
+    return rest;
+  };
+  const sessionWireSubscriptionInput = normalizedSubscriptionInput(serverConfigInput);
 
   const connect = Effect.fnUntraced(function* (connection: PreparedConnection) {
     yield* Effect.annotateCurrentSpan({
@@ -202,21 +334,36 @@ const make = Effect.gen(function* () {
       return socket;
     };
     // Coder: no socket frame parts (#23758); the gateway forwards whole helper stdio frames.
-    const layerSocket = Socket.layerWebSocket(connection.socketUrl, {
-      openTimeout: SOCKET_OPEN_TIMEOUT,
-    }).pipe(
+    // The idle-only pings (#48440) pass through it to the helper, which answers each Pong.
+    const layerSocket = Layer.effect(
+      Socket.Socket,
+      Effect.gen(function* () {
+        const clock = yield* Clock.Clock;
+        const socket = yield* Effect.service(Socket.Socket);
+        return withIdleOnlyClientPings(socket, clock, {
+          pingInterval: DEFAULT_PING_INTERVAL,
+          pingTimeout: PING_TIMEOUT_DURATION,
+          onPingTimeout: () => {
+            pingTimedOut = true;
+          },
+        });
+      }),
+    ).pipe(
+      Layer.provide(
+        Socket.layerWebSocket(connection.socketUrl, {
+          openTimeout: SOCKET_OPEN_TIMEOUT,
+        }),
+      ),
       Layer.provide(Layer.succeed(Socket.WebSocketConstructor, countingWebSocketConstructor)),
     );
     const layerProtocol = Layer.effect(
       RpcClient.Protocol,
       RpcClient.makeProtocolSocket({
-        pingTimeout: PING_TIMEOUT,
+        // Owned by withIdleOnlyClientPings so idle suppression never arms a stale timeout.
+        pingInterval: Duration.infinity,
+        pingTimeout: Duration.infinity,
         retryTransientErrors: false,
         retryPolicy: Schedule.recurs(0),
-        // RpcClient runs this before it fails the open requests.
-        onPingTimeout: Effect.sync(() => {
-          pingTimedOut = true;
-        }),
       }).pipe(
         // Teardown sends an interrupt per open stream, and a write to a closed
         // socket waits out the client's 1s interrupt timeout before reconnecting.
@@ -269,12 +416,100 @@ const make = Effect.gen(function* () {
     // An interrupt while the session is not closing came from the server; it ends the subscription.
     let closingSession = false;
     const configRequestedAtMs = yield* Clock.currentTimeMillis;
-    const serverConfigSource = protocolClient[WS_METHODS.subscribeServerConfig](
-      onDemandSnapshots(serverConfigInput),
-    ).pipe(
-      Stream.runForEach((wireEvent) =>
+    const openResolvedServerConfigStream = (
+      input: ServerConfigSubscriptionInput,
+    ): ServerConfigSubscription => {
+      // Expand compact snapshots, keybindings, profiles, and settings first, then resolve
+      // provider and check-stamp deltas against this stream's own settings and provider
+      // baselines so fetched catalogs never leak back in. A delta with no baseline
+      // entry recovers once on the same socket with a full subscription without delta flags.
+      const resolvedInput = withSessionConfigDefaults(input);
+      const subscribeOnce = (
+        requestInput: ServerConfigSubscriptionInput,
+        canFallbackToFull: boolean,
+      ): ServerConfigSubscription =>
+        Stream.unwrap(
+          Effect.sync(() => {
+            let wireProviders: ReadonlyArray<ServerProvider> = [];
+            let wireSettings: ServerConfig["settings"] | undefined;
+            let needsFullFallback = false;
+            const resolved = protocolClient[WS_METHODS.subscribeServerConfig](
+              withWireSubscriptionDefaults(requestInput),
+            ).pipe(
+              Stream.map((wireEvent): ServerConfigStreamEvent | null => {
+                const expanded = expandServerConfigStreamEvent(
+                  wireEvent,
+                  wireSettings === undefined ? undefined : { settings: wireSettings },
+                );
+                if (expanded.type === "snapshot") {
+                  wireProviders = expanded.config.providers;
+                  wireSettings = expanded.config.settings;
+                  return expanded;
+                }
+                if (expanded.type === "settingsUpdated") {
+                  wireSettings = expanded.payload.settings;
+                  return expanded;
+                }
+                if (expanded.type === "providerStatuses") {
+                  wireProviders = expanded.payload.providers;
+                  return expanded;
+                }
+                if (expanded.type === "providerStatusDeltas") {
+                  const rebuilt = applyServerProviderDeltas(
+                    wireProviders,
+                    expanded.payload.providers,
+                  );
+                  if (canFallbackToFull && rebuilt.length < expanded.payload.providers.length) {
+                    needsFullFallback = true;
+                    return null;
+                  }
+                  wireProviders = rebuilt;
+                  return {
+                    version: 1,
+                    type: "providerStatuses",
+                    payload: { providers: rebuilt },
+                  };
+                }
+                if (expanded.type === "checkStampsUpdated") {
+                  const providerStamps = expanded.payload.providers;
+                  if (providerStamps !== undefined && providerStamps.length > 0) {
+                    const knownProviders = new Set(
+                      wireProviders.map((provider) => provider.instanceId),
+                    );
+                    if (
+                      canFallbackToFull &&
+                      providerStamps.some((stamp) => !knownProviders.has(stamp.instanceId))
+                    ) {
+                      needsFullFallback = true;
+                      return null;
+                    }
+                    wireProviders = applyServerProviderCheckStamps(wireProviders, providerStamps);
+                  }
+                  // Coder: no usage-limit source stamps (#41291 cut).
+                  return expanded;
+                }
+                return expanded;
+              }),
+              Stream.takeWhile((event): event is ServerConfigStreamEvent => event !== null),
+            );
+            return Stream.concat(
+              resolved,
+              Stream.suspend(() =>
+                needsFullFallback
+                  ? subscribeOnce(withoutDeltaOptions(requestInput), false)
+                  : Stream.empty,
+              ),
+            );
+          }),
+        );
+      return subscribeOnce(
+        resolvedInput,
+        resolvedInput.providerStatusDeltas === true || resolvedInput.checkStampDeltas === true,
+      );
+    };
+    const serverConfigSource = openResolvedServerConfigStream(serverConfigInput).pipe(
+      Stream.runForEach((event) =>
         Effect.gen(function* () {
-          const event = expandServerConfigStreamEvent(wireEvent);
           const isInitialConfig =
             event.type === "snapshot" && !Deferred.isDoneUnsafe(initialConfigDeferred);
           // Coder: no RpcSessionOptions, so no onInitialConfig hook (#46295 serves mobile).
@@ -286,6 +521,7 @@ const make = Effect.gen(function* () {
             if (Option.isNone(projection)) {
               return [Option.none<BufferedServerConfigEvent>(), current] as const;
             }
+            const previous = Option.getOrUndefined(current);
             const next = {
               projection: projection.value,
               revision: Option.match(current, {
@@ -293,9 +529,7 @@ const make = Effect.gen(function* () {
                 onSome: (state) => state.revision + 1,
               }),
               themesEvent:
-                event.type === "environmentThemesUpdated"
-                  ? event
-                  : Option.getOrUndefined(current)?.themesEvent,
+                event.type === "environmentThemesUpdated" ? event : previous?.themesEvent,
             } satisfies ServerConfigReplayState;
             return [
               Option.some({ event, replay: next, revision: next.revision }),
@@ -443,16 +677,18 @@ const make = Effect.gen(function* () {
           }),
       ),
     );
-    const subscribeServerConfig = (input: ServerConfigSubscriptionInput = serverConfigInput) =>
-      Stream.unwrap(
+    const subscribeServerConfig = (input: ServerConfigSubscriptionInput = serverConfigInput) => {
+      const wireInput = normalizedSubscriptionInput(input);
+      return Stream.unwrap(
         validatedInitialConfig.pipe(
           Effect.as(
-            Equal.equals(input, serverConfigInput)
+            Equal.equals(wireInput, sessionWireSubscriptionInput)
               ? serverConfigEvents
-              : protocolClient[WS_METHODS.subscribeServerConfig](onDemandSnapshots(input)),
+              : openResolvedServerConfigStream(input),
           ),
         ),
       );
+    };
     const probe = initialConfig.pipe(
       Effect.flatMap(() =>
         Effect.gen(function* () {

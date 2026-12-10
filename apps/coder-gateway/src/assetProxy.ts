@@ -4,6 +4,7 @@ import type * as NodeHttp from "node:http";
 import type { CoderHelperConnection } from "@t3tools/coder-cli/helperConnection";
 import {
   CODER_ASSET_BODY_CHUNK_BYTES,
+  CODER_ASSET_IF_NONE_MATCH_MAX_LENGTH,
   CODER_ASSET_ORIGIN_MAX_LENGTH,
   CODER_ASSET_SEC_FETCH_MAX_LENGTH,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
@@ -15,8 +16,8 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 
 /**
- * Matches the pathname `/api/workspaces/<id>/api/assets/...` of a workspace's asset URL. As upstream's
- * route reads only the pathname, a query string is not forwarded.
+ * Matches the pathname `/api/workspaces/<id>/api/assets/...` of a workspace's asset URL. The query
+ * string travels with the forwarded path, since upstream's route reads its fullscreen flag (#49356).
  */
 export const WORKSPACE_ASSET_ROUTE = /^\/api\/workspaces\/([^/]+)(\/api\/assets\/.*)$/;
 
@@ -35,6 +36,7 @@ const FORWARDED_RESPONSE_HEADERS = new Set([
   "content-type",
   "etag",
   "last-modified",
+  "vary",
 ]);
 
 /** The largest upload upstream mints a URL for (a composer file); images are smaller. */
@@ -110,6 +112,13 @@ export function proxyWorkspaceAsset(
   const method = upload ? "POST" : request.method === "HEAD" ? "HEAD" : "GET";
   const range = method === "GET" ? singleHeader(request.headers.range) : undefined;
   const ifRange = method === "POST" ? undefined : singleHeader(request.headers["if-range"]);
+  // Lets the workspace answer 304; one too long to forward is dropped and gets the full response.
+  const ifNoneMatchHeader = method === "POST" ? undefined : request.headers["if-none-match"];
+  const ifNoneMatch =
+    ifNoneMatchHeader !== undefined &&
+    ifNoneMatchHeader.length <= CODER_ASSET_IF_NONE_MATCH_MAX_LENGTH
+      ? ifNoneMatchHeader
+      : undefined;
   const contentType = upload ? singleHeader(request.headers["content-type"]) : undefined;
   // The asset route serves an MCP app's document proof only to a frame navigation (#49267), so
   // these are forwarded as sent: one too long to forward fails the request rather than going
@@ -136,6 +145,7 @@ export function proxyWorkspaceAsset(
     path: assetPath,
     ...(range === undefined ? {} : { range }),
     ...(ifRange === undefined ? {} : { ifRange }),
+    ...(ifNoneMatch === undefined ? {} : { ifNoneMatch }),
     ...(contentType === undefined ? {} : { contentType }),
     ...(origin === undefined ? {} : { origin }),
     ...(secFetchMode === undefined ? {} : { secFetchMode }),

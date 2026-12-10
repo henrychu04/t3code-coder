@@ -1,3 +1,7 @@
+import { ConnectionTarget, type ConnectionCatalogEntry } from "@t3tools/client-runtime/connection";
+import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
+import { presentThreadShell } from "@t3tools/client-runtime/state/models";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
   type EnvironmentThreadState,
@@ -5,19 +9,30 @@ import {
 import {
   EnvironmentId,
   MessageId,
+  ProjectId,
+  ProviderInstanceId,
   RunId,
+  RuntimeRequestId,
   ThreadId,
+  type OrchestrationV2PendingRuntimeRequestSummary,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
-import { makeThreadProjectionFixture } from "../test-fixtures";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
-import { createRunningThreadKeepAliveAtom } from "./threads";
+import { resolveBackgroundThreadRequest } from "../components/backgroundThreadAnnouncement";
+import { makeThreadProjectionFixture } from "../test-fixtures";
+import {
+  createLocalKeepAliveEnvironmentIdsAtom,
+  createRunningThreadKeepAliveAtom,
+  localKeepAliveEnvironmentIds,
+} from "./threads";
 
 const LOCAL = EnvironmentId.make("local");
 const REMOTE = EnvironmentId.make("remote");
+const NOW = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
 
 type Status = "running" | "starting" | "preparing" | "queued" | "waiting" | "idle";
 function shell(id: string, status: Status | null) {
@@ -26,6 +41,48 @@ function shell(id: string, status: Status | null) {
     "id" | "status"
   >;
 }
+
+function fullShell(
+  id: string,
+  status: Status,
+  pendingRuntimeRequest: OrchestrationV2PendingRuntimeRequestSummary | null = null,
+): OrchestrationV2ThreadShell {
+  const threadId = ThreadId.make(id);
+  const providerInstanceId = ProviderInstanceId.make("codex");
+  return {
+    id: threadId,
+    projectId: ProjectId.make("project-1"),
+    title: `Thread ${id}`,
+    providerInstanceId,
+    modelSelection: { instanceId: providerInstanceId, model: "gpt-5.4" },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    branch: null,
+    worktreePath: null,
+    activeProviderThreadId: null,
+    lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
+    forkedFrom: null,
+    createdBy: "user",
+    creationSource: "web",
+    latestRunId: RunId.make(`run-${id}`),
+    activeRunId: status === "idle" ? null : RunId.make(`run-${id}`),
+    status,
+    pendingRuntimeRequest,
+    latestVisibleMessage: null,
+    latestUserMessageAt: null,
+    hasActionableProposedPlan: false,
+    itemCount: 0,
+    visibleItemCount: 0,
+    createdAt: NOW,
+    updatedAt: NOW,
+    archivedAt: null,
+    settledOverride: null,
+    settledAt: null,
+    lastVisitedAt: null,
+    deletedAt: null,
+  };
+}
+
 function detail(id: string, status: Status, overrides: Partial<EnvironmentThreadState> = {}) {
   const projection = makeThreadProjectionFixture();
   const threadId = ThreadId.make(id);
@@ -63,7 +120,34 @@ function detail(id: string, status: Status, overrides: Partial<EnvironmentThread
   });
 }
 
-function makeHarness() {
+function catalogState(
+  entries: ReadonlyArray<readonly [EnvironmentId, ConnectionCatalogEntry]>,
+): EnvironmentCatalogState {
+  return {
+    isReady: true,
+    entries: new Map(entries),
+  };
+}
+
+// Coder: every workspace is a Coder target reached through its helper; there are no
+// primary, bearer, relay, or SSH targets.
+function workspaceEntry(
+  environmentId: EnvironmentId,
+): readonly [EnvironmentId, ConnectionCatalogEntry] {
+  return [
+    environmentId,
+    {
+      target: new ConnectionTarget({
+        environmentId,
+        label: "Workspace",
+        httpBaseUrl: "http://127.0.0.1:3773",
+        wsBaseUrl: "ws://127.0.0.1:3773/ws",
+      }),
+    },
+  ];
+}
+
+function makeHarness(environmentIdsAtom?: Atom.Atom<ReadonlyArray<EnvironmentId>>) {
   const tasks: Array<() => void> = [];
   const registry = AtomRegistry.make({
     scheduleTask: (task) => {
@@ -78,7 +162,9 @@ function makeHarness() {
     Atom.keepAlive,
   );
   const threads = Atom.family((_environmentId: EnvironmentId) =>
-    Atom.make<ReadonlyArray<ReturnType<typeof shell>>>([]).pipe(Atom.keepAlive),
+    Atom.make<ReadonlyArray<Pick<OrchestrationV2ThreadShell, "id" | "status">>>([]).pipe(
+      Atom.keepAlive,
+    ),
   );
   const keys = new Set<string>();
   const states = Atom.family((_key: string) =>
@@ -92,7 +178,7 @@ function makeHarness() {
     return states(key);
   };
   const keepAlive = createRunningThreadKeepAliveAtom({
-    environmentIdsAtom: environmentIds,
+    environmentIdsAtom: environmentIdsAtom ?? environmentIds,
     threadsAtom: threads,
     stateAtom,
   });
@@ -109,6 +195,14 @@ function makeHarness() {
     },
   };
 }
+
+describe("localKeepAliveEnvironmentIds", () => {
+  it("Coder: keeps no workspace alive, since every workspace is remote", () => {
+    expect(
+      localKeepAliveEnvironmentIds(catalogState([workspaceEntry(LOCAL), workspaceEntry(REMOTE)])),
+    ).toEqual([]);
+  });
+});
 
 describe("createRunningThreadKeepAliveAtom", () => {
   it("keeps running threads open across shell updates and thread view visits", () => {
@@ -165,5 +259,47 @@ describe("createRunningThreadKeepAliveAtom", () => {
     expect(h.openStreams()).toEqual(["remote:d"]);
     h.registry.set(h.environmentIds, [LOCAL]);
     expect(h.openStreams()).toEqual([]);
+  });
+
+  it("skips remote detail streams while preserving shell approval/input alerts", () => {
+    const catalogAtom = Atom.make(catalogState([workspaceEntry(REMOTE)])).pipe(Atom.keepAlive);
+    const h = makeHarness(createLocalKeepAliveEnvironmentIdsAtom(catalogAtom));
+
+    const remoteApprovalShell = fullShell("r-approval", "waiting", {
+      id: RuntimeRequestId.make("req-approval"),
+      kind: "command",
+      createdAt: NOW,
+    });
+    const remoteInputShell = fullShell("r-input", "waiting", {
+      id: RuntimeRequestId.make("req-input"),
+      kind: "user_input",
+      createdAt: NOW,
+    });
+
+    h.registry.set(h.threads(REMOTE), [
+      fullShell("remote-run", "running"),
+      remoteApprovalShell,
+      remoteInputShell,
+    ]);
+
+    // Coder: no workspace is desktop-local, so none mounts background detail streams.
+    expect(h.openStreams()).toEqual([]);
+
+    // Background approvals and user-input requests on hidden remote threads still arrive via the shell stream.
+    const approvalThread = presentThreadShell(REMOTE, remoteApprovalShell);
+    expect(approvalThread.hasPendingApprovals).toBe(true);
+    expect(resolveThreadListStatus(approvalThread)).toBe("approval");
+    expect(resolveBackgroundThreadRequest(approvalThread)).toEqual({
+      request: "approval",
+      requestId: "req-approval",
+    });
+
+    const inputThread = presentThreadShell(REMOTE, remoteInputShell);
+    expect(inputThread.hasPendingUserInput).toBe(true);
+    expect(resolveThreadListStatus(inputThread)).toBe("input");
+    expect(resolveBackgroundThreadRequest(inputThread)).toEqual({
+      request: "input",
+      requestId: "req-input",
+    });
   });
 });

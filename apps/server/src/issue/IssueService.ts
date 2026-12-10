@@ -277,32 +277,38 @@ const make = Effect.gen(function* () {
           );
         }),
       ),
-      Effect.map((bound) => {
-        const host = filter.host?.trim().toLowerCase();
-        const supported: SupportedProject[] = [];
-        const unimplemented = new Map<
-          string,
-          { tracker: IssueTrackerKind; projectIds: Set<ProjectId> }
-        >();
-        for (const candidate of bound.flat()) {
-          if (host !== undefined && candidate.host !== host && candidate.host !== filter.authority)
-            continue;
-          const api = registry.get(candidate.tracker);
-          if (api === null) {
-            const counted = unimplemented.get(candidate.host);
-            if (counted === undefined)
-              unimplemented.set(candidate.host, {
-                tracker: candidate.tracker,
-                projectIds: new Set([candidate.project.id]),
-              });
-            else counted.projectIds.add(candidate.project.id);
-            continue;
+      Effect.flatMap(
+        Effect.fnUntraced(function* (bound) {
+          const host = filter.host?.trim().toLowerCase();
+          const supported: SupportedProject[] = [];
+          const unimplemented = new Map<
+            string,
+            { tracker: IssueTrackerKind; projectIds: Set<ProjectId> }
+          >();
+          for (const candidate of bound.flat()) {
+            if (
+              host !== undefined &&
+              candidate.host !== host &&
+              candidate.host !== filter.authority
+            )
+              continue;
+            const api = yield* registry.get(candidate.tracker);
+            if (api === null) {
+              const counted = unimplemented.get(candidate.host);
+              if (counted === undefined)
+                unimplemented.set(candidate.host, {
+                  tracker: candidate.tracker,
+                  projectIds: new Set([candidate.project.id]),
+                });
+              else counted.projectIds.add(candidate.project.id);
+              continue;
+            }
+            // Coder: git hosts read with the workspace's own login, never a standalone account.
+            supported.push({ ...candidate, api });
           }
-          // Coder: git hosts read with the workspace's own login, never a standalone account.
-          supported.push({ ...candidate, api });
-        }
-        return { supported, unimplemented };
-      }),
+          return { supported, unimplemented };
+        }),
+      ),
     );
 
   /**

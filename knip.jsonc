@@ -23,8 +23,10 @@
     // Mobile's Issues screen (cut) sorts with issueOrder; mobile link presentation reads the names.
     "packages/client-runtime/src/issueList.ts": ["exports", "nsExports"],
     "packages/shared/src/markdownLinks.ts": ["exports", "nsExports"],
-    // 70ec4c2d73 sync: only the Nitro mobile port (cut) reads it at this pin; upstream web tests
-    // import it from 8ca12d0813 on, so drop this entry once that lands.
+    // 43c58fae01 sync: mobile (cut) reads reviewCommentFormat's selection helpers and threadUndo's
+    // nextSequence; the HTTP thread history route (cut) reads the history-page body dedupe.
+    "packages/client-runtime/src/state/threadUndo.ts": ["exports", "nsExports"],
+    "packages/shared/src/orchestrationV2DedupedBodies.ts": ["exports", "nsExports"],
     "packages/shared/src/reviewCommentFormat.ts": ["exports", "nsExports"],
     // c4c0b716c2 sync: #49319 deleted the tests that read these here. Mobile and cloud (cut) read
     // findErrorTraceId, resolveMobileSideThreadPresentation, turnHasChanges,

@@ -51,8 +51,8 @@ catalog:
   lightningcss: 1.33.0
   tailwindcss: 4.3.3
   tldts: 7.4.2
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
   yaml: 2.9.0
   # Markdown pipeline: the server counts find matches with the same parser the
   # web renders with, so both must resolve to one version.
@@ -83,7 +83,7 @@ overrides:
   "@legendapp/list": 3.9.0
   "@pierre/diffs": 1.7.0-beta.4
   node-pty: 1.2.0-beta.15
-  "@vitest/browser": 5.1.1
+  "@vitest/browser": 5.1.2
   # Keep jsdom's optional peer consistent so Vite+ has one test-runner instance.
   "@exodus/bytes>@noble/hashes": "1.8.0"
   "@effect/atom-react": "catalog:"
@@ -142,7 +142,7 @@ patchedDependencies:
   # A browser test's first tester socket can close before opening on a busy runner; the
   # reconnect then opens but the tester keeps waiting on the dead attempt and fails after 60s.
   # https://github.com/vitest-dev/vitest/issues/10166
-  "@vitest/browser@5.1.1": patches/@vitest__browser@5.1.1.patch
+  "@vitest/browser@5.1.2": patches/@vitest__browser@5.1.2.patch
 
 # Unmet peers fail resolution, so a pin outside a dependency's peer range is
 # caught when the lockfile changes instead of scrolling past as a warning.
@@ -150,6 +150,8 @@ strictPeerDependencies: true
 
 peerDependencyRules:
   ignoreMissing:
+    # Coder: the Agent SDK is type-only here, so its MCP SDK peer is never loaded.
+    - "@modelcontextprotocol/sdk"
     - ioredis
     # Coder: peers are not auto-installed, and @effect/platform-node 4.1's Redis peer is unused.
     - redis
@@ -193,16 +195,16 @@ minimumReleaseAgeExclude:
   - "@effect/platform-node@4.2.0"
   - "@effect/vitest@4.2.0"
   - effect@4.2.0
-  - "@voidzero-dev/vite-plus-core@8.3.8001"
-  - "@voidzero-dev/vite-plus-darwin-arm64@1.8.0"
-  - "@voidzero-dev/vite-plus-darwin-x64@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-x64-musl@1.8.0"
-  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.8.0"
-  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.8.0"
-  - vite-plus@1.8.0
+  - "@voidzero-dev/vite-plus-core@8.4.0"
+  - "@voidzero-dev/vite-plus-darwin-arm64@1.9.0"
+  - "@voidzero-dev/vite-plus-darwin-x64@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.9.0"
+  - "@voidzero-dev/vite-plus-linux-x64-musl@1.9.0"
+  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.9.0"
+  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.9.0"
+  - vite-plus@1.9.0
   - "@generaltranslation/api@0.7.0-samsara.4"
   - "@generaltranslation/compiler@2.0.0-samsara.14"
   - "@generaltranslation/format@1.0.0-samsara.13"

@@ -269,7 +269,7 @@ const harness = (
       // The Tools page's handlers (#47948) capture these.
       stub(AgentMcpServers.AgentMcpServers),
       stub(McpServerIcons.McpServerIcons),
-      Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
+      Layer.succeed(BuiltInDrivers.SourceControlDrivers, BuiltInDrivers.fromInstances([])),
       ServerConfig.layer(config),
       WorkspacePaths.layer,
     ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));

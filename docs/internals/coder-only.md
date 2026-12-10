@@ -383,17 +383,19 @@ file picker, without the desktop-only picker for files outside the project.
 site uses.
 
 The gateway serves a workspace's asset URLs at `/api/workspaces/<id>/api/assets/*`
-(`apps/coder-gateway/src/assetProxy.ts`). It forwards `GET` and `HEAD`, with only `Range` and
-`If-Range`, and the `Origin` and `Sec-Fetch-Mode`/`Sec-Fetch-Dest` that tell an MCP app's frame
+(`apps/coder-gateway/src/assetProxy.ts`). It forwards `GET` and `HEAD` with the path's query
+(upstream's HTML render fullscreen flag, #49356), only `Range`, `If-Range`, and `If-None-Match`
+(at most `CODER_ASSET_IF_NONE_MATCH_MAX_LENGTH`; a longer one is dropped), and the `Origin` and `Sec-Fetch-Mode`/`Sec-Fetch-Dest` that tell an MCP app's frame
 navigation from a readable fetch (#49267; one longer than `CODER_ASSET_ORIGIN_MAX_LENGTH` or
 `CODER_ASSET_SEC_FETCH_MAX_LENGTH` gets a 400 rather than being dropped), over the helper's gateway-only `coder.serveAsset` stream
 (`coderAssets.ts`), which runs
 upstream's route in process and returns its status, an allowlist of its headers (type, length,
-range, disposition, caching, validators, and its document CSP), and the body in acknowledged chunks
+range, disposition, caching, validators, `Vary`, and its document CSP), and the body in acknowledged chunks
 of at most `CODER_ASSET_BODY_CHUNK_BYTES`. It answers 503 unless the workspace is already connected,
 so an asset request never starts a connection. A closed request interrupts the read; the RPC bridge
 rejects the method from the browser. Responses keep upstream's caching (`private, max-age=3600`,
-and `no-store` for video and audio).
+and `no-store` for video and audio) and #48474's weak `ETag` and 304 revalidation. `apps/server/src/httpConditional.ts` has no
+`matchesConditionalHeaders`, whose one caller is upstream's uncarried static web route.
 
 A workspace's `httpBaseUrl` is that gateway path, and client-runtime's `resolveAssetUrl` resolves
 upstream's root-relative URL below it (`Coder:`). External web images and videos load from their
@@ -485,7 +487,9 @@ checks that every name here still exists and that every modified upstream file i
   on-demand workspace-snapshot stripping (`workspaceSnapshotsOnDemand`) has no usage-limit commands;
   settings redaction gets a constant `settingsClient` (`secretReferences: true`), because the helper
   has no WebSocket query to read upstream's `clientCapabilities` from (#27760), and its one client
-  is the fork's web build.
+  is the fork's web build. A shell or thread snapshot that cannot fit one helper stdio frame
+  (`exceedsHelperStdioFrame`) fails its subscription instead of ending the helper connection; the
+  shell snapshot is measured as the RPC encodes it, after negotiated compaction.
 - `persistence/DatabaseStorage.ts` is built beside `StorageCleanup` once startup completes. The
   helper has no `t3` CLI, so `compactCommand` is empty instead of a `t3 doctor` command; Settings
   always offers **Reclaim** instead (the helper provides `ServerRestart` and every scope is granted).
@@ -661,7 +665,10 @@ checks that every name here still exists and that every modified upstream file i
   `CoderWsRpcGroup` carries `tools.agentMcpServers` and `mcpGateway.serverIcons`, which
   `ws.ts` serves from settings' HTTP servers through `McpServerIcons.ts` without a token
   (contracts `provider.ts` keeps only `McpServerIcons`, `rpc.ts` its `WsMcpServerIconsRpc`), and
-  `coderServer.ts` provides `AgentMcpServers` and `McpServerIcons`. `AgentMcpServers.ts` reads
+  `coderServer.ts` provides `AgentMcpServers` and `McpServerIcons`. #49729's server table is
+  carried with rows from the settings' servers and their icons (no gateway rows, groups, or
+  turned-off row), and `toolsSettings.logic.ts` replaces the gateway classification with
+  `mcpServerNote`, a note read from the server's own config. `AgentMcpServers.ts` reads
   only Claude's and Codex's configs, and its import list shows each discovered server's URL or
   command and arguments in the browser as upstream does (owner choice, 2026-12-09, as with the
   MCP servers in settings). Icons are looked up from the saved URL: one written as a `${VAR}`
@@ -792,6 +799,9 @@ checks that every name here still exists and that every modified upstream file i
   thread's provider event log (#45058), and upstream's shared `logging.ts` rotating writer
   (with #44546) is not carried, since every user of it is cut. provider-core's `maintenanceResolver.ts` and
   `providerStatusCache.ts` log the first cause tag in place of the omitted observability helper.
+- provider-core's `maintenance.ts` has no `requireVerifiedLatestVersion` and
+  `providerMaintenanceRunner.ts` none of its fail-closed branches (#47244): only the cut
+  Antigravity driver sets it. The post-drain ownership recheck is carried.
 - `mcp/toolkits/orchestrator/handlers.ts` has no `t3_environment_link` or `t3_environment_unlink`.
 - `mcp/toolkits/attachment/tools.ts`: `t3_attachment_prepare_upload` takes a `path` beside
   `upload`, needs storage's services, returns only `attachmentId`, and its description names the
@@ -950,8 +960,11 @@ checks that every name here still exists and that every modified upstream file i
 - `vcs.ts` and `git.ts` add the helper-only ref-status and thread-branch rename schemas;
   `assets.ts` omits native app icons; tool items keep legacy screenshot `artifacts`; rate-limit
   events carry the raw payload.
-- Terminal attach input adds `afterSequence` and `afterEpoch`, snapshots add `attachEpoch`, and the
-  attach stream adds a `resumed` event.
+- From the 43c58fae01 sync: `server.ts`'s `discoveryUpdated` config event and `rpc.ts`'s
+  `discoveryDeltas` subscribe option (the fork's `ServerConfig` has no editors, remote open
+  targets, or direct endpoints), `checkStampsUpdated`'s usage-limit source stamps (#41291 is cut),
+  and `environment.ts`'s `wsAckWindow` (#48440's Ack batching is negotiated on upstream's `/ws`
+  URL, which the helper lacks).
 - `settings.ts` declares `UsageModelFilter` for the `usageModelFilter` server setting (#28952)
   because contracts' `usage.ts` is not carried; client-runtime's `state/server.ts` has no usage
   atoms.
@@ -960,21 +973,19 @@ checks that every name here still exists and that every modified upstream file i
 
 ### Terminals
 
-- `terminal/Manager.ts` keeps a bounded attach replay window (`DEFAULT_ATTACH_REPLAY_*`) and
-  answers an attach with `afterSequence` by replaying the gap and a `resumed` event; each shell
-  session has an `attachEpoch`, and a cursor naming another epoch gets a snapshot. Terminals poll
-  the process table themselves, record no metrics, and get no managed ACP
-  directories on `PATH`.
-- client-runtime adds `TerminalBufferCache`, a bounded memory cache that seeds a reattach and
-  supplies its `afterSequence` and `afterEpoch`; a resumed attach of a closed terminal gets
-  upstream's `closed` event. `ThreadTerminalDrawer` opens only URL links (see Servers), never
-  paths, so it has no file-metadata link check (#30526: `validateLink`, `onLinkHover`).
+- Terminals reattach with upstream's incremental attach (#48490); the fork's own resume window was
+  dropped for it. `terminal/Manager.ts` polls the process table itself, records no metrics, and
+  puts no managed ACP directories on `PATH`. `terminal/OutputProtocol.ts` releases one chunk per
+  Ack, with no negotiated Ack window (#48440, see Contracts).
+- `ThreadTerminalDrawer` opens only URL links (see Servers), never paths, so it has no
+  file-metadata link check (#30526: `validateLink`, `onLinkHover`).
 
 ### Source control and merge requests
 
 - `source-control-definitions`' `registry.ts` registers only GitLab's definition and the server's
-  `sourceControl/sourceControlDefinitions.ts` only the GitLab driver, so every other kind reads as
-  the generic host. `sourceControlClients.ts` drops `readHostCredentialSettings` and its types. The
+  `sourceControl/builtInDrivers.ts` loads only the GitLab driver on first use (#50226's lazy
+  drivers, with no feature flag), so every other kind reads as the generic host; the helper bundle
+  still includes it. `sourceControlClients.ts` drops `readHostCredentialSettings` and its types. The
   registry's `parseChangeRequestUrl` and `parseIssueUrl` (core `shared/definition.ts`) reject a URL
   with credentials.
   `canonicalizeGitCafePullRequestUrl` is an identity.
@@ -1361,14 +1372,18 @@ checks that every name here still exists and that every modified upstream file i
   size.
 - Cached data and drafts are cleared only when a workspace leaves the Coder config (stopped and
   disconnected workspaces also leave the platform registrations); the mapping is memory-only.
-- client-runtime's RPC session sends no `providerCatalogsOnDemand` subscribe option (#28487), nor
-  #35072's `providerCatalogDigests` or `providerStatusDeltas`; only upstream's mobile app sets
-  them, so the server keeps sending every catalog. The session and `state/server.ts` subscribe with
-  upstream web's `environmentThemes` and `modelCapabilityProfiles` (#46798) only, without its
-  usage-limit and host-pressure options, so its refresh asks for no `omitProviders` or `machineCatalog` and holds no fetched machine
-  catalogs, and `snapshotBasis` compares the full lists. The server side (`ws.ts`'s
-  `catalogsPerCwd`, catalog digests, and status deltas) and `serverConfigProjection.ts` are
-  upstream's.
+- client-runtime's RPC session subscribes with upstream web's config options (keybinding
+  overrides, sparse settings, environment themes, on-demand catalogs with digests, provider status
+  deltas, and model capability profiles) without its usage-limit and host-pressure options, as
+  `rpc/session.ts`'s `SESSION_SERVER_CONFIG_INPUT`, which `state/server.ts` reuses so it shares
+  the session's stream (its `updateSettings` always asks for a sparse result, and its keybinding
+  mutations for overrides only). Its refresh always
+  asks for on-demand catalogs (and upstream's `machineCatalog` when the held lists are stale) but
+  never `omitProviders`. The session sends no batched Acks (#48440;
+  its idle-only pings are carried and pass through the gateway to the helper) and no
+  `discoveryDeltas`. `ws.ts`'s `withConfigDeltas` covers providers only, and
+  `serverConfigProjection.ts` applies no `discoveryUpdated` event or usage-limit source stamps
+  (see Contracts); the rest of the server side is upstream's.
 - Mobile's steady thread list (#34596) is not carried: no `state/steadyShells.ts`, its `shell.ts`
   re-export, or `threadCommands.ts`'s `rowActionsAtom`; `threadInbox.ts`'s stale-exit fix is.
 - `state/server.ts` (client-runtime) and the web provider list stay limited to the helper's methods
@@ -1377,6 +1392,23 @@ checks that every name here still exists and that every modified upstream file i
 - `ProviderSettingsPanel`'s `ProviderInstanceRow` passes no ACP sign-in, managed Codex runtime, or
   provider setup section (it passes `acpProjects` for Kilo Code's native sessions), and
   `RemoteSessionGatedProviderSettings` grants operate access without the remote-session check.
+- Favorite environments (#49354) keep upstream's pin UI (`BranchToolbarEnvironmentSelector.tsx`,
+  `CommandPalette.tsx`, the sidebar), but upstream stores pins in the connection catalog document,
+  which the fork does not carry. client-runtime `platform/persistence.ts` adds an
+  `EnvironmentPinStore` reference (session-only by default), `connection/registry.ts` reads and
+  writes pins through it without reconnecting, `connection/catalog.ts` adds `pinned` to an entry,
+  and `state/connections.ts` exposes `setPinned`; web `connection/environmentPinStore.ts` keeps the
+  pinned workspace ids in this browser's `localStorage` (non-secret, boundary 9) and
+  `connection/storage.ts` provides it. A removed workspace keeps its pin.
+- `state/threads.ts`'s `localKeepAliveEnvironmentIds` (#48443) returns none: every workspace is
+  remote (helper stdio over `coder ssh`), the active workspace that stands in for the primary
+  environment included, so no running thread keeps a background detail stream.
+- `state/clientHostEnvironment.ts` answers false for every workspace (the gateway's loopback URL is
+  not the workspace's machine), so file previews never treat a workspace file as local.
+- client-runtime `state/pullRequests.ts` carries #48507's scoped refreshes without upstream's pull
+  request router (`state/pullRequestRouting.ts` is not carried). The workspace always answers, so
+  the detail, preview, and linked-summary queries' `onAnswer` record the reply's `projectId` as the
+  serving project, which upstream's router reports when the origin answers.
 
 ### Settings
 
@@ -1478,7 +1510,8 @@ checks that every name here still exists and that every modified upstream file i
   `@effect/platform-node>undici` is removed; the gateway pins its own `ws`/`@types/ws`;
   `ignoredOptionalDependencies` keeps the Agent SDK's Claude binaries and `@napi-rs/canvas` off the
   laptop. Peers are not auto-installed, so with upstream's `strictPeerDependencies`
-  `peerDependencyRules.ignoreMissing` also lists `@effect/platform-node`'s unused `redis` peer.
+  `peerDependencyRules.ignoreMissing` also lists `@effect/platform-node`'s unused `redis` peer and
+  the Agent SDK's `@modelcontextprotocol/sdk` peer (the SDK is type-only, so it is never loaded).
 - Typechecks run upstream's `@effect/tsgo` (`effect-tsgo tsrs`, #31028), whose platform
   packages ship native binaries. The root `typecheck:*` scripts are the fork's and run the same
   command per app; `typescript-legacy` sits in the root devDependencies, because knip's
@@ -1550,8 +1583,7 @@ checks that every name here still exists and that every modified upstream file i
   place of upstream's primary target; `useThreadActions.permissions.test.ts` drops the
   mini-player state, `mediaContent.test.ts` the desktop
   media read, and `settingsSearch.test.ts` the browser search row.
-  From abac6837e9: `PullRequestService.test.ts` keeps the single-host check-cache test (#31146's Azure cases are
-  cut); provider-acp-registry's `driver.test.ts` runs #35458's learned-models test on a local Kilo
+  From abac6837e9: provider-acp-registry's `driver.test.ts` runs #35458's learned-models test on a local Kilo
   Code command; `AgentSessionImporter.test.ts` builds the importer without
   the managed-policy settings layer; `useShownThreadRouteTarget.browser` reaches `/new` by `href`
   (no Usage page or prompt-link route); `DraftHeroHeadline.browser.test.tsx` (#29846) is not carried, since it needs
@@ -1600,6 +1632,13 @@ checks that every name here still exists and that every modified upstream file i
   From c2e3cec139: the watch race cases in `PullRequestWatchService.test.ts` and
   `runtimeLayer.test.ts` watch a GitLab merge request URL, and
   `DiffPanel.browser.test.tsx`'s nested-repository case (#47394) expects no editor open.
+  From 43c58fae01: `PullRequestService.test.ts` drops #48507's two Azure DevOps selector-identity
+  cases and `SourceControlProviderRegistry.test.ts` #50226's two-host claim case; #49381's
+  heredoc cases in `PullRequestSyncReactor.test.ts`, #49683's in the pull request toolkit's
+  `handlers.test.ts`, and #49703's in `IssueService.test.ts` use GitLab URLs;
+  `HandoffGit.test.ts` imports `NodeHttpServer` by subpath (the package index loads `NodeRedis`,
+  whose `redis` peer is not installed); and `ClaudeAgentSdkQueryRunner.test.ts`'s detached-job
+  case (#49350) returns early on macOS, whose `ps -E` prints no launch environment.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,
@@ -1624,7 +1663,10 @@ checks that every name here still exists and that every modified upstream file i
   client-runtime `pullRequests.test.ts` builds its runtime without a query store, and
   `AcpRegistryAdapterV2.test.ts`'s thread-env case (#30361) checks only `T3CODE_THREAD_ID`.
   Upstream's server tests for cut surfaces are dropped: `ws.test.ts`'s failed-publish refresh
-  (#29688, it builds the session `layerWsRpc`), `PullRequestService.test.ts`'s pinned-account
+  (#29688, it builds the session `layerWsRpc`) and the eight #48446/#48467/#48480/#48483/#48486
+  cases on that layer or its `callOmittableShellWire` harness, named in its note (its
+  text-delta resume parity case is carried with upstream's `applyThreadStreamItem` inlined),
+  `PullRequestService.test.ts`'s pinned-account
   preview, `AssetAccess.test.ts`'s GitHub repository-preservation case, and
   `ScheduledTaskService.test.ts`'s policy ceiling (and the managed-policy layer in its named-task
   case). `modelSelection.test.ts` runs
@@ -1723,7 +1765,8 @@ them, the file is named here.
 - **Server self-update and CLI.** No npm release check (`cloud/npmRelease.ts`), "Update
   everything", update tracks, `t3 doctor` (`persistence/DatabaseMaintenance.ts` is carried for
   Settings' Reclaim, so its `inspect` and `removeLegacyDatabase` have no caller), `t3 triage`, or
-  desktop update button in `lib/bootError.ts`. Neither is the `t3` command installer (#33150,
+  desktop update button in `lib/bootError.ts`; client-runtime `state/server.ts`'s shared lifecycle
+  state (#48443) has no `updateOutcome`. Neither is the `t3` command installer (#33150,
   #33153): shared `shell.ts` has no `readUserLoginShell`, `pathSetup`, or `pathSetupCommand`.
   `t3 service` on Windows (#34524) is cut with it (`docs/user/install.md` keeps the fork's text),
   and #26763's CLI ownership check: `persistence/Sqlite.ts` has no `ServerOwnsDatabaseError`,
@@ -1884,7 +1927,8 @@ them, the file is named here.
 - **Use T3 Code in another app** (#33196). Outside agents reach T3 over its MCP HTTP server with
   OAuth, pairing codes, and T3 Connect (`AGENTS.md` boundaries 3 and 6): no
   `mcp/UseInAnotherAppDialog.tsx`, `mcpApps.ts`, or `mcpGate.ts`, no palette action in
-  `CommandPalette.tsx`, no MCP approval codes in contracts `auth.ts`, and no `mcpApprovalCodes`
+  `CommandPalette.tsx`, no dialog host in `LazyRootDialogs.tsx` (which keeps only the custom
+  snooze host), no MCP approval codes in contracts `auth.ts`, and no `mcpApprovalCodes`
   capability in `environment.ts`. Its narrow-screen layout for `FoldedSettingsSection.tsx` is
   carried. #34245's deferred tool exposure for Copilot over HTTP MCP is cut too: no
   `mcp/McpToolExposure.ts` or `toolSearch` toolkit. Provider-core `mcpSession.ts` keeps
@@ -2187,6 +2231,34 @@ them, the file is named here.
     `SidebarNavigationSettings.tsx` list only merge requests and issues.
   - Upstream's browser tests on cut harnesses: `Sidebar.wokeRow.browser.test.tsx` (fake app
     environment) and `settings/LinkEnvironmentDialog.browser.test.tsx` (peer-link pairing).
+- From the 43c58fae01 sync:
+  - Read-aloud (#35910 and its follow-ups), like voice input: carried files keep none of its
+    hunks (`AssistantSelectionToolbar.tsx`'s read-from-here action, `markdownRenderer.ts`'s speech
+    offsets, `wordsHast.ts`'s math source range and #50217's checks of it in `wordsHast.test.ts`,
+    `ChatMarkdown.tsx`'s and `MarkdownFileLink.tsx`'s `spoken` prop, shared
+    `fileLinks.ts`'s `fileLinkLabelParts`, and the export of `markdownMath.ts`'s
+    `mayContainMath`).
+  - Install and sign-in from Welcome (#49783) and renaming an environment (#49799): Coder names
+    workspaces, and providers are configured in the workspace.
+  - #49448's headless host approval (relay), #48440's Ack batching (see Contracts; its idle pings
+    are carried), #48474's response compression and compact peer reads (contracts'
+    `PeerLinkSubscribeThreadInput`; `peerLinksSubscribeThread` keeps `PeerLinkThreadInput`),
+    #48486's and #48507's mobile and incremental usage parts (contracts'
+    `ServerProcessResourceHistoryInput.sinceTimestamp` and its result's `incremental`), and
+    #48443's device and preview stream changes.
+  - #49422's Codex direct-tools MCP registration (provider-core `mcpSession.ts` has no
+    `MCP_DIRECT_TOOLS_HEADER` or `CODEX_DIRECT_ONLY_T3_TOOLS`), and #39930's Antigravity-only
+    `preferResumeSession` (provider-acp `adapter.ts` loads first) with its `acp-mock-agent.ts`
+    switches; its reset after a failed configure is carried.
+  - Later commits on cut surfaces: #49966's no-copy-on-write probe for `t3 service`
+    (`noCopyOnWrite.ts`'s `setNoCopyOnWrite`), #49745's oversize attachment local path (desktop;
+    `useComposerAttachmentIntake.ts`), #49891's agent feedback inheritance label
+    (`SettingInheritance.tsx`), the mobile Home reorder exports of client-runtime
+    `threadShell.ts` (#49742), contracts `previewAutomation.ts`'s `profileWarning` (#50155,
+    browser preview), #50503's trace upload pacing, the wire benchmark environment names in shared
+    `testing/providerEnv.ts`, the doctor-only `directory` of `DatabaseMaintenance.ts`'s space
+    shortfall (#49774), #50492's `desktopBridge` image copy in `MediaActions.tsx`, the MCP sign-in rekey
+    in `ClaudeAdapterV2.ts`, and the Labs fast-checkout row (`settingsSearch.test.ts`).
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and

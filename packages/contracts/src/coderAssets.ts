@@ -13,16 +13,29 @@ export const CODER_ASSET_ORIGIN_MAX_LENGTH = 2048;
 export const CODER_ASSET_SEC_FETCH_MAX_LENGTH = 64;
 
 /**
+ * Coder: the longest forwarded If-None-Match; the asset route's weak ETags are short, and a longer
+ * one is dropped, which only costs a full response.
+ */
+export const CODER_ASSET_IF_NONE_MATCH_MAX_LENGTH = 256;
+
+/**
  * Coder: an upstream asset (`/api/assets/*`, `GET`/`HEAD`) or attachment upload
  * (`/api/attachments/upload/*`, `POST`) request the gateway forwards to the helper. An upload's
  * body follows over `coder.writeRequestBody` under `bodyId`.
  */
 export const CoderServeAssetInput = Schema.Struct({
   method: Schema.Literals(["GET", "HEAD", "POST"]),
-  /** The request path, starting with upstream's `/api/assets/` or `/api/attachments/upload/`. */
+  /**
+   * The request path, starting with upstream's `/api/assets/` or `/api/attachments/upload/`; an
+   * asset path keeps its query (upstream's HTML render fullscreen flag, #49356).
+   */
   path: Schema.String.check(Schema.isMaxLength(8192)),
   range: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(256))),
   ifRange: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(256))),
+  // Lets upstream's asset route answer 304 for an unchanged file (#48474).
+  ifNoneMatch: Schema.optionalKey(
+    Schema.String.check(Schema.isMaxLength(CODER_ASSET_IF_NONE_MATCH_MAX_LENGTH)),
+  ),
   contentType: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(256))),
   contentLength: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   bodyId: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),

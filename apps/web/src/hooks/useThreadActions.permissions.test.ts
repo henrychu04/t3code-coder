@@ -10,9 +10,14 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { useRightPanelStore } from "../rightPanelStore";
+import {
+  readThreadDetailsExpanded,
+  removeThreadDetailsExpanded,
+  setThreadDetailsExpanded,
+} from "../threadDetailsExpandedStore";
 
 const state = vi.hoisted(() => ({
   serverConfig: { shellThreadFamilies: false },
@@ -26,7 +31,7 @@ const state = vi.hoisted(() => ({
     worktreePath: string | null;
     lineage: {
       parentThreadId: ThreadId | null;
-      relationshipToParent: "fork" | null;
+      relationshipToParent: "fork" | "subagent" | null;
       rootThreadId: ThreadId;
       sideChat?: boolean;
     };
@@ -35,8 +40,13 @@ const state = vi.hoisted(() => ({
   }[],
   familyThreads: [] as {
     id: ThreadId;
-    lineage: { parentThreadId: ThreadId | null; sideChat?: boolean };
+    lineage: {
+      parentThreadId: ThreadId | null;
+      relationshipToParent?: "fork" | "subagent" | null;
+      sideChat?: boolean;
+    };
   }[],
+  worktreeThreadIds: [] as ThreadId[],
   requests: [] as { action: string; environmentId: string; input: { threadId?: string } }[],
   localEffects: [] as string[],
   confirm: vi.fn<(message: string) => Promise<boolean>>(),
@@ -84,16 +94,21 @@ vi.mock("../state/use-atom-query-runner", () => ({
       ? state.familyLookupFails
         ? AsyncResult.failure(Cause.fail(new Error("Family lookup failed")))
         : AsyncResult.success({ threads: state.familyThreads })
-      : state.sessionLookupFails
-        ? AsyncResult.failure(Cause.fail(new Error("Session lookup failed")))
-        : AsyncResult.success({
-            authenticated: true,
-            scopes: [...(state.scopes.get(environmentId) ?? [])],
-            auth: { serverUpdateScope: "environment:maintain" },
-          }),
+      : family === "worktreeThreadIds"
+        ? AsyncResult.success({ threadIds: state.worktreeThreadIds })
+        : state.sessionLookupFails
+          ? AsyncResult.failure(Cause.fail(new Error("Session lookup failed")))
+          : AsyncResult.success({
+              authenticated: true,
+              scopes: [...(state.scopes.get(environmentId) ?? [])],
+              auth: { serverUpdateScope: "environment:maintain" },
+            }),
 }));
 vi.mock("../state/orchestration", () => ({
-  orchestrationEnvironment: { threadFamily: "threadFamily" },
+  orchestrationEnvironment: {
+    threadFamily: "threadFamily",
+    worktreeThreadIds: "worktreeThreadIds",
+  },
 }));
 vi.mock("../state/server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../state/server")>();
@@ -198,6 +213,7 @@ import { useThreadActions } from "./useThreadActions";
 function seedThreadPanelState(ref: ScopedThreadRef) {
   useRightPanelStore.getState().show(ref);
   useDiffPanelStore.getState().selectGitScope(ref, "branch");
+  setThreadDetailsExpanded(ref, "pullRequests", true);
 }
 
 function threadPanelStatePresence(ref: ScopedThreadRef) {
@@ -205,11 +221,12 @@ function threadPanelStatePresence(ref: ScopedThreadRef) {
   return {
     rightPanel: key in useRightPanelStore.getState().byThreadKey,
     diffPanel: key in useDiffPanelStore.getState().byThreadKey,
+    threadDetailsExpanded: readThreadDetailsExpanded(ref, "pullRequests"),
   };
 }
 // Coder: no browser preview, so there is no mini-player state to seed or clear.
-const panelStateKept = { rightPanel: true, diffPanel: true };
-const panelStateCleared = { rightPanel: false, diffPanel: false };
+const panelStateKept = { rightPanel: true, diffPanel: true, threadDetailsExpanded: true };
+const panelStateCleared = { rightPanel: false, diffPanel: false, threadDetailsExpanded: false };
 
 const primary = EnvironmentId.make("primary");
 const secondary = EnvironmentId.make("secondary");
@@ -256,6 +273,7 @@ beforeEach(() => {
   state.serverConfig.shellThreadFamilies = false;
   state.familyLookupFails = false;
   state.familyThreads = [];
+  state.worktreeThreadIds = [];
   state.scopes = new Map([
     [primary, new Set([AuthOrchestrationOperateScope])],
     [secondary, new Set<string>()],
@@ -280,6 +298,8 @@ beforeEach(() => {
   state.sessionLookupFails = false;
   useRightPanelStore.setState(useRightPanelStore.getInitialState(), true);
   useDiffPanelStore.setState(useDiffPanelStore.getInitialState(), true);
+  removeThreadDetailsExpanded(target);
+  removeThreadDetailsExpanded(scopeThreadRef(secondary, ThreadId.make("side-chat")));
 });
 
 describe("thread action permissions", () => {
@@ -329,17 +349,21 @@ describe("thread action permissions", () => {
       },
     ];
     state.threads = [];
+    const sideChatRef = scopeThreadRef(secondary, ThreadId.make("side-chat"));
     seedThreadPanelState(target);
+    setThreadDetailsExpanded(sideChatRef, "pullRequests", true);
     const actions = useThreadActions();
     await actions.deleteThread(target);
     expect(state.requests).toEqual([]);
     expect(threadPanelStatePresence(target)).toEqual(panelStateKept);
+    expect(readThreadDetailsExpanded(sideChatRef, "pullRequests")).toBe(true);
     state.scopes.get(secondary)!.add(AuthOrchestrationOperateScope);
     expect((await actions.deleteThread(target))._tag).toBe("Success");
     expect(state.requests).toEqual([
       expect.objectContaining({ action: "delete", environmentId: secondary }),
     ]);
     expect(threadPanelStatePresence(target)).toEqual(panelStateCleared);
+    expect(readThreadDetailsExpanded(sideChatRef, "pullRequests")).toBe(false);
     expect(state.localEffects).toEqual([
       "release-uploads:thread",
       "clear-draft:thread",
@@ -364,29 +388,95 @@ describe("thread action permissions", () => {
 
   // Coder: worktree removal needs no source-control grant, so it is always offered.
 
-  it("offers to delete the worktree that only its side chats share", async () => {
+  function seedWorktreeThread(
+    children: ReadonlyArray<{
+      id: ThreadId;
+      parentId?: ThreadId;
+      relationship: "fork" | "subagent";
+      sideChat?: boolean;
+    }> = [],
+  ) {
     state.scopes
       .get(secondary)!
       .add(AuthOrchestrationOperateScope)
       .add(AuthSourceControlWriteScope);
     state.threads[0]!.worktreePath = "/worktrees/thread";
-    state.threads.push({
-      ...state.threads[0]!,
-      id: ThreadId.make("side-chat"),
-      lineage: {
-        parentThreadId: target.threadId,
-        relationshipToParent: "fork",
-        rootThreadId: target.threadId,
+    for (const child of children) {
+      state.threads.push({
+        ...state.threads[0]!,
+        id: child.id,
+        lineage: {
+          parentThreadId: child.parentId ?? target.threadId,
+          relationshipToParent: child.relationship,
+          rootThreadId: target.threadId,
+          ...(child.sideChat ? { sideChat: true } : {}),
+        },
+      });
+    }
+  }
+
+  async function expectWorktreeDelete(expected: "removed" | "kept") {
+    expect((await useThreadActions().deleteThread(target))._tag).toBe("Success");
+    if (expected === "removed") {
+      expect(state.confirm).toHaveBeenCalledOnce();
+      expect(state.requests.map((request) => request.action)).toEqual([
+        "stopSession",
+        "delete",
+        "removeWorktree",
+        "refreshStatus",
+      ]);
+      return;
+    }
+    expect(state.confirm).not.toHaveBeenCalled();
+    expect(state.requests.map((request) => request.action)).toEqual(["stopSession", "delete"]);
+  }
+
+  it("offers to delete the worktree that only its side chats and subagents share", async () => {
+    const sideChatId = ThreadId.make("side-chat");
+    const subagentId = ThreadId.make("subagent");
+    seedWorktreeThread([
+      { id: sideChatId, relationship: "fork", sideChat: true },
+      { id: subagentId, relationship: "subagent" },
+      { id: ThreadId.make("nested-subagent"), parentId: subagentId, relationship: "subagent" },
+      {
+        id: ThreadId.make("nested-side-chat"),
+        parentId: subagentId,
+        relationship: "fork",
         sideChat: true,
       },
-    });
-    expect((await useThreadActions().deleteThread(target))._tag).toBe("Success");
-    expect(state.confirm).toHaveBeenCalledOnce();
-    expect(state.requests.map((request) => request.action)).toEqual([
-      "stopSession",
-      "delete",
-      "removeWorktree",
-      "refreshStatus",
     ]);
+    const sideChatRef = scopeThreadRef(secondary, sideChatId);
+    setThreadDetailsExpanded(sideChatRef, "issues", true);
+    await expectWorktreeDelete("removed");
+    expect(readThreadDetailsExpanded(sideChatRef, "issues")).toBe(false);
+  });
+
+  it("offers to delete the worktree when idle subagents are omitted from the shell, and keeps it if family lookup fails", async () => {
+    state.serverConfig.shellThreadFamilies = true;
+    seedWorktreeThread();
+    const subagentId = ThreadId.make("idle-subagent");
+    const nestedId = ThreadId.make("idle-nested-subagent");
+    state.worktreeThreadIds = [target.threadId, subagentId, nestedId];
+    state.familyThreads = [
+      {
+        id: subagentId,
+        lineage: { parentThreadId: target.threadId, relationshipToParent: "subagent" },
+      },
+      {
+        id: nestedId,
+        lineage: { parentThreadId: subagentId, relationshipToParent: "subagent" },
+      },
+    ];
+    await expectWorktreeDelete("removed");
+
+    state.familyLookupFails = true;
+    state.confirm.mockClear();
+    state.requests = [];
+    await expectWorktreeDelete("kept");
+  });
+
+  it("keeps the worktree when a regular fork child shares it", async () => {
+    seedWorktreeThread([{ id: ThreadId.make("fork"), relationship: "fork" }]);
+    await expectWorktreeDelete("kept");
   });
 });

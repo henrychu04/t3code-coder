@@ -3,6 +3,8 @@ import { mFallback, type Msg } from "gt-react";
 
 import {
   filterAvailableSettingsSearchItems,
+  getSettingsSearchTargetScope,
+  isSettingsSearchScopeAvailable,
   searchSettings,
   SETTINGS_NAV_GROUPS,
   SETTINGS_NAV_LABELS,
@@ -77,6 +79,8 @@ describe("searchSettings", () => {
     // Coder: no "Fallback model" item; the out-of-usage fallback is not carried.
   });
 
+  // Coder: Tools shows for every workspace; upstream gates it on the Labs MCP gateway (#47943),
+  // which is cut.
   it("shows the Tools page in nav and search", () => {
     const navPaths = SETTINGS_NAV_GROUPS.flatMap((group) => group.paths);
     const searchPaths = searchSettings(
@@ -134,5 +138,36 @@ describe("searchSettings", () => {
       id: "keybinding-thread.copyReference",
       to: "/settings/keybindings",
     });
+  });
+
+  it("opens Labs search results under All environments", () => {
+    const labsItems = filterAvailableSettingsSearchItems({
+      hasCloudPublicConfig: true,
+      hasEnvironment: true,
+      hasProviderSettingsEnvironment: true,
+      canManageLocalBackend: true,
+      isWslSettingsRowVisible: true,
+      hasThreadAutoSettlement: true,
+      managedTunnelActive: true,
+    }).filter((item) => item.to === "/settings/labs");
+
+    const blockedInAllScope = labsItems
+      .filter(
+        (item) =>
+          !isSettingsSearchScopeAvailable(getSettingsSearchTargetScope(item.id)!.scope, "all"),
+      )
+      .map((item) => item.id);
+
+    // Coder: fast worktree checkout is not carried, so every Labs row opens under All environments.
+    expect(labsItems.length).toBeGreaterThan(0);
+    expect(blockedInAllScope).toEqual([]);
+  });
+
+  it("opens commit and pull request writing targets from project and checkout scopes", () => {
+    for (const id of ["source-control-writing-style", "follow-change-request-templates"]) {
+      const scope = getSettingsSearchTargetScope(id)!.scope;
+      expect(isSettingsSearchScopeAvailable(scope, "project")).toBe(true);
+      expect(isSettingsSearchScopeAvailable(scope, "checkout")).toBe(true);
+    }
   });
 });

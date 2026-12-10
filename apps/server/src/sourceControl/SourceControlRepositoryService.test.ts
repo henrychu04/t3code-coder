@@ -26,7 +26,7 @@ const TestLayer = Layer.mergeAll(
     Layer.provide(NodeServices.layer),
   ),
   Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-    resolveLink: () => undefined,
+    resolveLink: () => Effect.undefined,
   }),
   Layer.mock(GitVcsDriver.GitVcsDriver)({
     invalidateRefs: () => Effect.void,
@@ -92,7 +92,7 @@ for (const [repository, protocol, expectedUrl] of [
         Effect.provide(
           Layer.mergeAll(
             Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-              resolveLink: () => undefined,
+              resolveLink: () => Effect.undefined,
               get: () => Effect.succeed(provider),
             }),
             Layer.mock(GitVcsDriver.GitVcsDriver)({
@@ -167,7 +167,7 @@ it.effect("switches an auto-selected remote to HTTPS when the SSH push is refuse
       Effect.provide(
         Layer.mergeAll(
           Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-            resolveLink: () => undefined,
+            resolveLink: () => Effect.undefined,
             get: () =>
               SourceControlProvider.SourceControlProvider.pipe(
                 Effect.provide(

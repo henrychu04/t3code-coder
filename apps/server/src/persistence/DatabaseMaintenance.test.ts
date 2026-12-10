@@ -255,5 +255,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath, readonly: true })));
       }),
     );
+
+    // Coder: the symlink test asserts the shortfall `directory` field, which only the cut t3 doctor reads.
   },
 );

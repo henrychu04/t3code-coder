@@ -66,21 +66,12 @@ current turn. If your **Send shortcut** requires `Cmd+Enter` or `Ctrl+Enter`, th
 default follow-up behavior; add **Shift** to use the opposite action. This applies only to
 multiline messages when you choose the multiline send option.
 
-Use `Cmd+Shift+Enter` on macOS or `Ctrl+Shift+Enter` on Windows and Linux to send the oldest queued
-message as a steer. This leaves the current draft intact and requires an active turn that supports
-steering. If that shortcut sends the opposite action for your draft, move focus outside the
-composer to steer the queued message. Change `thread.steerQueuedMessage` in **Settings →
-Keybindings** to use another shortcut. To make `Cmd+Enter` or `Ctrl+Enter` steer the oldest queued
-message when the composer is empty, add this rule to your
-[keybindings file](keybindings.md#edit-the-configuration-file):
-
-```json
-{
-  "key": "mod+enter",
-  "command": "thread.steerQueuedMessage",
-  "when": "composerFocus && turnRunning && composerEmpty"
-}
-```
+Press `Ctrl+Enter` to send the oldest queued message now, outside the terminal and other text
+inputs: on macOS also while typing in the composer, and on Windows and Linux when the composer is
+empty. `Cmd+Shift+Enter` on macOS or `Ctrl+Shift+Enter` on Windows and Linux works from anywhere
+outside the terminal, including while typing in the composer. It steers a running turn that supports
+steering, or starts a turn if the agent is stopped. Change `thread.steerQueuedMessage` in **Settings
+→ Keybindings** to use another shortcut.
 
 Press `Option+Up` on macOS or `Alt+Up` on Windows and Linux with the cursor at the start of the
 composer to edit the most recently queued message. Change `thread.editQueuedMessage` to use another
@@ -150,8 +141,9 @@ Thumbnails appear above the input with queue and upload percentage indicators. Y
 and pasting images during uploads; Send waits until all images are ready. Retry or remove failed
 uploads. Click a thumbnail to open the gallery, or remove an image to cancel or omit it. Click a
 file's name to preview it in the browser, or a video to play it in the gallery; previews read the
-copy still in browser memory, so a draft restored after a reload offers none. Transfers stay with
-the originating draft when you switch threads.
+copy still in browser memory, so a draft restored after a reload offers none. A file chip in a sent
+message previews the workspace's copy; select **Load anyway** when it exceeds the preview download
+limit. Transfers stay with the originating draft when you switch threads.
 
 When a preview asks for a file password, enter it and select **Unlock**. T3 Coder uses the password
 in your browser only. Supported PDF, ZIP, Office, and OpenDocument files can be unlocked. Ebooks
@@ -192,9 +184,9 @@ messages; it does not keep a separate prompt-history store in the browser.
 ## Suggested next prompt
 
 Turn on **Suggest next prompt** in Settings > Labs. After a Claude or Codex turn completes, the
-empty composer shows a predicted next message. Press `Tab` to fill it in, then edit or send it, or
-press `Escape` to dismiss it. Each suggestion is one extra request that reuses the turn's prompt
-cache, so it uses a little of your plan's usage. Claude skips suggestions on the first turn of a
+empty composer shows a predicted next message. Press `Tab` or `Right Arrow` to fill it in, then edit
+or send it, or press `Escape` to dismiss it. Each suggestion is one extra request that reuses the
+turn's prompt cache, so it uses a little of your plan's usage. Claude skips suggestions on the first turn of a
 thread and near usage limits. Codex needs version 0.165 or later in the workspace. Codex follows a
 change to the setting at once; open Claude threads follow it after they restart.
 

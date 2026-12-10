@@ -697,6 +697,8 @@ const CODEX_STARTUP_WORK_GRACE = Duration.minutes(1);
 
 const codexProcessGroupIsBusy = Effect.fn("codexProcessGroupIsBusy")(
   function* (pid: number) {
+    // Windows has no process groups or pgrep; closing the scope there kills the whole tree.
+    if (yield* HostProcess.isWindows) return false;
     const { stdout } = yield* spawnAndCollect(
       "pgrep",
       ChildProcess.make("pgrep", ["-g", `${pid}`]),
@@ -1170,6 +1172,7 @@ function accountProbeStatus(
   }
 
   if (account.requiresOpenaiAuth) {
+    // Coder: no provider sign-in from Settings (#49783 cut), so the message names `codex login`.
     return {
       status: "error",
       auth: { status: "unauthenticated" },

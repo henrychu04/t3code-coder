@@ -964,10 +964,11 @@ describe("PullRequestSyncReactor", () => {
           commandRan(agent, "git status && echo 'then git push'", undefined, "status"),
           // A watch that has not read its checks yet has no answer to forget.
           commandRan(ThreadId.make("unread"), "git push", undefined, "unread-push"),
+          commandRan(agent, "cat <<'EOF' > /tmp/msg && git push\nmsg\nEOF", undefined, "heredoc"),
           commandRan(agent, "cd app && git -C . push --force-with-lease", undefined, "push"),
           commandRan(agent, '/bin/zsh -lc "gh stack submit --auto"', undefined, "stack"),
         ]);
-        for (const item of ["push", "stack"]) {
+        for (const item of ["heredoc", "push", "stack"]) {
           const command = yield* Queue.take(fixture.reopenCommands);
           assert.deepStrictEqual(
             [command.threadId, command.commandId],
@@ -1010,12 +1011,41 @@ describe("PullRequestSyncReactor", () => {
         "!3 Fix the thing (feature)\n https://gitlab.com/owner/repository/-/merge_requests/3\n",
       linked: [3],
     },
+    // Coder: this #44728 case runs GitLab's commands and URLs, as GitLab is the only host definition.
     {
       name: "a create whose quoted heredoc body has a lone quote and mentions a listing command",
       input:
         'glab mr create --title "x" --body "$(cat <<\'EOF\'\nA 5" margin; see glab mr list\nuses glab api\nEOF\n)"',
       output: "https://gitlab.com/owner/repository/-/merge_requests/42",
       linked: [42],
+    },
+    // Coder: #49381's heredoc and here-string cases run GitLab's commands and URLs.
+    {
+      name: "a create piped from a heredoc that mentions an older pull request",
+      input:
+        "cat <<'EOF' | glab mr create --fill\nSupersedes https://gitlab.com/owner/repository/-/merge_requests/120\nbody with glab mr list\nEOF",
+      output:
+        "https://gitlab.com/owner/repository/-/merge_requests/120\nhttps://gitlab.com/owner/repository/-/merge_requests/124",
+      linked: [124],
+    },
+    {
+      name: "a create chained after multiple heredocs on the opener line",
+      input: "diff <<'A' <<-'B' && glab mr create --fill\nB\nglab mr list\nA\n\tglab mr list\n\tB",
+      output: "https://gitlab.com/owner/repository/-/merge_requests/125",
+      linked: [125],
+    },
+    {
+      name: "a create after a here-string writes its body file",
+      input:
+        'base64 --decode <<<VXBkYXRlCg== > /tmp/body.md\nglab mr create --repo owner/another-repository --source-branch feature --title "Update" --description "$(cat /tmp/body.md)"',
+      output: "https://gitlab.com/owner/another-repository/-/merge_requests/124",
+      linked: [124],
+    },
+    {
+      name: "an escaped < before a heredoc keeps its create as data",
+      input: 'printf "%s\\n" "$MR_URL" \\<<<EOF\nglab mr create --fill\nEOF',
+      output: "https://gitlab.com/owner/repository/-/merge_requests/124\n<",
+      linked: [],
     },
     {
       name: "a read with no create",

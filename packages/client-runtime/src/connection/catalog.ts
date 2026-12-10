@@ -6,6 +6,8 @@ import { ConnectionTarget } from "./model.ts";
 
 export interface ConnectionCatalogEntry {
   readonly target: ConnectionTarget;
+  // Coder: favorites pins come from the browser's EnvironmentPinStore.
+  readonly pinned?: boolean;
 }
 
 export class ConnectionRegistration extends Schema.TaggedClass<ConnectionRegistration>()(

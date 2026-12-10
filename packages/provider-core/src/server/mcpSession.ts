@@ -13,6 +13,7 @@ import type * as Effect from "effect/Effect";
  * freeze their toolbox per turn).
  */
 export const MCP_TOOL_EXPOSURE_HEADER = "t3-tool-exposure";
+// Coder: no Codex direct-tools registration (#49422); the fork registers no t3-code MCP server.
 
 export type McpToolExposureMode = "deferred" | "deferred-proxy";
 
