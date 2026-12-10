@@ -384,7 +384,10 @@ site uses.
 
 The gateway serves a workspace's asset URLs at `/api/workspaces/<id>/api/assets/*`
 (`apps/coder-gateway/src/assetProxy.ts`). It forwards `GET` and `HEAD`, with only `Range` and
-`If-Range`, over the helper's gateway-only `coder.serveAsset` stream (`coderAssets.ts`), which runs
+`If-Range`, and the `Origin` and `Sec-Fetch-Mode`/`Sec-Fetch-Dest` that tell an MCP app's frame
+navigation from a readable fetch (#49267; one longer than `CODER_ASSET_ORIGIN_MAX_LENGTH` or
+`CODER_ASSET_SEC_FETCH_MAX_LENGTH` gets a 400 rather than being dropped), over the helper's gateway-only `coder.serveAsset` stream
+(`coderAssets.ts`), which runs
 upstream's route in process and returns its status, an allowlist of its headers (type, length,
 range, disposition, caching, validators, and its document CSP), and the body in acknowledged chunks
 of at most `CODER_ASSET_BODY_CHUNK_BYTES`. It answers 503 unless the workspace is already connected,
@@ -552,7 +555,9 @@ checks that every name here still exists and that every modified upstream file i
   `Transfer` request and reply and two gateway-only methods in `packages/coder-cli/src/rpc.ts`:
   `CoderHubTransferUpload` accepts only a git bundle's MIME type, so a transfer can carry nothing
   else; the target's `coder.hub.receive` checks the Labs switch and refuses a read-only link, then mints
-  upstream's attachment upload URL, and the source's `coder.hub.transferRead` streams the bytes it
+  upstream's attachment upload URL and records it in `PendingUploadOwners` under the link's
+  request namespace (`client:coder-link:<link id>`, the owner `t3_thread_import` checks over the
+  same link, #49264), and the source's `coder.hub.transferRead` streams the bytes it
   holds for that request. The gateway (`hubTransfer.ts`) checks the link rule and that the target
   is connected, posts to the target's upload route through `coder.serveAsset`, and writes each
   `CODER_HUB_TRANSFER_CHUNK_BYTES` chunk with `coder.writeRequestBody` before acknowledging the
@@ -648,6 +653,24 @@ checks that every name here still exists and that every modified upstream file i
   `codexUserMcpServers`, contracts `agentTools.ts`, `serverSettings.ts`, `mcpServerSecrets.ts`,
   `mcpEnvironmentReferences.ts`, and the environment toolkit have no `oauth`; its `serverUrl`
   alias is carried. `CoderWsRpcGroup` carries `tools.list`.
+- Settings → Tools (#47948) is carried without #47943's MCP gateway and its OAuth sign-ins.
+  `ToolsSettingsPanel.tsx` lists the servers in settings, with upstream's statuses short of the
+  sign-in ones, reads the providers permission from the scope itself, and starts no sign-in after
+  an add; `McpServerDialog.tsx` and `mcpServerForm.logic.ts` have no sign-out or OAuth client
+  fields. Where upstream says every agent gets a server, both name Claude Code and Codex, and
+  Kilo Code for a command server (Pi gets none), and a command server "Runs in the workspace".
+  `CoderWsRpcGroup` carries `tools.agentMcpServers` and `mcpGateway.serverIcons`, which
+  `ws.ts` serves from settings' HTTP servers through `McpServerIcons.ts` without a token
+  (contracts `provider.ts` keeps only `McpServerIcons`, `rpc.ts` its `WsMcpServerIconsRpc`), and
+  `coderServer.ts` provides `AgentMcpServers` and `McpServerIcons`. `AgentMcpServers.ts` reads
+  only Claude's and Codex's configs, and its import list shows each discovered server's URL or
+  command and arguments in the browser as upstream does (owner choice, 2026-12-09, as with the
+  MCP servers in settings). Icons are looked up from the saved URL: one written as a `${VAR}`
+  reference finds none, since upstream's expansion lives in the cut `McpSignIn.ts`. Transcript
+  icons are not asked for (upstream asks only with the gateway on; `McpServerIconsContext.tsx` is
+  cut, and `MessagesTimeline.tsx`, `TimelineWorkGroupRows.tsx`, and `TimelineWorkEntryRow.tsx`
+  drop its provider and hook). The environment toolkit saves a server straight to settings (no
+  `McpSignIn`).
 - provider-core's `server/t3ToolBridgeInstructions.ts` reuses upstream's orchestration sections
   (`t3CodeOrchestrationSections()`), rewriting "`html_preview`, then `html_render`" to
   "`html_render`" and dropping the `preview_*` bullet; its test fails if upstream rewords them.
@@ -822,9 +845,10 @@ checks that every name here still exists and that every modified upstream file i
   helper has no client sessions to name (#42515), and the workflow toolkit's `signal` names an
   agent thread's answer `thread <id>`, as `withdraw` does, since agents answer over the file
   bridge rather than a CLI client. Web `useWorkflowThreadOpen.ts`,
-  `WorkflowThreadPane.tsx`, and `WorkflowPane.tsx` open an agent step's thread only through this
-  client's own connection (#41614's linked-thread reads are cut with #39406). The user guide is an
-  adapted `docs/user/workflows.md`, which `WorkflowRunsView.tsx`'s `WORKFLOWS_GUIDE_URL` links to.
+  `WorkflowThreadPane.tsx`, and `WorkflowInbox.tsx` (no `viaEnvironmentId`) open an agent step's
+  thread only through this client's own connection (#41614's linked-thread reads are cut with
+  #39406). The user guide is an adapted `docs/user/workflows.md`, which `WorkflowInbox.tsx`'s
+  `WORKFLOWS_GUIDE_URL` links to.
 - No managed runtime ceiling (#27197 is cut): `Orchestrator.ts` reads `DispatchModeLimit` without
   `narrowToCeiling` (#41746), `mcp/threadAccess.ts`'s `assertBroadestAccess` compares with full
   access and `McpInvocationContext.ts` has no `runtimeModeCeiling` (#41977), and
@@ -915,7 +939,8 @@ checks that every name here still exists and that every modified upstream file i
   `CoderWsRpcGroup` adds #43162's `WsServerGetProviderRuntimeModeLimitsRpc`. From the
   c2e3cec139 sync: `sourceControl.ts`'s `SourceControlFailureReason` and the `reason` on
   `SourceControlProviderError` and `pullRequest.ts`'s `PullRequestListProjectError` (#47725,
-  telemetry).
+  telemetry). From the 70ec4c2d73 sync: `settings.ts`'s `mcpGatewayEnabled` (#47943, the Labs
+  MCP gateway).
   `clientRpcPermissions.ts` has no `peerLinks.pairLink` scope check (#41742; pairing is cut).
 - `server.ts` (contracts) mirrors `ipc.ts`'s `DesktopUpdateChannelSchema` for
   `ServerSelfUpdateInput`, because `ipc.ts` is not carried; `preview.ts` likewise holds the
@@ -1290,7 +1315,8 @@ checks that every name here still exists and that every modified upstream file i
   components rendered outside `CoderBootstrap` never forward. Chat anchors keep the native `_blank` for every other link and
   add upstream's localhost click and middle-click handling; the terminal opens URL links only.
 - The worktree setup card says "Use project checkout"; `ChatComposer.tsx`'s `addComposerFolders`
-  always takes the remote-environment branch and its toast.
+  always takes the remote-environment branch and its toast. Its handle has no
+  `attachmentLimitFor` (#46418), whose only caller is the cut browser capture in `PreviewView.tsx`.
 - Command palette (`CommandPalette.tsx` and its split modules): every workspace is remote; Add
   project always shows the workspace picker, which also lists unconnected workspaces and connects
   the chosen one, runs workspace discovery once, and opens connection settings with no Coder domain;
@@ -1339,8 +1365,9 @@ checks that every name here still exists and that every modified upstream file i
   disconnected workspaces also leave the platform registrations); the mapping is memory-only.
 - client-runtime's RPC session sends no `providerCatalogsOnDemand` subscribe option (#28487), nor
   #35072's `providerCatalogDigests` or `providerStatusDeltas`; only upstream's mobile app sets
-  them, so the server keeps sending every catalog. `state/server.ts` subscribes with no options,
-  so its refresh asks for no `omitProviders` or `machineCatalog` and holds no fetched machine
+  them, so the server keeps sending every catalog. The session and `state/server.ts` subscribe with
+  upstream web's `environmentThemes` and `modelCapabilityProfiles` (#46798) only, without its
+  usage-limit and host-pressure options, so its refresh asks for no `omitProviders` or `machineCatalog` and holds no fetched machine
   catalogs, and `snapshotBasis` compares the full lists. The server side (`ws.ts`'s
   `catalogsPerCwd`, catalog digests, and status deltas) and `serverConfigProjection.ts` are
   upstream's.
@@ -1358,8 +1385,7 @@ checks that every name here still exists and that every modified upstream file i
 - Upstream's layout, pages, navigation, and search with Coder's Connections, Providers, GitLab, and
   background-activity panels; no access, browser, devices, SnapShot, diagnostics, Integrations,
   secrets, pairing, or `keybindings.json` editor pages. `_chat.settings.connections.tsx` renders the
-  Coder deployments, workspaces, port forwards, and workspace links; `settingsLayout.tsx`'s
-  `SettingsSection` takes a `description` for them. `SettingsSidebarNav.tsx` and
+  Coder deployments, workspaces, port forwards, and workspace links. `SettingsSidebarNav.tsx` and
   `useAvailableSettingsSearchItems.ts` take no settings scope search and have no T3 Connect sign-in,
   local backend, cloud, or WSL entries; `movedSettingsPath` never points at a cut page; Labs' Beta
   section has no guest links, Simlock, or Fast worktree checkout row; About has no
@@ -1412,8 +1438,9 @@ checks that every name here still exists and that every modified upstream file i
   keybinding labels; the strings the web shows from client-runtime and shared; and the agent-facing
   server text (`pullRequestWatch.ts`, `PullRequestWatchReactor.ts`, `PullRequestWatchService.ts`
   and `pullRequestTarget.ts` (#33389),
-  `mcp/toolkits/pullRequests/tools.ts`, the orchestrator's unconfirmed-answer error, `GitManager`
-  errors, workflows' `WorkflowForge.ts` errors and `WorkflowEngine.ts` trigger text).
+  `mcp/toolkits/pullRequests/tools.ts` and its handlers' ambiguous-repository error, the
+  orchestrator's unconfirmed-answer error, `GitManager` errors, workflows' `WorkflowForge.ts`
+  errors and `WorkflowEngine.ts` trigger text).
   Client-runtime `workflows.ts` labels a merge request chip `!123`. Identifiers, wire names, and search haystacks keep upstream's spelling; the composer
   trigger stays `#`; `runtimeInstructions.ts` stays upstream's. GitLab's definition supplies "MR"
   wherever upstream reads a host's terminology, and `!123` is applied by hand. Text for paths GitLab
@@ -1430,7 +1457,7 @@ checks that every name here still exists and that every modified upstream file i
   fork's merge-request tool labels and has no rows for the cut environment-link and theme tools.
   `composerContextRecords.ts`'s `reviewCommentSectionText` matches the fork's `MR !123 review`
   titles. A reworded sentence has no translation and renders English. Settings'
-  `sidebarRowPreviewThreads.ts` samples GitLab merge requests and issues, so its preview shows a
+  `threadRowPreviewThreads.ts` samples GitLab merge requests and issues, so its preview shows a
   row's real badges.
 
 ### Build tooling and tests
@@ -1983,7 +2010,12 @@ them, the file is named here.
     `sourceControlDefinitions.ts`, `PullRequestDetailLayout.tsx`, `PullRequestDetailPanel.tsx`,
     `PullRequestRow.tsx`, contracts `pullRequest.ts`, source-control-core
     `PullRequestProvider.ts` and `SourceControlProvider.ts`, source-control-definitions'
-    `registry.ts`, and client-runtime `contractLabels.ts`.
+    `registry.ts`, and client-runtime `contractLabels.ts`. #49105's private pull requests on
+    Source are cut with it: `GitManager.ts`, `Orchestrator.ts`, `GitVcsDriver.ts`,
+    `GitVcsDriverCore.ts`, `PullRequestThreadDialog.tsx`, `useRightPanelActions.ts`,
+    `PullRequestDetailPanel.tsx`, `pullRequestDetail.logic.ts`, `useThreadLinkedPullRequest.ts`,
+    `useOpenPanelPullRequestUrl.ts`, `useProactivePanels.ts` (no `withPullRequestUrlHost`),
+    `rightPanelStore.ts`, and source-control-core `threadPullRequests.ts`.
   - Feature flags (#40594), whose only flags gate cut surfaces: no shared `FeatureFlags.ts`;
     `os-jank.ts`, `server.ts`, `ws.ts`, `SourceControlProviderRegistry.ts`, `builtInDrivers.ts`,
     `sourceControlDefinitions.ts`, `SecretRequestCard.tsx`, `SettingsSidebarNav.tsx`,
@@ -2160,6 +2192,37 @@ them, the file is named here.
     `workflows/WorkflowsPage.browser.test.tsx` (#47997).
   - #47997's wait for a primary environment in `workflows/useWorkflowEnvironmentIds.ts`: there is
     none, since every workspace is remote.
+- From the 70ec4c2d73 sync:
+  - #47943's Labs MCP gateway (`McpGateway.ts`, `McpGatewayHttp.ts`, `McpClientOAuth.ts`,
+    `mcpGatewayPolicy.ts`, `McpSignIn.ts`, `McpSignInNotices.ts`, web `McpSignInDialog.tsx`,
+    `McpSignInCard.tsx`, `McpServerIconsContext.tsx`, client-runtime `mcpGatewayRevision.ts`),
+    whose agents would reach a T3 MCP server (boundary 6) and whose sign-ins T3 would hold.
+    `mcpUpstreamDestination.ts` stays for `McpServerIcons.ts`. Carried files keep none of its
+    hunks, nor #47948's gateway sign-in hunks: `ProviderSessionManager.ts` (gateway routing and
+    revocation), `ClaudeAdapterV2.ts` and `CodexAdapterV2.ts` (`gatewaySignInRequired`, the
+    sign-in reconnect, the `failed` sign-in status), provider-acp `adapter.ts` (servers routed
+    through the gateway), provider-core `ProviderAdapter.ts` (`reconnect`) and `mcpSession.ts`
+    (`gatewaySignInRequired`), `runtimeLayer.ts` (`McpSignIn` and `McpSignInNotices` layers),
+    and contracts `clientRpcPermissions.ts` (the `mcpGateway.signIn*` and `signOut` scopes) and
+    `settings.ts` (`mcpGatewayEnabled`).
+  - #49141's Nitro mobile port (`apps/mobile-nitro/`) and the shared modules only it imports:
+    client-runtime `pullRequestAgentTasks.ts`, `pullRequestList.ts`, `pullRequestStack.ts`,
+    `rpc/backgroundActivity.ts`, `state/homeProjectScopes.ts`, `threadOrderHold.ts`,
+    `threadOutbox.ts`, `threadProviderInstance.ts`, `state/workspace.ts`, and shared
+    `mobileTheme.ts`, and its additions to `issueList.ts`, `operations/projects.ts`,
+    `reviewGuideTour.ts`, `state/checkpointDiff.ts`, `state/threadRepositories.ts`,
+    `state/threadSubagents.ts`, shared `composerContextReferences.ts`, and `markdownLinks.ts`.
+    Carried code imports `threadListV2.ts`, `threadOrder.ts`, and `threadListEnvironments.ts`,
+    which stay. The history paging cases in `threads-sync.test.ts` (#48561, #48720) use the
+    fork's `historyPage` RPC harness.
+  - #48468's mobile resume replacement socket in client-runtime `connection/supervisor.ts`.
+  - #48244's host pressure split: web `presentation.ts` reads the config as is and has no
+    `environmentHostPressureAtom`; `ChatCanvas.tsx`'s `previewEndInset` is always null, since no
+    floating preview covers the timeline.
+  - #45136's usage navigation entry: client-runtime `navigationEntries.ts` and
+    `SidebarNavigationSettings.tsx` list only merge requests and issues.
+  - Upstream's browser tests on cut harnesses: `Sidebar.wokeRow.browser.test.tsx` (fake app
+    environment) and `settings/LinkEnvironmentDialog.browser.test.tsx` (peer-link pairing).
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and

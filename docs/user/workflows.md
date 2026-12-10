@@ -71,7 +71,7 @@ There is no `t3` command line in T3 Coder. Agents in the workspace's threads dri
 
 ## Follow runs, agent threads, and failures
 
-Open **Open workflows** from the command palette to filter **Needs you**, **Running**, or **All**, inspect agent threads, answer questions, resume, or cancel runs.
+Open **Open workflows** from the command palette. **Needs you** lists the questions waiting on you and moves to the next one once you answer; **All runs** lists recent runs, along with any older ones that still need you. Either way, pick a run to answer its question right there (press a number, then Enter), open its linked issue or merge request with L, read its steps and agent threads, or resume or cancel it. J and K move through the list.
 
 - **Agent steps**: Each `agent` step runs in a regular thread (hidden from sidebar lists) that you can open live from the run. Supports custom `workspace`, `runtimeMode`, `interactionMode`, `title`, typed `returns`, and projects in a [linked workspace](./workspaces.md#linked-workspaces) (requires **Settings → Labs → Linked environments**; its thread opens from the run only while T3 Coder is connected to that workspace).
 - **Retries & pausing**: Failed code steps auto-retry after 5, 20, and 80 minutes (or immediately on **Resume**). Failed or timed-out agent steps pause for manual resume (offline-start failures auto-retry). Cancelling stops active agent turns and child runs permanently.

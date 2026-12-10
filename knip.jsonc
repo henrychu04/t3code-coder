@@ -23,6 +23,9 @@
     // Mobile's Issues screen (cut) sorts with issueOrder; mobile link presentation reads the names.
     "packages/client-runtime/src/issueList.ts": ["exports", "nsExports"],
     "packages/shared/src/markdownLinks.ts": ["exports", "nsExports"],
+    // 70ec4c2d73 sync: only the Nitro mobile port (cut) reads it at this pin; upstream web tests
+    // import it from 8ca12d0813 on, so drop this entry once that lands.
+    "packages/shared/src/reviewCommentFormat.ts": ["exports", "nsExports"],
     // 1e6e7d745a sync: mobile's cache store, composer command menu, and Markdown document read
     // yieldToHostTimer, isInsideMarkdownCode, and isBareLink; GitHub's and GitCafe's providers
     // (cut) read gitHubActionsJobId.
@@ -194,6 +197,15 @@
     "packages/shared/src/textDirection.ts": ["exports", "nsExports"],
     // c2e3cec139 sync: mobile's thread start turn (cut) reads trimCutPrefix (#47630).
     "packages/shared/src/String.ts": ["exports", "nsExports"],
+    // 70ec4c2d73 sync: the mobile apps (cut) read the thread list model web's sidebar shares
+    // (#48707, #49141); the MCP gateway's policy (cut) reads REFERENCE; managed policy (cut)
+    // reads isNonBlank.
+    "packages/client-runtime/src/state/threadList.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadListEnvironments.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadListV2.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadOrder.ts": ["exports", "nsExports"],
+    "apps/server/src/mcp/mcpEnvironmentReferences.ts": ["exports", "nsExports"],
+    "packages/contracts/src/baseSchemas.ts": ["exports", "nsExports"],
   },
   "workspaces": {
     ".": {

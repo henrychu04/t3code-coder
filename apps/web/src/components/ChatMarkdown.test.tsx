@@ -455,7 +455,11 @@ describe("ChatMarkdown streaming", () => {
           instance.type === "button" && instance.props["data-markdown-details-summary"] === "",
       );
       await act(async () => {
-        detailsButton.props.onClick({ nativeEvent: new Event("click") });
+        // The summary reads its own focus to arm Base UI (#48945); nothing here has focus.
+        detailsButton.props.onClick({
+          nativeEvent: new Event("click"),
+          currentTarget: { ownerDocument: { activeElement: null } },
+        });
       });
       const details = mounted.root.findByProps({ "data-markdown-details": "" });
       expect(details.props["data-markdown-details-open"]).toBe("true");

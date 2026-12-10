@@ -250,6 +250,21 @@ it.effect("an answer sent through the tool names the client that sent it", () =>
   }),
 );
 
+it.effect("a repeated signal stays readable to a CLI that knows only delivered and buffered", () =>
+  Effect.gen(function* () {
+    const result = yield* call({
+      action: "signal",
+      runId: "run-1",
+      wait: "review",
+      value: { choice: "Yes" },
+      signalId: "s1",
+    }).pipe(
+      Effect.provide(handlersWith({ signal: () => Effect.succeed("already_delivered" as const) })),
+    );
+    expect(result).toEqual({ delivery: "delivered", alreadyDelivered: true });
+  }),
+);
+
 // Coder: upstream's case that the MCP server refuses a thread's call is not carried: threads
 // reach this tool over the file bridge (see `tools.ts`).
 

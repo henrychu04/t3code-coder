@@ -1,13 +1,20 @@
 # MCP servers and skills
 
 T3 Coder can add MCP servers to the agent sessions in a workspace and hide skills from its
-agents. There's no settings page for this yet. Ask an agent to add a server: it asks you for any key
-in a private card, and the workspace keeps the key in its secret store, never in settings.json. You
-can also edit `~/.t3-coder/userdata/settings.json` in the Coder workspace yourself, from a workspace
-terminal. T3 Coder reads the file as soon as it's saved. Agent sessions get the change when they
-next start. Keys an agent saved stay in the workspace. Your browser receives the rest of each
-server's entry (its name, command, arguments, address, and any value written in the file) as
-upstream's settings do, and may keep it in its cache, so never type a key or token into the file.
+agents. Add, edit and remove servers in **Settings → Tools**, or ask an agent to add one: it asks you
+for any key in a private card. Either way, a value marked **Secret** goes to the workspace's secret
+store, never into settings.json. You can also edit `~/.t3-coder/userdata/settings.json` in the
+Coder workspace yourself, from a workspace terminal. T3 Coder reads the file as soon as it's saved.
+Agent sessions get the change when they next start. Keys stay in the workspace. Your browser
+receives the rest of each server's entry (its name, command, arguments, address, and any value
+written in the file other than a header) as upstream's settings do, and may keep it in its cache, so
+never type a key or token into the file.
+
+**Found in your agents** in Settings → Tools lists the servers Claude Code and Codex load from their
+own config files in the workspace. **Add to T3 Coder** copies one into T3 Coder's list, so your
+agents get it (which agents is below). `${NAME}` references come along; keys and other values
+written into the agent's config don't, so the form asks for them again. T3 Coder never changes
+those files.
 
 If the file isn't valid JSON or holds a value T3 Coder can't read, the workspace runs on default
 settings until the file is fixed. The server log says what it couldn't read.
@@ -37,8 +44,9 @@ and the server log says which variable.
 
 A key an agent saved shows in the file as an empty value with `"valueRedacted": true`. Leave that
 line as it is to keep the key. Keys are stored under the server's name, so after renaming a server,
-ask an agent to set its keys again. T3 Coder never changes a value you write: a key typed into the
-file stays there in plain text and reaches the server as written.
+ask an agent to set its keys again. T3 Coder reads a value you write as written: a key typed into the
+file reaches the server as written. Header values show hidden in the app, and the next settings
+save moves them to the secret store.
 
 Set `"enabled": false` on a server to switch it off without removing it. The names `t3-code` and
 `t3-code-direct` are reserved, as in upstream T3 Code; T3 Coder's own tools reach agents through

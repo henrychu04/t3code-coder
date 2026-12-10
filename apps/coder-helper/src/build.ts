@@ -24,6 +24,16 @@ const nodePtyPrebuildByTarget: Record<HelperNativeTarget, string> = {
   "win32-x64": "win32-x64",
 };
 
+function jsoncParserEsmEntry(): string {
+  const requireFromServer = createRequire(
+    fileURLToPath(new URL("../../server/package.json", import.meta.url)),
+  );
+  return NodePath.join(
+    NodePath.dirname(requireFromServer.resolve("jsonc-parser/package.json")),
+    "lib/esm/main.js",
+  );
+}
+
 export function currentHelperNativeTarget(): HelperNativeTarget {
   if (process.platform === "darwin" && process.arch === "arm64") return "darwin-arm64";
   if (process.platform === "darwin" && process.arch === "x64") return "darwin-x64";
@@ -116,6 +126,10 @@ export async function buildCoderHelper(
     platform: "node",
     format: "esm",
     target: "node24",
+    // jsonc-parser's UMD main requires its own files at runtime, which the bundle cannot follow
+    // (upstream's server build aliases it the same way). esbuild resolves an alias from its working
+    // directory, so point it at the server's copy.
+    alias: { "jsonc-parser": jsoncParserEsmEntry() },
     banner: {
       js: [
         "#!/usr/bin/env node",

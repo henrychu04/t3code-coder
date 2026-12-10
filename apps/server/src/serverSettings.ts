@@ -96,14 +96,7 @@ const textDecoder = new TextDecoder();
 const normalizeProviderInstances = (settings: ServerSettings): ServerSettings => {
   let changed = false;
   const providerInstances: Record<string, ProviderInstanceConfig> = {};
-  for (const [instanceId, stored] of Object.entries(settings.providerInstances)) {
-    const hasOldDefaultName =
-      (stored.driver === "cursor" && stored.displayName === "Cursor") ||
-      (stored.driver === "grok" && stored.displayName === "Grok");
-    const instance = hasOldDefaultName
-      ? { ...stored, displayName: PROVIDER_DISPLAY_NAMES[stored.driver] ?? stored.displayName }
-      : stored;
-    changed ||= instance !== stored;
+  for (const [instanceId, instance] of Object.entries(settings.providerInstances)) {
     const config = instance.config;
     // Leave malformed flags for driver schema validation rather than silently repairing them.
     if (
@@ -137,6 +130,25 @@ const normalizeProviderInstances = (settings: ServerSettings): ServerSettings =>
     providerInstances: providerInstances as ServerSettings["providerInstances"],
   };
 };
+
+// Older builds named these providers "Cursor" and "Grok". The flag is saved with the next write,
+// so the rename happens once and users can pick those names again.
+function migrateProviderDisplayNames(settings: ServerSettings): ServerSettings {
+  if (settings.providerDisplayNamesMigrated) return settings;
+  const providerInstances = Object.fromEntries(
+    Object.entries(settings.providerInstances).map(([instanceId, instance]) => [
+      instanceId,
+      (instance.driver === "cursor" && instance.displayName === "Cursor") ||
+      (instance.driver === "grok" && instance.displayName === "Grok")
+        ? {
+            ...instance,
+            displayName: PROVIDER_DISPLAY_NAMES[instance.driver] ?? instance.displayName,
+          }
+        : instance,
+    ]),
+  );
+  return { ...settings, providerInstances, providerDisplayNamesMigrated: true };
+}
 
 const normalizeServerSettings = (
   settings: ServerSettings,
@@ -452,14 +464,19 @@ const decodeLegacyProviderSettingsJsonExit = Schema.decodeUnknownExit(LegacyProv
 
 /**
  * An MCP server written the way other agents' configs and server docs write one, as
- * `{command, args, env}` or `{url, headers}`, read as T3's shape. Its env and headers count
- * as secrets, so the load moves them to the secret store and rewrites the entry.
+ * `{command, args, env}` or `{url, headers}`, read as T3's shape. Headers (often a login) read
+ * as sensitive: clients see them redacted, and saving the redacted entry moves the value to the
+ * secret store.
  */
 function readMcpServerSnippet(entry: unknown): unknown {
   if (!Predicate.isObject(entry) || "transport" in entry) return entry;
-  const variables = (values: unknown) =>
+  const variables = (values: unknown, sensitive?: true) =>
     Predicate.isObject(values)
-      ? Object.entries(values).map(([name, value]) => ({ name, value }))
+      ? Object.entries(values).map(([name, value]) => ({
+          name,
+          value,
+          ...(sensitive && { sensitive }),
+        }))
       : values;
   const enabled = "enabled" in entry ? { enabled: entry.enabled } : {};
   if (typeof entry.command === "string") {
@@ -471,7 +488,7 @@ function readMcpServerSnippet(entry: unknown): unknown {
   const url = typeof entry.url === "string" ? entry.url : entry.serverUrl;
   if (typeof url === "string") {
     // Coder: no `oauth`; #46510's registered OAuth client is not carried.
-    const transport = { type: "http", url, headers: variables(entry.headers) };
+    const transport = { type: "http", url, headers: variables(entry.headers, true) };
     return { ...enabled, transport: withoutUndefined(transport) };
   }
   return entry;
@@ -991,10 +1008,12 @@ const make = Effect.gen(function* () {
             ),
           );
 
-    const loaded = normalizeProviderInstances(
-      legacyProviders === undefined
-        ? settings
-        : migrateLegacyProviderSettings(settings, legacyProviders, providerHistory),
+    const loaded = migrateProviderDisplayNames(
+      normalizeProviderInstances(
+        legacyProviders === undefined
+          ? settings
+          : migrateLegacyProviderSettings(settings, legacyProviders, providerHistory),
+      ),
     );
     const folded = settingsFileTrusted
       ? foldLegacyProjectSettings(loaded, legacyProjectRows)

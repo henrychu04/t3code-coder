@@ -3,6 +3,14 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./navigation-entries": {
+      "types": "./src/navigationEntries.ts",
+      "default": "./src/navigationEntries.ts"
+    },
+    "./search-query-history": {
+      "types": "./src/searchQueryHistory.ts",
+      "default": "./src/searchQueryHistory.ts"
+    },
     "./pull-request-diff-fold": {
       "types": "./src/pullRequestDiffFold.ts",
       "default": "./src/pullRequestDiffFold.ts"
@@ -38,6 +46,10 @@
     "./thread-row-layout": {
       "types": "./src/threadRowLayout.ts",
       "default": "./src/threadRowLayout.ts"
+    },
+    "./thread-row-preview-threads": {
+      "types": "./src/threadRowPreviewThreads.ts",
+      "default": "./src/threadRowPreviewThreads.ts"
     },
     "./work-log/presentation": {
       "types": "./src/work-log/presentation.ts",
@@ -119,6 +131,10 @@
       "types": "./src/rpc/index.ts",
       "default": "./src/rpc/index.ts"
     },
+    "./state/resume-thread": {
+      "types": "./src/state/resumeThread.ts",
+      "default": "./src/state/resumeThread.ts"
+    },
     "./operations": {
       "types": "./src/operations/index.ts",
       "default": "./src/operations/index.ts"
@@ -174,6 +190,10 @@
     "./state/command-output": {
       "types": "./src/state/commandOutput.ts",
       "default": "./src/state/commandOutput.ts"
+    },
+    "./state/guest-share": {
+      "types": "./src/state/guestShare.ts",
+      "default": "./src/state/guestShare.ts"
     },
     "./state/item-support": {
       "types": "./src/state/itemSupport.ts",
@@ -346,6 +366,22 @@
       "types": "./src/state/subagentDisplay.ts",
       "default": "./src/state/subagentDisplay.ts"
     },
+    "./state/thread-list": {
+      "types": "./src/state/threadList.ts",
+      "default": "./src/state/threadList.ts"
+    },
+    "./state/thread-status": {
+      "types": "./src/state/threadStatus.ts",
+      "default": "./src/state/threadStatus.ts"
+    },
+    "./state/thread-list-environments": {
+      "types": "./src/state/threadListEnvironments.ts",
+      "default": "./src/state/threadListEnvironments.ts"
+    },
+    "./state/thread-order": {
+      "types": "./src/state/threadOrder.ts",
+      "default": "./src/state/threadOrder.ts"
+    },
     "./state/thread-relationships": {
       "types": "./src/state/threadRelationships.ts",
       "default": "./src/state/threadRelationships.ts"
@@ -454,6 +490,10 @@
       "types": "./src/sourceControlClients.ts",
       "default": "./src/sourceControlClients.ts"
     },
+    "./pull-request-review-drafts": {
+      "types": "./src/pullRequestReviewDrafts.ts",
+      "default": "./src/pullRequestReviewDrafts.ts"
+    },
     "./review-guide-tour": {
       "types": "./src/reviewGuideTour.ts",
       "default": "./src/reviewGuideTour.ts"
@@ -473,6 +513,10 @@
     "./pull-request-reactions": {
       "types": "./src/pullRequestReactions.ts",
       "default": "./src/pullRequestReactions.ts"
+    },
+    "./pull-request-activity-filter": {
+      "types": "./src/pullRequestActivityFilter.ts",
+      "default": "./src/pullRequestActivityFilter.ts"
     },
     "./pull-request-reply": {
       "types": "./src/pullRequestReply.ts",

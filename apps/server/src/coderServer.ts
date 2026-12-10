@@ -47,6 +47,8 @@ import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as CoderRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as CoderWs from "./ws.ts";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
+import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as McpServerIcons from "./mcp/McpServerIcons.ts";
 import * as McpSessionRegistry from "./mcp/McpSessionRegistry.ts";
 import * as T3ToolBridge from "./mcp/bridge/T3ToolBridge.ts";
 import * as T3ToolDispatch from "./mcp/bridge/T3ToolDispatch.ts";
@@ -292,7 +294,10 @@ const CoderRuntimeDependenciesLive = CoderRuntimeCoreLive.pipe(
   Layer.provideMerge(ServerLifecycleEvents.layer),
   // Coder: credentials are workspace file bridges that carry upstream's T3 toolkits.
   Layer.provideMerge(McpSessionRegistry.layer.pipe(Layer.provide(CoderEnvironment.layer))),
-  Layer.provideMerge(T3ToolDispatch.layer),
+  // As upstream: the Tools page lists the agents' own servers and HTTP servers' icons.
+  Layer.provideMerge(
+    Layer.mergeAll(AgentMcpServers.layer, McpServerIcons.layer, T3ToolDispatch.layer),
+  ),
   Layer.provideMerge(CoderProviderSupportLive),
   Layer.provideMerge(
     ProviderMaintenanceRunner.layer.pipe(

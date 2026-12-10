@@ -36,6 +36,7 @@ import * as PullRequestWatchService from "../../pullRequest/PullRequestWatchServ
 import * as ThreadToolkitHandlers from "../toolkits/thread/handlers.ts";
 import { ThreadToolkit } from "../toolkits/thread/tools.ts";
 import * as AttachmentToolkitHandlers from "../toolkits/attachment/handlers.ts";
+import * as PendingUploadOwners from "../../assets/PendingUploadOwners.ts";
 import { AttachmentToolkit } from "../toolkits/attachment/tools.ts";
 import * as EnvironmentToolkitHandlers from "../toolkits/environment/handlers.ts";
 import { EnvironmentToolkit } from "../toolkits/environment/tools.ts";
@@ -80,7 +81,9 @@ const BridgedHandlersLive = Layer.mergeAll(
     Layer.provide(ThreadMetadataMcpService.layer),
   ),
   McpToolAccess.HandlersLayer.layer(ThreadToolkitHandlers.layer),
-  McpToolAccess.HandlersLayer.layer(AttachmentToolkitHandlers.layer),
+  McpToolAccess.HandlersLayer.layer(AttachmentToolkitHandlers.layer).pipe(
+    Layer.provide(PendingUploadOwners.layer),
+  ),
   McpToolAccess.HandlersLayer.layer(ProjectToolkitHandlers.layer),
   McpToolAccess.HandlersLayer.layer(EnvironmentToolkitHandlers.layer),
   McpToolAccess.HandlersLayer.layer(WorktreeToolkitHandlers.layer).pipe(

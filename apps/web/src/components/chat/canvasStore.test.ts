@@ -54,7 +54,7 @@ describe("chat canvas model", () => {
       measurements: measurements(1100, 300),
       detailsCardMeasurement: { threadRef: otherThreadRef, width: 280, fullContentHeight: 400 },
       threadRef,
-      preview: { ...preview, position: { x: 760, y: 150 }, lastInteraction: "drag" },
+      preview: { ...preview, position: { x: 760, y: 150 } },
       detailsCardInlineOpen: true,
     });
     expect(model.layout.overlapsDetailsCard).toBe(false);

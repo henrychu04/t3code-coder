@@ -208,12 +208,31 @@ const DELETED_PATHS = {
   // Mobile: no mobile app.
   mobile: [
     "apps/mobile/",
+    // The Nitro port of the mobile app (#49141) and its Nitro UI patches.
+    "apps/mobile-nitro/",
+    /^patches\/nitro-ui-/,
     "patches/@expo__ui@58.0.20.patch",
     "patches/expo-sharing@58.0.19.patch",
     // Mobile-only native module patches (c0b67b7631 sync: Expo SDK 58 and React Native bumps).
     // `@legendapp/list` is carried since 3.9.0 (#42513), whose patch covers the web build too.
     /^patches\/(?:@clerk__expo-native-components|@expo__ui|expo-audio|expo-modules-core|expo-network|expo-sharing|expo-video|expo-widgets|gt-react-native|react-native-gesture-handler|react-native-keyboard-controller|react-native-reanimated|react-native-svg|react-native-pdf-jsi)@/,
   ],
+  // Labs MCP gateway (#47943) and MCP sign-in: T3 never serves MCP servers to agents (AGENTS.md
+  // boundary 6) and holds no OAuth sign-in for them; Settings → Tools (#47948) is carried without it.
+  "mcp gateway": [
+    "apps/server/src/mcp/McpClientOAuth.ts",
+    "apps/server/src/mcp/McpGateway.ts",
+    "apps/server/src/mcp/McpGatewayHttp.ts",
+    "apps/server/src/mcp/McpSignInNotices.ts",
+    "apps/server/src/mcp/mcpGatewayPolicy.ts",
+    "apps/web/src/components/chat/McpSignInCard.tsx",
+    "apps/web/src/components/chat/McpSignInDialog.tsx",
+    // Transcript server icons, which upstream asks for only with the gateway on.
+    "apps/web/src/components/chat/McpServerIconsContext.tsx",
+    "packages/client-runtime/src/state/mcpGatewayRevision.ts",
+  ],
+  // Read-aloud speech playback (#35910): native audio library and model downloads.
+  "read aloud": ["packages/audio-cpp/"],
   // Hosted web: no hosted app, cloud accounts, marketing site, or welcome onboarding.
   "hosted web": [
     "apps/web/src/cloud/",
@@ -823,6 +842,36 @@ const DELETED_PATHS = {
     // New browser tests that need the fake app environment.
     "apps/web/src/components/ChatView.citationDraft.browser.test.tsx",
     "apps/web/src/components/workflows/WorkflowsPage.browser.test.tsx",
+  ],
+  // 70ec4c2d73 sync: shared modules only the Nitro mobile port imports (#49141), and files the
+  // fork had already dropped that upstream went on changing: host pressure and machine load
+  // widgets, the telemetry export test, the desktop update icon, WSL paths, guest sharing, resumed
+  // threads, the thread feed, PR review drafts and activity filters, and several tests.
+  "70ec4c2d73 cuts": [
+    "packages/shared/src/markdownFileIcon.ts",
+    "apps/web/src/components/chat/DraftHeroHeadline.browser.test.tsx",
+    /^apps\/web\/src\/components\/chat\/ThreadDetailsMachineLoad\./,
+    "apps/web/src/components/settings/TelemetryExportSettings.browser.test.tsx",
+    "apps/web/src/components/sidebar/DesktopUpdateStatusIcon.tsx",
+    /^apps\/web\/src\/components\/sidebar\/(?:SidebarHostPressureWarning|SidebarThreadHostPressure)\./,
+    /^apps\/web\/src\/wslPaths\./,
+    "packages/client-runtime/src/guideDiffFocus.test.ts",
+    "packages/client-runtime/src/issueListFilters.test.ts",
+    /^packages\/client-runtime\/src\/(?:pullRequestActivityFilter|pullRequestReviewDrafts)\./,
+    "packages/client-runtime/src/pullRequestStack.test.ts",
+    /^packages\/client-runtime\/src\/state\/(?:guestShare|resumeThread)\./,
+    /^packages\/client-runtime\/src\/work-log\/threadFeed\./,
+    "packages/shared/src/formatBytes.ts",
+    /^packages\/shared\/src\/(?:messageTimestamp|projectFaviconColorScheme)\./,
+    "packages/shared/src/t3McpToolPresentationCopy.ts",
+    "scripts/export-android-icons.ts",
+    "scripts/i18n-untranslated.ts",
+    "scripts/lib/linux-arm64-sea.ts",
+    // #48540's CLI asset list, read only by the cut server CLI build and linux-arm64-sea.ts.
+    "scripts/lib/cli-assets.ts",
+    // Browser tests built on cut surfaces: the fake environment harness and peer-link pairing.
+    "apps/web/src/components/Sidebar.wokeRow.browser.test.tsx",
+    "apps/web/src/components/settings/LinkEnvironmentDialog.browser.test.tsx",
   ],
   // Test fixtures the work download scanner blocks, even base64-encoded, and the test that only
   // reads one of them.

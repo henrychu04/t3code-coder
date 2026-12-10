@@ -47,8 +47,10 @@ catalog:
   react: 19.3.0
   react-dom: 19.3.0
   effect: 4.2.0
+  jsonc-parser: 3.3.1
   lightningcss: 1.33.0
   tailwindcss: 4.3.3
+  tldts: 7.4.2
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
   yaml: 2.9.0

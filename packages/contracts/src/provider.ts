@@ -37,6 +37,15 @@ export const ProviderUploadFeedbackResult = Schema.Struct({
 });
 export type ProviderUploadFeedbackResult = typeof ProviderUploadFeedbackResult.Type;
 
+// Coder: of #47943's Labs MCP gateway contracts only the server icons; its sign-ins are cut.
+const McpServerName = TrimmedNonEmptyString.check(Schema.isMaxLength(256));
+
+/** Each configured server's icon by name, for its tools in a transcript. */
+export const McpServerIcons = Schema.Struct({
+  icons: Schema.Record(McpServerName, Schema.String),
+});
+export type McpServerIcons = typeof McpServerIcons.Type;
+
 export class ProviderUploadFeedbackError extends Schema.TaggedError<ProviderUploadFeedbackError>()(
   "ProviderUploadFeedbackError",
   {

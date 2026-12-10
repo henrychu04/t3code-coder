@@ -90,6 +90,9 @@ function fixtures(snapshot: Snapshot = emptySnapshot) {
     Layer.succeed(PendingSettleScripts.PendingSettleScripts, {
       has: () => false,
       track: () => (effect) => effect,
+      unstarted: [],
+      enqueue: () => Effect.void,
+      settle: () => Effect.void,
     }),
     SqlitePersistence.layerMemory,
   );

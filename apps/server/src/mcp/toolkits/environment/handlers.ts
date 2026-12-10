@@ -261,6 +261,8 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
           server === null
             ? null
             : yield* mcpServerConfig(server, current.mcpServers[name], caller?.projectId);
+        // Coder: saved straight to settings; #47948's McpSignIn, which also clears OAuth sign-ins, is
+        // cut with the MCP gateway.
         const patch: { readonly [key in McpServerName]: McpServerConfig | null } = {
           [name]: config,
         };

@@ -37,6 +37,7 @@ import * as GitWorkflowService from "../../git/GitWorkflowService.ts";
 import * as GitManager from "../../git/GitManager.ts";
 import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import * as Workflows from "../../workflows/Workflows.ts";
+import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
 import * as ProjectSetupScriptRunner from "../../project/ProjectSetupScriptRunner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
@@ -166,6 +167,8 @@ const harness = (options: {
       Layer.mock(TaskFolders.TaskFolders)({}),
       // Coder: the bridge carries the workflow tool (#38882), which captures this.
       Layer.mock(Workflows.Workflows)({}),
+      // The merge request tools resolve a thread's checkout through this (#45153).
+      Layer.mock(WorkspaceFolders.WorkspaceFolders)({}),
       McpProviderSessions.layer,
       T3ToolDispatch.layer,
       ServerConfig.layerTest(process.cwd(), { prefix: "t3-tool-bridge-" }).pipe(

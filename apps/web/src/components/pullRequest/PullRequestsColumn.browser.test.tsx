@@ -1,11 +1,15 @@
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import type { PullRequestListResult } from "@t3tools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { createRef, type RefObject, useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
+import type { MergedPullRequestList } from "./pullRequestList.logic";
+import type { PullRequestsSearch } from "./usePullRequestListView";
 
 const prPageState = vi.hoisted(() => ({
   noop: () => {},
-  search: { involvement: "all", state: "open" } as const,
+  search: { involvement: "all", state: "open" } as PullRequestsSearch,
   environments: {
     environments: [
       {
@@ -18,9 +22,18 @@ const prPageState = vi.hoisted(() => ({
       },
     ],
   },
-  projects: [] as ReadonlyArray<never>,
+  projects: [] as ReadonlyArray<EnvironmentProject>,
   hostList: {
-    data: { entries: [], providers: [], viewers: {}, errors: [], cursors: {}, hosts: [] },
+    data: {
+      entries: [],
+      providers: [] as PullRequestListResult["providers"],
+      viewers: {},
+      errors: [],
+      truncated: false,
+      nextCursors: {},
+      truncatedEnvironments: [],
+      refinedProjectKeys: new Set<string>(),
+    } as MergedPullRequestList,
     error: null,
     isPending: false,
     observations: [],
@@ -352,6 +365,9 @@ describe("PullRequestsPage shortcuts", () => {
     });
   });
 });
+
+// Coder: no host filter case (#48833); it mixes GitHub, Azure DevOps, and GitLab hosts, and
+// GitLab is the only carried host.
 
 describe("PullRequestFiltersMenu keyboard focus", () => {
   it("focuses Author and Labels search inputs when opened from the keyboard", async () => {

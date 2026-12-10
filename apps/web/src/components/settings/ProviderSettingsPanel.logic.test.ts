@@ -1,6 +1,7 @@
 import {
   AuthProvidersManageScope,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   type ServerSettings,
 } from "@t3tools/contracts";
@@ -8,6 +9,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildProviderInstanceOverridePatch,
+  providerInstanceFieldsDropped,
   resolveRemoteOperateAccess,
 } from "./ProviderSettingsPanel.logic";
 
@@ -110,5 +112,25 @@ describe("remote operate access", () => {
         hasError: false,
       }),
     ).toBe("denied");
+  });
+});
+
+describe("providerInstanceFieldsDropped", () => {
+  const driver = ProviderDriverKind.make("claudeAgent");
+
+  // Coder: an accent color in place of `usageAccess`, which usage dashboards' cut leaves out.
+  it("reports a field a server without it saved away", () => {
+    expect(providerInstanceFieldsDropped({ driver, accentColor: "#336699" }, { driver })).toBe(
+      true,
+    );
+  });
+
+  it("accepts an instance saved with every field it was sent", () => {
+    expect(
+      providerInstanceFieldsDropped(
+        { driver, accentColor: "#336699", config: { binaryPath: "claude" } },
+        { driver, accentColor: "#336699", config: {} },
+      ),
+    ).toBe(false);
   });
 });

@@ -6,6 +6,12 @@ import * as Schema from "effect/Schema";
  */
 export const CODER_ASSET_BODY_CHUNK_BYTES = 1024 * 1024;
 
+/** Coder: the longest forwarded Origin; a real one is a scheme, host, and port. */
+export const CODER_ASSET_ORIGIN_MAX_LENGTH = 2048;
+
+/** Coder: the longest forwarded Sec-Fetch-Mode or Sec-Fetch-Dest; standard values are short tokens. */
+export const CODER_ASSET_SEC_FETCH_MAX_LENGTH = 64;
+
 /**
  * Coder: an upstream asset (`/api/assets/*`, `GET`/`HEAD`) or attachment upload
  * (`/api/attachments/upload/*`, `POST`) request the gateway forwards to the helper. An upload's
@@ -20,6 +26,16 @@ export const CoderServeAssetInput = Schema.Struct({
   contentType: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(256))),
   contentLength: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   bodyId: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
+  // Upstream's asset route reads these to tell a frame navigation from a readable fetch (#49267).
+  origin: Schema.optionalKey(
+    Schema.String.check(Schema.isMaxLength(CODER_ASSET_ORIGIN_MAX_LENGTH)),
+  ),
+  secFetchMode: Schema.optionalKey(
+    Schema.String.check(Schema.isMaxLength(CODER_ASSET_SEC_FETCH_MAX_LENGTH)),
+  ),
+  secFetchDest: Schema.optionalKey(
+    Schema.String.check(Schema.isMaxLength(CODER_ASSET_SEC_FETCH_MAX_LENGTH)),
+  ),
 });
 export type CoderServeAssetInput = typeof CoderServeAssetInput.Type;
 

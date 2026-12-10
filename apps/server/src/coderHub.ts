@@ -47,6 +47,7 @@ import * as Stream from "effect/Stream";
 
 import * as AssetSigner from "./assets/AssetSigner.ts";
 import { issueAttachmentUploadUrl } from "./assets/AttachmentUpload.ts";
+import * as PendingUploadOwners from "./assets/PendingUploadOwners.ts";
 import * as ServerConfig from "./config.ts";
 import { ServerEnvironmentIdentity } from "./coderEnvironment.ts";
 import { T3ToolDispatch } from "./mcp/bridge/T3ToolDispatch.ts";
@@ -295,6 +296,9 @@ const toCallFailure = (value: unknown): OrchestratorMcpFailure => {
   return hubFailure(message);
 };
 
+/** The MCP session a link's calls run as here; its request namespace owns its uploads. */
+const linkSessionId = (linkId: string) => `coder-link:${linkId}`;
+
 /**
  * The hub methods the gateway calls. `invoke` runs a tool here as the link's caller, as upstream's
  * `/mcp` runs a linked environment's OAuth session: what it starts here carries the link as its
@@ -310,6 +314,7 @@ export const makeHandlers = Effect.gen(function* () {
   const uploadServices = yield* Effect.context<
     ServerConfig.ServerConfig | AssetSigner.AssetSigner
   >();
+  const uploadOwners = yield* PendingUploadOwners.PendingUploadOwners;
 
   const linkedEnvironmentsEnabled = settings.getSettings.pipe(
     Effect.map((value) => value.linkedEnvironmentsEnabled),
@@ -344,7 +349,7 @@ export const makeHandlers = Effect.gen(function* () {
         failure: hubFailure("That workspace is starting. Retry shortly."),
       } satisfies CoderHubCallOutcome;
     }
-    const sessionId = `coder-link:${input.link.id}`;
+    const sessionId = linkSessionId(input.link.id);
     const scope: McpInvocationContext.McpInvocationScope = {
       environmentId,
       requestNamespace: `client:${sessionId}`,
@@ -381,11 +386,15 @@ export const makeHandlers = Effect.gen(function* () {
 
   /**
    * Accepts a file over a link, as upstream's `t3_attachment_prepare_upload` does for a linked
-   * caller: a pending attachment's upload URL, which only the gateway posts to. A read-only link
+   * caller: a pending attachment's upload URL, which only the gateway posts to, owned by the
+   * link's caller so its `t3_thread_import` can apply it (upstream #49264). A read-only link
    * moves nothing, as upstream's handoff refuses one.
    */
   const receive = Effect.fn("CoderHub.receive")(function* (input: {
-    readonly link: { readonly access: McpInvocationContext.McpClientCaller["access"] };
+    readonly link: {
+      readonly id: string;
+      readonly access: McpInvocationContext.McpClientCaller["access"];
+    };
     readonly upload: CoderHubTransferUpload;
   }) {
     if (!(yield* linkedEnvironmentsEnabled)) {
@@ -402,6 +411,10 @@ export const makeHandlers = Effect.gen(function* () {
     }
     return yield* issueAttachmentUploadUrl({ type: "file", ...input.upload }).pipe(
       Effect.provideContext(uploadServices),
+      // The owner `invoke`'s scope gives `pendingUploadOwner`, as upstream's linked caller.
+      Effect.tap(({ attachmentId }) =>
+        uploadOwners.record(attachmentId, `client:${linkSessionId(input.link.id)}`),
+      ),
       Effect.map(({ attachmentId, relativeUrl }): CoderHubReceiveOutcome => ({
         _tag: "Success",
         attachmentId,
@@ -423,4 +436,7 @@ export const makeHandlers = Effect.gen(function* () {
   });
 });
 
-export const handlersLayer = CoderHubRpcGroup.toLayer(makeHandlers);
+// As upstream's handoff import provides it: one registry per runtime, shared by memoization.
+export const handlersLayer = CoderHubRpcGroup.toLayer(makeHandlers).pipe(
+  Layer.provide(PendingUploadOwners.layer),
+);

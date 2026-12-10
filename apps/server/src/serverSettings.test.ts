@@ -1071,6 +1071,52 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect(
+    "renames old default provider names once, so a later rename back survives a restart",
+    () =>
+      Effect.gen(function* () {
+        const serverConfig = yield* ServerConfig.ServerConfig;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+        const cursorWork = ProviderInstanceId.make("cursor_work");
+        const grokWork = ProviderInstanceId.make("grok_work");
+        yield* fileSystem.writeFileString(
+          serverConfig.settingsPath,
+          JSON.stringify({
+            providerInstances: {
+              cursor_work: { driver: "cursor", displayName: "Cursor" },
+              grok_work: { driver: "grok", displayName: "Grok" },
+            },
+          }),
+        );
+
+        const migrated = yield* serverSettings.getSettings;
+        assert.equal(migrated.providerInstances[cursorWork]?.displayName, "Grok Build");
+        assert.equal(migrated.providerInstances[grokWork]?.displayName, "Grok Build (legacy ACP)");
+
+        const renamed = yield* serverSettings.updateProviderInstance({
+          operation: "upsert",
+          instanceId: cursorWork,
+          instance: { driver: ProviderDriverKind.make("cursor"), displayName: "Cursor" },
+        });
+        assert.equal(renamed.providerInstances[cursorWork]?.displayName, "Cursor");
+
+        const restarted = yield* Effect.gen(function* () {
+          const fresh = yield* ServerSettingsModule.ServerSettingsService;
+          return yield* fresh.getSettings;
+        }).pipe(
+          Effect.provide(
+            Layer.fresh(ServerSettingsModule.layer).pipe(
+              // Coder: no managed policy layer; #27197's managed settings are not carried.
+              Layer.provide(ServerSecretStore.layer),
+            ),
+          ),
+        );
+        assert.equal(restarted.providerInstances[cursorWork]?.displayName, "Cursor");
+        assert.equal(restarted.providerInstances[grokWork]?.displayName, "Grok Build (legacy ACP)");
+      }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("keeps explicit legacy disables even when provider history shows use", () =>
     Effect.gen(function* () {
       const serverConfig = yield* ServerConfig.ServerConfig;
@@ -1875,7 +1921,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
   );
 
   it.effect(
-    "reads MCP servers pasted into settings.json as written, without touching the file",
+    "reads MCP servers pasted into settings.json as written, showing their secrets redacted",
     () =>
       Effect.gen(function* () {
         const serverConfig = yield* ServerConfig.ServerConfig;
@@ -1913,7 +1959,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
             transport: {
               type: "http",
               url: "https://mcp.linear.app/mcp",
-              headers: [{ name: "Authorization", value: "Bearer hand-edited", sensitive: false }],
+              headers: [{ name: "Authorization", value: "Bearer hand-edited", sensitive: true }],
             },
           },
           gmail: {
@@ -1944,6 +1990,24 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         );
         // Even a key typed into the file is left where it is.
         assert.equal(yield* fileSystem.readFileString(serverConfig.settingsPath), file);
+
+        // A client sees the header redacted; saving that view keeps its value.
+        // Coder: no OAuth client secret; #46510's registered clients are not carried.
+        const forClient = ServerSettingsModule.redactServerSettingsForClient(settings, {
+          secretReferences: true,
+        });
+        const headers = (server: (typeof settings.mcpServers)[string] | undefined) =>
+          server?.transport.type === "http" ? server.transport.headers : [];
+        assert.deepEqual(headers(forClient.mcpServers.linear), [
+          { name: "Authorization", value: "", sensitive: true, valueRedacted: true },
+        ]);
+        yield* serverSettings.updateSettings({
+          mcpServers: { linear: forClient.mcpServers.linear!, gmail: forClient.mcpServers.gmail! },
+        });
+        const saved = yield* serverSettings.getSettings;
+        assert.equal(headers(saved.mcpServers.linear)[0]?.value, "Bearer hand-edited");
+        const savedFile = yield* fileSystem.readFileString(serverConfig.settingsPath);
+        assert.notInclude(savedFile, "Bearer hand-edited");
       }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
@@ -2238,7 +2302,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         },
       });
 
-      const environment = yield* resolveProviderInstanceTerminalEnvironment({
+      const { env: environment } = yield* resolveProviderInstanceTerminalEnvironment({
         deriveProviderInstanceConfigMap,
         serverSettings,
         path,

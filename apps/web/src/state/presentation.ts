@@ -13,6 +13,8 @@ import { serverEnvironment } from "./server";
 export const environmentPresentations = createEnvironmentPresentationAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   stateAtom: environmentCatalog.stateAtom,
+  // Coder: the config as is; with no host pressure (its widgets are not carried), there is no
+  // per-second field to leave out, so no `environmentHostPressureAtom` either.
   serverConfigValueAtom: serverEnvironment.configValueAtom,
 });
 

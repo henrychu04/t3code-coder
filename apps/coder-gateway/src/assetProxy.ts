@@ -4,6 +4,8 @@ import type * as NodeHttp from "node:http";
 import type { CoderHelperConnection } from "@t3tools/coder-cli/helperConnection";
 import {
   CODER_ASSET_BODY_CHUNK_BYTES,
+  CODER_ASSET_ORIGIN_MAX_LENGTH,
+  CODER_ASSET_SEC_FETCH_MAX_LENGTH,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type CoderServeAssetInput,
   type CoderWriteRequestBodyInput,
@@ -90,7 +92,8 @@ export function callHelper(
 /**
  * Coder: answers one asset (`GET`/`HEAD`) or attachment upload (`POST`) request through the
  * workspace helper's `coder.serveAsset` stream, which runs upstream's routes in the workspace.
- * Only `Range`, `If-Range`, and an upload's `Content-Type` and `Content-Length` are forwarded. Each
+ * Only `Range`, `If-Range`, `Origin`, `Sec-Fetch-Mode`, `Sec-Fetch-Dest`, and an upload's
+ * `Content-Type` and `Content-Length` are forwarded. Each
  * response chunk is acknowledged once the socket accepts it, so a slow browser holds back the
  * helper rather than gateway memory, and a closed request interrupts the helper's work. An upload's
  * body goes to the helper in chunks of `CODER_ASSET_BODY_CHUNK_BYTES`, each sent once the route
@@ -108,6 +111,25 @@ export function proxyWorkspaceAsset(
   const range = method === "GET" ? singleHeader(request.headers.range) : undefined;
   const ifRange = method === "POST" ? undefined : singleHeader(request.headers["if-range"]);
   const contentType = upload ? singleHeader(request.headers["content-type"]) : undefined;
+  // The asset route serves an MCP app's document proof only to a frame navigation (#49267), so
+  // these are forwarded as sent: one too long to forward fails the request rather than going
+  // missing.
+  const { origin } = request.headers;
+  const secFetchMode = request.headers["sec-fetch-mode"];
+  const secFetchDest = request.headers["sec-fetch-dest"];
+  if (
+    (origin?.length ?? 0) > CODER_ASSET_ORIGIN_MAX_LENGTH ||
+    (secFetchMode?.length ?? 0) > CODER_ASSET_SEC_FETCH_MAX_LENGTH ||
+    (secFetchDest?.length ?? 0) > CODER_ASSET_SEC_FETCH_MAX_LENGTH
+  ) {
+    response.writeHead(400, {
+      "cache-control": "no-store",
+      "content-type": "text/plain; charset=utf-8",
+      "x-content-type-options": "nosniff",
+    });
+    response.end("Bad Request");
+    return Promise.resolve();
+  }
   const bodyId = upload ? `gateway-body:${String(nextBodyId++)}` : undefined;
   const payload: CoderServeAssetInput = {
     method,
@@ -115,6 +137,9 @@ export function proxyWorkspaceAsset(
     ...(range === undefined ? {} : { range }),
     ...(ifRange === undefined ? {} : { ifRange }),
     ...(contentType === undefined ? {} : { contentType }),
+    ...(origin === undefined ? {} : { origin }),
+    ...(secFetchMode === undefined ? {} : { secFetchMode }),
+    ...(secFetchDest === undefined ? {} : { secFetchDest }),
     ...(upload && bodyId !== undefined ? { contentLength: upload.contentLength, bodyId } : {}),
   };
 

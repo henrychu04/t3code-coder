@@ -172,7 +172,7 @@ const completeInitialConfig = Effect.fn("TestRpcSessionFactory.completeInitialCo
   expect(request).toMatchObject({
     _tag: "Request",
     tag: WS_METHODS.subscribeServerConfig,
-    payload: { environmentThemes: true },
+    payload: { environmentThemes: true, modelCapabilityProfiles: true },
   });
   socket.serverMessage(
     encodeJson({
@@ -301,7 +301,7 @@ describe("RpcSessionFactory", () => {
       yield* Fiber.join(readyFiber);
 
       const collectTwo = session
-        .subscribeServerConfig({ environmentThemes: true })
+        .subscribeServerConfig({ environmentThemes: true, modelCapabilityProfiles: true })
         .pipe(Stream.take(2), Stream.runCollect);
       const firstSubscriber = yield* Effect.forkChild(collectTwo);
       const secondSubscriber = yield* Effect.forkChild(collectTwo);
@@ -342,7 +342,7 @@ describe("RpcSessionFactory", () => {
       );
 
       const replay = yield* session
-        .subscribeServerConfig({ environmentThemes: true })
+        .subscribeServerConfig({ environmentThemes: true, modelCapabilityProfiles: true })
         .pipe(Stream.runHead);
       expect(replay).toMatchObject({
         _tag: "Some",
@@ -359,7 +359,7 @@ describe("RpcSessionFactory", () => {
       const session = yield* factory.connect(PREPARED);
       const readyFiber = yield* Effect.forkChild(Effect.flip(session.ready));
       const configFiber = yield* session
-        .subscribeServerConfig({ environmentThemes: true })
+        .subscribeServerConfig({ environmentThemes: true, modelCapabilityProfiles: true })
         .pipe(Stream.runHead, Effect.flip, Effect.forkChild);
       const socket = yield* awaitSocket(sockets);
       socket.open();
@@ -398,7 +398,7 @@ describe("RpcSessionFactory", () => {
       });
       yield* Fiber.join(readyFiber);
       const eventsFiber = yield* session
-        .subscribeServerConfig({ environmentThemes: true })
+        .subscribeServerConfig({ environmentThemes: true, modelCapabilityProfiles: true })
         .pipe(Stream.take(2), Stream.runCollect, Effect.forkChild);
       yield* Effect.yieldNow;
       const request = yield* awaitRequest(socket);
@@ -415,7 +415,7 @@ describe("RpcSessionFactory", () => {
       const first = yield* Fiber.join(eventsFiber);
       expect(first.map((event) => event.type)).toEqual(["snapshot", "environmentThemesUpdated"]);
       const replay = yield* session
-        .subscribeServerConfig({ environmentThemes: true })
+        .subscribeServerConfig({ environmentThemes: true, modelCapabilityProfiles: true })
         .pipe(Stream.take(2), Stream.runCollect);
       expect(replay.map((event) => event.type)).toEqual(["snapshot", "environmentThemesUpdated"]);
       if (replay[0]?.type === "snapshot")

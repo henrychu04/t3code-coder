@@ -37,6 +37,7 @@ import type {
 import { ConnectionTransientError as ConnectionTransientErrorClass } from "../connection/model.ts";
 import {
   applyServerConfigProjection,
+  expandServerConfigStreamEvent,
   withoutEnvironmentThemes,
   type ServerConfigProjection,
 } from "../state/serverConfigProjection.ts";
@@ -146,8 +147,11 @@ function mapSessionRpcError(
 
 const make = Effect.gen(function* () {
   const webSocketConstructor = yield* Socket.WebSocketConstructor;
-  // Coder: supported config negotiation includes themes, without quota-source protocols.
-  const serverConfigInput: ServerConfigSubscriptionInput = { environmentThemes: true };
+  // Coder: upstream web's config negotiation without its usage-limit and host-pressure options.
+  const serverConfigInput: ServerConfigSubscriptionInput = {
+    environmentThemes: true,
+    modelCapabilityProfiles: true,
+  };
   // Config state merges the snapshots it fetches back in, so no subscriber needs them broadcast.
   const onDemandSnapshots = (input: ServerConfigSubscriptionInput) => ({
     ...input,
@@ -268,8 +272,9 @@ const make = Effect.gen(function* () {
     const serverConfigSource = protocolClient[WS_METHODS.subscribeServerConfig](
       onDemandSnapshots(serverConfigInput),
     ).pipe(
-      Stream.runForEach((event) =>
+      Stream.runForEach((wireEvent) =>
         Effect.gen(function* () {
+          const event = expandServerConfigStreamEvent(wireEvent);
           const isInitialConfig =
             event.type === "snapshot" && !Deferred.isDoneUnsafe(initialConfigDeferred);
           // Coder: no RpcSessionOptions, so no onInitialConfig hook (#46295 serves mobile).

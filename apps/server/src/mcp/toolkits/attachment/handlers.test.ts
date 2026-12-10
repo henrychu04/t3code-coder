@@ -23,6 +23,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerSecretStore from "../../../auth/ServerSecretStore.ts";
 import * as AssetSigner from "../../../assets/AssetSigner.ts";
+import * as PendingUploadOwners from "../../../assets/PendingUploadOwners.ts";
 import * as ServerConfig from "../../../config.ts";
 import * as DocumentText from "../../../provider/DocumentText.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -84,7 +85,11 @@ it.effect("resolves reused attachment references from stored metadata", () =>
 it.effect("only the caller that prepared a pending upload can discard it", () =>
   Effect.gen(function* () {
     const toolkit = yield* AttachmentToolkit.pipe(
-      Effect.provide(McpToolAccess.HandlersLayer.layer(AttachmentHandlers.layer)),
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(AttachmentHandlers.layer).pipe(
+          Layer.provide(PendingUploadOwners.layer),
+        ),
+      ),
     );
     const call = (
       name: keyof typeof AttachmentToolkit.tools,

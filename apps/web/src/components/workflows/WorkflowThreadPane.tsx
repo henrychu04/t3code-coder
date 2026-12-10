@@ -11,20 +11,10 @@ import ChatView from "../ChatView";
 import { BackgroundThreadContext } from "../chat/backgroundThread";
 
 /** Opens the thread as a full thread view. Coder: no linked-thread read route (#39406 is cut). */
-export function useOpenThreadPage(): (threadRef: ScopedThreadRef) => void {
+function useOpenThreadPage(): (threadRef: ScopedThreadRef) => void {
   const navigate = useNavigate();
   return (threadRef) =>
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
-}
-
-/** What a transcript's tab is called: the step its agent did, or the thread's own title. */
-export function WorkflowThreadTabLabel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
-  const gt = useGT();
-  const shell = useQuietThreadShell(threadRef);
-  const step = shell?.workflowRun?.step;
-  return step === undefined
-    ? (shell?.title ?? gt({ context: "fallback title of a coding agent's thread" })`Agent`)
-    : gt({ context: "tab: the agent thread of a workflow step" })`${{ step }} · transcript`;
 }
 
 /**

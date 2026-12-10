@@ -65,6 +65,8 @@ import * as ReviewService from "./review/ReviewService.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
+import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as McpServerIcons from "./mcp/McpServerIcons.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import * as GitLabCli from "@t3tools/source-control-gitlab/server/GitLabCli";
@@ -264,6 +266,9 @@ const harness = (
       stub(ThreadViewers.ThreadViewers),
       stub(WorkspacePreviewRevisions.WorkspacePreviewRevisions),
       stub(ThreadHandoff.ThreadHandoff),
+      // The Tools page's handlers (#47948) capture these.
+      stub(AgentMcpServers.AgentMcpServers),
+      stub(McpServerIcons.McpServerIcons),
       Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
       ServerConfig.layer(config),
       WorkspacePaths.layer,

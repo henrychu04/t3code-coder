@@ -150,6 +150,9 @@ export const makeServeAsset = Effect.gen(function* () {
         if (input.range !== undefined) headers.set("range", input.range);
         if (input.ifRange !== undefined) headers.set("if-range", input.ifRange);
         if (input.contentType !== undefined) headers.set("content-type", input.contentType);
+        if (input.origin !== undefined) headers.set("origin", input.origin);
+        if (input.secFetchMode !== undefined) headers.set("sec-fetch-mode", input.secFetchMode);
+        if (input.secFetchDest !== undefined) headers.set("sec-fetch-dest", input.secFetchDest);
         if (input.contentLength !== undefined) {
           headers.set("content-length", String(input.contentLength));
         }
