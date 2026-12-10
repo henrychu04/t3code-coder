@@ -157,6 +157,7 @@ const service = PullRequestService.make.pipe(
           ),
         getShell: (projectId) =>
           Effect.succeed(projectId === project.id ? Option.some(project) : Option.none()),
+        topologyRevision: Effect.succeed(0),
       }),
       Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
         resolve: () => Effect.succeed(null),
