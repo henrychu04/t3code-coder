@@ -661,8 +661,14 @@ checks that every name here still exists and that every modified upstream file i
   `ws.ts` serves from settings' HTTP servers through `McpServerIcons.ts` without a token
   (contracts `provider.ts` keeps only `McpServerIcons`, `rpc.ts` its `WsMcpServerIconsRpc`), and
   `coderServer.ts` provides `AgentMcpServers` and `McpServerIcons`. `AgentMcpServers.ts` reads
-  only Claude's and Codex's configs. `McpServerIconsContext.tsx` asks for icons without the Labs
-  switch, and the environment toolkit saves a server straight to settings (no `McpSignIn`).
+  only Claude's and Codex's configs, and its import list shows each discovered server's URL or
+  command and arguments in the browser as upstream does (owner choice, 2026-12-09, as with the
+  MCP servers in settings). Icons are looked up from the saved URL: one written as a `${VAR}`
+  reference finds none, since upstream's expansion lives in the cut `McpSignIn.ts`. Transcript
+  icons are not asked for (upstream asks only with the gateway on; `McpServerIconsContext.tsx` is
+  cut, and `MessagesTimeline.tsx`, `TimelineWorkGroupRows.tsx`, and `TimelineWorkEntryRow.tsx`
+  drop its provider and hook). The environment toolkit saves a server straight to settings (no
+  `McpSignIn`).
 - provider-core's `server/t3ToolBridgeInstructions.ts` reuses upstream's orchestration sections
   (`t3CodeOrchestrationSections()`), rewriting "`html_preview`, then `html_render`" to
   "`html_render`" and dropping the `preview_*` bullet; its test fails if upstream rewords them.
@@ -2183,8 +2189,8 @@ them, the file is named here.
     none, since every workspace is remote.
 - From the 70ec4c2d73 sync:
   - #47943's Labs MCP gateway (`McpGateway.ts`, `McpGatewayHttp.ts`, `McpClientOAuth.ts`,
-    `mcpGatewayPolicy.ts`, `McpSignIn.ts`, web `McpSignInDialog.tsx`, client-runtime
-    `mcpGatewayRevision.ts`), whose agents would reach a T3 MCP server (boundary 6) and whose
+    `mcpGatewayPolicy.ts`, `McpSignIn.ts`, web `McpSignInDialog.tsx`, `McpServerIconsContext.tsx`,
+    client-runtime `mcpGatewayRevision.ts`), whose agents would reach a T3 MCP server (boundary 6) and whose
     sign-ins T3 would hold. `mcpUpstreamDestination.ts` stays for `McpServerIcons.ts`.
   - #49141's Nitro mobile port (`apps/mobile-nitro/`) and the shared modules only it imports:
     client-runtime `pullRequestAgentTasks.ts`, `pullRequestList.ts`, `pullRequestStack.ts`,

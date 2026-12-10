@@ -226,6 +226,8 @@ const DELETED_PATHS = {
     "apps/server/src/mcp/mcpGatewayPolicy.ts",
     "apps/web/src/components/chat/McpSignInCard.tsx",
     "apps/web/src/components/chat/McpSignInDialog.tsx",
+    // Transcript server icons, which upstream asks for only with the gateway on.
+    "apps/web/src/components/chat/McpServerIconsContext.tsx",
     "packages/client-runtime/src/state/mcpGatewayRevision.ts",
   ],
   // Read-aloud speech playback (#35910): native audio library and model downloads.
