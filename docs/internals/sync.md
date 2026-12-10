@@ -617,14 +617,13 @@ minutes, under the limit). Known results:
   one at a time (`fileParallelism: false`); that passes too but takes about 15 minutes instead of 4.
   `VcsStatusBroadcaster.test.ts` is in that tail: its HEAD-watch tests wait on a real file
   rename, and on macOS the parallel pass saturates `fseventsd`, so the event never arrived in
-  two full runs of 724f5c6bec (each time the file passed alone). `environmentTheme.test.ts` and
-  `serverSettings.test.ts` joined the tail in 83119ae8bd for the same reason: #39598's directory
-  replacement tests timed out in both parallel runs and passed alone.
+  two full runs of 724f5c6bec (each time the file passed alone).
   `workflows/WorkflowRuntime.test.ts` joined it in 30a7aae9a3: its definition-verification case
   checks several workflow files (about 12 s for the file alone) and ran past 120 s in two parallel
   runs. c4c0b716c2 (#49319) deleted the cases that had put `ClaudeAdapterV2.test.ts`,
-  `watchDirectoryReplacements.test.ts`, and `vcs/GitVcsDriverCore.test.ts` in the tail, so they
-  run in the parallel pass again.
+  `watchDirectoryReplacements.test.ts`, `vcs/GitVcsDriverCore.test.ts`, `environmentTheme.test.ts`,
+  and `serverSettings.test.ts` (#39598's directory replacement cases) in the tail, so they run in
+  the parallel pass again.
   Rerun failed files alone: `pnpm exec vp test run --project browser <files>` from `apps/web`.
   Failures that repeat across runs are real.
 - On macOS, upstream tests that create two folders differing only in case fail on the default
