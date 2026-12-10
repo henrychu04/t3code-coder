@@ -4,7 +4,6 @@ import {
   applyServerSettingsWirePatch,
   expandCompactServerConfig,
   expandProviderModelCapabilities,
-  worstHostPressureLevel,
   type ServerConfig,
   type ServerConfigStreamEvent,
 } from "@t3tools/contracts";

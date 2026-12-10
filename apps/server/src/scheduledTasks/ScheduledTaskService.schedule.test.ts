@@ -426,7 +426,6 @@ it.effect(
       const runDueWork = yield* Ref.make<Effect.Effect<void>>(Effect.void);
       const layerDependencies = Layer.mergeAll(
         NodeCrypto.layer,
-        ManagedPolicy.layerTest(),
         Layer.mock(Scheduler.Scheduler)({
           register: (name, work) =>
             name !== "scheduled-tasks"

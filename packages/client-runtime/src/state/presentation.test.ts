@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentId, type ServerConfig } from "@t3tools/contracts";
-import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import { AVAILABLE_CONNECTION_STATE, ConnectionTarget } from "../connection/model.ts";
 import {
   createEnvironmentPresentationAtoms,
@@ -11,7 +11,10 @@ import type { EnvironmentCatalogState } from "./connections.ts";
 
 const FIRST = EnvironmentId.make("first");
 const SECOND = EnvironmentId.make("second");
-function entry(environmentId: EnvironmentId, label = environmentId as string) {
+function entry(
+  environmentId: EnvironmentId,
+  label = environmentId as string,
+): ConnectionCatalogEntry {
   return {
     target: new ConnectionTarget({
       environmentId,
@@ -19,8 +22,6 @@ function entry(environmentId: EnvironmentId, label = environmentId as string) {
       httpBaseUrl: "https://example.test",
       wsBaseUrl: "wss://example.test",
     }),
-    enabled: true,
-    profile: Option.none(),
   };
 }
 function config(cwd = "/workspace"): ServerConfig {

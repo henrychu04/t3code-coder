@@ -1148,6 +1148,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       environmentId,
       imageBaseDir,
       markdownFileLinkMetaByHref,
+      threadRef,
       openMarkdownMedia,
       openChangeRequestLink,
       startDeferredLinkOpen,

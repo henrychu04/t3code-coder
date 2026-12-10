@@ -27,7 +27,7 @@ import { expect, it } from "vite-plus/test";
 
 import {
   AVAILABLE_CONNECTION_STATE,
-  PrimaryConnectionTarget,
+  ConnectionTarget,
   type PreparedConnection,
   type SupervisorConnectionState,
 } from "../connection/model.ts";
@@ -381,7 +381,7 @@ it("replays the measured grid on incremental re-attach when only attachGeneratio
   ]);
 });
 
-const TERMINAL_TEST_TARGET = new PrimaryConnectionTarget({
+const TERMINAL_TEST_TARGET = new ConnectionTarget({
   environmentId,
   label: "Terminal test environment",
   httpBaseUrl: "https://terminal.example.test",

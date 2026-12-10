@@ -30,7 +30,7 @@ const layerConfig = ServerConfig.ServerConfig.layerTest(process.cwd(), {
 const layerTest = Layer.mergeAll(
   Layer.mock(Orchestrator.OrchestratorV2)({ getTurnItem: () => Effect.succeed(null) }),
   Layer.mock(DocumentText.DocumentText)({ ensure: () => Effect.undefined }),
-  Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
+  Layer.succeed(BuiltInDrivers.SourceControlDrivers, BuiltInDrivers.fromInstances([])),
   Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
   layerConfig,
   WorkspacePaths.layer,

@@ -399,7 +399,6 @@ const restartAfterInterruptedFixedTimeRun = (options: {
           Layer.provideMerge(
             ScheduledTaskService.layer,
             Layer.mergeAll(
-              ManagedPolicy.layerTest(),
               Layer.mock(ThreadLaunchService.ThreadLaunchService)({
                 launch: (input) =>
                   Ref.update(launches, (all) => [...all, input.initialMessage?.text ?? ""]).pipe(
@@ -811,7 +810,6 @@ it.effect("a launch that fails because the project is gone records that reason",
     const layer = ScheduledTaskService.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
-          ManagedPolicy.layerTest(),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
             launch: (input) =>
               Effect.fail(

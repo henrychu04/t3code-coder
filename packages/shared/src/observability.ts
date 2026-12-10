@@ -3,6 +3,8 @@
 import * as Effect from "effect/Effect";
 import * as References from "effect/References";
 
+import { ROUTINE_ATTRIBUTE } from "./routineSpan.ts";
+
 export { routineSpan } from "./routineSpan.ts";
 
 /** Runs real work that a routine context (such as the workflow engine) calls without the routine marker. */

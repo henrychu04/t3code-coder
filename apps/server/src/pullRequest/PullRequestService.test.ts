@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { ProjectId, SourceControlProviderKind } from "@t3tools/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
@@ -167,6 +167,11 @@ const FULL_REVIEW: PullRequestReviewCapabilities = {
 };
 
 const FULL_REVIEWERS: PullRequestReviewerCapabilities = { request: true, listCandidates: true };
+
+// Like Azure DevOps, whose repository names repeat across organizations and projects.
+const keyedByCanonicalKey = {
+  repositoryKey: ({ canonicalKey }: { readonly canonicalKey: string }) => canonicalKey,
+};
 
 /** A host whose SSH remotes name an alias, so discovery says which server serves them. */
 const sshAliasHost = {

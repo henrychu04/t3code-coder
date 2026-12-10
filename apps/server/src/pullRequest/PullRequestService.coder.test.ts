@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { SourceControlProviderKind } from "@t3tools/contracts";
 import { PullRequestFilesViewedRepository } from "../persistence/PullRequestFilesViewed.ts";
 import * as PullRequestReadCache from "./PullRequestReadCache.ts";
@@ -142,7 +143,7 @@ const service = PullRequestService.make.pipe(
     Layer.mergeAll(
       Layer.succeed(PullRequestProviderRegistry, fromProviders([provider])),
       Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-        resolveLink: () => undefined,
+        resolveLink: () => Effect.undefined,
         resolveHandle: () => Effect.die("Unexpected provider refinement"),
         // GitLab names no SSH-alias web host, as upstream's harness answers for most hosts.
         get: () => Effect.succeed({} as SourceControlProvider["Service"]),
@@ -163,6 +164,7 @@ const service = PullRequestService.make.pipe(
       Layer.mock(PullRequestFilesViewedRepository)({}),
       SourceControlRateLimit.layer,
       ServerSettings.layerTest(),
+      NodeCrypto.layer,
     ),
   ),
 );

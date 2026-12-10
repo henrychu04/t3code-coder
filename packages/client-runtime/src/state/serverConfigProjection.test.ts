@@ -362,78 +362,11 @@ describe("applyServerConfigProjection compact wire events", () => {
   });
 });
 
-describe("applyServerConfigProjection discoveryUpdated", () => {
-  it("merges discovery fields without disturbing unrelated config sections and clears stale reveal fields", () => {
-    const providers = [{ instanceId: "claude" }] as unknown as ServerConfig["providers"];
-    const settings = DEFAULT_SERVER_SETTINGS;
-    const initial = Option.some({
-      config: {
-        providers,
-        settings,
-        availableEditors: [],
-        remoteOpenTargets: [],
-        directEndpoints: [{ kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" }],
-      } as unknown as ServerConfig,
-      latestEvent: {} as ServerConfigStreamEvent,
-      source: "live" as const,
-    });
-
-    const withEditors = applyServerConfigProjection(initial, {
-      version: 1,
-      type: "discoveryUpdated",
-      payload: {
-        availableEditors: ["file-manager", "zed"],
-        shellRevealInFileManager: true,
-        shellRevealInFileManagerKind: "file-explorer",
-      },
-    });
-    const afterEditors = Option.getOrThrow(withEditors).config;
-    expect(afterEditors.availableEditors).toEqual(["file-manager", "zed"]);
-    expect(afterEditors.shellRevealInFileManager).toBe(true);
-    expect(afterEditors.shellRevealInFileManagerKind).toBe("file-explorer");
-    expect(afterEditors.providers).toBe(providers);
-    expect(afterEditors.settings).toBe(settings);
-
-    const withEndpoints = applyServerConfigProjection(withEditors, {
-      version: 1,
-      type: "discoveryUpdated",
-      payload: {
-        remoteOpenTargets: [{ kind: "mdns", host: "box.local" }],
-        directEndpoints: [{ kind: "tailnet", httpBaseUrl: "https://box.ts.net/" }],
-      },
-    });
-    const afterEndpoints = Option.getOrThrow(withEndpoints).config;
-    expect(afterEndpoints.availableEditors).toBe(afterEditors.availableEditors);
-    expect(afterEndpoints.shellRevealInFileManagerKind).toBe("file-explorer");
-    expect(afterEndpoints.remoteOpenTargets).toEqual([{ kind: "mdns", host: "box.local" }]);
-    expect(afterEndpoints.directEndpoints).toEqual([
-      { kind: "tailnet", httpBaseUrl: "https://box.ts.net/" },
-    ]);
-
-    const repeated = applyServerConfigProjection(withEndpoints, {
-      version: 1,
-      type: "discoveryUpdated",
-      payload: {
-        directEndpoints: [{ kind: "tailnet", httpBaseUrl: "https://box.ts.net/" }],
-      },
-    });
-    expect(Option.getOrThrow(repeated).config).toBe(afterEndpoints);
-
-    const withoutFileManager = applyServerConfigProjection(withEndpoints, {
-      version: 1,
-      type: "discoveryUpdated",
-      payload: { availableEditors: ["zed"] },
-    });
-    const afterClear = Option.getOrThrow(withoutFileManager).config;
-    expect(afterClear.availableEditors).toEqual(["zed"]);
-    expect(afterClear.shellRevealInFileManager).toBeUndefined();
-    expect(afterClear.shellRevealInFileManagerKind).toBeUndefined();
-    expect(afterClear.directEndpoints).toBe(afterEndpoints.directEndpoints);
-  });
-});
+// Coder: discoveryUpdated is not carried (editor, LAN, and Tailscale discovery are cut).
 
 describe("applyServerConfigProjection checkStampsUpdated", () => {
-  it("advances provider and usage-limit checkedAt stamps while keeping catalogs and unchanged entries by reference", () => {
+  // Coder: usage-limit sources are not carried, so only provider stamps advance.
+  it("advances provider checkedAt stamps while keeping catalogs and unchanged entries by reference", () => {
     const models = [{ slug: "gpt-5", name: "GPT-5", isCustom: false, capabilities: null }];
     const slashCommands = [{ name: "compact" }];
     const skills = [{ name: "review", path: "/skills/review", enabled: true }];
@@ -464,37 +397,9 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
       instanceId: "claudeAgent",
       driver: "claudeAgent",
     } as unknown as ServerConfig["providers"][number];
-    const hubAccounts = [
-      {
-        id: "acc-1",
-        driver: "codex",
-        models: ["gpt-5"],
-        usageLimits: {
-          checkedAt: "2026-10-25T00:00:00.000Z",
-          windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 35 }],
-        },
-      },
-      {
-        id: "acc-2",
-        driver: "claudeAgent",
-        usageLimits: {
-          checkedAt: "2026-10-25T00:00:00.000Z",
-          windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 50 }],
-        },
-      },
-    ];
     const initial = Option.some({
       config: {
         providers: [codex, claude],
-        usageLimitSources: [
-          {
-            id: "hub",
-            kind: "cliproxy",
-            label: "Hub",
-            checkedAt: "2026-10-25T00:00:00.000Z",
-            accounts: hubAccounts,
-          },
-        ],
         settings: DEFAULT_SERVER_SETTINGS,
       } as unknown as ServerConfig,
       latestEvent: {} as ServerConfigStreamEvent,
@@ -513,13 +418,6 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
             versionAdvisoryCheckedAt: "2026-10-25T00:05:00.000Z",
           },
         ],
-        usageLimitSources: [
-          {
-            id: "hub" as NonNullable<ServerConfig["usageLimitSources"]>[number]["id"],
-            checkedAt: "2026-10-25T00:05:00.000Z",
-            accounts: [{ index: 0, id: "acc-1", checkedAt: "2026-10-25T00:05:00.000Z" }],
-          },
-        ],
       },
     });
     const config = Option.getOrThrow(updated).config;
@@ -530,12 +428,6 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
     expect(config.providers[0]?.slashCommands).toBe(slashCommands);
     expect(config.providers[0]?.skills).toBe(skills);
     expect(config.providers[1]).toBe(claude);
-    expect(config.usageLimitSources?.[0]?.checkedAt).toBe("2026-10-25T00:05:00.000Z");
-    expect(config.usageLimitSources?.[0]?.accounts[0]?.usageLimits.checkedAt).toBe(
-      "2026-10-25T00:05:00.000Z",
-    );
-    expect(config.usageLimitSources?.[0]?.accounts[0]?.models).toBe(hubAccounts[0]?.models);
-    expect(config.usageLimitSources?.[0]?.accounts[1]).toBe(hubAccounts[1]);
 
     // A no-op stamp preserves the exact config reference.
     const unchanged = applyServerConfigProjection(updated, {

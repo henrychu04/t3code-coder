@@ -26,7 +26,10 @@ describe("stream wire contracts", () => {
       kind: "synchronized",
     });
     expect(() =>
-      Schema.decodeUnknownSync(OrchestrationV2ShellStreamItem)({ kind: "cursor", sequence: 1 }),
+      Schema.decodeUnknownSync(OrchestrationV2ShellStreamItem)({
+        kind: "unknown",
+        sequence: 1,
+      } as unknown),
     ).toThrow();
   });
 

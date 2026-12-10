@@ -1804,10 +1804,8 @@ it.effect(
               return { threads: [] };
             }),
         } as unknown as WsRpcProtocolClient;
+        // Coder: the fork's test runtime reads the capability from serverGetConfig, not a mocked session atom.
         const { runtime, registry, supervisor } = yield* makeTestRuntime(client);
-        registry.set(initialConfigs(TARGET.environmentId), {
-          environment: { capabilities: { linkedThreadRefreshes: true } },
-        });
         const pullRequests = createPullRequestEnvironmentAtoms(runtime);
         const issues = createIssueEnvironmentAtoms(runtime);
         const prLinkedAtom = pullRequests.linkedThreads({
@@ -1842,10 +1840,7 @@ it.effect(
         yield* Queue.take(issueReads);
         expect(refreshSubscriptions).toBe(1);
 
-        // Replacing config with the same capability and re-emitting revision 1 within the same session must not refetch either query.
-        registry.set(initialConfigs(TARGET.environmentId), {
-          environment: { capabilities: { linkedThreadRefreshes: true } },
-        });
+        // Re-emitting revision 1 within the same session must not refetch either query.
         yield* Queue.offer(linkSignals, 1);
         expect(yield* Queue.take(linkSignalsConsumed)).toBe(1);
         yield* Effect.yieldNow;

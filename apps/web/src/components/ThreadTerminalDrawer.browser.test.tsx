@@ -307,6 +307,7 @@ vi.mock("../hooks/useSettings", async () => {
 
 function Drawer(props: {
   threadRef: ScopedThreadRef;
+  cwd?: string;
   visible?: boolean;
   onCloseTerminal: (terminalId: string, threadRef?: ScopedThreadRef) => void;
   keybindings?: ResolvedKeybindingsConfig;
@@ -320,7 +321,7 @@ function Drawer(props: {
     <ThreadTerminalDrawer
       threadRef={props.threadRef}
       threadId={props.threadRef.threadId}
-      cwd="/repo"
+      cwd={props.cwd ?? "/repo"}
       height={240}
       terminalIds={terminalIds}
       activeTerminalId={activeTerminalId}

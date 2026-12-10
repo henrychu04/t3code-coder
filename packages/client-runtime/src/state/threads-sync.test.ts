@@ -1122,7 +1122,6 @@ describe("EnvironmentThreads", () => {
             },
           });
 
-          let decodedBeforeRelease = false;
           const harness = yield* makeHarness({
             cached: BASE_PROJECTION,
             cachedHistory: { historyCursor: "older", hasMoreHistory: true },
@@ -1143,32 +1142,12 @@ describe("EnvironmentThreads", () => {
                   ),
                 ),
               ),
-            historyHttpClient: HttpClient.make((request) =>
+            // Coder: older pages come from the helper's stdio RPC rather than environment HTTP.
+            historyPage: () =>
               Deferred.succeed(httpStarted, undefined).pipe(
                 Effect.andThen(Deferred.await(releaseHttp)),
-                Effect.map(() => {
-                  const payload = {
-                    snapshotSequence: CACHED_SNAPSHOT_SEQUENCE,
-                    items: [localRow(older, 0)],
-                    nextCursor: null,
-                    hasMoreHistory: false,
-                  };
-                  const response = historyPage(request, [localRow(older, 0)], null);
-                  const bytes = new TextEncoder().encode(JSON.stringify(payload));
-                  const buffer = bytes.buffer.slice(
-                    bytes.byteOffset,
-                    bytes.byteOffset + bytes.byteLength,
-                  );
-                  Object.defineProperty(response, "arrayBuffer", {
-                    value: Effect.sync(() => {
-                      decodedBeforeRelease = true;
-                      return buffer;
-                    }),
-                  });
-                  return response;
-                }),
+                Effect.andThen(historyPage([localRow(older, 0)], null)),
               ),
-            ),
           });
 
           yield* awaitSubscriptionCount(harness, 1);
@@ -1197,7 +1176,6 @@ describe("EnvironmentThreads", () => {
             dispatcher.flush();
           }).pipe(Effect.ensuring(harness.threadState.semaphore.release(1)));
 
-          expect(decodedBeforeRelease).toBe(true);
           yield* Deferred.await(batchDone);
           dispatcher.flush();
           expect(yield* Fiber.join(loading)).toEqual({ _tag: "loaded" });
@@ -1347,25 +1325,21 @@ describe("EnvironmentThreads", () => {
           const harness = yield* makeHarness({
             cached,
             cachedHistory,
-            historyHttpClient: HttpClient.make((request, url) => {
-              const cursor = url.searchParams.get("cursor");
+            // Coder: older pages come from the helper's stdio RPC rather than environment HTTP.
+            historyPage: ({ cursor }) => {
               if (cursor === "older") {
                 return Deferred.succeed(firstStarted, undefined).pipe(
                   Effect.andThen(Deferred.await(releaseFirst)),
-                  Effect.as(
-                    historyPage(
-                      request,
-                      [localRow(page1Prompt as OrchestrationV2TurnItem, 0)],
-                      "oldest",
-                    ),
+                  Effect.andThen(
+                    historyPage([localRow(page1Prompt as OrchestrationV2TurnItem, 0)], "oldest"),
                   ),
                 );
               }
               return Deferred.succeed(secondStarted, undefined).pipe(
                 Effect.andThen(Deferred.await(releaseSecond)),
-                Effect.as(historyPage(request, [localRow(page2Command, 0)], null)),
+                Effect.andThen(historyPage([localRow(page2Command, 0)], null)),
               );
-            }),
+            },
             ...serverItems({ "cached-command": command("cached-command", "completed", 0) }),
           });
 

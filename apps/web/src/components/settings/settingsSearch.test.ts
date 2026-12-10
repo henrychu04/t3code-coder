@@ -146,14 +146,7 @@ describe("searchSettings", () => {
       canManageLocalBackend: true,
       isWslSettingsRowVisible: true,
       hasThreadAutoSettlement: true,
-      hasPrimaryEnvironment: true,
       managedTunnelActive: true,
-      hasPeerLinkHost: true,
-      hasFastWorktreeCheckoutEnvironment: true,
-      hasAgentFeedbackEnvironment: true,
-      hasTextGeneratorsEnvironment: true,
-      hasSecretProvidersEnvironment: true,
-      hasMcpGatewayEnvironment: true,
     }).filter((item) => item.to === "/settings/labs");
 
     const blockedInAllScope = labsItems
@@ -163,7 +156,9 @@ describe("searchSettings", () => {
       )
       .map((item) => item.id);
 
-    expect(blockedInAllScope).toEqual(["worktree-fast-checkout"]);
+    // Coder: fast worktree checkout is not carried, so every Labs row opens under All environments.
+    expect(labsItems.length).toBeGreaterThan(0);
+    expect(blockedInAllScope).toEqual([]);
   });
 
   it("opens commit and pull request writing targets from project and checkout scopes", () => {

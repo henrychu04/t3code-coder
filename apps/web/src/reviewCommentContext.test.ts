@@ -1,6 +1,5 @@
 import { hydratePartialDiff } from "@pierre/diffs";
 import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
-import { pullRequestComposerContext } from "@t3tools/client-runtime/pull-request-agent-tasks";
 import { isUserAuthoredReviewComment } from "@t3tools/shared/reviewCommentFormat";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -361,8 +360,8 @@ describe("review comment context parsing", () => {
       expect(isUserAuthoredReviewComment(userAuthored)).toBe(true);
     }
 
+    // Coder: the mobile-only pullRequestAgentTasks context is not carried.
     for (const generated of [
-      pullRequestComposerContext(prMetadata, "550e8400-e29b-41d4-a716-446655440001"),
       generatedPrSummary,
       reviewCommentContextRecord(generatedPrSummary),
       generatedPrReference,

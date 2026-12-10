@@ -67,7 +67,8 @@ it.effect("keeps the machine's slash commands while a workspace probe fails", ()
 it.effect("keeps slash commands whose argument hint Claude Code sends as an array", () =>
   Effect.gen(function* () {
     // Claude Code 2.1.80 sends a plugin's unquoted `argument-hint: [setup|restore|status]` this way.
-    const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(
+    // Coder: the probe's query is the workspace CLI transport's.
+    const query = vi.spyOn(ClaudeCli, "query").mockImplementation(
       () =>
         ({
           initializationResult: () =>
@@ -82,7 +83,7 @@ it.effect("keeps slash commands whose argument hint Claude Code sends as an arra
               ],
             }),
           close: () => undefined,
-        }) as unknown as ReturnType<typeof ClaudeSdk.query>,
+        }) as unknown as ReturnType<typeof ClaudeCli.query>,
     );
     yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
     const fileSystem = yield* FileSystem.FileSystem;
