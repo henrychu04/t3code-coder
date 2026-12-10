@@ -3103,7 +3103,7 @@ const layerWsRpc = () =>
                     )
                   : Effect.succeed(new Set<string>());
               const catalogDigests = input.providerCatalogDigests === true;
-              // Buffer changes through discovery and the initial snapshot's send.
+              // Buffer changes through the initial snapshot's send.
               const keybindingsChanges = omitKeybindings
                 ? Stream.empty
                 : yield* keybindings.subscribeChanges;
@@ -3113,7 +3113,6 @@ const layerWsRpc = () =>
                 omitKeybindings,
                 catalogsPerCwd: yield* currentCatalogsPerCwd,
                 catalogDigests,
-                directEndpoints: directDiscovery.initial,
               });
               const keybindingsUpdates = keybindingsChanges.pipe(
                 Stream.map((event) => ({
@@ -3187,15 +3186,14 @@ const layerWsRpc = () =>
                 ServerConfigStreamEvent,
                 Stream.Error<typeof liveUpdates>,
                 Stream.Services<typeof liveUpdates>
-              > =
-                input.providerStatusDeltas === true || input.checkStampDeltas === true
-                  ? liveUpdates.pipe(
-                      withConfigDeltas(config.providers, {
-                        providerStatusDeltas: input.providerStatusDeltas === true,
-                        checkStampDeltas: input.checkStampDeltas === true,
-                      }),
-                    )
-                  : liveUpdates;
+              > = input.providerStatusDeltas === true || input.checkStampDeltas === true
+                ? liveUpdates.pipe(
+                    withConfigDeltas(config.providers, {
+                      providerStatusDeltas: input.providerStatusDeltas === true,
+                      checkStampDeltas: input.checkStampDeltas === true,
+                    }),
+                  )
+                : liveUpdates;
               const events = Stream.concat(
                 Stream.make({ version: 1 as const, type: "snapshot" as const, config }),
                 updates,

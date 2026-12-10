@@ -576,7 +576,6 @@ const DELETED_PATHS = {
     "scripts/prove-scenario.ts",
     "scripts/scenarios/",
     "apps/server/src/assets/NativeAppIconResolver.ts",
-    "apps/web/src/state/clientHostEnvironment.ts",
     "apps/server/src/mcp/McpToolExposure.ts",
     "apps/server/src/mcp/toolkits/toolSearch/",
     // Upstream tests of cut surfaces: swipe navigation, the fake app environment, SSH
@@ -1046,6 +1045,57 @@ const DELETED_PATHS = {
     "scripts/prove-scenario.test.ts",
     "scripts/resolve-previous-release-tag.test.ts",
     "scripts/update-release-package-versions.test.ts",
+  ],
+  // 43c58fae01 sync: read-aloud (#35910), install and sign-in from Welcome (#49783), headless host
+  // approval (#49448), and browser trace uploads; files the fork had already dropped that upstream
+  // went on changing (browser traces, Antigravity sign-in, the hosted empty state, add-project
+  // targets, the new-thread route, storage documents, background activity, HTTP bounded
+  // snapshots, home project scopes, PR serving-project routing, prompt link copy, cached test
+  // tooling); and upstream tests of cut surfaces: wire benchmarks, HTTP turn deferral, and
+  // response compression.
+  "43c58fae01 cuts": [
+    "apps/web/src/components/chat/ReadAloudBar.tsx",
+    "apps/web/src/components/chat/ReadAloudButton.tsx",
+    "apps/web/src/components/settings/CatalogCombobox.tsx",
+    "apps/web/src/components/settings/ModelCatalogToolbar.tsx",
+    "apps/web/src/components/settings/ReadAloudKeyDialog.tsx",
+    "apps/web/src/components/settings/ReadAloudSettingsSection.tsx",
+    "apps/web/src/components/settings/SpeechProviderIcon.tsx",
+    "packages/client-runtime/src/readAloud.ts",
+    "packages/client-runtime/src/readAloudEmoji.ts",
+    "packages/contracts/src/readAloud.ts",
+    "packages/shared/src/readAloud.ts",
+    "apps/server/src/provider/ClaudeAuth.ts",
+    "apps/server/src/provider/CodexCliAuth.ts",
+    "apps/server/src/provider/VendorCliInstallation.ts",
+    "apps/server/src/provider/testFixtures/codexLoginMockPeer.mjs",
+    "apps/web/src/components/settings/OpenRouterSignIn.tsx",
+    "apps/web/src/components/settings/providerSignInRouting.ts",
+    "apps/web/src/onboarding/welcomeSetup.logic.ts",
+    "packages/shared/src/vendorCliInstall.ts",
+    "packages/contracts/src/relayHostRequests.ts",
+    "packages/shared/src/hostRequest.ts",
+    "apps/web/src/state/browserTraceUpload.ts",
+    "apps/server/src/observability/BrowserTraceCollector.ts",
+    "apps/server/src/provider/antigravityCallback.ts",
+    "apps/web/src/components/HostedEmptyState.tsx",
+    "apps/web/src/components/settings/useSnapShotShortcutRecorder.tsx",
+    "apps/web/src/hooks/useAddProjectTargets.ts",
+    "apps/web/src/routes/_chat.new.tsx",
+    "packages/client-runtime/src/platform/storageDocument.ts",
+    "packages/client-runtime/src/rpc/backgroundActivity.ts",
+    "packages/client-runtime/src/state/boundedThreadSnapshotHttp.ts",
+    "packages/client-runtime/src/state/homeProjectScopes.ts",
+    "packages/client-runtime/src/state/pullRequestRouting.ts",
+    "packages/shared/src/promptLinksCopy.ts",
+    "scripts/lib/cached-tests.ts",
+    "scripts/lib/cli-external-packages.ts",
+    "packages/client-runtime/src/state/wireEfficiency.test.ts",
+    "packages/client-runtime/src/state/threadDeferredTurnJump.test.ts",
+    "apps/server/src/httpCompression.test.ts",
+    "apps/server/src/cliVersion.ts",
+    "apps/server/src/provider/localBinaryProbe.ts",
+    "packages/client-runtime/src/state/threadSelection.ts",
   ],
   // Test fixtures the work download scanner blocks, even base64-encoded, and the test that only
   // reads one of them.

@@ -7126,15 +7126,6 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           if (possibleEarlyWakeNativeThreads.delete(fromId)) {
             possibleEarlyWakeNativeThreads.add(toId);
           }
-          const signInPrefix = mcpSignInKey(fromId, "");
-          const rekeyedSignIns: Array<string> = [];
-          for (const key of announcedMcpSignIns) {
-            if (key.startsWith(signInPrefix)) rekeyedSignIns.push(key);
-          }
-          for (const key of rekeyedSignIns) {
-            announcedMcpSignIns.delete(key);
-            announcedMcpSignIns.add(mcpSignInKey(toId, key.slice(signInPrefix.length)));
-          }
           yield* moveRefMapKey(taskListsByNativeThread, fromId, toId);
           yield* moveRefMapKey(lastTurnRouteByNativeThread, fromId, toId);
           yield* moveRefMapKey(pendingBackgroundTasksByNativeThread, fromId, toId);
