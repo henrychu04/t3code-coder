@@ -186,17 +186,32 @@ export const make = Effect.gen(function* () {
         ),
       ),
     );
-  const followStream: EnvironmentRegistry["Service"]["followStream"] = (environmentId, stream) =>
+  const followStream: EnvironmentRegistry["Service"]["followStream"] = <A, E, R>(
+    environmentId: EnvironmentId,
+    stream: Stream.Stream<A, E, R>,
+  ) =>
     Stream.concat(
       Stream.fromEffect(SubscriptionRef.get(entries)),
       SubscriptionRef.changes(entries),
     ).pipe(
       Stream.map((current) => Option.fromUndefinedOr(current.get(environmentId))),
-      Stream.changes,
+      Stream.changesWith(
+        (previous, current) => Option.getOrNull(previous) === Option.getOrNull(current),
+      ),
+      Stream.mapEffect(
+        Option.match({
+          onNone: () => Effect.succeedNone,
+          onSome: () => Effect.option(acquireSupervisor(environmentId)),
+        }),
+      ),
+      Stream.changesWith(
+        (previous, current) => Option.getOrNull(previous) === Option.getOrNull(current),
+      ),
       Stream.switchMap(
         Option.match({
           onNone: () => Stream.empty,
-          onSome: () => runStream(environmentId, stream).pipe(Stream.catch(() => Stream.empty)),
+          onSome: (supervisor) =>
+            Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
         }),
       ),
     );
