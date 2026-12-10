@@ -849,7 +849,6 @@ const DELETED_PATHS = {
   // threads, the thread feed, PR review drafts and activity filters, and several tests.
   "70ec4c2d73 cuts": [
     "packages/shared/src/markdownFileIcon.ts",
-    "packages/shared/src/reviewCommentFormat.ts",
     "apps/web/src/components/chat/DraftHeroHeadline.browser.test.tsx",
     /^apps\/web\/src\/components\/chat\/ThreadDetailsMachineLoad\./,
     "apps/web/src/components/settings/TelemetryExportSettings.browser.test.tsx",
