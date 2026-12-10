@@ -331,17 +331,18 @@ describe("pull request toolkit handlers", () => {
     }),
   );
 
+  // Coder: #49683's GitHub URLs are GitLab's here, as GitLab is the only host definition.
   it.effect("keeps recognised URL fields authoritative over explicit target fields", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness();
       const result = yield* harness.call("link_pull_request", {
-        url: "https://github.com/T3Tools/T3Code/pull/123",
+        url: "https://gitlab.com/T3Tools/T3Code/-/merge_requests/123",
         host: "vcs.example.com",
         repository: "team/project",
         number: 456,
       });
       expect(result).toMatchObject({
-        host: "github.com",
+        host: "gitlab.com",
         repository: "t3tools/t3code",
         number: 123,
       });
@@ -374,7 +375,7 @@ describe("pull request toolkit handlers", () => {
     { url: "https://vcs.example.com/review/123456", repository: "team/project" },
     { url: "https://vcs.example.com/review/123456", number: 123456 },
     { url: "file:///review/123456", repository: "team/project", number: 123456 },
-    { url: "https://github.com/team/project/issues/5", repository: "team/project", number: 5 },
+    { url: "https://gitlab.com/team/project/-/issues/5", repository: "team/project", number: 5 },
     {
       url: "https://gitlab.acme.com/team/project/-/issues/5",
       repository: "team/project",

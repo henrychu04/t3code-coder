@@ -326,8 +326,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
 
   // A Bash call's shell leads its own group and exits at once, so its `nohup … &` job is
   // re-parented, in the dead shell's group, before a poll records it.
+  // Coder: macOS 27's `ps -E` prints no launch environment, so the marker lookup this case needs
+  // finds nothing there; workspaces are Linux (`/proc/<pid>/environ`), so it returns early on macOS.
   it.effect("stops a job the CLI detached before a poll saw it when the session closes", () =>
     Effect.gen(function* () {
+      if (HostProcess.Platform.defaultValue() === "darwin") return;
       const cli = fakeClaudeCli(
         [
           'dir=$(dirname "$0")',

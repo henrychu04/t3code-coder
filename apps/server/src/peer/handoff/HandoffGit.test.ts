@@ -1,4 +1,5 @@
-import { NodeHttpServer } from "@effect/platform-node";
+// Coder: the subpath, since the package index loads NodeRedis, whose `redis` peer is not installed.
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";

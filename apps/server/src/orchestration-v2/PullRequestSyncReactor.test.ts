@@ -1019,31 +1019,32 @@ describe("PullRequestSyncReactor", () => {
       output: "https://gitlab.com/owner/repository/-/merge_requests/42",
       linked: [42],
     },
+    // Coder: #49381's heredoc and here-string cases run GitLab's commands and URLs.
     {
       name: "a create piped from a heredoc that mentions an older pull request",
       input:
-        "cat <<'EOF' | gh pr create --body-file -\nSupersedes https://github.com/owner/repository/pull/120\nbody with gh pr list\nEOF",
+        "cat <<'EOF' | glab mr create --fill\nSupersedes https://gitlab.com/owner/repository/-/merge_requests/120\nbody with glab mr list\nEOF",
       output:
-        "https://github.com/owner/repository/pull/120\nhttps://github.com/owner/repository/pull/124",
+        "https://gitlab.com/owner/repository/-/merge_requests/120\nhttps://gitlab.com/owner/repository/-/merge_requests/124",
       linked: [124],
     },
     {
       name: "a create chained after multiple heredocs on the opener line",
-      input: "diff <<'A' <<-'B' && gh pr create --fill\nB\ngh pr list\nA\n\tgh pr list\n\tB",
-      output: "https://github.com/owner/repository/pull/125",
+      input: "diff <<'A' <<-'B' && glab mr create --fill\nB\nglab mr list\nA\n\tglab mr list\n\tB",
+      output: "https://gitlab.com/owner/repository/-/merge_requests/125",
       linked: [125],
     },
     {
       name: "a create after a here-string writes its body file",
       input:
-        'base64 --decode <<<VXBkYXRlCg== > /tmp/body.md\ngh pr create --repo owner/another-repository --head feature --title "Update" --body-file /tmp/body.md',
-      output: "https://github.com/owner/another-repository/pull/124",
+        'base64 --decode <<<VXBkYXRlCg== > /tmp/body.md\nglab mr create --repo owner/another-repository --source-branch feature --title "Update" --description "$(cat /tmp/body.md)"',
+      output: "https://gitlab.com/owner/another-repository/-/merge_requests/124",
       linked: [124],
     },
     {
       name: "an escaped < before a heredoc keeps its create as data",
-      input: 'printf "%s\\n" "$PR_URL" \\<<<EOF\ngh pr create --fill\nEOF',
-      output: "https://github.com/owner/repository/pull/124\n<",
+      input: 'printf "%s\\n" "$MR_URL" \\<<<EOF\nglab mr create --fill\nEOF',
+      output: "https://gitlab.com/owner/repository/-/merge_requests/124\n<",
       linked: [],
     },
     {
