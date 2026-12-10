@@ -223,8 +223,9 @@ import { exceedsHelperStdioFrame } from "./coderWs.ts";
 
 // Coder: the synthesized ready event carries the current time.
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
-// Coder: encodes a shell item as the RPC does, to size it against the helper stdio frame.
-const encodeShellStreamItem = Schema.encodeSync(OrchestrationV2ShellStreamItem);
+// Coder: encodes a shell item as the RPC does, to size it against the helper stdio frame. An
+// item that does not encode is measured as is; the RPC then reports its encoding failure.
+const encodeShellStreamItem = Schema.encodeOption(OrchestrationV2ShellStreamItem);
 const isOrchestratorThreadAlreadyExistsError = Schema.is(
   Orchestrator.OrchestratorThreadAlreadyExistsError,
 );
@@ -1425,7 +1426,8 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
       // Coder: a shell snapshot must fit one helper stdio frame, measured as encoded for the wire
       // (after the negotiated compaction), so a large workspace that compacts still opens.
       Stream.tap((item) =>
-        item.kind === "snapshot" && exceedsHelperStdioFrame(encodeShellStreamItem(item))
+        item.kind === "snapshot" &&
+        exceedsHelperStdioFrame(Option.getOrElse(encodeShellStreamItem(item), () => item))
           ? Effect.fail(
               new OrchestrationV2GetShellSnapshotError({
                 message: "The shell snapshot exceeds the helper stdio frame limit.",
