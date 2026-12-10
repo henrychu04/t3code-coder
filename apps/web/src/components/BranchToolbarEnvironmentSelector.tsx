@@ -4,7 +4,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import type { EnvironmentId } from "@t3tools/contracts";
-
 import { Fragment, memo, useState } from "react";
 import { T, useGT } from "gt-react";
 

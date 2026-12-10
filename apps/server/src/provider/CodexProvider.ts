@@ -1172,6 +1172,7 @@ function accountProbeStatus(
   }
 
   if (account.requiresOpenaiAuth) {
+    // Coder: no provider sign-in from Settings (#49783 cut), so the message names `codex login`.
     return {
       status: "error",
       auth: { status: "unauthenticated" },

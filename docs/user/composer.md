@@ -141,8 +141,9 @@ Thumbnails appear above the input with queue and upload percentage indicators. Y
 and pasting images during uploads; Send waits until all images are ready. Retry or remove failed
 uploads. Click a thumbnail to open the gallery, or remove an image to cancel or omit it. Click a
 file's name to preview it in the browser, or a video to play it in the gallery; previews read the
-copy still in browser memory, so a draft restored after a reload offers none. Transfers stay with
-the originating draft when you switch threads.
+copy still in browser memory, so a draft restored after a reload offers none. A file chip in a sent
+message previews the workspace's copy; select **Load anyway** when it exceeds the preview download
+limit. Transfers stay with the originating draft when you switch threads.
 
 When a preview asks for a file password, enter it and select **Unlock**. T3 Coder uses the password
 in your browser only. Supported PDF, ZIP, Office, and OpenDocument files can be unlocked. Ebooks
