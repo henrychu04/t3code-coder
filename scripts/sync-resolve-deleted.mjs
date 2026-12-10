@@ -208,8 +208,9 @@ const DELETED_PATHS = {
   // Mobile: no mobile app.
   mobile: [
     "apps/mobile/",
-    // The Nitro port of the mobile app (#49141).
+    // The Nitro port of the mobile app (#49141) and its Nitro UI patches.
     "apps/mobile-nitro/",
+    /^patches\/nitro-ui-/,
     "patches/@expo__ui@58.0.20.patch",
     "patches/expo-sharing@58.0.19.patch",
     // Mobile-only native module patches (c0b67b7631 sync: Expo SDK 58 and React Native bumps).
