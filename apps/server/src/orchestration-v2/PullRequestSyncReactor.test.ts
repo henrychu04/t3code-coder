@@ -1011,6 +1011,7 @@ describe("PullRequestSyncReactor", () => {
         "!3 Fix the thing (feature)\n https://gitlab.com/owner/repository/-/merge_requests/3\n",
       linked: [3],
     },
+    // Coder: this #44728 case runs GitLab's commands and URLs, as GitLab is the only host definition.
     {
       name: "a create whose quoted heredoc body has a lone quote and mentions a listing command",
       input:

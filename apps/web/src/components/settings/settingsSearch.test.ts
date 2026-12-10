@@ -79,6 +79,8 @@ describe("searchSettings", () => {
     // Coder: no "Fallback model" item; the out-of-usage fallback is not carried.
   });
 
+  // Coder: Tools shows for every workspace; upstream gates it on the Labs MCP gateway (#47943),
+  // which is cut.
   it("shows the Tools page in nav and search", () => {
     const navPaths = SETTINGS_NAV_GROUPS.flatMap((group) => group.paths);
     const searchPaths = searchSettings(
