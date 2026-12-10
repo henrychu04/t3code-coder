@@ -26,6 +26,18 @@
     // 70ec4c2d73 sync: only the Nitro mobile port (cut) reads it at this pin; upstream web tests
     // import it from 8ca12d0813 on, so drop this entry once that lands.
     "packages/shared/src/reviewCommentFormat.ts": ["exports", "nsExports"],
+    // c4c0b716c2 sync: #49319 deleted the tests that read these here. Mobile and cloud (cut) read
+    // findErrorTraceId, resolveMobileSideThreadPresentation, turnHasChanges,
+    // resolveUserMessageGrouping, and the workflow ask helpers; upstream's ACP adapter test (cut)
+    // reads acpRegistryPromptFailure; fromYaml has no other reader upstream either.
+    "packages/client-runtime/src/errors/errorTrace.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/sideThread.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadRepositories.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/userMessage.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/workflows.ts": ["exports", "nsExports"],
+    "packages/provider-acp-registry/src/server/adapter.ts": ["exports", "nsExports"],
+    "packages/provider-acp-registry/src/testing.ts": ["exports", "nsExports"],
+    "packages/shared/src/schemaYaml.ts": ["exports", "nsExports"],
     // 1e6e7d745a sync: mobile's cache store, composer command menu, and Markdown document read
     // yieldToHostTimer, isInsideMarkdownCode, and isBareLink; GitHub's and GitCafe's providers
     // (cut) read gitHubActionsJobId.
