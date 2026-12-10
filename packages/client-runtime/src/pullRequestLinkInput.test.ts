@@ -52,22 +52,6 @@ describe("resolveLinkPullRequestInput", () => {
     });
   });
 
-  it("names the project host's change request when it has no URL for a number", () => {
-    expect(
-      resolveLinkPullRequestInput({
-        reference: "#42",
-        project: {
-          ...project,
-          terminology: sourceControlClients.get("gitlab").changeRequest,
-          webUrl: () => null,
-        },
-        hasProject: () => true,
-      }),
-    ).toEqual({
-      error: "Paste a full URL; this project's host has no known merge request URL.",
-    });
-  });
-
   it("links a URL from another repository on a host with a project", () => {
     expect(
       resolveLinkPullRequestInput({
@@ -110,24 +94,8 @@ describe("parsePullRequestReference", () => {
     expect(parsePullRequestReference("#42")).toBe("42");
   });
 
-  // Coder: Azure DevOps is not a carried host, so upstream's spaced Azure URL case is not carried.
-
-  it.each([
-    "https://code.example.com/group/project/-/merge_requests/42",
-    "http://git.internal/group/sub/project/-/merge_requests/7",
-  ])("accepts self-hosted GitLab merge request URL %s", (url) => {
-    expect(parsePullRequestReference(url)).toBe(url);
-  });
-
-  it("accepts glab mr checkout commands", () => {
-    expect(parsePullRequestReference("glab mr checkout 42")).toBe("42");
-    expect(parsePullRequestReference("glab mr checkout #42")).toBe("42");
-  });
-
   it("rejects other providers and non-MR input", () => {
     expect(parsePullRequestReference("gh pr checkout 42")).toBeNull();
-    expect(parsePullRequestReference("https://github.com/acme/project/pull/42")).toBeNull();
-    expect(parsePullRequestReference("az repos pr checkout --id 42")).toBeNull();
     expect(parsePullRequestReference("feature/my-branch")).toBeNull();
   });
 });

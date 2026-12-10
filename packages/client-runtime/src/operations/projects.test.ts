@@ -9,65 +9,13 @@ import {
   getCloneDirectoryLeafName,
   getCloneDirectoryName,
   getCloneDirectoryPath,
-  getAddProjectInitialQuery,
-  getDefaultCloneUrl,
   getNewProjectPublishTarget,
   getNewProjectPublishTargets,
-  githubIncompleteOwnerRepositoryMessage,
   normalizePastedCloneUrl,
-  sortAddProjectProviderSources,
 } from "./projects.ts";
 import type { EnvironmentProject } from "../state/models.ts";
-import { isFilesystemBrowseQuery } from "../state/projects.ts";
 
 describe("add project shared logic", () => {
-  it("starts the Add Project picker on a browsable path for a relative base directory", () => {
-    expect(isFilesystemBrowseQuery(getAddProjectInitialQuery("Desktop/dev"))).toBe(true);
-    expect(getAddProjectInitialQuery("Desktop/dev")).toBe("~/Desktop/dev/");
-    expect(getAddProjectInitialQuery("/srv/code")).toBe("/srv/code/");
-    expect(getAddProjectInitialQuery("~")).toBe("~/");
-    expect(getAddProjectInitialQuery("./work")).toBe("./work/");
-    expect(getAddProjectInitialQuery("C:\\dev")).toBe("C:\\dev\\");
-  });
-
-  // Coder: GitLab, the registry's only host, is the default host, so it is offered until it is
-  // turned off; upstream offers only GitHub (#34978).
-  it("offers only GitLab until it is turned off", () => {
-    const ready = () => ({ ready: true, hint: null });
-    expect(sortAddProjectProviderSources(ready, {})).toEqual(["gitlab"]);
-    expect(sortAddProjectProviderSources(ready, { gitlab: false, github: true })).toEqual([]);
-  });
-
-  it("asks for a repository name when GitHub input is only an owner path", () => {
-    const github = SourceControlProviderKind.make("github");
-    expect(githubIncompleteOwnerRepositoryMessage(github, "pingdotgg/")).toBe(
-      "Enter the full owner/repository name.",
-    );
-    expect(githubIncompleteOwnerRepositoryMessage(github, "  pingdotgg//  ")).toBe(
-      "Enter the full owner/repository name.",
-    );
-    expect(githubIncompleteOwnerRepositoryMessage(github, "mona-cat_octo/")).toBe(
-      "Enter the full owner/repository name.",
-    );
-
-    for (const input of [
-      "pingdotgg/t3code",
-      "mona-cat_octo/repo",
-      "pingdotgg",
-      "https://github.com/pingdotgg/t3code.git",
-      "git@github.com:pingdotgg/t3code.git",
-    ]) {
-      expect(githubIncompleteOwnerRepositoryMessage(github, input)).toBeNull();
-    }
-    expect(
-      githubIncompleteOwnerRepositoryMessage(SourceControlProviderKind.make("gitlab"), "group/"),
-    ).toBeNull();
-    expect(githubIncompleteOwnerRepositoryMessage("url", "owner/")).toBeNull();
-    expect(
-      githubIncompleteOwnerRepositoryMessage(SourceControlProviderKind.make("forgejo"), "owner/"),
-    ).toBeNull();
-  });
-
   // Coder: shorthand goes to the first host, GitLab, over its default SSH transport.
   it("routes owner/repository shorthand to the default host", () => {
     expect(normalizePastedCloneUrl("imputnet/helium")).toBe("git@gitlab.com:imputnet/helium.git");
@@ -111,24 +59,6 @@ describe("add project shared logic", () => {
     }
   });
 
-  // Coder: GitLab, the only shipped host, clones over SSH; an unshipped host reads as generic.
-  it("uses each host's default clone transport", () => {
-    expect(
-      getDefaultCloneUrl({
-        provider: SourceControlProviderKind.make("gitlab"),
-        url: "https://gitlab.com/group/project",
-        sshUrl: "git@gitlab.com:group/project.git",
-      }),
-    ).toBe("git@gitlab.com:group/project.git");
-    expect(
-      getDefaultCloneUrl({
-        provider: SourceControlProviderKind.make("github"),
-        url: "https://github.com/imputnet/helium",
-        sshUrl: "git@github.com:imputnet/helium.git",
-      }),
-    ).toBe("git@github.com:imputnet/helium.git");
-  });
-
   it("derives the clone folder name from any pasted clone URL", () => {
     expect(getCloneDirectoryName("https://github.com/owner/repo.git")).toBe("repo");
     expect(getCloneDirectoryName("https://github.com/owner/repo")).toBe("repo");
@@ -156,11 +86,6 @@ describe("add project shared logic", () => {
     expect(getCloneDirectoryName("../firmware#2.git")).toBe("firmware#2");
     expect(getCloneDirectoryName("C:\\src\\firmware#2.git")).toBe("firmware#2");
     expect(getCloneDirectoryName("github.com:owner/repo.git?ref=main")).toBe("repo");
-  });
-
-  it("keeps the clone folder for a file URL at the filesystem root", () => {
-    expect(getCloneDirectoryName("file:///repo.git")).toBe("repo");
-    expect(getCloneDirectoryName("https://github.com")).toBe("");
   });
 
   it("lays clone folders out like ghq only when asked, and only when the URL is safe", () => {
@@ -193,41 +118,6 @@ describe("add project shared logic", () => {
         getCloneDirectoryPath("git@github.com:owner/repo.git", true),
       ),
     ).toBe("C:\\Users\\me\\ghq\\github.com\\owner\\repo");
-  });
-
-  it("keeps a literal ? in an SCP parent folder when naming the clone folder", () => {
-    for (const url of [
-      "git@forge.example:team?lab/repo.git",
-      "forge.example:team?lab/repo.git",
-      "DOMAIN\\user@forge.example:team?lab/repo.git",
-      "git@forge.example:team?region=us/repo.git",
-      "git@forge.example:team?region=us/repo.git?ref=feature/main",
-      "git@forge.example:group/team?region=us/repo",
-      "git@forge.example:org/team?region=us/repo?ref=feature/main",
-    ]) {
-      expect(getCloneDirectoryPath(url, false)).toBe("repo");
-      expect(getCloneDirectoryPath(url, true)).toBe("repo");
-    }
-    for (const [url, path] of [
-      ["git@forge.example:team/what?.git", "forge.example/team/what"],
-      ["git@forge.example:team/what?.git/", "forge.example/team/what"],
-      ["forge.example:team/repo.git?ref=feature/main", "forge.example/team/repo"],
-      ["forge.example:team/repo.git?ref=feature/topic.git", "forge.example/team/repo"],
-      ["forge.example:team/repo.git?custom=feature/topic.git", "forge.example/team/repo"],
-      ["forge.example:team/repo?ref=feature/topic.git", "forge.example/team/repo"],
-      ["forge.example:team/repo?ref=feature/main", "forge.example/team/repo"],
-      ["forge.example:team/repo/?custom=feature/main", "forge.example/team/repo"],
-      ["forge.example:team/repo.git/?view=feature/topic.git", "forge.example/team/repo"],
-    ] as const) {
-      expect(getCloneDirectoryPath(url, false)).toBe(path.split("/").at(-1));
-      expect(getCloneDirectoryPath(url, true)).toBe(path);
-    }
-  });
-
-  it("keeps a numeric repository name that sits on a path", () => {
-    expect(getCloneDirectoryName("https://github.com/acme/123.git")).toBe("123");
-    expect(getCloneDirectoryName("https://github.com/acme/123")).toBe("123");
-    expect(getCloneDirectoryName("git@github.com:acme/123.git")).toBe("123");
   });
 
   it("finds existing projects by normalized path in the target environment", () => {

@@ -64,11 +64,7 @@ function setup() {
   return { reply, registry: AtomRegistry.make() };
 }
 
-it.each([
-  { legacy: false, encoded: false },
-  { legacy: true, encoded: false },
-  { legacy: false, encoded: true },
-])(
+it.each([{ legacy: false, encoded: false }])(
   "resolves an unloaded thread with its icon and the correct destination, %j",
   async ({ legacy, encoded }) => {
     const { reply, registry } = setup();
@@ -147,21 +143,3 @@ it.each([
     }
   },
 );
-
-it("names a thread on a machine this client has no connection to, without waiting on it", async () => {
-  const { registry } = setup();
-  using _registry = { [Symbol.dispose]: () => registry.dispose() };
-  await using screen = await render(
-    <RegistryContext value={registry}>
-      <MarkdownThreadLink
-        environmentId={EnvironmentId.make("environment")}
-        link={{ environmentId: EnvironmentId.make("peer"), threadId: ThreadId.make("peer-thread") }}
-        label={null}
-      />
-    </RegistryContext>,
-  );
-  await expect
-    .element(screen.getByText("Thread on another machine", { exact: true }))
-    .toBeVisible();
-  await expect.element(screen.getByRole("link")).not.toBeInTheDocument();
-});

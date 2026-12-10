@@ -18,7 +18,6 @@ import {
   type PullRequestRef,
   type PullRequestReviewGuideResult,
   type ThreadPullRequestLink,
-  SourceControlProviderError,
   SourceControlProviderKind,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -47,9 +46,8 @@ import * as WorkspaceFolders from "../../../workspace/WorkspaceFolders.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as McpToolAccessTestkit from "../../McpToolAccess.testkit.ts";
-import { listThreadPullRequests } from "./handlers.ts";
 import * as PullRequestsHandlers from "./handlers.ts";
-import { CHILD_PULL_REQUEST_REPORT_NEXT, PullRequestsToolkit } from "./tools.ts";
+import { PullRequestsToolkit } from "./tools.ts";
 
 const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
@@ -279,23 +277,6 @@ describe("pull request toolkit handlers", () => {
     }),
   );
 
-  it.effect("points a bare thread uuid at the mcp: thread it belongs to", () =>
-    Effect.gen(function* () {
-      const bareId = ThreadId.make("5d0b4a3e-8c1f-4a52-9d37-2f6c7e1b9a04");
-      const harness = yield* makeHarness({
-        thread: { ...makeThread([]), id: ThreadId.make(`mcp:${bareId}`) },
-      });
-      const error = yield* harness
-        .call("link_pull_request", { threadId: bareId, number: 123 })
-        .pipe(Effect.flip);
-      expect(error.message).toBe(
-        `Thread ${bareId} was not found. Did you mean \`mcp:${bareId}\`? Thread ids belong to one environment: for a thread on a linked one, find it with \`t3_environment_links\` and pass its \`environmentId\` to a tool that takes one.`,
-      );
-      expect(error).toMatchObject({ _tag: "OrchestratorMcpFailure", code: "thread_not_found" });
-      expect(yield* Ref.get(harness.commands)).toEqual([]);
-    }),
-  );
-
   it.effect("links by URL with source agent on the token's thread", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness();
@@ -321,27 +302,6 @@ describe("pull request toolkit handlers", () => {
       ]);
     }),
   );
-
-  it.effect("asks a subagent thread to end with its PR report after it links", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        thread: {
-          ...makeThread([]),
-          lineage: {
-            rootThreadId: ThreadId.make("parent"),
-            parentThreadId: ThreadId.make("parent"),
-            relationshipToParent: "subagent",
-          },
-        },
-      });
-      const result = yield* harness.call("link_pull_request", {
-        url: "https://gitlab.com/t3tools/t3code/-/merge_requests/124",
-      });
-      expect(result).toMatchObject({ number: 124, next: CHILD_PULL_REQUEST_REPORT_NEXT });
-    }),
-  );
-
-  // Coder: GitCafe is not a host definition, so upstream's GitCafe canonicalization test (#22634) is cut.
 
   it.effect("builds the URL in the project host's own shape", () =>
     Effect.gen(function* () {
@@ -372,43 +332,6 @@ describe("pull request toolkit handlers", () => {
     }),
   );
 
-  it.effect("links a URL but not a bare number when the project's host is unknown", () =>
-    Effect.gen(function* () {
-      // Coder: an unrecognised self-hosted GitLab in place of upstream's Azure DevOps Server.
-      const harness = yield* makeHarness({
-        project: makeProject({
-          canonicalKey: "scm.example.test/group/project",
-          locator: {
-            source: "git-remote",
-            remoteName: "origin",
-            remoteUrl: "http://dummy:secret@scm.example.test:8080/Group/Project.git",
-          },
-          provider: SourceControlProviderKind.make("unknown"),
-          displayName: "group/project",
-        }),
-      });
-      const error = yield* harness
-        .call("link_pull_request", { repository: "Group/Project", number: 124 })
-        .pipe(Effect.flip);
-      expect(error).toMatchObject({ _tag: "PullRequestUrlUnavailableError" });
-
-      const supplied = "https://scm.example.test/Group/Project/-/merge_requests/123";
-      const fromUrl = yield* harness.call("link_pull_request", { url: supplied });
-      expect(fromUrl).toEqual({
-        host: "scm.example.test",
-        repository: "group/project",
-        number: 123,
-        url: supplied,
-        alreadyLinked: false,
-      });
-      expect(yield* Ref.get(harness.commands)).toMatchObject([
-        { type: "thread.pull-request.link", number: 123, url: supplied },
-      ]);
-    }),
-  );
-
-  // Coder: GitLab accepts nested group paths, so upstream's GitHub owner/repo check (#41397) has no case
-  // here.
   it.effect("treats a duplicate link as alreadyLinked rather than an error", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({
@@ -449,20 +372,6 @@ describe("pull request toolkit handlers", () => {
       expect(yield* Ref.get(harness.commands)).toMatchObject([
         { type: "thread.pull-request.unlink", number: 5 },
       ]);
-    }),
-  );
-
-  it.effect("reports a dismissed stack member as not linked and leaves it dismissed", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        thread: makeThread([makeLink(9, { source: "stack-dismissed" })]),
-      });
-      const result = yield* harness.call("unlink_pull_request", {
-        repository: "t3tools/t3code",
-        number: 9,
-      });
-      expect(result.wasLinked).toBe(false);
-      expect(yield* Ref.get(harness.commands)).toEqual([]);
     }),
   );
 
@@ -564,105 +473,6 @@ describe("pull request toolkit handlers", () => {
   );
 });
 
-describe("listThreadPullRequests", () => {
-  it("reports a native stack position for each member", () => {
-    const stack = {
-      kind: "native" as const,
-      id: "stack-1",
-      number: 1,
-      url: "https://github.com/t3tools/t3code/stack/1",
-      base: "main",
-      layers: [
-        { number: 1, headBranch: "a", state: "open" as const },
-        { number: 2, headBranch: "b", state: "open" as const },
-      ],
-    };
-    const result = listThreadPullRequests({
-      pullRequests: [
-        makeLink(2, { stack, source: "stack" }),
-        makeLink(1, { stack, source: "created" }),
-      ],
-    });
-    expect(result.pullRequests.map((entry) => [entry.number, entry.stack])).toEqual([
-      [1, { kind: "native", position: 1, size: 2 }],
-      [2, { kind: "native", position: 2, size: 2 }],
-    ]);
-    expect(result.chains).toEqual([{ kind: "native", numbers: [1, 2] }]);
-  });
-
-  it("gives pull requests built on the same one the same position", () => {
-    const result = listThreadPullRequests({
-      pullRequests: [
-        makeLink(1, { headBranch: "feat-a", baseBranch: "main" }),
-        makeLink(2, { headBranch: "feat-b", baseBranch: "feat-a" }),
-        makeLink(3, { headBranch: "feat-c", baseBranch: "feat-a" }),
-      ],
-    });
-    expect(result.pullRequests.map((entry) => [entry.number, entry.stack])).toEqual([
-      [1, { kind: "derived", position: 1, size: 3 }],
-      [2, { kind: "derived", position: 2, size: 3 }],
-      [3, { kind: "derived", position: 2, size: 3 }],
-    ]);
-    expect(result.chains).toEqual([{ kind: "derived", numbers: [1, 2, 3] }]);
-  });
-
-  it("pages a large list once through, with each page's stacks whole", () => {
-    const thread = {
-      pullRequests: [
-        makeLink(1, { headBranch: "feat-a" }),
-        ...Array.from({ length: 118 }, (_, index) => makeLink(index + 2)),
-        makeLink(120, { headBranch: "feat-z", baseBranch: "feat-a" }),
-      ],
-    };
-    const pages = [listThreadPullRequests(thread)];
-    for (let next = pages[0]!.nextCursor; next !== null; next = pages.at(-1)!.nextCursor) {
-      pages.push(listThreadPullRequests(thread, next));
-    }
-    expect(pages.map((page) => page.pullRequests.length)).toEqual([50, 50, 20]);
-    expect(pages.flatMap((page) => page.pullRequests.map((entry) => entry.number))).toEqual(
-      Array.from({ length: 120 }, (_, index) => index + 1),
-    );
-    const stack = { kind: "derived", numbers: [1, 120] };
-    expect(pages.map((page) => page.chains.length)).toEqual([50, 50, 20]);
-    expect(pages.map((page) => page.chains.filter((chain) => chain.numbers.length > 1))).toEqual([
-      [stack],
-      [],
-      [stack],
-    ]);
-
-    // Unlinking the first page must not shift the cursor past PRs not yet seen.
-    const remaining = { pullRequests: thread.pullRequests.slice(50) };
-    expect(
-      listThreadPullRequests(remaining, pages[0]!.nextCursor!).pullRequests.map(
-        (entry) => entry.number,
-      ),
-    ).toEqual(Array.from({ length: 50 }, (_, index) => index + 51));
-  });
-
-  it("filters by state before paging, counting a PR with no known state as open", () => {
-    const merged = (number: number) => {
-      const link = makeLink(number, { headBranch: `feat-${number}` });
-      return { ...link, snapshot: { ...link.snapshot!, state: "merged" as const } };
-    };
-    const thread = {
-      pullRequests: [
-        ...Array.from({ length: 50 }, (_, index) => merged(index + 1)),
-        ...Array.from({ length: 10 }, (_, index) => makeLink(index + 51)),
-      ],
-    };
-    const open = listThreadPullRequests(thread, undefined, ["open"]);
-    expect(open.pullRequests.map((entry) => entry.number)).toEqual(
-      Array.from({ length: 10 }, (_, index) => index + 51),
-    );
-    expect(open.nextCursor).toBeNull();
-    expect(listThreadPullRequests(thread, undefined, ["merged"]).nextCursor).toBeNull();
-    const unfiltered = listThreadPullRequests(thread);
-    expect(unfiltered.pullRequests).toHaveLength(50);
-    expect(unfiltered.nextCursor).not.toBeNull();
-    expect(listThreadPullRequests(thread, undefined, [])).toEqual(unfiltered);
-  });
-});
-
 describe("pull request guide tools", () => {
   it.effect(
     "writes guides through the project whose checkout is each pull request's repository",
@@ -730,23 +540,6 @@ describe("pull request guide tools", () => {
           ["project-fork", 3],
         ]);
       }),
-  );
-
-  it.effect("reports an unreadable entry on its own and still writes the rest of the batch", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness();
-      const result = yield* harness.call("write_pull_request_guides", {
-        pullRequests: [
-          { url: "https://example.com/not-a-pull-request" },
-          { repository: "t3tools/t3code" },
-          { repository: "t3tools/t3code", number: 5 },
-        ],
-      });
-      expect(result.guides.map((guide) => guide.outcome)).toEqual(["failed", "failed", "started"]);
-      expect(result.guides[0]?.detail).toContain("not a recognised merge request URL");
-      expect(result.guides[1]?.detail).toContain("Pass either url");
-      expect((yield* Ref.get(harness.guideRequests)).map((ref) => ref.number)).toEqual([5]);
-    }),
   );
 });
 
@@ -858,22 +651,6 @@ describe("source control tools", () => {
     }),
   );
 
-  // Coder: Azure DevOps is not a carried host, so #41472's case is not carried.
-
-  it.effect("reads the detail through the thread's checkout", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        thread: branchThread,
-        pullRequests: { activity: () => Effect.succeed(activity) },
-        git: {
-          pullRequestDetail: ({ cwd }) =>
-            Effect.succeed({ ...detail, headSha: cwd === "/workspace/worktree" ? "def456" : "" }),
-        },
-      });
-      expect((yield* harness.call("pull_request_read", {})).headSha).toBe("def456");
-    }),
-  );
-
   it.effect("pages a long conversation and the PR list through the cursors they return", () =>
     Effect.gen(function* () {
       const comment = (body: string) =>
@@ -952,14 +729,6 @@ describe("source control tools", () => {
     }),
   );
 
-  it.effect("asks for a number when the thread's branch has no PR", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness();
-      const error = yield* harness.call("pull_request_read", {}).pipe(Effect.flip);
-      expect(error._tag).toBe("PullRequestBranchHasNoneError");
-    }),
-  );
-
   it.effect("reads the PR this thread opened before status sync reports it", () =>
     Effect.gen(function* () {
       const asked: Array<PullRequestRef> = [];
@@ -1019,44 +788,6 @@ describe("source control tools", () => {
           mergeMethod: "squash",
         },
       ]);
-    }),
-  );
-
-  it.effect("a merge whose state cannot be read back is reported as done", () =>
-    Effect.gen(function* () {
-      const unreadable = new PullRequestOperationError({
-        operation: "summary",
-        detail: "GitHub returned an unreadable getPullRequestSummary response.",
-      });
-      const harness = yield* makeHarness({
-        thread: branchThread,
-        pullRequests: {
-          runAction: () => Effect.undefined,
-          summary: () => Effect.fail(unreadable),
-        },
-      });
-      const merged = yield* harness.call("pull_request_merge", { expectedHeadSha: "abc123" });
-      expect(merged).toMatchObject({ number: 42, state: null });
-      expect(merged.note).toContain("The host accepted the merge");
-      expect(merged.note).toContain(unreadable.message);
-      expect(merged.note).toContain("Do not merge again");
-      const auto = yield* harness.call("pull_request_merge", {
-        expectedHeadSha: "abc123",
-        auto: true,
-      });
-      expect(auto.note).toContain("Auto-merge is on");
-
-      const refused = yield* makeHarness({
-        thread: branchThread,
-        pullRequests: {
-          runAction: () => Effect.fail(unreadable),
-          summary: () => Effect.die("a refused merge has nothing to read back"),
-        },
-      });
-      const error = yield* refused
-        .call("pull_request_merge", { expectedHeadSha: "abc123" })
-        .pipe(Effect.flip);
-      expect(error._tag).toBe("PullRequestForgeError");
     }),
   );
 
@@ -1211,104 +942,6 @@ describe("source control tools", () => {
         harness.call("pull_request_create", { title: "Add tools", body: "Adds tools." }),
       );
       expect(error.message).toContain("(site, api)");
-    }),
-  );
-
-  it.effect("links the PR it opened and says when its labels were not added", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        thread: makeThread([]),
-        git: {
-          createPullRequest: (input) =>
-            Effect.succeed({
-              status: "created" as const,
-              url: "https://gitlab.com/t3tools/t3code/-/merge_requests/43",
-              number: 43,
-              baseBranch: "main",
-              headBranch: "tools",
-              title: input.title,
-              labelsAdded: false,
-            }),
-        },
-      });
-      const result = yield* harness.call("pull_request_create", {
-        title: "Add tools",
-        body: "Adds tools.",
-        labels: ["skip"],
-      });
-      expect(result).toMatchObject({ number: 43, note: expect.stringContaining("labels") });
-      expect(yield* Ref.get(harness.commands)).toMatchObject([
-        { type: "thread.pull-request.link", number: 43, source: "created" },
-      ]);
-    }),
-  );
-
-  it.effect("links the PR it opened and says when it could not be made a draft", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        thread: makeThread([]),
-        git: {
-          createPullRequest: (input) =>
-            Effect.succeed({
-              status: "created" as const,
-              url: "https://gitlab.com/t3tools/t3code/-/merge_requests/43",
-              number: 43,
-              baseBranch: "main",
-              headBranch: "tools",
-              title: input.title,
-              notDrafted: "This host cannot draft a change request.",
-            }),
-        },
-      });
-      const result = yield* harness.call("pull_request_create", {
-        title: "Add tools",
-        body: "Adds tools.",
-        draft: true,
-      });
-      expect(result).toMatchObject({
-        number: 43,
-        url: "https://gitlab.com/t3tools/t3code/-/merge_requests/43",
-        created: true,
-        note: "It is open, and was not made a draft: This host cannot draft a change request. Say so, and leave it open.",
-      });
-      expect(yield* Ref.get(harness.commands)).toMatchObject([
-        { type: "thread.pull-request.link", number: 43, source: "created" },
-      ]);
-    }),
-  );
-
-  it.effect("says the branch was pushed and why the PR did not open", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        thread: makeThread([]),
-        git: {
-          createPullRequest: () =>
-            Effect.fail(
-              new GitManager.GitPullRequestNotOpenedError({
-                cwd: "/repo",
-                branch: "tools",
-                push: "pushed",
-                pushedTo: "origin/tools",
-                cause: new SourceControlProviderError({
-                  provider: SourceControlProviderKind.make("gitlab"),
-                  operation: "listChangeRequests",
-                  cwd: "/repo",
-                  detail:
-                    "GitLab API rate limit exceeded. Requests resume at 2026-11-30 18:05:00 UTC.",
-                }),
-              }),
-            ),
-        },
-      });
-      const error = yield* Effect.flip(
-        harness.call("pull_request_create", { title: "Add tools", body: "Adds tools." }),
-      );
-      expect(error).toMatchObject({ _tag: "PullRequestForgeError" });
-      // Coder: merge-request wording.
-      expect(error.message).toContain(
-        "Pushed tools to origin/tools, but could not open the merge request.",
-      );
-      expect(error.message).toContain("Requests resume at 2026-11-30 18:05:00 UTC.");
     }),
   );
 

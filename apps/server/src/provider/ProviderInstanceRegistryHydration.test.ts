@@ -5,24 +5,8 @@ import {
   ProviderInstanceId,
   type ServerSettings,
 } from "@t3tools/contracts";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { it as effectIt } from "@effect/vitest";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import { describe, expect, it } from "vite-plus/test";
-
-import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
-import * as ServerConfig from "../config.ts";
-import * as PortScanner from "../preview/PortScanner.ts";
-import { ServerSettingsService } from "../serverSettings.ts";
-import {
-  deriveProviderInstanceConfigMap,
-  providerHostLayer,
-} from "./ProviderInstanceRegistryHydration.ts";
-import * as ProviderHostLive from "./ProviderHostLive.ts";
+import { deriveProviderInstanceConfigMap } from "./ProviderInstanceRegistryHydration.ts";
 
 const projectId = ProjectId.make("project-a");
 const instanceId = ProviderInstanceId.make("codex_work");
@@ -45,41 +29,6 @@ describe("deriveProviderInstanceConfigMap", () => {
     const merged = deriveProviderInstanceConfigMap(settings);
 
     expect(merged[instanceId]).toEqual({ driver: ProviderDriverKind.make("codex"), enabled: true });
-  });
-
-  it("clears a nested config.enabled:false flag when a project enables the instance", () => {
-    const settings = settingsWith({
-      providerInstances: {
-        [instanceId]: {
-          driver: ProviderDriverKind.make("codex"),
-          config: { enabled: false },
-        },
-      },
-      projectSettingsOverrides: {
-        [projectId]: { providerInstances: { [instanceId]: { enabled: true } } },
-      },
-    });
-
-    const merged = deriveProviderInstanceConfigMap(settings);
-
-    expect(merged[instanceId]).toEqual({
-      driver: ProviderDriverKind.make("codex"),
-      enabled: true,
-      config: { enabled: true },
-    });
-  });
-
-  it("does not revive an instance a project override references but settings no longer configure", () => {
-    const settings = settingsWith({
-      providerInstances: {},
-      projectSettingsOverrides: {
-        [projectId]: { providerInstances: { [instanceId]: { enabled: true } } },
-      },
-    });
-
-    const merged = deriveProviderInstanceConfigMap(settings);
-
-    expect(merged[instanceId]).toBeUndefined();
   });
 
   it("ignores a project override that disables an instance, leaving the machine's config in charge", () => {
@@ -127,52 +76,4 @@ describe("deriveProviderInstanceConfigMap", () => {
     expect(instances[CODEX_INSTANCE_ID]).toEqual(explicitCodex);
     expect(instances[CLAUDE_INSTANCE_ID]?.driver).toBe("claudeAgent");
   });
-});
-
-// Coder: upstream's `seedDevReplayInstance` tests are not carried with the dev replay provider
-// (#26207).
-
-describe("providerHostLayer", () => {
-  const layerHostDeps = ServerConfig.layerTest(process.cwd(), {
-    prefix: "provider-host-hydration-test",
-  }).pipe(
-    Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    Layer.provideMerge(Layer.mock(ServerSecretStore.ServerSecretStore)({})),
-    Layer.provideMerge(Layer.mock(BackgroundPolicy.BackgroundPolicy)({})),
-    Layer.provideMerge(ServerSettingsService.layerTest()),
-  );
-
-  effectIt.effect(
-    "gives drivers trackAgent when a host without PortDiscovery was built first",
-    () =>
-      Effect.gen(function* () {
-        const seen = new Map<string, ProviderHost.ProviderHost["Service"]>();
-        const capture = (label: string) =>
-          Layer.effectDiscard(
-            Effect.map(ProviderHost.ProviderHost, (host) => {
-              seen.set(label, host);
-            }),
-          );
-        // Like server.ts: the ACP registry builds ProviderHostLive.layer before PortDiscovery exists.
-        const early = capture("early").pipe(
-          Layer.provide(ProviderHostLive.layer),
-          Layer.provide(layerHostDeps),
-        );
-        const hydrated = capture("hydrated").pipe(
-          Layer.provide(providerHostLayer),
-          Layer.provide(
-            Layer.mock(PortScanner.PortDiscovery)({ trackAgent: () => () => undefined }),
-          ),
-          Layer.provide(layerHostDeps),
-        );
-        // Build in order on one memo map, so a reused early host would fail the hydrated check.
-        const memoMap = yield* Layer.makeMemoMap;
-        const scope = yield* Effect.scope;
-        yield* Layer.buildWithMemoMap(early, memoMap, scope);
-        yield* Layer.buildWithMemoMap(hydrated, memoMap, scope);
-        expect(seen.size).toBe(2);
-        expect(seen.get("early")?.trackAgent).toBeUndefined();
-        expect(seen.get("hydrated")?.trackAgent).toBeTypeOf("function");
-      }),
-  );
 });

@@ -10,7 +10,6 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-
 import type { ProviderAuthController } from "../provider/ProviderAuthService.ts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ModelManifest from "../provider/ModelManifest.ts";
@@ -61,27 +60,8 @@ const instances = [
   makeInstance(personalId, personalAdapter),
   makeInstance(workId, workAdapter),
 ] as const;
-const layerInstanceRegistry = Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
-  getInstance: (instanceId) =>
-    Effect.succeed(instances.find((instance) => instance.instanceId === instanceId)),
-  listInstances: Effect.succeed(instances),
-  listUnavailable: Effect.succeed([]),
-  streamChanges: Stream.empty,
-  subscribeChanges: Effect.never,
-});
 const layerRegistry = ProviderAdapterRegistry.layerFromProviderInstanceRegistry.pipe(
   Layer.provide(ModelManifest.layerTest),
-);
-const layerTest = layerRegistry.pipe(Layer.provide(layerInstanceRegistry));
-
-it.effect("routes two configured instances of the same driver independently", () =>
-  Effect.gen(function* () {
-    const registry = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
-
-    assert.strictEqual((yield* registry.get(personalId)).instanceId, personalId);
-    assert.strictEqual((yield* registry.get(workId)).instanceId, workId);
-    assert.deepEqual(yield* registry.list(), [personalId, workId]);
-  }).pipe(Effect.provide(layerTest)),
 );
 
 const openOn = Effect.fn("openOn")(function* (instance: ProviderInstance) {

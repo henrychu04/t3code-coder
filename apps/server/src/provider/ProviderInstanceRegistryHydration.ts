@@ -79,7 +79,7 @@ export const deriveProviderInstanceConfigMap = (
 // the watcher retries no unreadable secrets when a secret provider changes (#31226), because
 // secret providers are not carried.
 // A host built earlier (for the ACP registry) lacks PortDiscovery; build this one fresh.
-export const providerHostLayer = Layer.fresh(ProviderHostLive.layer);
+const providerHostLayer = Layer.fresh(ProviderHostLive.layer);
 
 const layerSettingsWatcher = (settingsChanges: Stream.Stream<ServerSettings>) =>
   Layer.effectDiscard(

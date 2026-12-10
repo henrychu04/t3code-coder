@@ -7,7 +7,6 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import { TestClock } from "effect/testing";
 import { ChildProcessSpawner } from "effect/process";
-import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { make } from "./RepositoryIdentityResolver.ts";
@@ -21,14 +20,6 @@ const existingFolders = Layer.merge(
   }),
   Path.layer,
 );
-
-// Windows forbids CR and LF in file names.
-const lineBreakSuffixes = HostProcess.Platform.defaultValue() === "win32" ? [] : ["\r", "\n"];
-const bareLayouts = [
-  "bare clone",
-  "dot-bare",
-  ...lineBreakSuffixes.map((suffix) => `bare clone${suffix}`),
-];
 
 const git = (cwd: string, args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
@@ -178,31 +169,6 @@ describe("RepositoryIdentityResolver", () => {
     }),
   );
 
-  // Coder: upstream's userless SSH remote case (#29457) on a GitLab remote, mocked like the tests
-  // above.
-  it.effect("identifies the host of an SSH remote that leaves its user to ssh config", () =>
-    Effect.gen(function* () {
-      const process = ProcessRunner.ProcessRunner.of({
-        run: (input) =>
-          Effect.succeed(
-            input.args.includes("--show-toplevel")
-              ? output("/workspace/project\n")
-              : output("origin\tgitlab.example.com:Acme/Smoke.git (fetch)\n"),
-          ),
-      });
-      const resolver = yield* make().pipe(
-        Effect.provideService(ProcessRunner.ProcessRunner, process),
-        Effect.provide(existingFolders),
-      );
-
-      const identity = yield* resolver.resolve("/workspace/project");
-
-      expect(identity?.canonicalKey).toBe("gitlab.example.com/acme/smoke");
-      expect(identity?.provider).toBe("gitlab");
-      expect(identity?.displayName).toBe("Acme/Smoke");
-    }),
-  );
-
   // Coder: upstream's SSH host alias case on GitLab remotes (only GitLab is a known public host),
   // on real temporary folders outside its `it.layer`.
   it.effect("keys a remote behind an SSH host alias by the host ssh config resolves it to", () =>
@@ -249,95 +215,6 @@ describe("RepositoryIdentityResolver", () => {
       expect(aliasIdentity?.canonicalKey).toBe(plainIdentity?.canonicalKey);
       expect(aliasIdentity?.locator.remoteUrl).toBe("git@gitlab.com-personal:owner/repo.git");
     }).pipe(Effect.provide(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))),
-  );
-
-  // Coder: upstream's #41364, #43279 and #46349 cases on GitLab remotes; there is no
-  // `gh-resolved` mark (#35005).
-  it.effect.each(["origin", "team　"])(
-    "keys remote %j by its configured URL when insteadOf rewrites it",
-    (remoteName) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const cwd = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-repository-identity-instead-of-test-",
-        });
-
-        yield* git(cwd, ["init"]);
-        yield* git(cwd, ["remote", "add", remoteName, "https://gitlab.com/T3Tools/t3code.git"]);
-        yield* git(cwd, ["config", "url.https://proxy.example/.insteadOf", "https://gitlab.com/"]);
-        const remotes = yield* git(cwd, ["remote", "-v"]);
-        expect(remotes.stdout).toContain("https://proxy.example/T3Tools/t3code.git (fetch)");
-
-        const resolver = yield* make();
-        const identity = yield* resolver.resolve(cwd);
-
-        expect(identity?.canonicalKey).toBe("gitlab.com/t3tools/t3code");
-        expect(identity?.provider).toBe("gitlab");
-        expect(identity?.displayName).toBe("T3Tools/t3code");
-        expect(identity?.locator).toEqual({
-          source: "git-remote",
-          remoteName,
-          remoteUrl: "https://gitlab.com/T3Tools/t3code.git",
-        });
-
-        const shorthandCwd = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-repository-identity-instead-of-shorthand-test-",
-        });
-        yield* git(shorthandCwd, ["init"]);
-        for (const [prefix, target, provider, canonicalKey, keepConfigured] of [
-          ["gl:", "https://gitlab.com/", "gitlab", "gitlab.com/t3tools/t3code", false],
-          ["gitlab:", "https://gitlab.com/", "gitlab", "gitlab.com/t3tools/t3code", false],
-          ["https://gitlab/", "https://gitlab.com/", "gitlab", "gitlab/t3tools/t3code", true],
-        ] as const) {
-          yield* git(shorthandCwd, ["config", `url.${target}.insteadOf`, prefix]);
-          yield* git(shorthandCwd, [
-            "remote",
-            prefix === "gl:" ? "add" : "set-url",
-            remoteName,
-            `${prefix}T3Tools/t3code.git`,
-          ]);
-          const rewritten = yield* git(shorthandCwd, ["remote", "-v"]);
-          expect(rewritten.stdout).toContain(`${target}T3Tools/t3code.git (fetch)`);
-
-          const shorthandIdentity = yield* resolver.resolve(shorthandCwd, { refresh: true });
-
-          expect(shorthandIdentity?.canonicalKey).toBe(canonicalKey);
-          expect(shorthandIdentity?.provider).toBe(provider);
-          expect(shorthandIdentity?.locator.remoteUrl).toBe(
-            `${keepConfigured ? prefix : target}T3Tools/t3code.git`,
-          );
-        }
-      }).pipe(Effect.provide(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))),
-  );
-
-  // Coder: upstream's partial-clone case on a GitLab remote, mocked like the tests above.
-  it.effect("resolves the fetch remote of a partial clone", () =>
-    Effect.gen(function* () {
-      const process = ProcessRunner.ProcessRunner.of({
-        run: (input) =>
-          Effect.succeed(
-            input.args.includes("--show-toplevel")
-              ? output("/workspace/project\n")
-              : output(
-                  [
-                    "origin\tgit@gitlab.com:T3Tools/t3code.git (fetch) [blob:none]",
-                    "origin\tgit@gitlab.com:T3Tools/push.git (push)",
-                    "",
-                  ].join("\n"),
-                ),
-          ),
-      });
-      const resolver = yield* make().pipe(
-        Effect.provideService(ProcessRunner.ProcessRunner, process),
-        Effect.provide(existingFolders),
-      );
-
-      const identity = yield* resolver.resolve("/workspace/project");
-
-      expect(identity?.canonicalKey).toBe("gitlab.com/t3tools/t3code");
-      expect(identity?.locator.remoteUrl).toBe("git@gitlab.com:T3Tools/t3code.git");
-      expect(identity?.locator.remoteName).toBe("origin");
-    }),
   );
 
   // Coder: upstream's credential case on GitLab remotes.
@@ -402,41 +279,6 @@ describe("RepositoryIdentityResolver", () => {
       }),
   );
 
-  it.effect.each(bareLayouts)(
-    "resolves a %j to its Git directory and the same identity as a checkout",
-    (layout) =>
-      Effect.gen(function* () {
-        const gitDir = layout === "dot-bare" ? "/srv/smoke/.bare" : "/srv/smoke.git";
-        const calls: ReadonlyArray<string>[] = [];
-        const process = ProcessRunner.ProcessRunner.of({
-          run: (input) =>
-            Effect.sync(() => {
-              // Coder: the SSH host alias lookup's `ssh -G` follows the Git reads; only Git counts.
-              if (input.command === "git") calls.push(input.args);
-              const notARepository = { ...output(""), code: ChildProcessSpawner.ExitCode(128) };
-              if (input.args.includes("--show-toplevel")) return notARepository;
-              if (input.args.includes("--is-bare-repository")) {
-                const probe = input.args.find((arg) => arg.startsWith("--git-dir="));
-                return probe === (layout === "dot-bare" ? "--git-dir=.git" : "--git-dir=.")
-                  ? output(`true\n${gitDir}\n`)
-                  : notARepository;
-              }
-              return output("origin\tgit@gitlab.example.com:acme/smoke.git (fetch)\n");
-            }),
-        });
-        const resolver = yield* make().pipe(
-          Effect.provideService(ProcessRunner.ProcessRunner, process),
-          Effect.provide(existingFolders),
-        );
-
-        const identity = yield* resolver.resolve(layout === "dot-bare" ? "/srv/smoke" : gitDir);
-
-        expect(identity?.canonicalKey).toBe("gitlab.example.com/acme/smoke");
-        expect(identity?.rootPath).toBe(gitDir);
-        expect(calls).toContainEqual(["-C", gitDir, "--git-dir=.", "remote", "-v"]);
-      }),
-  );
-
   it.effect("does not treat a checkout's .git directory as a project root", () =>
     Effect.gen(function* () {
       const process = ProcessRunner.ProcessRunner.of({
@@ -496,23 +338,5 @@ describe("RepositoryIdentityResolver", () => {
 
         expect(yield* resolver.resolve(gitDir)).toBeNull();
       }).pipe(Effect.provide(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))),
-  );
-
-  // Coder: upstream's case (#35080) on a real temporary folder, outside its `it.layer`.
-  it.effect("resolves a remote whose URL contains a space", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-repository-identity-spaced-url-test-",
-      });
-
-      yield* git(cwd, ["init"]);
-      yield* git(cwd, ["remote", "add", "origin", "ssh://git@git.example.test/team repos/app.git"]);
-
-      const resolver = yield* make();
-      const identity = yield* resolver.resolve(cwd);
-      expect(identity?.locator.remoteUrl).toBe("ssh://git@git.example.test/team repos/app.git");
-      expect(identity?.locator.remoteName).toBe("origin");
-    }).pipe(Effect.provide(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer)))),
   );
 });

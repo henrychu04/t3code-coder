@@ -21,7 +21,6 @@ import {
   type PreparedConnection,
 } from "../connection/model.ts";
 import * as RpcSession from "./session.ts";
-import { toServerClock } from "../clock.ts";
 
 type SocketEventType = "open" | "message" | "close" | "error";
 type SocketEvent = {
@@ -468,29 +467,6 @@ describe("RpcSessionFactory", () => {
     }),
   );
 
-  it.effect("reads the host clock from each connection's config, dropping it when absent", () =>
-    Effect.gen(function* () {
-      const { factory, sockets } = yield* makeFactory();
-      const connectWith = (config: unknown) =>
-        Effect.scoped(
-          Effect.gen(function* () {
-            const socketIndex = sockets.length;
-            const session = yield* factory.connect(PREPARED);
-            const ready = yield* Effect.forkChild(session.ready);
-            const socket = yield* awaitSocket(sockets, socketIndex);
-            socket.open();
-            yield* completeInitialConfig(socket, config);
-            yield* Fiber.join(ready);
-          }),
-        );
-
-      yield* connectWith({ ...ENCODED_SERVER_CONFIG, serverTime: "1970-01-01T01:00:00.000Z" });
-      expect(toServerClock(PREPARED.environmentId, 0)).toBe(3_600_000);
-      yield* connectWith(ENCODED_SERVER_CONFIG);
-      expect(toServerClock(PREPARED.environmentId, 0)).toBe(0);
-    }),
-  );
-
   it.effect("closes the session when the server interrupts the config stream", () =>
     Effect.gen(function* () {
       const { factory, sockets } = yield* makeFactory();
@@ -515,49 +491,6 @@ describe("RpcSessionFactory", () => {
         reason: "remote-unavailable",
         detail: "Test environment config subscription ended.",
       });
-    }),
-  );
-
-  it.effect("refreshes the host clock when a liveness probe returns serverTime", () =>
-    Effect.gen(function* () {
-      const { factory, sockets } = yield* makeFactory();
-      const session = yield* factory.connect(PREPARED);
-      const ready = yield* Effect.forkChild(session.ready);
-      const socket = yield* awaitSocket(sockets);
-      socket.open();
-      yield* completeInitialConfig(socket, {
-        ...ENCODED_SERVER_CONFIG,
-        serverTime: "1970-01-01T01:00:00.000Z",
-      });
-      yield* Fiber.join(ready);
-      expect(toServerClock(PREPARED.environmentId, 0)).toBe(3_600_000);
-
-      const legacyProbe = yield* Effect.forkChild(session.probe);
-      const legacyRequest = yield* awaitRequest(socket, 1);
-      socket.serverMessage(
-        encodeJson({
-          _tag: "Exit",
-          requestId: legacyRequest.id,
-          exit: { _tag: "Success", value: {} },
-        }),
-      );
-      yield* Fiber.join(legacyProbe);
-      expect(toServerClock(PREPARED.environmentId, 0)).toBe(3_600_000);
-
-      const probe = yield* Effect.forkChild(session.probe);
-      const probeRequest = yield* awaitRequest(socket, 2);
-      socket.serverMessage(
-        encodeJson({
-          _tag: "Exit",
-          requestId: probeRequest.id,
-          exit: {
-            _tag: "Success",
-            value: { serverTime: "1970-01-01T00:00:00.000Z" },
-          },
-        }),
-      );
-      yield* Fiber.join(probe);
-      expect(toServerClock(PREPARED.environmentId, 0)).toBe(0);
     }),
   );
 

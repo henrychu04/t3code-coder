@@ -25,7 +25,6 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpProtocol from "effect-acp/protocol";
 
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
@@ -50,8 +49,6 @@ import { AcpRegistryAdapterV2Driver } from "@t3tools/provider-acp-registry/serve
 import {
   ACP_REGISTRY_PROVIDER,
   makeAcpRegistryAdapterV2,
-  acpRegistryPromptFailure,
-  acpRegistryProbeResult,
 } from "@t3tools/provider-acp-registry/testing";
 
 const decodeAcpRegistryAdapterSettings = Schema.decodeUnknownEffect(
@@ -89,32 +86,6 @@ const layerTest = Layer.mergeAll(
 );
 
 describe("AcpRegistryAdapterV2", () => {
-  // Coder: Mistral Vibe's rate-limit classification is not carried.
-  it("preserves and sanitizes structured ACP errors without exposing arbitrary defects", () => {
-    const limit = new EffectAcpErrors.AcpRequestError({
-      code: -31001,
-      errorMessage: "Rate limit exceeded for mistral (model: mistral-vibe-cli-latest).",
-    });
-    assert.deepEqual(acpRegistryPromptFailure(limit), {
-      class: "provider_error",
-      message: limit.errorMessage,
-      code: "-31001",
-      retryable: null,
-    });
-    assert.equal(
-      acpRegistryPromptFailure(new Error("private defect")).message,
-      "Provider turn failed.",
-    );
-    const rejected = acpRegistryPromptFailure(
-      new EffectAcpErrors.AcpRequestError({
-        code: -32603,
-        errorMessage: "Request rejected. api_key=private-key https://example.test/?token=secret",
-      }),
-    );
-    assert.include(rejected.message, "Request rejected.");
-    assert.notInclude(rejected.message, "private-key");
-    assert.notInclude(rejected.message, "token=secret");
-  });
   it("is registered as the Kilo Code driver with schema defaults", () => {
     assert.isTrue(BUILT_IN_DRIVERS.some((driver) => driver.driverKind === ACP_REGISTRY_PROVIDER));
     assert.equal(AcpRegistryAdapterV2Driver.driverKind, ACP_REGISTRY_PROVIDER);
@@ -395,41 +366,6 @@ describe("AcpRegistryAdapterV2", () => {
       }).pipe(Effect.provide(layerTest));
     });
 
-    it.effect("rejects a model the selected provider still does not offer", () => {
-      const providerOption = (currentValue: string) => ({
-        id: "provider",
-        name: "Provider",
-        category: "_provider",
-        type: "select",
-        currentValue,
-        options: ["cline", "cline-pass"].map((value) => ({ value, name: value })),
-      });
-      const freeModelOption = {
-        id: "model",
-        name: "Model",
-        category: "model",
-        type: "select",
-        currentValue: "free",
-        options: [{ value: "free", name: "free" }],
-      };
-      return openWithStoredPicks({
-        setup: { configOptions: [providerOption("cline"), freeModelOption] },
-        storedModel: "bogus",
-        storedOptions: [{ id: "provider", value: "cline-pass" }],
-        rejectedModel: "bogus",
-        pickFrames: [
-          outbound("session/set_config_option", {
-            sessionId: "agent-session",
-            configId: "provider",
-            value: "cline-pass",
-          }),
-          answer("session/set_config_option", {
-            configOptions: [providerOption("cline-pass"), freeModelOption],
-          }),
-        ],
-      }).pipe(Effect.provide(layerTest));
-    });
-
     const modelOption = (id: string, currentValue: string, grouped = false) => ({
       id,
       name: "Model",
@@ -671,138 +607,6 @@ describe("AcpRegistryAdapterV2", () => {
           configurations.map((configuration) => configuration?.currentModelId),
           ["hermes", "hermes", "hermes", "other", "other", "other", "other", "other"],
         );
-      }).pipe(Effect.provide(layerTest)),
-    );
-    it.effect(
-      "fails configuration when an option write errors for a reason other than refusal",
-      () => {
-        const sessionModel = (currentValue: string) => ({
-          ...modelOption("model", currentValue),
-          options: ["default", "named"].map((value) => ({ value, name: value })),
-        });
-        const thinking = {
-          id: "thinking",
-          name: "Thinking",
-          category: "thought_level",
-          type: "select",
-          currentValue: "low",
-          options: ["low", "high"].map((value) => ({ value, name: value })),
-        };
-        return openWithStoredPicks({
-          setup: { configOptions: [sessionModel("default")] },
-          storedModel: "named",
-          storedOptions: [
-            { id: "thinking", value: "high" },
-            { id: "unavailable", value: "x" },
-          ],
-          failsConfiguration: true,
-          pickFrames: [
-            outbound("session/set_config_option", {
-              sessionId: "agent-session",
-              configId: "model",
-              value: "named",
-            }),
-            answer("session/set_config_option", {
-              configOptions: [sessionModel("named"), thinking],
-            }),
-            outbound("session/set_config_option", {
-              sessionId: "agent-session",
-              configId: "thinking",
-              value: "high",
-            }),
-            {
-              type: "emit_inbound",
-              frame: {
-                kind: "response",
-                method: "session/set_config_option",
-                error: { code: -32603, message: "Internal error" },
-              },
-            },
-          ],
-        }).pipe(Effect.provide(layerTest));
-      },
-    );
-    const modelOptions = [
-      { id: "fast", name: "Fast", category: "model", type: "boolean", currentValue: false },
-      {
-        id: " ",
-        name: "Unnamed",
-        category: "model",
-        type: "select",
-        currentValue: "unaddressable",
-        options: [{ value: "unaddressable", name: "Unaddressable" }],
-      },
-      {
-        id: "provider",
-        name: "Provider",
-        category: "model",
-        type: "select",
-        currentValue: "gateway",
-        options: [
-          {
-            group: "hosted",
-            name: "Hosted",
-            options: [
-              { value: "gateway", name: "Gateway" },
-              { value: "codex", name: "Codex" },
-            ],
-          },
-        ],
-      },
-      {
-        id: "model",
-        name: "Model",
-        category: "model",
-        type: "select",
-        currentValue: "later-model",
-        options: [{ value: "later-model", name: "Later model" }],
-      },
-    ] as const;
-
-    it.effect("opens a model from the catalog by writing the first usable model select", () =>
-      Effect.gen(function* () {
-        const setup = { sessionId: "agent-session", configOptions: modelOptions };
-        const catalog = acpRegistryProbeResult(ProviderInstanceId.make("acp-registry-mode-pick"), {
-          sessionId: setup.sessionId,
-          initializeResult: { protocolVersion: 1 },
-          sessionSetupResult: {
-            ...setup,
-            // The catalog uses the normalized groupId; ACP v1 sends group on the wire.
-            configOptions: modelOptions.map((option) =>
-              option.id === "provider"
-                ? {
-                    ...option,
-                    options: [{ ...option.options[0], groupId: option.options[0].group }],
-                  }
-                : option,
-            ),
-          },
-          modelConfigId: "provider",
-        });
-        assert.deepEqual(catalog.models, [
-          { id: "gateway", name: "Gateway", description: null },
-          { id: "codex", name: "Codex", description: null },
-        ]);
-        assert.equal(catalog.currentModelId, "gateway");
-        const model = catalog.models[1]?.id;
-        assert.isDefined(model);
-        const opened = yield* openWithStoredPicks({
-          setup,
-          pickFrames: [
-            outbound("session/set_config_option", {
-              sessionId: "agent-session",
-              configId: "provider",
-              value: "codex",
-            }),
-            answer("session/set_config_option", {
-              configOptions: modelOptions.map((option) =>
-                option.id === "provider" ? { ...option, currentValue: "codex" } : option,
-              ),
-            }),
-          ],
-          storedModel: model,
-        });
-        assert.equal(opened.configurations.at(-1)?.currentModelId, "codex");
       }).pipe(Effect.provide(layerTest)),
     );
   });

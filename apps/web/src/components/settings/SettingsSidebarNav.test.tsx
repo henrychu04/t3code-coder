@@ -2,7 +2,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { SettingsSidebarNav } from "./SettingsSidebarNav";
-import { searchSettings, SETTINGS_SEARCH_ITEMS } from "./settingsSearch";
+import { filterAvailableSettingsSearchItems, searchSettings } from "./settingsSearch";
 const mocks = vi.hoisted(() => ({ navigate: vi.fn(), setOpen: vi.fn(), setOpenMobile: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
@@ -14,7 +14,17 @@ vi.mock("./useSettingsSectionPrefetch", () => ({
   useSettingsSectionPrefetch: () => () => undefined,
 }));
 vi.mock("./useAvailableSettingsSearchItems", () => ({
-  useAvailableSettingsSearchItems: () => SETTINGS_SEARCH_ITEMS,
+  useAvailableSettingsSearchItems: () =>
+    filterAvailableSettingsSearchItems({
+      localEnvironmentDisabled: false,
+      hasCloudPublicConfig: true,
+      hasEnvironment: true,
+      hasProviderSettingsEnvironment: true,
+      canManageLocalBackend: true,
+      isWslSettingsRowVisible: true,
+      hasThreadAutoSettlement: true,
+      managedTunnelActive: true,
+    }),
 }));
 vi.mock("../sidebar/SidebarChrome", () => ({ SidebarUtilityMenu: () => null }));
 vi.mock("../ui/sidebar", () => ({

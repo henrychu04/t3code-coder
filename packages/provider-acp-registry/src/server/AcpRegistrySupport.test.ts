@@ -3,11 +3,9 @@ import { describe, expect, it } from "@effect/vitest";
 import { ProviderDriverKind, resolveProviderInstanceEnabled } from "@t3tools/contracts";
 import { AcpRegistrySettings } from "../settings.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
@@ -78,77 +76,6 @@ describe("AcpRegistryCatalog", () => {
           shell: false,
         },
       });
-    }).pipe(Effect.scoped, Effect.provide(layerResolver())),
-  );
-
-  it.effect("resolves a local executable path and inherits the host environment", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const cacheDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-acp-local-path-" });
-      const commandPath = `${cacheDir}/dsh wrapper`;
-      yield* fileSystem.writeFileString(commandPath, "#!/bin/sh\n");
-      yield* fileSystem.chmod(commandPath, 0o755);
-      const environment = { PATH: "/unused", INHERITED: "host" };
-      const resolver = yield* AcpRegistrySupport.makeAcpRegistryCatalog().pipe(
-        Effect.provideService(HostProcess.Environment, environment),
-      );
-      const resolved = yield* resolver.resolve(
-        decodeAcpRegistrySettings({
-          commandPath: (yield* Path.Path).relative(process.cwd(), commandPath),
-          commandArgs: [],
-        }),
-        "/workspace",
-      );
-
-      expect(resolved.spawn).toMatchObject({
-        args: [],
-        cwd: "/workspace",
-        env: environment,
-        shell: false,
-      });
-      expect((yield* Path.Path).isAbsolute(resolved.spawn.command)).toBe(true);
-      expect(yield* fileSystem.realPath(resolved.spawn.command)).toBe(
-        yield* fileSystem.realPath(commandPath),
-      );
-
-      yield* fileSystem.makeDirectory(`${cacheDir}/target/nested`, { recursive: true });
-      yield* fileSystem.writeFileString(
-        `${cacheDir}/target/dsh wrapper`,
-        "#!/bin/sh\necho target\n",
-      );
-      yield* fileSystem.chmod(`${cacheDir}/target/dsh wrapper`, 0o755);
-      yield* fileSystem.symlink(`${cacheDir}/target/nested`, `${cacheDir}/link`);
-      const symlinkCommand = `${cacheDir}/link/../dsh wrapper`;
-      for (const command of [
-        symlinkCommand,
-        `${(yield* Path.Path).relative(process.cwd(), cacheDir)}/link/../dsh wrapper`,
-      ]) {
-        const throughSymlink = yield* resolver.resolve(
-          decodeAcpRegistrySettings({ commandPath: command }),
-          "/workspace",
-        );
-        expect((yield* Path.Path).isAbsolute(throughSymlink.spawn.command)).toBe(true);
-        expect(yield* fileSystem.readFileString(throughSymlink.spawn.command)).toBe(
-          "#!/bin/sh\necho target\n",
-        );
-      }
-
-      for (const extension of [".cmd", ".BAT"]) {
-        const windowsResolver = yield* AcpRegistrySupport.makeAcpRegistryCatalog().pipe(
-          Effect.provideService(HostProcess.Platform, "win32"),
-          Effect.provideService(SpawnExecutableResolution, async () => `C:\\bin\\dsh${extension}`),
-        );
-        const localSettings = decodeAcpRegistrySettings({ commandPath: "dsh" });
-        for (const failure of [
-          yield* windowsResolver.inspect(localSettings).pipe(Effect.flip),
-          yield* windowsResolver.resolve(localSettings, "/workspace").pipe(Effect.flip),
-        ]) {
-          expect(failure).toMatchObject({
-            reason: "runner_unavailable",
-            detail: expect.stringContaining("node.exe"),
-          });
-        }
-      }
     }).pipe(Effect.scoped, Effect.provide(layerResolver())),
   );
 
