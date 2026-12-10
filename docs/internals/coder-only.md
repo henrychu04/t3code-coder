@@ -576,7 +576,6 @@ checks that every name here still exists and that every modified upstream file i
   connection to that workspace (no linked-thread view). `useHandoffProject.tsx`,
   `ThreadHandoffDialog.tsx`, and `HandoffRequestCard.tsx` have no "Add project and move" (Add to
   another machine is cut). `state/threadHandoff.ts` inlines upstream's `offersLinkedEnvironments`.
-  `threadOverlayRetention.test.ts` checks only the handoff dialog (no guest share dialog).
 - The `@` picker lists no threads on linked machines (#26201): `composerThreadItems.ts`, shared
   `composerContextReferences.ts` (`threadContextsOutsideEnvironment`), and the composer hooks keep
   the same-server rules.
@@ -1200,9 +1199,8 @@ checks that every name here still exists and that every modified upstream file i
   config-warning actions; client-runtime `state/presentation.ts` shows an available placeholder as
   connecting (no `entry.enabled` or `unsupportedReason`); `lib/bootError.ts` keeps reload and error
   details only.
-- `AppSidebarLayout.tsx`: `readUsagePageOpen` is always false and
-  `registerNavigationHistoryCommands` stays unexported (upstream exports it for an uncarried test);
-  no desktop menu-action forwarding, fullscreen insets, or preview keybinding context.
+- `AppSidebarLayout.tsx`: `readUsagePageOpen` is always false; no desktop menu-action
+  forwarding, fullscreen insets, or preview keybinding context.
   `shortcuts/commandPaletteCommands.ts` reads `usagePageOpen` as false and has no usage or preview
   commands.
 - `ProviderUpdatesAction.tsx`'s Update all has no `quiet` option or returned runs, and no
@@ -1485,8 +1483,7 @@ checks that every name here still exists and that every modified upstream file i
   packages ship native binaries. The root `typecheck:*` scripts are the fork's and run the same
   command per app; `typescript-legacy` sits in the root devDependencies, because knip's
   `scripts/knip-schemas.ts` preprocessor needs the JavaScript compiler API (upstream keeps it in the
-  uncarried `scripts/package.json`, so `scripts/knip-schemas.test.ts` makes its disposable
-  project under `packages/shared`). Upstream's cached knip runner (#46016: `scripts/knip-check.ts`,
+  uncarried `scripts/package.json`). Upstream's cached knip runner (#46016: `scripts/knip-check.ts`,
   `patches/knip@6.34.0.patch` for `knip --cache`, and the preprocessor's verdict cache, which
   needs `scripts/package.json`'s Effect packages) is not carried; `knip:check` stays the fork's two
   uncached passes. `.vscode/` is not carried, including its `tsdk/tsgo`
@@ -1548,8 +1545,7 @@ checks that every name here still exists and that every modified upstream file i
   (`AcpRegistryAdapterV2.testkit.ts`, `AcpAdapterV2.testkit.ts`) runs without registry, Devin,
   Copilot lost-session (#26651), and session-management cases, plus a Coder test that the bridge command reaches the prompt;
   `AgentScope.test.ts` drops the launcher check (`agentScopeLauncherScript` is cut);
-  `GitLabPullRequestCli.legacy.test.ts` expects `DIFF_MAX_OUTPUT_BYTES`; `ProviderReplayFixtures.ts`
-  lists only the carried drivers; `CodexAdapterV2.test.ts` expects `T3CODE_THREAD_ID` without
+  `ProviderReplayFixtures.ts` lists only the carried drivers; `CodexAdapterV2.test.ts` expects `T3CODE_THREAD_ID` without
   the MCP servers (through `codexThreadRuntimeParams`, exported for it); client-runtime's `assets.test.ts` builds the gateway `ConnectionTarget` in
   place of upstream's primary target; `ChatView.logic.test.ts` drops preview annotations,
   `useThreadActions.permissions.test.ts` the mini-player state, `mediaContent.test.ts` the desktop
@@ -1568,12 +1564,11 @@ checks that every name here still exists and that every modified upstream file i
   GitLab host; `PullRequestWatchService.test.ts` uses GitLab fixtures; `pullRequestWatch.test.ts`
   and shared `orchestrationV2PendingBackgroundWork.test.ts` expect `!N`; `runtimeLayer.test.ts`'s
   queued-edit cleanup (#29699) expects the removed attachment to stay; `ProjectionStore.test.ts`
-  guards #36146's VM step count on Node 24; `localApi.test.ts` expects upstream's refusal of
-  non-web links.
+  guards #36146's VM step count on Node 24.
   From 83119ae8bd: `sourceControlDefinitions.test.ts` runs upstream's merge-command cases (#26271)
   as `glab mr merge`, and `runtimeLayer.test.ts`'s own-merge watch case merges with `glab`;
   `ThreadPullRequestService.test.ts`'s tracked-repository cases (#35925) link a GitLab merge
-  request; `storageCleanup.test.ts`'s dangling-symlink case expects "saved image artifacts";
+  request;
   `Orchestrator.control-reads.test.ts` guards #39027's card-read VM steps on Node 24; and
   `GitVcsDriverCore.test.ts`'s background Git lane test returns early on macOS, where upstream's
   own copy fails too.
@@ -1602,7 +1597,6 @@ checks that every name here still exists and that every modified upstream file i
   case only on Node 26 or later, since the tree walk overflows Node 24's stack there (#323);
   `tablePng.browser.test.ts`'s cross-origin image case (#43435) skips the page's own hostname and
   falls back to `localhost`, because the fork's Vite server binds 127.0.0.1;
-  `PullRequestTitleEditor.browser.test.tsx` (#43220) edits a GitLab merge request;
   `LinkPullRequestDialog.browser.test.tsx` drops #44188's German number-error case, whose merge
   request wording has no catalog translation; and `useRightPanelSurfaceClose.browser.test.tsx`
   drops #43965's browser-tab reopen-order case (no browser surfaces). The
@@ -1618,20 +1612,17 @@ checks that every name here still exists and that every modified upstream file i
   `hostLabel`; `CommandPalette.composition`'s Tab and late project-add cases (#32468, #44530, #44930) pick
   the workspace first and drop the late desktop folder pick case; `PullRequestThreadDialog.browser`'s
   stale-error case (#45095) reads "Resolving merge request..."; `WorkflowPane.browser` has no
-  Windows window-controls case (#44873); `ThreadServersPanel.browser`'s shared hover delay case
-  (#45113) maps its environment to a workspace so the rows are enabled; `storageCleanup.coder.test.ts` provides `PendingSettleScripts`;
+  Windows window-controls case (#44873); `storageCleanup.coder.test.ts` provides `PendingSettleScripts`;
   `BackgroundWorkDetails.browser` mocks `coder/remoteThreadOpener.ts` for #44393's remote subagent
   case; `WorkflowPane.browser`'s window-controls case (#44873) sets no linked environments;
   `composerCommandKey.test.ts` and `useComposerStash.browser` pass no preview annotations;
   `reconcileV2PreviewMigration.test.ts` expects migration 120; and `ChatMarkdown.test.tsx` stands
   in for #44452's `ChatMarkdown.permissions.browser` localhost case with a saved Coder forward.
-  `Sidebar.search.browser.test.tsx` (#30278) needs upstream's cut fake environment harness, and
-  `SourceControlAccountSettings.browser.test.tsx` (#41180) tests a cut settings section; neither is
-  carried.
+  `Sidebar.search.browser.test.tsx` (#30278) needs upstream's cut fake environment harness, so it
+  is not carried.
   From c2e3cec139: the watch race cases in `PullRequestWatchService.test.ts` and
   `runtimeLayer.test.ts` watch a GitLab merge request URL, and client-runtime
   `threadPullRequests.test.ts`'s branch search case expects a `!N` label.
-  `CommandPalette.workspaceFolder.browser.test.tsx` (#47852) mocks the Coder context,
   `DiffPanel.browser.test.tsx`'s nested-repository case (#47394) expects no editor open, and the
   batch-close (#47464) and tooltip (#48117) cases in `usePullRequestActions.browser.test.tsx` and
   `ThreadDetailsPrRow.browser.test.tsx` expect merge request wording.
