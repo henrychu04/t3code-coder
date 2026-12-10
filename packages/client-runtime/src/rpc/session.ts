@@ -51,6 +51,99 @@ import { ConnectionBlockedError } from "../connection/model.ts";
 import { recordServerClock } from "../clock.ts";
 
 const SOCKET_OPEN_TIMEOUT = "15 seconds";
+const DEFAULT_PING_INTERVAL = Duration.seconds(5);
+const CLIENT_PING_FRAME = '{"_tag":"Ping"}';
+
+const minBigInt = (a: bigint, b: bigint) => (a < b ? a : b);
+const maxBigInt = (a: bigint, b: bigint) => (a > b ? a : b);
+
+function withIdleOnlyClientPings(
+  socket: Socket.Socket,
+  clock: Clock.Clock,
+  options: {
+    readonly pingInterval: Duration.Duration;
+    readonly pingTimeout: Duration.Duration;
+    readonly onPingTimeout: () => void;
+  },
+): Socket.Socket {
+  const intervalMillis = Duration.toMillis(options.pingInterval);
+  const timeoutMillis = Duration.toMillis(options.pingTimeout);
+  if (!Number.isFinite(intervalMillis) || intervalMillis <= 0 || !Number.isFinite(timeoutMillis)) {
+    return socket;
+  }
+  const intervalNanos = Duration.toNanosUnsafe(options.pingInterval);
+  const timeoutNanos = Duration.toNanosUnsafe(options.pingTimeout);
+  const probeReplyWindowNanos = minBigInt(intervalNanos, timeoutNanos);
+  return Socket.make({
+    reader: Effect.gen(function* () {
+      const reader = yield* socket.reader;
+      const writer = yield* socket.writer;
+      const timedOut = yield* Deferred.make<never, Socket.SocketError>();
+      let lastInboundNanos = clock.monotonicTimeNanosUnsafe();
+      let firstPingSentNanos: bigint | undefined;
+      let lastPingSentNanos: bigint | undefined;
+
+      // Only arm ping timeout once a Ping frame is actually sent, so suppressed
+      // ticks or background-tab timer throttling never time out an unprobed socket.
+      const pingLoop = Effect.gen(function* () {
+        for (;;) {
+          const now = clock.monotonicTimeNanosUnsafe();
+          if (firstPingSentNanos !== undefined) {
+            const timeoutAt = maxBigInt(
+              lastInboundNanos + timeoutNanos,
+              firstPingSentNanos + probeReplyWindowNanos,
+            );
+            if (now >= timeoutAt) {
+              yield* Deferred.fail(
+                timedOut,
+                new Socket.SocketError({
+                  reason: new Socket.SocketReadError({
+                    cause: new Error("ping timeout"),
+                  }),
+                }),
+              );
+              return;
+            }
+            const nextPingAt = (lastPingSentNanos ?? firstPingSentNanos) + intervalNanos;
+            if (now >= nextPingAt) {
+              lastPingSentNanos = now;
+              yield* writer.write(CLIENT_PING_FRAME).pipe(Effect.ignore);
+              continue;
+            }
+            yield* Effect.sleep(Duration.nanos(minBigInt(timeoutAt, nextPingAt) - now));
+            continue;
+          }
+
+          const nextPingAt = lastInboundNanos + intervalNanos;
+          if (now < nextPingAt) {
+            yield* Effect.sleep(Duration.nanos(nextPingAt - now));
+            continue;
+          }
+          firstPingSentNanos = now;
+          lastPingSentNanos = now;
+          yield* writer.write(CLIENT_PING_FRAME).pipe(Effect.ignore);
+        }
+      });
+
+      yield* Effect.forkScoped(pingLoop);
+
+      return {
+        upgrade: reader.upgrade,
+        pull: Effect.raceFirst(
+          Effect.tap(reader.pull, () =>
+            Effect.sync(() => {
+              lastInboundNanos = clock.monotonicTimeNanosUnsafe();
+              firstPingSentNanos = undefined;
+              lastPingSentNanos = undefined;
+            }),
+          ),
+          Deferred.await(timedOut).pipe(Effect.tapError(() => Effect.sync(options.onPingTimeout))),
+        ),
+      };
+    }),
+    writer: socket.writer,
+  });
+}
 
 export interface RpcSession {
   readonly client: WsRpcProtocolClient;
@@ -116,6 +209,7 @@ function serverConfigReplayEvents(
   return [snapshot, ...(state.themesEvent === undefined ? [] : [state.themesEvent])];
 }
 
+const PING_TIMEOUT_DURATION = Duration.fromInputUnsafe(PING_TIMEOUT);
 const PING_TIMEOUT_SECONDS = Duration.toSeconds(PING_TIMEOUT);
 
 const isSocketErrorReason = Schema.is(Socket.SocketErrorReason);
@@ -240,21 +334,36 @@ const make = Effect.gen(function* () {
       return socket;
     };
     // Coder: no socket frame parts (#23758); the gateway forwards whole helper stdio frames.
-    const layerSocket = Socket.layerWebSocket(connection.socketUrl, {
-      openTimeout: SOCKET_OPEN_TIMEOUT,
-    }).pipe(
+    // The idle-only pings (#48440) pass through it to the helper, which answers each Pong.
+    const layerSocket = Layer.effect(
+      Socket.Socket,
+      Effect.gen(function* () {
+        const clock = yield* Clock.Clock;
+        const socket = yield* Effect.service(Socket.Socket);
+        return withIdleOnlyClientPings(socket, clock, {
+          pingInterval: DEFAULT_PING_INTERVAL,
+          pingTimeout: PING_TIMEOUT_DURATION,
+          onPingTimeout: () => {
+            pingTimedOut = true;
+          },
+        });
+      }),
+    ).pipe(
+      Layer.provide(
+        Socket.layerWebSocket(connection.socketUrl, {
+          openTimeout: SOCKET_OPEN_TIMEOUT,
+        }),
+      ),
       Layer.provide(Layer.succeed(Socket.WebSocketConstructor, countingWebSocketConstructor)),
     );
     const layerProtocol = Layer.effect(
       RpcClient.Protocol,
       RpcClient.makeProtocolSocket({
-        pingTimeout: PING_TIMEOUT,
+        // Owned by withIdleOnlyClientPings so idle suppression never arms a stale timeout.
+        pingInterval: Duration.infinity,
+        pingTimeout: Duration.infinity,
         retryTransientErrors: false,
         retryPolicy: Schedule.recurs(0),
-        // RpcClient runs this before it fails the open requests.
-        onPingTimeout: Effect.sync(() => {
-          pingTimedOut = true;
-        }),
       }).pipe(
         // Teardown sends an interrupt per open stream, and a write to a closed
         // socket waits out the client's 1s interrupt timeout before reconnecting.

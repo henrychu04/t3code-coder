@@ -494,34 +494,42 @@ describe("RpcSessionFactory", () => {
     }),
   );
 
-  it.effect("closes the session after 15 seconds without a frame from the server", () =>
-    Effect.gen(function* () {
-      const { factory, sockets } = yield* makeFactory();
-      const session = yield* factory.connect(PREPARED);
-      const readyFiber = yield* Effect.forkChild(session.ready);
-      const closedFiber = yield* Effect.forkChild(Effect.flip(session.closed));
-      const socket = yield* awaitSocket(sockets);
+  it.effect(
+    "suppresses client Ping frames during active traffic while preserving idle pings and timeout",
+    () =>
+      Effect.gen(function* () {
+        const { factory, sockets } = yield* makeFactory();
+        const session = yield* factory.connect(PREPARED);
+        const readyFiber = yield* Effect.forkChild(session.ready);
+        const closedFiber = yield* Effect.forkChild(Effect.flip(session.closed));
+        const socket = yield* awaitSocket(sockets);
+        socket.open();
+        yield* completeInitialConfig(socket);
+        yield* Fiber.join(readyFiber);
+        yield* TestClock.adjust(0);
 
-      socket.open();
-      yield* completeInitialConfig(socket);
-      yield* Fiber.join(readyFiber);
+        const sentPings = () => socket.sent.filter((frame) => frame === '{"_tag":"Ping"}');
+        for (let tick = 0; tick < 5; tick++) {
+          yield* TestClock.adjust("4 seconds");
+          socket.serverMessage(encodeJson({ _tag: "Pong" }));
+          yield* TestClock.adjust(0);
+        }
+        expect(sentPings()).toHaveLength(0);
 
-      yield* TestClock.adjust("15 seconds");
-      expect(closedFiber.pollUnsafe()).toBeUndefined();
-      expect(socket.sent.map((message) => decodeJson(message)).filter(isPing)).toEqual([
-        { _tag: "Ping" },
-        { _tag: "Ping" },
-        { _tag: "Ping" },
-      ]);
+        yield* TestClock.adjust("5 seconds");
+        expect(sentPings()).toHaveLength(1);
+        socket.serverMessage(encodeJson({ _tag: "Pong" }));
+        yield* TestClock.adjust(0);
+        expect(closedFiber.pollUnsafe()).toBeUndefined();
 
-      yield* TestClock.adjust("5 seconds");
-      const error = yield* Fiber.join(closedFiber);
-      expect(error).toBeInstanceOf(ConnectionTransientError);
-      expect(error).toMatchObject({
-        reason: "transport",
-        detail:
-          "Test environment stopped responding for 15s. It may be overloaded, asleep, or off the network.",
-      });
-    }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
+        yield* TestClock.adjust("15 seconds");
+        expect(yield* Fiber.join(closedFiber)).toMatchObject({
+          _tag: "ConnectionTransientError",
+          reason: "transport",
+          detail:
+            "Test environment stopped responding for 15s. It may be overloaded, asleep, or off the network.",
+        });
+      }),
   );
+
 });

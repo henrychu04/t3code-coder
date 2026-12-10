@@ -1378,8 +1378,9 @@ checks that every name here still exists and that every modified upstream file i
   `rpc/session.ts`'s `SESSION_SERVER_CONFIG_INPUT`, which `state/server.ts` reuses so it shares
   the session's stream (its `updateSettings` always asks for a sparse result). Its refresh always
   asks for on-demand catalogs (and upstream's `machineCatalog` when the held lists are stale) but
-  never `omitProviders`. The session sends no batched Acks or idle pings
-  (#48440) and no `discoveryDeltas`. `ws.ts`'s `withConfigDeltas` covers providers only, and
+  never `omitProviders`. The session sends no batched Acks (#48440;
+  its idle-only pings are carried and pass through the gateway to the helper) and no
+  `discoveryDeltas`. `ws.ts`'s `withConfigDeltas` covers providers only, and
   `serverConfigProjection.ts` applies no `discoveryUpdated` event or usage-limit source stamps
   (see Contracts); the rest of the server side is upstream's.
 - Mobile's steady thread list (#34596) is not carried: no `state/steadyShells.ts`, its `shell.ts`
