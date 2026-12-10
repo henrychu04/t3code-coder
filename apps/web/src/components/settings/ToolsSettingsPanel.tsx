@@ -271,16 +271,20 @@ function McpServerRow({
   );
 }
 
-/** Coder: upstream's gateway statuses without the sign-in ones, since T3 holds no MCP sign-ins. */
+/**
+ * Coder: upstream's gateway statuses without the sign-in ones, since T3 holds no MCP sign-ins.
+ * With no sign-in probe, an HTTP server's status says only what is configured, and only Claude
+ * Code and Codex get HTTP servers (provider-acp passes command servers only).
+ */
 function McpServerStatus({ config }: { readonly config: McpServerConfig }) {
   if (config.transport.type !== "http") {
     return <T>Runs on this machine; agents start it themselves.</T>;
   }
   if (!config.enabled) return <T>Turned off in settings.</T>;
   return config.transport.headers.length > 0 ? (
-    <T>Uses the headers set here. Every agent gets it.</T>
+    <T>Uses the headers set here. Claude Code and Codex get it.</T>
   ) : (
-    <T>Needs no sign-in. Every agent gets it.</T>
+    <T>No headers set here. Claude Code and Codex get it.</T>
   );
 }
 
