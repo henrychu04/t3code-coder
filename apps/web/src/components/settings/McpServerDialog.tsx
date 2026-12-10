@@ -154,11 +154,18 @@ function McpServerForm({
               ? gt`Edit ${{ server: mode.name }}`
               : gt`Add ${{ server: mode.name }} to T3 Coder`}
         </DialogTitle>
+        {/* Coder: names the agents that get it; Pi gets no MCP servers, Kilo Code command ones only. */}
         <DialogDescription>
           {mode.kind === "import" ? (
-            <T>Every agent gets it from T3 Coder. The agent's own config stays as it is.</T>
+            <T>
+              Claude Code and Codex get it from T3 Coder, and Kilo Code too if it runs a command.
+              The agent's own config stays as it is.
+            </T>
           ) : (
-            <T>Every agent in this environment gets it.</T>
+            <T>
+              Claude Code and Codex in this environment get it, and Kilo Code too if it runs a
+              command.
+            </T>
           )}
         </DialogDescription>
       </DialogHeader>

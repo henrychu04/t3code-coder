@@ -278,7 +278,8 @@ function McpServerRow({
  */
 function McpServerStatus({ config }: { readonly config: McpServerConfig }) {
   if (config.transport.type !== "http") {
-    return <T>Runs on this machine; agents start it themselves.</T>;
+    // Coder: the command runs in the workspace, not on the machine the browser is on.
+    return <T>Runs in the workspace; agents start it themselves.</T>;
   }
   if (!config.enabled) return <T>Turned off in settings.</T>;
   return config.transport.headers.length > 0 ? (
@@ -306,14 +307,16 @@ function AgentMcpServerRows({
   );
   const [agentFilter, setAgentFilter] = useState<string>("all");
   // Coder: the description drops upstream's "with one sign-in kept by T3 Code"; T3 holds none.
+  // It names the agents that get an added server: Pi gets none, Kilo Code command ones only.
   const section = (children: ReactNode, filter?: ReactNode) => (
     <SettingsSection
       id="agent-mcp-servers"
       title={gt`Found in your agents`}
       description={
         <T>
-          Servers your agents load from their own configs. Add one to T3 Coder and every agent gets
-          it. The agent's own config stays as it is.
+          Servers your agents load from their own configs. Add one to T3 Coder and Claude Code and
+          Codex get it, and Kilo Code too if it runs a command. The agent's own config stays as it
+          is.
         </T>
       }
       headerAction={filter}

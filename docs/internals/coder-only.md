@@ -657,7 +657,9 @@ checks that every name here still exists and that every modified upstream file i
   `ToolsSettingsPanel.tsx` lists the servers in settings, with upstream's statuses short of the
   sign-in ones, reads the providers permission from the scope itself, and starts no sign-in after
   an add; `McpServerDialog.tsx` and `mcpServerForm.logic.ts` have no sign-out or OAuth client
-  fields. `CoderWsRpcGroup` carries `tools.agentMcpServers` and `mcpGateway.serverIcons`, which
+  fields. Where upstream says every agent gets a server, both name Claude Code and Codex, and
+  Kilo Code for a command server (Pi gets none), and a command server "Runs in the workspace".
+  `CoderWsRpcGroup` carries `tools.agentMcpServers` and `mcpGateway.serverIcons`, which
   `ws.ts` serves from settings' HTTP servers through `McpServerIcons.ts` without a token
   (contracts `provider.ts` keeps only `McpServerIcons`, `rpc.ts` its `WsMcpServerIconsRpc`), and
   `coderServer.ts` provides `AgentMcpServers` and `McpServerIcons`. `AgentMcpServers.ts` reads
