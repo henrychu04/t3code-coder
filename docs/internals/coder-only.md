@@ -554,7 +554,9 @@ checks that every name here still exists and that every modified upstream file i
   `Transfer` request and reply and two gateway-only methods in `packages/coder-cli/src/rpc.ts`:
   `CoderHubTransferUpload` accepts only a git bundle's MIME type, so a transfer can carry nothing
   else; the target's `coder.hub.receive` checks the Labs switch and refuses a read-only link, then mints
-  upstream's attachment upload URL, and the source's `coder.hub.transferRead` streams the bytes it
+  upstream's attachment upload URL and records it in `PendingUploadOwners` under the link's
+  request namespace (`client:coder-link:<link id>`, the owner `t3_thread_import` checks over the
+  same link, #49264), and the source's `coder.hub.transferRead` streams the bytes it
   holds for that request. The gateway (`hubTransfer.ts`) checks the link rule and that the target
   is connected, posts to the target's upload route through `coder.serveAsset`, and writes each
   `CODER_HUB_TRANSFER_CHUNK_BYTES` chunk with `coder.writeRequestBody` before acknowledging the

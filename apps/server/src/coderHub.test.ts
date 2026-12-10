@@ -18,6 +18,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as AssetSigner from "./assets/AssetSigner.ts";
+import * as PendingUploadOwners from "./assets/PendingUploadOwners.ts";
 import * as CoderHub from "./coderHub.ts";
 import { ServerEnvironmentIdentity } from "./coderEnvironment.ts";
 import * as ServerConfig from "./config.ts";
@@ -237,6 +238,7 @@ const invokeWith = (options: {
       Layer.mergeAll(
         CoderHub.layer,
         T3ToolDispatch.layer,
+        PendingUploadOwners.layer,
         Layer.mock(AssetSigner.AssetSigner)({ sign: () => Effect.succeed("signature") }),
         ServerConfig.layerTest(process.cwd(), { prefix: "t3-coder-hub-" }).pipe(
           Layer.provide(NodeServices.layer),
