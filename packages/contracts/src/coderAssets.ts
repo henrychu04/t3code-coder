@@ -19,7 +19,10 @@ export const CODER_ASSET_SEC_FETCH_MAX_LENGTH = 64;
  */
 export const CoderServeAssetInput = Schema.Struct({
   method: Schema.Literals(["GET", "HEAD", "POST"]),
-  /** The request path, starting with upstream's `/api/assets/` or `/api/attachments/upload/`. */
+  /**
+   * The request path, starting with upstream's `/api/assets/` or `/api/attachments/upload/`; an
+   * asset path keeps its query (upstream's HTML render fullscreen flag, #49356).
+   */
   path: Schema.String.check(Schema.isMaxLength(8192)),
   range: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(256))),
   ifRange: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(256))),

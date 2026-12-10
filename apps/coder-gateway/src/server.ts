@@ -753,7 +753,7 @@ export function makeLocalCoderGateway(
             state.connection,
             request,
             response,
-            forwardedRoute[2] ?? "",
+            `${forwardedRoute[2] ?? ""}${assetRoute === null ? "" : requestUrl.search}`,
             upload,
           );
           return;

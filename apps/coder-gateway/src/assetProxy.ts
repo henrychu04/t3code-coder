@@ -15,8 +15,8 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 
 /**
- * Matches the pathname `/api/workspaces/<id>/api/assets/...` of a workspace's asset URL. As upstream's
- * route reads only the pathname, a query string is not forwarded.
+ * Matches the pathname `/api/workspaces/<id>/api/assets/...` of a workspace's asset URL. The query
+ * string travels with the forwarded path, since upstream's route reads its fullscreen flag (#49356).
  */
 export const WORKSPACE_ASSET_ROUTE = /^\/api\/workspaces\/([^/]+)(\/api\/assets\/.*)$/;
 
