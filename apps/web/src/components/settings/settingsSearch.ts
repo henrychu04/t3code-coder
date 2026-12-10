@@ -438,8 +438,8 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "navigation-entries",
     title: msg("Navigation entries"),
     to: "/settings/general",
-    // Coder: no Usage entry to hide.
-    searchTerms: [msg("hide show sidebar tabs pull requests issues")],
+    // Coder: no Usage entry to hide, and the entry is labelled "Merge requests".
+    searchTerms: [msg("hide show sidebar tabs merge requests mr pull requests issues")],
   },
   {
     id: "project-order",
