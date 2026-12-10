@@ -21,7 +21,7 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -48,6 +48,43 @@ import {
 } from "./serverConfigProjection.ts";
 
 export { type ServerConfigProjection };
+
+type ServerProviderEntry = ServerConfig["providers"][number];
+
+/** Machine slash commands and skills a cwd snapshot reply carried, with the digest they belong to. */
+export interface FetchedMachineCatalog {
+  readonly instanceId: ProviderInstanceId;
+  readonly digest: string;
+  readonly slashCommands: ServerProviderEntry["slashCommands"];
+  readonly skills: ServerProviderEntry["skills"];
+}
+
+function withFetchedMachineCatalogs(
+  projection: ServerConfigProjection,
+  catalogs: ReadonlyArray<FetchedMachineCatalog>,
+): ServerConfigProjection {
+  let changed = false;
+  const providers = projection.config.providers.map((provider) => {
+    const catalog = catalogs.find((entry) => entry.instanceId === provider.instanceId);
+    // Only the lists of the live catalog apply. A reply for an older one is dropped, and a
+    // reply that lands before the config names its digest applies when the config does.
+    if (
+      catalog === undefined ||
+      catalog.digest !== provider.catalogDigest ||
+      provider.loadedCatalogDigest === catalog.digest
+    ) {
+      return provider;
+    }
+    changed = true;
+    return {
+      ...provider,
+      slashCommands: catalog.slashCommands,
+      skills: catalog.skills,
+      loadedCatalogDigest: catalog.digest,
+    };
+  });
+  return changed ? { ...projection, config: { ...projection.config, providers } } : projection;
+}
 
 const cachedConfigSnapshotEvent = (config: ServerConfig): ServerConfigStreamEvent => ({
   version: 1,
@@ -100,7 +137,10 @@ function sameCacheValue(previous: unknown, next: unknown, ignoreCheckStamps = fa
 const CHECK_STAMP_SAVE_INTERVAL_MS = 5 * 60_000;
 
 const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState.make")(
-  function* () {
+  function* (
+    // Merged into the state, so the cache keeps the lists for the next launch and for offline.
+    machineCatalogs: Stream.Stream<ReadonlyArray<FetchedMachineCatalog>> = Stream.empty,
+  ) {
     const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
     const cache = yield* Persistence.EnvironmentCacheStore;
     const environmentId = supervisor.target.environmentId;
@@ -194,12 +234,43 @@ const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState
 
     yield* runCachePersistence(persistence, persistPending).pipe(Effect.forkScoped);
 
+    type Update = (
+      current: Option.Option<ServerConfigProjection>,
+    ) => Option.Option<ServerConfigProjection>;
+    // Written and read inside the one update loop below.
+    let fetchedCatalogs: ReadonlyArray<FetchedMachineCatalog> = [];
     // Coder: the session's input, so this reuses its stream (`rpc/session.ts`).
-    yield* subscribe(WS_METHODS.subscribeServerConfig, SESSION_SERVER_CONFIG_INPUT).pipe(
-      Stream.runForEach((event) =>
+    const configUpdates = subscribe(
+      WS_METHODS.subscribeServerConfig,
+      SESSION_SERVER_CONFIG_INPUT,
+    ).pipe(
+      Stream.map((event): Update => (current) => {
+        const next = applyServerConfigProjection(current, event);
+        return fetchedCatalogs.length === 0
+          ? next
+          : Option.map(next, (projection) =>
+              withFetchedMachineCatalogs(projection, fetchedCatalogs),
+            );
+      }),
+    );
+    const catalogUpdates = machineCatalogs.pipe(
+      Stream.map((catalogs): Update => (current) => {
+        fetchedCatalogs = catalogs;
+        return Option.map(current, (projection) =>
+          withFetchedMachineCatalogs(projection, catalogs),
+        );
+      }),
+    );
+
+    // One loop for both sources, so a fetched catalog never overwrites a newer config event.
+    yield* Stream.merge(configUpdates, catalogUpdates).pipe(
+      Stream.runForEach((update) =>
         Effect.gen(function* () {
-          const next = applyServerConfigProjection(yield* SubscriptionRef.get(state), event);
-          if (Option.isNone(next)) return;
+          const current = yield* SubscriptionRef.get(state);
+          const next = update(current);
+          if (Option.isNone(next) || next.value === Option.getOrUndefined(current)) {
+            return;
+          }
           yield* Ref.set(pendingPersistence, Option.some(next.value.config));
           yield* SubscriptionRef.set(state, next);
           yield* Queue.offer(persistence, next.value.config);
@@ -212,11 +283,14 @@ const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState
   },
 );
 
-function serverConfigStateChanges(environmentId: EnvironmentId) {
+function serverConfigStateChanges(
+  environmentId: EnvironmentId,
+  machineCatalogs: Stream.Stream<ReadonlyArray<FetchedMachineCatalog>>,
+) {
   return followStreamInEnvironment(
     environmentId,
     Stream.unwrap(
-      makeEnvironmentServerConfigState().pipe(
+      makeEnvironmentServerConfigState(machineCatalogs).pipe(
         Effect.map((state) =>
           SubscriptionRef.changes(state).pipe(
             Stream.filterMap((projection) =>
@@ -261,8 +335,6 @@ function resolveServerConfigValue(
   return initialConfig ?? projection?.config ?? null;
 }
 
-type ServerProviderEntry = ServerConfig["providers"][number];
-
 /**
  * The provider-wide fields a workspace snapshot builds on. A live session, a sign-out, a
  * /usage-limits change, or a server rescan that changed the skills shows up here, so a snapshot
@@ -272,8 +344,10 @@ const snapshotBasis = (provider: ServerProviderEntry | undefined) =>
   provider && {
     enabled: provider.enabled,
     models: provider.models,
-    slashCommands: provider.slashCommands,
-    skills: provider.skills,
+    // The digest stands for the lists, which load with a snapshot and must not unseat it.
+    ...(provider.catalogDigest === undefined
+      ? { slashCommands: provider.slashCommands, skills: provider.skills }
+      : { catalogDigest: provider.catalogDigest }),
     ...(provider.workspaceRescannedAt === undefined
       ? {}
       : { workspaceRescannedAt: provider.workspaceRescannedAt }),
@@ -368,9 +442,21 @@ export function createServerEnvironmentAtoms<R, E>(
     mode: "serial" as const,
     key: ({ environmentId }: { readonly environmentId: string }) => environmentId,
   };
+  const fetchedMachineCatalogsAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make<ReadonlyArray<FetchedMachineCatalog>>([]).pipe(
+      Atom.keepAlive,
+      Atom.withLabel(`environment-data:server:fetched-machine-catalogs:${environmentId}`),
+    ),
+  );
   const configProjectionFamily = Atom.family((environmentId: EnvironmentId) =>
     runtime
-      .atom(serverConfigStateChanges(environmentId))
+      .atom((get) =>
+        serverConfigStateChanges(
+          environmentId,
+          // Scoped to the stream, which restarts with every new session.
+          AtomRegistry.toStream(get.registry, fetchedMachineCatalogsAtom(environmentId)),
+        ),
+      )
       .pipe(
         Atom.setIdleTTL(5 * 60_000),
         Atom.withLabel(`environment-data:server:config-projection:${environmentId}`),
@@ -641,15 +727,43 @@ export function createServerEnvironmentAtoms<R, E>(
         registry
           .get(configValueAtom(environmentId))
           ?.providers.find((provider) => provider.instanceId === input.instanceId),
-      execute: (input) =>
-        requestGuarded(WS_METHODS.serverRefreshProviders, {
+      execute: (input, registry, environmentId) => {
+        const { instanceId, cwd } = input;
+        const provider =
+          instanceId === undefined || cwd === undefined
+            ? undefined
+            : registry
+                .get(configValueAtom(environmentId))
+                ?.providers.find((candidate) => candidate.instanceId === instanceId);
+        // Coder: the session always negotiates on-demand catalogs (`rpc/session.ts`).
+        return requestGuarded(WS_METHODS.serverRefreshProviders, {
           ...input,
           workspaceSnapshotsOnDemand: true,
-        }),
+          providerCatalogsOnDemand: true,
+          // The held lists are stale or missing, so the cwd snapshot brings the current ones.
+          ...(provider?.catalogDigest !== undefined &&
+          provider.loadedCatalogDigest !== provider.catalogDigest
+            ? { machineCatalog: true }
+            : {}),
+        });
+      },
       onSuccess: ({ environmentId, input }, registry, result, startedProvider) =>
         Effect.sync(() => {
           const { instanceId, cwd } = input;
           if (instanceId === undefined || cwd === undefined) return;
+          const refreshed = result.providers.find((provider) => provider.instanceId === instanceId);
+          if (refreshed?.catalogDigest !== undefined) {
+            const catalog = {
+              instanceId,
+              digest: refreshed.catalogDigest,
+              slashCommands: refreshed.slashCommands,
+              skills: refreshed.skills,
+            };
+            registry.update(fetchedMachineCatalogsAtom(environmentId), (current) => [
+              ...current.filter((entry) => entry.instanceId !== instanceId),
+              catalog,
+            ]);
+          }
           registry.update(fetchedWorkspaceSnapshotsAtom(environmentId), (current) =>
             recordFetchedWorkspaceSnapshot(
               current,
