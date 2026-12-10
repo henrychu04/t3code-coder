@@ -1376,7 +1376,8 @@ checks that every name here still exists and that every modified upstream file i
   overrides, sparse settings, environment themes, on-demand catalogs with digests, provider status
   deltas, and model capability profiles) without its usage-limit and host-pressure options, as
   `rpc/session.ts`'s `SESSION_SERVER_CONFIG_INPUT`, which `state/server.ts` reuses so it shares
-  the session's stream (its `updateSettings` always asks for a sparse result). Its refresh always
+  the session's stream (its `updateSettings` always asks for a sparse result, and its keybinding
+  mutations for overrides only). Its refresh always
   asks for on-demand catalogs (and upstream's `machineCatalog` when the held lists are stale) but
   never `omitProviders`. The session sends no batched Acks (#48440;
   its idle-only pings are carried and pass through the gateway to the helper) and no

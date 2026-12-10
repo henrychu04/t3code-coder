@@ -13,6 +13,10 @@ import {
   type WorkflowRunsSnapshot,
   WS_METHODS,
 } from "@t3tools/contracts";
+import {
+  KEYBINDINGS_DEFAULTS_DIGEST,
+  mergeWithDefaultKeybindings,
+} from "@t3tools/shared/keybindings";
 import * as Clock from "effect/Clock";
 import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
@@ -1026,12 +1030,60 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverUpsertKeybinding,
       scheduler: configScheduler,
       concurrency: configConcurrency,
+      execute: (input) => {
+        // Coder: the session always negotiates keybinding overrides (`rpc/session.ts`).
+        const requestOverridesOnly = input.overridesOnly ?? true;
+        return requestGuarded(
+          WS_METHODS.serverUpsertKeybinding,
+          requestOverridesOnly === true
+            ? {
+                ...input,
+                overridesOnly: true,
+                keybindingsDefaultsDigest:
+                  input.keybindingsDefaultsDigest ?? KEYBINDINGS_DEFAULTS_DIGEST,
+              }
+            : input,
+        ).pipe(
+          Effect.map((result) =>
+            result.overridesOnly === true
+              ? {
+                  keybindings: mergeWithDefaultKeybindings(result.keybindings),
+                  issues: result.issues,
+                }
+              : result,
+          ),
+        );
+      },
     }),
     removeKeybinding: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:remove-keybinding",
       tag: WS_METHODS.serverRemoveKeybinding,
       scheduler: configScheduler,
       concurrency: configConcurrency,
+      execute: (input) => {
+        // Coder: the session always negotiates keybinding overrides (`rpc/session.ts`).
+        const requestOverridesOnly = input.overridesOnly ?? true;
+        return requestGuarded(
+          WS_METHODS.serverRemoveKeybinding,
+          requestOverridesOnly === true
+            ? {
+                ...input,
+                overridesOnly: true,
+                keybindingsDefaultsDigest:
+                  input.keybindingsDefaultsDigest ?? KEYBINDINGS_DEFAULTS_DIGEST,
+              }
+            : input,
+        ).pipe(
+          Effect.map((result) =>
+            result.overridesOnly === true
+              ? {
+                  keybindings: mergeWithDefaultKeybindings(result.keybindings),
+                  issues: result.issues,
+                }
+              : result,
+          ),
+        );
+      },
     }),
     upsertScheduledTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:scheduled-task:upsert",
