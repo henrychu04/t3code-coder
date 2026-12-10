@@ -1312,7 +1312,8 @@ checks that every name here still exists and that every modified upstream file i
   components rendered outside `CoderBootstrap` never forward. Chat anchors keep the native `_blank` for every other link and
   add upstream's localhost click and middle-click handling; the terminal opens URL links only.
 - The worktree setup card says "Use project checkout"; `ChatComposer.tsx`'s `addComposerFolders`
-  always takes the remote-environment branch and its toast.
+  always takes the remote-environment branch and its toast. Its handle has no
+  `attachmentLimitFor` (#46418), whose only caller is the cut browser capture in `PreviewView.tsx`.
 - Command palette (`CommandPalette.tsx` and its split modules): every workspace is remote; Add
   project always shows the workspace picker, which also lists unconnected workspaces and connects
   the chosen one, runs workspace discovery once, and opens connection settings with no Coder domain;

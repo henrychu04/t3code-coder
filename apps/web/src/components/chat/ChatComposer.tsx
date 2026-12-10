@@ -45,7 +45,6 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@t3tools/contracts";
 import type { EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
@@ -126,7 +125,6 @@ import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
 import {
   attachmentsToReleaseOnUploadCapabilityLoss,
-  classifyComposerAttachmentFile,
   composerOtherFilesForPresentation,
   fileAttachmentCapabilityBlockReason,
   fileAttachmentStagingLimit,
@@ -323,11 +321,6 @@ export interface ChatComposerHandle {
     options?: { readonly focus?: boolean },
   ) => Promise<boolean> | null;
   getAttachmentTargetKey: () => string;
-  /** The largest such file `threadRef`'s composer stages, or why it can't; null for another thread. */
-  attachmentLimitFor: (
-    threadRef: ScopedThreadRef,
-    file: Pick<File, "name" | "type">,
-  ) => { readonly maxBytes: number } | { readonly error: string } | null;
   addDroppedFolders: (folders: File[]) => void;
   hasPendingAttachments: () => boolean;
   insertTextAtEnd: (
@@ -3066,16 +3059,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         });
       },
       getAttachmentTargetKey: () => attachmentTargetKeyRef.current,
-      attachmentLimitFor: (threadRef, file) => {
-        if (!composerBelongsToThread(threadRef)) return null;
-        // Images are compressed during intake, so only the app ceiling applies before reading.
-        if (classifyComposerAttachmentFile(file) !== "file") {
-          return { maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES };
-        }
-        return fileStagingLimit === null
-          ? { error: gt`This server does not support file attachments.` }
-          : { maxBytes: fileStagingLimit };
-      },
       addDroppedFolders: addComposerFoldersStable,
       hasPendingAttachments: () =>
         countPreparingComposerImages(attachmentTargetKey) > 0 ||
