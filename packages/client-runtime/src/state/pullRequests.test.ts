@@ -41,6 +41,7 @@ import {
   applyPullRequestSummaryEdits,
   createLinkedPullRequestSummaryAtomFamily,
   createPullRequestEnvironmentAtoms,
+  createPullRequestStackAtomFamily,
   editHeldPullRequestListEntries,
   EMPTY_PULL_REQUEST_REFRESH_LOG,
   heldPullRequestListEntriesAtom,
@@ -1539,236 +1540,464 @@ it.effect(
     ),
 );
 
-// Coder: upstream's serving-project refresh tests (sibling checkouts, cross-project stack,
-// preview, and linked-summary readers) need the pull request router, which is not carried.
+it.effect(
+  "refreshes standalone cross-project stack readers before detail answers and narrows once serving project is known",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const signals = yield* PubSub.unbounded<PullRequestRefreshSignal>();
+        const subscribed = yield* Deferred.make<void>();
+        const p1 = ProjectId.make("project-1");
+        const p2 = ProjectId.make("project-2");
+        const p3 = ProjectId.make("project-3");
+        const p4 = ProjectId.make("project-4");
+        const crossRef = {
+          projectId: p1,
+          host: "github.example.com",
+          repository: "external/oss",
+          number: 9,
+        };
+        let stackReads = 0;
+        let detailReads = 0;
+        const client = actionReplyClient({
+          [WS_METHODS.pullRequestsSubscribeRefreshes]: () =>
+            Stream.unwrap(
+              PubSub.subscribe(signals).pipe(
+                Effect.tap(() => Deferred.succeed(subscribed, undefined)),
+                Effect.map((subscription) => Stream.fromSubscription(subscription)),
+              ),
+            ),
+          [WS_METHODS.pullRequestsStack]: () =>
+            Effect.sync(() => {
+              stackReads += 1;
+              return null;
+            }),
+          [WS_METHODS.pullRequestsDetail]: () =>
+            Effect.sync(() => {
+              detailReads += 1;
+              return {
+                ...actionReference,
+                projectId: p2,
+                repository: crossRef.repository,
+                number: crossRef.number,
+                state: "open",
+                observedAt: 100,
+              };
+            }),
+        });
+        const { atoms, registry, runtime } = yield* makeTestRuntime(client);
+        const stacks = createPullRequestStackAtomFamily(runtime, atoms.refreshes);
+        const stackAtom = stacks({ environmentId: TARGET.environmentId, input: crossRef });
+        const unmountStack = registry.mount(stackAtom);
+        yield* Effect.addFinalizer(() => Effect.sync(unmountStack));
+        yield* Effect.promise(() => executeAtomQuery(registry, stackAtom));
+        yield* Deferred.await(subscribed);
+        const publishRefresh = makeRefreshStreamDriver(
+          signals,
+          registry,
+          atoms.refreshes({ environmentId: TARGET.environmentId, input: {} }),
+        );
+        expect(stackReads).toBe(1);
 
-it("matches Azure DevOps URL, legacy, shorthand, and selector panels against canonical mutation notifications", () => {
-  const orgA = ProjectId.make("org-a");
-  const orgB = ProjectId.make("org-b");
-  const orgBLegacy = ProjectId.make("org-b-legacy");
+        // Before detail answers, a same-host project turn (p2) refreshes the stack reader.
+        yield* publishRefresh(
+          {
+            revision: 1,
+            scope: {
+              projectId: p2,
+              projectIds: [p2],
+              repositories: [{ host: "github.example.com", repository: "acme/api" }],
+            },
+            reason: "turn",
+          },
+          1,
+          [stackAtom],
+        );
+        expect(stackReads).toBe(2);
 
-  const azureMutation = {
-    revision: 2,
-    scope: {
-      projectId: orgB,
-      projectIds: [orgB, orgBLegacy],
-      repositories: [
-        { host: "dev.azure.com", repository: "org-b/project/_git/web" },
-        { host: "dev.azure.com", repository: "web" },
-        { host: "org-b.visualstudio.com", repository: "web" },
-      ],
-      reference: {
-        projectId: orgB,
-        host: "dev.azure.com",
-        repository: "org-b/project/_git/web",
-        number: 7,
-      },
-    },
-    reason: "mutation" as const,
-  };
+        // A different-host project turn (p4 on gitlab) is excluded even before detail answers.
+        yield* publishRefresh(
+          {
+            revision: 2,
+            scope: {
+              projectId: p4,
+              projectIds: [p4],
+              repositories: [{ host: "gitlab.example.com", repository: "acme/ops" }],
+            },
+            reason: "turn",
+          },
+          2,
+          [stackAtom],
+        );
+        expect(stackReads).toBe(2);
 
-  // URL-based panels (same project, cross-project, legacy visualstudio.com) and selector panels all refresh.
-  expect(
-    pullRequestRefreshMatchesRef(azureMutation, {
-      projectId: orgB,
-      host: "dev.azure.com",
-      repository: "org-b/project/_git/web",
-      number: 7,
-    }),
-  ).toBe(true);
-  expect(
-    pullRequestRefreshMatchesRef(azureMutation, {
-      projectId: orgA,
-      host: "dev.azure.com",
-      repository: "org-b/project/_git/web",
-      number: 7,
-    }),
-  ).toBe(true);
-  expect(
-    pullRequestRefreshMatchesRef(azureMutation, {
-      projectId: orgA,
-      host: "org-b.visualstudio.com",
-      repository: "project/_git/web",
-      number: 7,
-    }),
-  ).toBe(true);
-  expect(
-    pullRequestRefreshMatchesRef(azureMutation, {
-      projectId: orgA,
-      host: "org-b.visualstudio.com",
-      repository: "DefaultCollection/project/_git/web",
-      number: 7,
-    }),
-  ).toBe(true);
-  expect(
-    pullRequestRefreshMatchesRef(azureMutation, {
-      projectId: orgB,
-      host: "dev.azure.com",
-      repository: "web",
-      number: 7,
-    }),
-  ).toBe(true);
-  expect(
-    pullRequestRefreshMatchesRef(azureMutation, {
-      projectId: orgB,
-      repository: "web",
-      number: 7,
-    }),
-  ).toBe(true);
-  expect(
-    pullRequestRefreshMatchesRef(azureMutation, {
-      projectId: orgBLegacy,
-      host: "org-b.visualstudio.com",
-      repository: "web",
-      number: 7,
-    }),
-  ).toBe(true);
+        // Once detail answers with serving project p2, unrelated same-host p3 is excluded while p2 still matches.
+        const detailAtom = atoms.detail({ environmentId: TARGET.environmentId, input: crossRef });
+        const unmountDetail = registry.mount(detailAtom);
+        yield* Effect.addFinalizer(() => Effect.sync(unmountDetail));
+        yield* Effect.promise(() => executeAtomQuery(registry, detailAtom));
+        expect(detailReads).toBe(1);
 
-  // Other PR numbers and other Azure organizations stay excluded.
-  expect(
-    pullRequestRefreshMatchesRef(azureMutation, {
-      projectId: orgB,
-      host: "dev.azure.com",
-      repository: "org-b/project/_git/web",
-      number: 8,
-    }),
-  ).toBe(false);
-  expect(
-    pullRequestRefreshMatchesRef(azureMutation, {
-      projectId: orgA,
-      host: "dev.azure.com",
-      repository: "org-a/project/_git/web",
-      number: 7,
-    }),
-  ).toBe(false);
+        yield* publishRefresh(
+          {
+            revision: 3,
+            scope: {
+              projectId: p3,
+              projectIds: [p3],
+              repositories: [{ host: "github.example.com", repository: "acme/other" }],
+            },
+            reason: "turn",
+          },
+          3,
+          [stackAtom, detailAtom],
+        );
+        expect(stackReads).toBe(2);
 
-  // Stack and list views follow the same canonical Azure identity.
-  expect(
-    pullRequestRefreshMatchesStack(azureMutation, {
-      projectId: orgA,
-      host: "org-b.visualstudio.com",
-      repository: "project/_git/web",
-      number: 8,
-    }),
-  ).toBe(true);
-  expect(
-    pullRequestRefreshMatchesStack(azureMutation, {
-      projectId: orgA,
-      host: "dev.azure.com",
-      repository: "org-a/project/_git/web",
-      number: 8,
-    }),
-  ).toBe(false);
-  expect(pullRequestRefreshMatchesList(azureMutation, { projectId: orgB })).toBe(true);
-  expect(
-    pullRequestRefreshMatchesList(azureMutation, {
-      projectId: orgBLegacy,
-      host: "org-b.visualstudio.com",
-    }),
-  ).toBe(true);
-  expect(pullRequestRefreshMatchesList(azureMutation, { projectId: orgA })).toBe(false);
+        yield* publishRefresh(
+          {
+            revision: 4,
+            scope: {
+              projectId: p2,
+              projectIds: [p2],
+              repositories: [{ host: "github.example.com", repository: "acme/api" }],
+            },
+            reason: "turn",
+          },
+          4,
+          [stackAtom, detailAtom],
+        );
+        expect(stackReads).toBe(3);
+        expect(detailReads).toBe(2);
+      }),
+    ),
+);
 
-  // Shorthand dev.azure.com URL (`org/_git/web` when project equals repo) matches canonical `org/web/_git/web`.
-  const shorthandMutation = {
-    revision: 3,
-    scope: {
-      projectId: orgB,
-      projectIds: [orgB],
-      repositories: [
-        { host: "dev.azure.com", repository: "org-b/web/_git/web" },
-        { host: "dev.azure.com", repository: "web" },
-      ],
-      reference: {
-        projectId: orgB,
-        host: "dev.azure.com",
-        repository: "org-b/web/_git/web",
-        number: 11,
-      },
-    },
-    reason: "checks-rerun" as const,
-  };
-  expect(
-    pullRequestRefreshMatchesRef(shorthandMutation, {
-      projectId: orgA,
-      host: "dev.azure.com",
-      repository: "org-b/_git/web",
-      number: 11,
-    }),
-  ).toBe(true);
+it.effect(
+  "refreshes standalone preview and activity readers on same-host turns before serving project is known and narrows once preview answers",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const signals = yield* PubSub.unbounded<PullRequestRefreshSignal>();
+        const subscribed = yield* Deferred.make<void>();
+        const p1 = ProjectId.make("project-1");
+        const p2 = ProjectId.make("project-2");
+        const p3 = ProjectId.make("project-3");
+        const p4 = ProjectId.make("project-4");
+        const crossRef = {
+          projectId: p1,
+          host: "github.example.com",
+          repository: "external/oss",
+          number: 9,
+        };
+        let activityReads = 0;
+        let previewCardReads = 0;
+        const client = actionReplyClient({
+          [WS_METHODS.pullRequestsSubscribeRefreshes]: () =>
+            Stream.unwrap(
+              PubSub.subscribe(signals).pipe(
+                Effect.tap(() => Deferred.succeed(subscribed, undefined)),
+                Effect.map((subscription) => Stream.fromSubscription(subscription)),
+              ),
+            ),
+          [WS_METHODS.pullRequestsActivity]: () =>
+            Effect.sync(() => {
+              activityReads += 1;
+              return {
+                comments: [],
+                commentCount: 0,
+                commentsTruncated: false,
+                reviewThreads: [],
+                commits: [],
+                reactions: [],
+              };
+            }),
+          [WS_METHODS.pullRequestsPreview]: () =>
+            Effect.sync(() => {
+              previewCardReads += 1;
+              // Server served the cross-project preview through same-host checkout p2.
+              return {
+                projectId: p2,
+                repository: crossRef.repository,
+                number: crossRef.number,
+                title: "External OSS PR",
+                url: "https://github.example.com/external/oss/pull/9",
+                author: null,
+                state: "open",
+                isDraft: false,
+                createdAt: "2026-10-27T08:00:00Z",
+                updatedAt: "2026-10-27T08:00:00Z",
+                observedAt: 100,
+              };
+            }),
+        });
+        const { atoms, registry } = yield* makeTestRuntime(client);
+        const activityAtom = atoms.activity({
+          environmentId: TARGET.environmentId,
+          input: crossRef,
+        });
+        const unmountActivity = registry.mount(activityAtom);
+        yield* Effect.addFinalizer(() => Effect.sync(unmountActivity));
+        yield* Effect.promise(() => executeAtomQuery(registry, activityAtom));
+        yield* Deferred.await(subscribed);
+        const publishRefresh = makeRefreshStreamDriver(
+          signals,
+          registry,
+          atoms.refreshes({ environmentId: TARGET.environmentId, input: {} }),
+        );
+        expect(activityReads).toBe(1);
 
-  // Cold/stale workspace index (no projectIds): deterministic org-b.visualstudio.com/web alias
-  // refreshes legacy selector panels while keeping otherorg.visualstudio.com isolated.
-  const otherOrgLegacy = ProjectId.make("other-org-legacy");
-  const coldAzureMutation = {
-    revision: 4,
-    scope: {
-      projectId: orgB,
-      repositories: [
-        { host: "dev.azure.com", repository: "org-b/project/_git/web" },
-        { host: "dev.azure.com", repository: "web" },
-        { host: "org-b.visualstudio.com", repository: "web" },
-      ],
-      reference: {
-        projectId: orgB,
-        host: "dev.azure.com",
-        repository: "org-b/project/_git/web",
-        number: 7,
-      },
-    },
-    reason: "mutation" as const,
-  };
-  const orgBLegacyRef = {
-    projectId: orgBLegacy,
-    host: "org-b.visualstudio.com",
-    repository: "web",
-    number: 7,
-  };
-  const otherOrgLegacyRef = {
-    projectId: otherOrgLegacy,
-    host: "otherorg.visualstudio.com",
-    repository: "web",
-    number: 7,
-  };
-  expect(pullRequestRefreshMatchesRef(coldAzureMutation, orgBLegacyRef)).toBe(true);
-  expect(pullRequestRefreshMatchesRef(coldAzureMutation, otherOrgLegacyRef)).toBe(false);
-  expect(
-    pullRequestRefreshMatchesRef(coldAzureMutation, {
-      ...orgBLegacyRef,
-      number: 8,
-    }),
-  ).toBe(false);
-  expect(
-    pullRequestRefreshMatchesStack(coldAzureMutation, {
-      ...orgBLegacyRef,
-      number: 8,
-    }),
-  ).toBe(true);
-  expect(
-    pullRequestRefreshMatchesStack(coldAzureMutation, {
-      ...otherOrgLegacyRef,
-      number: 8,
-    }),
-  ).toBe(false);
-  expect(
-    pullRequestRefreshMatchesList(coldAzureMutation, {
-      projectId: orgBLegacy,
-      host: "org-b.visualstudio.com",
-    }),
-  ).toBe(true);
-  expect(
-    pullRequestRefreshMatchesList(coldAzureMutation, {
-      projectId: otherOrgLegacy,
-      host: "otherorg.visualstudio.com",
-    }),
-  ).toBe(false);
-  expect(pullRequestRefreshMatchesListStats(coldAzureMutation, { refs: [orgBLegacyRef] })).toBe(
-    true,
-  );
-  expect(pullRequestRefreshMatchesListStats(coldAzureMutation, { refs: [otherOrgLegacyRef] })).toBe(
-    false,
-  );
-});
+        // Before preview answers, a same-host turn (p2) refreshes standalone activity.
+        yield* publishRefresh(
+          {
+            revision: 1,
+            scope: {
+              projectId: p2,
+              projectIds: [p2],
+              repositories: [{ host: "github.example.com", repository: "acme/api" }],
+            },
+            reason: "turn",
+          },
+          1,
+          [activityAtom],
+        );
+        expect(activityReads).toBe(2);
 
+        // A different-host turn (p4 on gitlab) is ignored even when serving project is unknown.
+        yield* publishRefresh(
+          {
+            revision: 2,
+            scope: {
+              projectId: p4,
+              projectIds: [p4],
+              repositories: [{ host: "gitlab.example.com", repository: "acme/ops" }],
+            },
+            reason: "turn",
+          },
+          2,
+          [activityAtom],
+        );
+        expect(activityReads).toBe(2);
+
+        // Once previewCard answers with serving project p2, unrelated same-host p3 is ignored while p2 refreshes both.
+        const previewCardAtom = atoms.previewCard({
+          environmentId: TARGET.environmentId,
+          input: crossRef,
+        });
+        const unmountPreview = registry.mount(previewCardAtom);
+        yield* Effect.addFinalizer(() => Effect.sync(unmountPreview));
+        yield* Effect.promise(() => executeAtomQuery(registry, previewCardAtom));
+        expect(previewCardReads).toBe(1);
+
+        yield* publishRefresh(
+          {
+            revision: 3,
+            scope: {
+              projectId: p3,
+              projectIds: [p3],
+              repositories: [{ host: "github.example.com", repository: "acme/other" }],
+            },
+            reason: "turn",
+          },
+          3,
+          [activityAtom, previewCardAtom],
+        );
+        expect(activityReads).toBe(2);
+        expect(previewCardReads).toBe(1);
+
+        yield* publishRefresh(
+          {
+            revision: 4,
+            scope: {
+              projectId: p2,
+              projectIds: [p2],
+              repositories: [{ host: "github.example.com", repository: "acme/api" }],
+            },
+            reason: "turn",
+          },
+          4,
+          [activityAtom, previewCardAtom],
+        );
+        expect(activityReads).toBe(3);
+        expect(previewCardReads).toBe(2);
+      }),
+    ),
+);
+
+it.effect(
+  "refreshes sibling checkout PR lists and cross-project references routed to another serving project",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const signals = yield* PubSub.unbounded<PullRequestRefreshSignal>();
+        const subscribed = yield* Deferred.make<void>();
+        const p1 = ProjectId.make("project-1");
+        const p2 = ProjectId.make("project-2");
+        const p3 = ProjectId.make("project-3");
+        const counts = {
+          listP1: 0,
+          listP2: 0,
+          listP3: 0,
+          crossDetail: 0,
+          crossActivity: 0,
+        };
+        // Reference requested through p1 but served by p3 (e.g. cross-repo link or public host fallback).
+        const crossRef = {
+          projectId: p1,
+          host: "github.example.com",
+          repository: "external/oss",
+          number: 9,
+        };
+        const sharedRef = {
+          projectId: p1,
+          host: "github.example.com",
+          repository: "acme/web",
+          number: 1,
+        };
+        const client = actionReplyClient({
+          [WS_METHODS.pullRequestsSubscribeRefreshes]: () =>
+            Stream.unwrap(
+              PubSub.subscribe(signals).pipe(
+                Effect.tap(() => Deferred.succeed(subscribed, undefined)),
+                Effect.map((subscription) => Stream.fromSubscription(subscription)),
+              ),
+            ),
+          [WS_METHODS.pullRequestsList]: (input: { projectId?: ProjectId }) =>
+            Effect.sync(() => {
+              if (input.projectId === p1) counts.listP1 += 1;
+              else if (input.projectId === p2) counts.listP2 += 1;
+              else counts.listP3 += 1;
+              return {
+                entries: [],
+                viewers: {},
+                providers: [],
+                errors: [],
+                truncated: false,
+                nextCursors: {},
+              };
+            }),
+          [WS_METHODS.pullRequestsDetail]: () =>
+            Effect.sync(() => {
+              counts.crossDetail += 1;
+              // Server resolved canonical serving project as p3 even though input.projectId was p1.
+              return {
+                ...actionReference,
+                projectId: p3,
+                repository: crossRef.repository,
+                number: crossRef.number,
+                state: "open",
+                observedAt: 100,
+              };
+            }),
+          [WS_METHODS.pullRequestsActivity]: () =>
+            Effect.sync(() => {
+              counts.crossActivity += 1;
+              return {
+                comments: [],
+                commentCount: 0,
+                commentsTruncated: false,
+                reviewThreads: [],
+                commits: [],
+                reactions: [],
+              };
+            }),
+        });
+        const { atoms, registry } = yield* makeTestRuntime(client);
+        const listP1 = atoms.list({
+          environmentId: TARGET.environmentId,
+          input: { state: "open", projectId: p1 },
+        });
+        const listP2 = atoms.list({
+          environmentId: TARGET.environmentId,
+          input: { state: "open", projectId: p2 },
+        });
+        const listP3 = atoms.list({
+          environmentId: TARGET.environmentId,
+          input: { state: "open", projectId: p3 },
+        });
+        const crossDetail = atoms.detail({
+          environmentId: TARGET.environmentId,
+          input: crossRef,
+        });
+        const crossActivity = atoms.activity({
+          environmentId: TARGET.environmentId,
+          input: crossRef,
+        });
+        const mounted: ReadonlyArray<Atom.Atom<AsyncResult.AsyncResult<object, unknown>>> = [
+          listP1,
+          listP2,
+          listP3,
+          crossDetail,
+          crossActivity,
+        ];
+        for (const atom of mounted) {
+          registry.mount(atom);
+          yield* Effect.promise(() => executeAtomQuery(registry, atom));
+        }
+        yield* Deferred.await(subscribed);
+        const publishRefresh = makeRefreshStreamDriver(
+          signals,
+          registry,
+          atoms.refreshes({ environmentId: TARGET.environmentId, input: {} }),
+        );
+        expect(counts).toEqual({
+          listP1: 1,
+          listP2: 1,
+          listP3: 1,
+          crossDetail: 1,
+          crossActivity: 1,
+        });
+
+        // Mutation through p1 on shared repo acme/web refreshes BOTH p1 and sibling checkout p2, not p3.
+        yield* publishRefresh(
+          {
+            revision: 1,
+            scope: {
+              projectId: p1,
+              projectIds: [p1, p2],
+              repositories: [{ host: "github.example.com", repository: "acme/web" }],
+              reference: sharedRef,
+            },
+            reason: "mutation",
+          },
+          1,
+          mounted,
+        );
+        expect(counts).toEqual({
+          listP1: 2,
+          listP2: 2,
+          listP3: 1,
+          crossDetail: 1,
+          crossActivity: 1,
+        });
+
+        // Turn refresh on serving project p3 refreshes both detail and activity for crossRef (stored under p1).
+        yield* publishRefresh(
+          {
+            revision: 2,
+            scope: {
+              projectId: p3,
+              projectIds: [p3],
+              repositories: [{ host: "github.example.com", repository: "acme/api" }],
+            },
+            reason: "turn",
+          },
+          2,
+          mounted,
+        );
+        expect(counts).toEqual({
+          listP1: 2,
+          listP2: 2,
+          listP3: 1,
+          crossDetail: 2,
+          crossActivity: 2,
+        });
+      }),
+    ),
+);
+
+// Coder: #48507's Azure DevOps URL and selector-panel matching case is not carried; GitLab is the
+// only host definition. Its linked-summary case after alternate-routed rewrites needs the pull
+// request router, which is not carried.
 it.effect(
   "shares one linked-thread refresh stream across pull request and issue atoms and skips identical emissions",
   () =>

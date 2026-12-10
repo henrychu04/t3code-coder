@@ -1114,9 +1114,8 @@ type PullRequestRefreshRevisionFamily = (target: {
 
 const refreshLogsByFamily = new WeakMap<object, PullRequestRefreshLogFamily>();
 const servingProjectsByFamily = new WeakMap<object, Map<string, ProjectId>>();
+const SERVING_PROJECT_CACHE_LIMIT = 512;
 
-// Coder: no pull request router records a serving project, so this stays empty and each ref
-// matches refreshes for its own project.
 function servingProjectsFor(refreshes: PullRequestRefreshRevisionFamily): Map<string, ProjectId> {
   let map = servingProjectsByFamily.get(refreshes);
   if (map === undefined) {
@@ -1124,6 +1123,23 @@ function servingProjectsFor(refreshes: PullRequestRefreshRevisionFamily): Map<st
     servingProjectsByFamily.set(refreshes, map);
   }
   return map;
+}
+
+function recordServingProject(
+  refreshes: PullRequestRefreshRevisionFamily,
+  environmentId: EnvironmentId,
+  input: PullRequestRef,
+  resolvedProjectId: ProjectId | undefined,
+): void {
+  const map = servingProjectsFor(refreshes);
+  const key = refRefreshKey(environmentId, input);
+  map.delete(key);
+  if (resolvedProjectId === undefined) return;
+  map.set(key, resolvedProjectId);
+  if (map.size > SERVING_PROJECT_CACHE_LIMIT) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
 }
 
 function refRefreshKey(environmentId: EnvironmentId, input: PullRequestRef): string {
@@ -1367,7 +1383,12 @@ export function createLinkedPullRequestSummaryAtomFamily<R, E>(
       idleTtlMs: LINKED_PULL_REQUEST_IDLE_TTL_MS,
       refreshTrigger: refRefreshTrigger,
       isFinal: (summary) => summary.state === "merged",
-      ...(onAnswer === undefined ? {} : { onAnswer }),
+      // Coder: no pull request router, so this environment always answers and its reply names
+      // the serving project that upstream's router reports.
+      onAnswer: (target, value, registry) =>
+        Effect.sync(() =>
+          recordServingProject(refreshes, target.environmentId, target.input, value.projectId),
+        ).pipe(Effect.andThen(() => onAnswer?.(target, value, registry) ?? Effect.void)),
     }),
     {
       label,
@@ -1531,6 +1552,9 @@ export function createPullRequestEnvironmentAtoms<R, E>(
         refreshTrigger: refRefreshTrigger,
         onAnswer: (target, value, registry) =>
           Effect.sync(() => {
+            // Coder: no pull request router, so this environment always answers and its reply
+            // names the serving project that upstream's router reports.
+            recordServingProject(refreshes, target.environmentId, target.input, value.projectId);
             // Cache reads bypass onAnswer, and server freshness stays separate from local readbacks.
             registry.update(detailAnswers(target), (previous) => ({
               value,
@@ -1619,6 +1643,11 @@ export function createPullRequestEnvironmentAtoms<R, E>(
           tag: WS_METHODS.pullRequestsPreview,
           staleTimeMs: 60_000,
           refreshTrigger: refRefreshTrigger,
+          // Coder: this environment always answers; its reply names the serving project.
+          onAnswer: (target, value) =>
+            Effect.sync(() =>
+              recordServingProject(refreshes, target.environmentId, target.input, value.projectId),
+            ),
         }),
         {
           label,

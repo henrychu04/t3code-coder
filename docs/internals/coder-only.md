@@ -1402,8 +1402,9 @@ checks that every name here still exists and that every modified upstream file i
 - `state/clientHostEnvironment.ts` answers false for every workspace (the gateway's loopback URL is
   not the workspace's machine), so file previews never treat a workspace file as local.
 - client-runtime `state/pullRequests.ts` carries #48507's scoped refreshes without upstream's pull
-  request router (`state/pullRequestRouting.ts` is not carried), so `servingProjectsFor` stays
-  empty and a refresh matches only the ref's own project.
+  request router (`state/pullRequestRouting.ts` is not carried). The workspace always answers, so
+  the detail, preview, and linked-summary queries' `onAnswer` record the reply's `projectId` as the
+  serving project, which upstream's router reports when the origin answers.
 
 ### Settings
 
