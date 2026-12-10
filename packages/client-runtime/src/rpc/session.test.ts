@@ -30,11 +30,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as Socket from "effect/socket/Socket";
 
-import {
-  ConnectionTarget,
-  ConnectionTransientError,
-  type PreparedConnection,
-} from "../connection/model.ts";
+import { ConnectionTarget, type PreparedConnection } from "../connection/model.ts";
 import * as RpcSession from "./session.ts";
 
 type SocketEventType = "open" | "message" | "close" | "error";
@@ -135,7 +131,6 @@ const RpcRequest = Schema.TaggedStruct("Request", {
   tag: Schema.String,
 });
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
-const isPing = Schema.is(Schema.TaggedStruct("Ping", {}));
 const isRpcRequest = Schema.is(RpcRequest);
 const encodeJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const encodeServerConfig = Schema.encodeSync(ServerConfig);
@@ -575,7 +570,6 @@ describe("RpcSessionFactory", () => {
       }),
   );
 
-
   // Coder: upstream's config-compaction and tracing cases, on the fork's fixed session input
   // (`SESSION_SERVER_CONFIG_INPUT`), so the factory takes no options and subscribers pass none.
   // Not carried: Ack-window and discoveryDeltas cases (cut), per-target environmentThemes and
@@ -729,14 +723,12 @@ describe("RpcSessionFactory", () => {
           { key: "mod+alt+k", command: "terminal.toggle" },
         ]);
         const subscribed = yield* Deferred.make<void>();
-        const eventsFiber = yield* session
-          .subscribeServerConfig()
-          .pipe(
-            Stream.tap(() => Deferred.succeed(subscribed, undefined)),
-            Stream.take(3),
-            Stream.runCollect,
-            Effect.forkChild,
-          );
+        const eventsFiber = yield* session.subscribeServerConfig().pipe(
+          Stream.tap(() => Deferred.succeed(subscribed, undefined)),
+          Stream.take(3),
+          Stream.runCollect,
+          Effect.forkChild,
+        );
         yield* Deferred.await(subscribed);
 
         yield* publishConfigEvents(socket, [
@@ -889,14 +881,12 @@ describe("RpcSessionFactory", () => {
         yield* Fiber.join(readyFiber);
 
         const subscribed = yield* Deferred.make<void>();
-        const eventsFiber = yield* session
-          .subscribeServerConfig()
-          .pipe(
-            Stream.tap(() => Deferred.succeed(subscribed, undefined)),
-            Stream.take(2),
-            Stream.runCollect,
-            Effect.forkChild,
-          );
+        const eventsFiber = yield* session.subscribeServerConfig().pipe(
+          Stream.tap(() => Deferred.succeed(subscribed, undefined)),
+          Stream.take(2),
+          Stream.runCollect,
+          Effect.forkChild,
+        );
         yield* Deferred.await(subscribed);
 
         // Delta omits `models` for a provider never sent in the baseline -> single same-socket fallback.
@@ -999,22 +989,20 @@ describe("RpcSessionFactory", () => {
               { readonly type: "snapshot" }
             >["config"]["providers"]
           >();
-        const subscriber = yield* session
-          .subscribeServerConfig()
-          .pipe(
-            Stream.runForEach((event) =>
-              Effect.sync(() => {
-                received.push(event);
-              }).pipe(
-                Effect.andThen(
-                  event.type === "snapshot" && event.config.providers.length === 1
-                    ? Deferred.succeed(recovered, event.config.providers).pipe(Effect.asVoid)
-                    : Effect.void,
-                ),
+        const subscriber = yield* session.subscribeServerConfig().pipe(
+          Stream.runForEach((event) =>
+            Effect.sync(() => {
+              received.push(event);
+            }).pipe(
+              Effect.andThen(
+                event.type === "snapshot" && event.config.providers.length === 1
+                  ? Deferred.succeed(recovered, event.config.providers).pipe(Effect.asVoid)
+                  : Effect.void,
               ),
             ),
-            Effect.forkChild,
-          );
+          ),
+          Effect.forkChild,
+        );
 
         // Send a checkStampsUpdated referencing a provider never present in the wire baseline.
         socket.serverMessage(

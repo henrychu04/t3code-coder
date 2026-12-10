@@ -146,7 +146,7 @@ function sameCacheValue(previous: unknown, next: unknown, ignoreCheckStamps = fa
 
 const CHECK_STAMP_SAVE_INTERVAL_MS = 5 * 60_000;
 
-const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState.make")(
+export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConfigState.make")(
   function* (
     // Merged into the state, so the cache keeps the lists for the next launch and for offline.
     machineCatalogs: Stream.Stream<ReadonlyArray<FetchedMachineCatalog>> = Stream.empty,
