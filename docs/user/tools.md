@@ -11,7 +11,7 @@ written in the file other than a header) as upstream's settings do, and may keep
 never type a key or token into the file.
 
 **Found in your agents** in Settings → Tools lists the servers Claude Code and Codex load from their
-own config files in the workspace. **Add to T3 Code** copies one into T3 Coder's list, so every agent
+own config files in the workspace. **Add to T3 Coder** copies one into T3 Coder's list, so every agent
 gets it. `${NAME}` references come along; keys and other values written into the agent's config
 don't, so the form asks for them again. T3 Coder never changes those files.
 

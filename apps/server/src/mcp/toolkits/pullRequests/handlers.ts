@@ -350,7 +350,7 @@ const make = Effect.gen(function* () {
     return yield* new PullRequestForgeError({
       detail: `This project's folder is not a repository and holds several (${repositories
         .map((folder) => folder.name)
-        .join(", ")}), so pull_request_create cannot tell which one to open a PR from.`,
+        .join(", ")}), so pull_request_create cannot tell which one to open an MR from.`,
     });
   });
 

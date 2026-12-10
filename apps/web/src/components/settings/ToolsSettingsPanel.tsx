@@ -246,7 +246,7 @@ function McpServerRow({
           <AlertDialogHeader>
             <AlertDialogTitle>{gt`Remove ${{ server: name }}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              <T>Agents stop getting it from T3 Code.</T>
+              <T>Agents stop getting it from T3 Coder.</T>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -308,7 +308,7 @@ function AgentMcpServerRows({
       title={gt`Found in your agents`}
       description={
         <T>
-          Servers your agents load from their own configs. Add one to T3 Code and every agent gets
+          Servers your agents load from their own configs. Add one to T3 Coder and every agent gets
           it. The agent's own config stays as it is.
         </T>
       }
@@ -427,9 +427,9 @@ function AgentMcpServerRows({
           <span className="inline-flex flex-wrap items-center gap-1.5">
             <AgentIcons sources={server.sources} />
             {added
-              ? gt`Already in T3 Code. From ${{ agents: sources }}.`
+              ? gt`Already in T3 Coder. From ${{ agents: sources }}.`
               : server.unsupported === "sse"
-                ? gt`Uses SSE, which T3 Code doesn't support. From ${{ agents: sources }}.`
+                ? gt`Uses SSE, which T3 Coder doesn't support. From ${{ agents: sources }}.`
                 : gt`From ${{ agents: sources }}.`}
           </span>
         }
@@ -438,11 +438,11 @@ function AgentMcpServerRows({
             <Button
               size="sm"
               variant="outline"
-              aria-label={gt`Add ${{ server: server.name }} to T3 Code`}
+              aria-label={gt`Add ${{ server: server.name }} to T3 Coder`}
               disabled={!canAdd}
               onClick={() => onImport(server, suggestMcpServerName(server.name, names))}
             >
-              <T>Add to T3 Code</T>
+              <T>Add to T3 Coder</T>
             </Button>
           )
         }

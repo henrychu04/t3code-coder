@@ -1434,8 +1434,9 @@ checks that every name here still exists and that every modified upstream file i
   keybinding labels; the strings the web shows from client-runtime and shared; and the agent-facing
   server text (`pullRequestWatch.ts`, `PullRequestWatchReactor.ts`, `PullRequestWatchService.ts`
   and `pullRequestTarget.ts` (#33389),
-  `mcp/toolkits/pullRequests/tools.ts`, the orchestrator's unconfirmed-answer error, `GitManager`
-  errors, workflows' `WorkflowForge.ts` errors and `WorkflowEngine.ts` trigger text).
+  `mcp/toolkits/pullRequests/tools.ts` and its handlers' ambiguous-repository error, the
+  orchestrator's unconfirmed-answer error, `GitManager` errors, workflows' `WorkflowForge.ts`
+  errors and `WorkflowEngine.ts` trigger text).
   Client-runtime `workflows.ts` labels a merge request chip `!123`. Identifiers, wire names, and search haystacks keep upstream's spelling; the composer
   trigger stays `#`; `runtimeInstructions.ts` stays upstream's. GitLab's definition supplies "MR"
   wherever upstream reads a host's terminology, and `!123` is applied by hand. Text for paths GitLab
