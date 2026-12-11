@@ -900,6 +900,17 @@ checks that every name here still exists and that every modified upstream file i
   `clientPolicy.ts` keeps `ACP_RAW_INPUT_PATH_KEYS` unexported (upstream's Antigravity driver also
   reads it). Shared `observability.ts` keeps only #43209's `routineSpan` and `withoutRoutineSpans`,
   which carried services pass to their spans; the local trace file that samples them is cut.
+- From the 48308f146c sync: `coderEnvironment.ts` advertises `threadGroups` (#51000, behind Labs →
+  Thread groups) and `runScopedThreadWait` (#50798). `mcp/bridge/T3ToolBridge.ts` gives every
+  bridged call, including one the gateway hub forwards, `McpInvocationContext`'s `threadGroups`
+  from the `threadGroupsEnabled` server setting, so `t3_thread_group` works over the bridge.
+  `peer/RemoteDelegation.ts` takes the waited run's own `resultRun` without asking the peer for
+  `runScopedThreadWait`: every workspace the hub reaches runs the helper bundle this gateway
+  installed. `ws.ts`'s `withLateScratchRoot` carries only #51212's late scratch root of upstream's
+  `withLateConfigDiscovery` (no late editors, remote open targets, or direct endpoints).
+  `ClaudeAdapterV2.ts` sends upstream's background-wait text to bridge sessions as is, since #51045
+  dropped its ToolSearch sentence. Provider-pi `mcpInjection.ts`'s bridge branch sets #31540's
+  `T3_MCP_BROWSER_TOOLS` as the MCP branch does (always `0`: no session has `preview`).
 
 ### HTML renders
 
@@ -966,6 +977,13 @@ checks that every name here still exists and that every modified upstream file i
   targets, or direct endpoints), `checkStampsUpdated`'s usage-limit source stamps (#41291 is cut),
   and `environment.ts`'s `wsAckWindow` (#48440's Ack batching is negotiated on upstream's `/ws`
   URL, which the helper lacks).
+- From the 48308f146c sync, fields of cut commits: `auth.ts`'s `bindToSessionKey` and
+  `environment.ts`'s `sessionKeyPairing` (#51174, T3 Connect), `device.ts`'s `openedAs` (#51711),
+  `issue.ts`'s `ISSUE_CANDIDATES_QUERY_MAX_LENGTH` (#50581, Jira assignee search),
+  `orchestratorMcp.ts`'s `OrchestratorMcpThreadForceStopInput` (#50935), `preview.ts`'s
+  `canGoBack`, `canGoForward`, and `PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE` (#50624, #50651), and
+  `settings.ts`'s `dismissedMcpSignIns` (#51141's MCP sign-in half) and `usageLimitsShowUsed`
+  (#49835). `auth.test.ts` drops #49759's credential failure reason case with it.
 - `settings.ts` declares `UsageModelFilter` for the `usageModelFilter` server setting (#28952)
   because contracts' `usage.ts` is not carried; client-runtime's `state/server.ts` has no usage
   atoms.
@@ -1358,6 +1376,20 @@ checks that every name here still exists and that every modified upstream file i
   mobile WebView page is cut. `SidebarChrome.tsx` has no desktop history buttons, and
   `ThreadTerminalDrawer.tsx` opens no path links, so #43088's grep link detection reaches only
   `terminal-links.ts` and the Ghostty surface.
+- From the 48308f146c sync: the subagents panel (db982ed7f4) opens a remote subagent through
+  `coder/remoteThreadOpener.ts` (`ThreadSubagentsPanel.tsx`), with no linked-thread surface in
+  `RightPanelSurfaceContent.tsx` and no `subagentThreadTarget` in client-runtime
+  `threadSubagents.ts`. Thread pop-outs (#49694) are carried without the desktop bridge's window
+  raise and allow calls (`threadPopoutStore.ts`, `ThreadPopoutHost.tsx`), and `ChatView.tsx` focuses
+  no browser preview. `AssistantCitationCommentEditor.tsx`'s handle has #51578's `confirmDiscard`
+  but no `finish` (voice input is cut). `ChatComposer.tsx`'s `canAddProvider` (#51065) is the
+  provider scope alone (no managed policy). `state/shell.ts` (#51977) waits only for a ready
+  catalog, since no primary environment is expected. `threadDetailsItems.ts`'s `defaultVisible`
+  has Repositories follow Git actions (#50033) with no Usage flag. Client-runtime
+  `threadExecution.ts`'s `compactBackgroundWorkLabels` (#49919) labels merge request watches `!N`.
+  `ThreadVisitWatermark.tsx` subscribes to no `html_preview` theme (#45877).
+  `docs/user/thread-sidebar.md` describes thread groups for workspaces and does not document pop-out
+  windows.
 
 ### Web state and persistence
 
@@ -1640,6 +1672,21 @@ checks that every name here still exists and that every modified upstream file i
   `HandoffGit.test.ts` imports `NodeHttpServer` by subpath (the package index loads `NodeRedis`,
   whose `redis` peer is not installed); and `ClaudeAgentSdkQueryRunner.test.ts`'s detached-job
   case (#49350) returns early on macOS, whose `ps -E` prints no launch environment.
+  From 48308f146c: `ClaudeAdapterV2.test.ts` drops #31540's three device and browser block cases;
+  shared `markdownLinks.test.ts` drops #51867's "ignores escaped currency after ~\\ while keeping
+  Windows home paths" case; `chatCanvasLayout.test.ts` drops #51879's resized left preview case;
+  `AcpRegistryProbe.test.ts` drops #40280's Devin skill-category case and gives #50992's response
+  timeout case a local-command catalog; `ScheduledTaskService.test.ts`'s #50959 case provides no
+  managed-policy layer; `chatRouteCommands.browser`'s #51780 case builds its router with
+  optional params; client-runtime `changeRequestLinks.test.ts`'s folder-project case (#51273) and
+  `pullRequestMarkdown.test.ts`'s backtick-fence case (#50623) use GitLab URLs;
+  `GitManager.test.ts`'s #51541 case publishes GitLab's merge request head ref;
+  `canvasStore.test.ts` drops #51635's dragged-preview case; the fork-only
+  `useThreadActionMenu.test.tsx` mocks #51000's `readEnvironmentThreadGroupsEnabled`;
+  `GitVcsDriver.test.ts`'s empty-checkpoint restore returns early on macOS, where #50743's
+  case-insensitive pass fails it in upstream's own copy too; `ProjectionStore.test.ts` runs #52035's VM-step comparison only where Node has
+  `StatementSync.stat`; and `ChatView.bootstrapThreadModel.browser.test.tsx` (#51386) is not carried,
+  since it needs upstream's cut fake environment harness.
 - Upstream's `*.browser.test.*` files run in headless Chromium as the `browser` Vitest project;
   `reactCompilerCoverage.test.ts` skips `CODER_UNCOMPILED_FILES`. The fork keeps `jsdom` and
   `react-test-renderer` for its unit tests and for `ChatMarkdown.test.tsx`,
@@ -2260,6 +2307,19 @@ them, the file is named here.
     `testing/providerEnv.ts`, the doctor-only `directory` of `DatabaseMaintenance.ts`'s space
     shortfall (#49774), #50492's `desktopBridge` image copy in `MediaActions.tsx`, the MCP sign-in rekey
     in `ClaudeAdapterV2.ts`, and the Labs fast-checkout row (`settingsSearch.test.ts`).
+- From the 48308f146c sync:
+  - The Windows reveal worker (#51623) and custom desktop frontends (#51214, with
+    `docs/user/custom-frontends.md`), as local reveal and the desktop app are cut.
+  - Later commits on cut surfaces: the Jira assignee search (#50581: `IssueListFilterPickers.tsx`,
+    `IssueListFilterPickers.logic.ts`, client-runtime `issues.ts`'s `assigneeSearch`), external
+    clients' force stop (#50935), T3 Connect pairing (#51174), peer name lookups (#51284), `t3
+    doctor`'s settings check (#51317), provider event log flushing (#51606), the ACP HTTP MCP
+    notice (#47724), Devin skills (#40280), OpenCode's pre-update stop (#51876), usage limit bar
+    fill (#49835), environment auth failure reasons (#49759), the MCP sign-in dismissal (#51141;
+    its move-failure dismissal is carried), device tools by opened id (#51711), the Browser
+    panel's history and startup errors (#50624, #50651), Claude's browser and device guidance
+    blocks (#31540), and #51516's export of `formatBytes.ts`'s `formatFixed`, which only
+    Diagnostics reads.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
