@@ -632,6 +632,7 @@ const make = Effect.gen(function* () {
   /**
    * Stops the task there. A follow-up whose run there is still queued shares the thread with
    * other runs, so only that run is cancelled; anything else is stopped as `stopThere` does.
+   * A run whose status cannot be read fails the stop rather than stopping the whole thread.
    */
   const stopTaskThere = (
     scope: ThreadScope,
@@ -651,7 +652,6 @@ const make = Effect.gen(function* () {
         Effect.map((read) =>
           read.recentRuns.some((run) => run.runId === runId && run.status === "queued"),
         ),
-        Effect.orElseSucceed(() => false),
         Effect.flatMap((queued) =>
           queued
             ? forwarding
@@ -952,31 +952,11 @@ const make = Effect.gen(function* () {
       return yield* settled(parentThreadId, taskId);
     }
     if (!isTerminal(waited.status)) return false;
-    // A later run's answer there may be another open follow-up's, or its restart, which no run id
-    // here names; concurrent sends may record here out of their order there. Then this task's
-    // answer is its own run's latest restart, the one waited on.
-    const sharedThread =
-      waited.resultRun !== undefined &&
-      waited.resultRun.runId !== waited.runId &&
-      (yield* threads.getThreadRecords(parentThreadId, ["subagents"]).pipe(
-        Effect.map(({ subagents }) => {
-          const recordedAt = subagents.find((task) => task.id === taskId)?.startedAt ?? null;
-          return subagents.some(
-            (other) =>
-              other.id !== taskId &&
-              other.remoteChild?.environmentId === remote.environmentId &&
-              other.remoteChild.threadId === remote.threadId &&
-              // One that settled before this was recorded ran before it there.
-              (recordedAt === null ||
-                other.completedAt === null ||
-                DateTime.isGreaterThan(other.completedAt, recordedAt)),
-          );
-        }),
-      ));
-    const resultRun =
-      waited.resultRun !== undefined && !sharedThread
-        ? waited.resultRun
-        : { runId: waited.runId, status: waited.status };
+    // Coder: a peer without `runScopedThreadWait` names the thread's latest answer, and upstream
+    // then reads this task's own run while another task shares the thread. Every workspace the hub
+    // reaches runs the helper bundle this gateway installed (`.t3-bundle-sha256`), which names the
+    // waited run's own answer, so `resultRun` is always this task's.
+    const resultRun = waited.resultRun ?? { runId: waited.runId, status: waited.status };
     const result = yield* lastReply(
       scope,
       remote,

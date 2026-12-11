@@ -24,6 +24,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Cause from "effect/Cause";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -1434,7 +1435,10 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
 // returns both active and archived threads…" (#48483), "getThreadProjection serves targeted
 // slices…" (#48480), "searchThread and searchThreadStream resolve skills from
 // ProviderRegistry…" (#48467), and "vcs.refreshStatus omits the full status payload when
-// omitResult is true" (#48467). Its discoveryDeltas case is cut with discovery (see Contracts).
+// omitResult is true" (#48467), "a scratch folder whose Git check recovers after the snapshot
+// reaches the client" (#51212), and "on-demand clients get provider config without workspace
+// snapshots" with its kept `compact` command (#50818). Its discoveryDeltas case is cut with
+// discovery (see Contracts).
 
 // Pruned history cannot be replayed: a cursor below the boundary must resync from a snapshot,
 // or, for a shell client that loads it over HTTP, be told to without the server building one.

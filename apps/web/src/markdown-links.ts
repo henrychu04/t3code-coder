@@ -42,6 +42,16 @@ export function rewriteMarkdownFileUriHref(href: string | undefined): string | n
     : normalized;
 }
 
+const WINDOWS_DRIVE_PATH_REGEX = /^[A-Za-z]:[\\/]/;
+
+export function normalizeMarkdownLinkHrefKey(href: string): string {
+  const normalizedHref = normalizeMarkdownLinkDestination(href);
+  const rewrittenHref = rewriteMarkdownFileUriHref(normalizedHref) ?? normalizedHref;
+  return WINDOWS_DRIVE_PATH_REGEX.test(rewrittenHref)
+    ? rewrittenHref.replaceAll("\\", "/")
+    : rewrittenHref;
+}
+
 // Every message resolves its links and code spans more than once while rendering.
 const MAX_MEMOIZED = 4_000;
 const inlineCodeMetas = new Map<string, MarkdownFileLinkMeta | null>();

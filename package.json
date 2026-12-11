@@ -35,7 +35,7 @@
   "devDependencies": {
     "@effect/tsgo": "0.67.1",
     "@types/node": "catalog:",
-    "knip": "6.34.0",
+    "knip": "6.53.0",
     "typescript-legacy": "npm:typescript@~6.0.3",
     "vite-plus": "catalog:"
   },

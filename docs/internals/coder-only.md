@@ -623,8 +623,9 @@ checks that every name here still exists and that every modified upstream file i
 - `ClaudeAdapterV2.ts`: pasted images go through `resolvePastedImageAttachments`, counted toward
   the PDF and attachment budget by `sizeBytes`, whose signature check already refuses bytes that
   are not the declared type, so #44902's media-type sniff is not taken; bridge sessions get
-  `CLAUDE_BRIDGE_BACKGROUND_WAIT_INSTRUCTIONS` (no ToolSearch sentence); no `deviceToolsAvailable`
-  input or `SubagentStart` device hook; `resolveBypassAvailability` reads the settings files (cached
+  `t3ToolBridgeInstructions` with upstream's background-wait and `send_to_user` text (#51045
+  dropped the ToolSearch sentence the fork used to strip); no `deviceToolsAvailable` input or
+  device `SubagentStart` hook (#31540's browser hook stays upstream's, inert without `preview`); `resolveBypassAvailability` reads the settings files (cached
   remote, user, project, local, managed) where upstream calls the SDK's `resolveSettings`, and
   `resolveSubagentPromptCacheTtl` reads `subagentPromptCacheTtl` from them (last set wins).
   `Drivers/ClaudeSkills.ts` keeps `claudeSettingsPaths` exported for that. Upstream's out-of-process
@@ -1882,7 +1883,7 @@ them, the file is named here.
   `managedPolicyFile.ts`, server `policy/`, web `ManagedPolicy.tsx` or `state/managedPolicy.ts`, or
   `docs/user/managed-policy.md`. The sync merged #27197 with the tree of its parent, so these carried
   files keep upstream's code from before it in place of its hunks: contracts `auth.ts`, `index.ts`,
-  `orchestratorMcp.ts`, `providerPolicy.ts` (no `isRuntimeModeAbove`), `scheduledTask.ts`
+  `orchestratorMcp.ts`, `providerPolicy.ts`, `scheduledTask.ts`
   (`blockedByPolicy`), `server.ts`, and `settings.ts`; provider-core `ProviderAdapter.ts`
   (`maxRuntimeMode`) and `instanceEnvironment.ts`; provider-acp `adapter.ts`
   (`runtimeModeForSessionMode`); server `auth/utils.ts`, `mcp/McpInvocationContext.ts`,
