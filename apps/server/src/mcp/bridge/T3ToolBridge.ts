@@ -51,6 +51,7 @@ import { MessageToolkit } from "../toolkits/message/tools.ts";
 import * as WorkflowToolkitHandlers from "../toolkits/workflow/handlers.ts";
 import { WorkflowToolkit } from "../toolkits/workflow/tools.ts";
 import * as HtmlRender from "../../htmlRender/HtmlRender.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as WorktreeMcpService from "../WorktreeMcpService.ts";
 import {
   type FileBridgeCatalogEntry,
@@ -153,6 +154,16 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
   const services = yield* Effect.context<never>();
   const engine = yield* Orchestrator.OrchestratorV2;
   const random = yield* SecureRandom.SecureRandom;
+  // As upstream's `/mcp` middleware, which sets the scope's Labs flags from settings per request.
+  const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+  const threadGroupsEnabled = Option.match(serverSettings, {
+    onNone: () => Effect.succeed(false),
+    onSome: (settings) =>
+      settings.getSettings.pipe(
+        Effect.map((value) => value.threadGroupsEnabled),
+        Effect.orElseSucceed(() => false),
+      ),
+  });
   const jobScope = yield* Effect.scope;
   const jobs = new Map<string, BridgeJob>();
   // Calls still inside their inline budget, per thread; they count toward the cap before they
@@ -193,7 +204,10 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
       Effect.mapError((cause) =>
         Schema.is(FileBridgeToolFailure)(cause) ? cause : toolFailure(cause),
       ),
-      Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+      Effect.provideServiceEffect(
+        McpInvocationContext.McpInvocationContext,
+        Effect.map(threadGroupsEnabled, (threadGroups) => ({ ...scope, threadGroups })),
+      ),
       Effect.provide(services),
     );
 
