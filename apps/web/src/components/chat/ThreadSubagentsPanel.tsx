@@ -407,9 +407,7 @@ function RemoteSubagentRow(props: {
         }
         updatedAt={!row.active && row.updatedAt ? DateTime.formatIso(row.updatedAt) : null}
         triggerProps={
-          opener
-            ? trigger(() => opener.open(), { panel: opener.mode === "linked" })
-            : null
+          opener ? trigger(() => opener.open(), { panel: opener.mode === "linked" }) : null
         }
         tooltip={
           <TooltipPopup side="left">

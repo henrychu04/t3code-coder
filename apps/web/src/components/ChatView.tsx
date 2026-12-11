@@ -2866,7 +2866,7 @@ export default function ChatView(props: ChatViewProps) {
         isInSideChatPane(activeElement) === embedded,
       draftThreadRoute: routeKind === "draft",
       turnRunning: phase === "running" || phase === "connecting",
-    // A queued-message edit, question answer, or resolving attachment owns the composer.
+      // A queued-message edit, question answer, or resolving attachment owns the composer.
       composerEmpty:
         !queuedRunEdit.isEditing &&
         pendingUserInputs.length === 0 &&

@@ -454,8 +454,8 @@ const launchesThread = McpToolAccess.startsThreads(
         launchedModel ??
         validatedModelSelection ??
         caller?.modelSelection ??
-          // Coder: no out-of-usage fallback (#26164); it reads plan-window usage, not carried.
-          projectDefaults?.defaultModelSelection ??
+        // Coder: no out-of-usage fallback (#26164); it reads plan-window usage, not carried.
+        projectDefaults?.defaultModelSelection ??
         undefined;
       if (modelSelection === undefined)
         return yield* new OrchestratorMcpFailure({
