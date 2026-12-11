@@ -1024,7 +1024,7 @@ checks that every name here still exists and that every modified upstream file i
   (`server/GitLabMediaFetch.ts`) reads with `glab api` in the minted `cwd` (no `--hostname`),
   buffering at most `GITLAB_MEDIA_MAX_BYTES`. The package also exports `server/GitLabCli`, which
   `ws.projects.test.ts` stubs.
-- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream `main` abac6837e9): merge
+- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream `main` 48308f146c): merge
   request URLs reach `glab` as `--repo <url> … -- <iid>`. `glab auth status` lines with a token
   label or `glpat-` token are never surfaced; clones accept only GitLab URLs without credentials,
   query, or fragment and pass `--` before the URL; diff output is capped (`DIFF_MAX_OUTPUT_BYTES`)
