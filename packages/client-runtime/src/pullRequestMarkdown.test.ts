@@ -203,15 +203,21 @@ describe("pull request body segmentation", () => {
     ]);
   });
 
+  // Coder: GitHub's extensionless media URLs are not carried, so the upload is GitLab's.
   it("does not open a backtick fence whose info string holds a backtick", () => {
     const upload =
-      "https://github.com/user-attachments/assets/2f8c1a90-1b2c-4d5e-8f90-abcdef123456";
+      "https://gitlab.com/group/project/uploads/2f8c1a901b2c4d5e8f90abcdef123456/demo.mp4";
     const prose = "``` and ` are handled differently now.";
     const code = "```\nhttps://example.com/demo.mp4\n```";
     expect(split(`${prose}\n\n${upload}\n\n${code}`)).toEqual([
       { id: "markdown:0", kind: "markdown", text: prose, sourceOffset: 0 },
-      { id: "attachment:1", kind: "attachment", url: upload, media: "unknown" },
-      { id: "markdown:2", kind: "markdown", text: code, sourceOffset: 121 },
+      { id: "attachment:1", kind: "attachment", url: upload, hostLabel: "GitLab", media: "video" },
+      {
+        id: "markdown:2",
+        kind: "markdown",
+        text: code,
+        sourceOffset: prose.length + upload.length + 4,
+      },
     ]);
     for (const literal of [
       "```foo`\nhttps://example.com/demo.mp4\nbar```",

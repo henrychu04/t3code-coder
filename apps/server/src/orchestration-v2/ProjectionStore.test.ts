@@ -5300,7 +5300,8 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             return Effect.succeed(statement);
           }),
         );
-      {
+      // Coder: labeled so the Node 24 guard below can leave the block.
+      candidateWindow: {
         const candidateQuery = turnFoldStatements.find(([query]) =>
           query.includes("candidate_runs AS"),
         );
@@ -5318,6 +5319,9 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           plan.some((detail) => detail.includes("turn_items_thread_ordinal_idx")),
           plan.join("\n"),
         );
+        // Coder: `StatementSync.stat` arrived after Node 24, the fork's runtime, so the VM-step
+        // comparison runs only where it exists.
+        if (typeof NodeSqlite.StatementSync.prototype.stat !== "function") break candidateWindow;
         const candidateSteps = () => {
           const statement = copy.prepare(query);
           statement.all(...(params as ReadonlyArray<NodeSqlite.SQLInputValue>));

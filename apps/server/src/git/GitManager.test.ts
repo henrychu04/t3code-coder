@@ -968,7 +968,13 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["commit", "--allow-empty", "-m", "Reviewed work"]);
       const commit = (yield* runGit(repoDir, ["rev-parse", "HEAD"])).stdout.trim();
       // A tag on the same commit is not a pull request, whatever number its name holds.
-      yield* runGit(repoDir, ["push", "origin", "HEAD:refs/tags/v9", "HEAD:refs/pull/42/head"]);
+      // Coder: GitLab's merge request head ref, the only carried host.
+      yield* runGit(repoDir, [
+        "push",
+        "origin",
+        "HEAD:refs/tags/v9",
+        "HEAD:refs/merge-requests/42/head",
+      ]);
       const { manager, providerCalls } = yield* makeManager();
       const references = () =>
         providerCalls.flatMap((call) =>

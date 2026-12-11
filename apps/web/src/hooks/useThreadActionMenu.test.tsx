@@ -25,6 +25,7 @@ vi.mock("../state/entities", () => ({
   useProjects: () => [],
   readEnvironmentServerConfigLoaded: () => true,
   readEnvironmentSupportsAutoSettleOptOut: () => true,
+  readEnvironmentThreadGroupsEnabled: () => false,
   readThreadShell: () => ({
     id: "thread",
     projectId: "project",

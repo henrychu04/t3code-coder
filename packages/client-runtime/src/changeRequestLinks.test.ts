@@ -132,12 +132,12 @@ describe("resolvePullRequestPreviewTarget", () => {
         environmentId,
         projects: [folder],
         pullRequestsEnabled: true,
-        url: "https://github.com/acme/other/pull/7",
+        url: "https://gitlab.com/acme/other/-/merge_requests/7",
         projectId,
       });
     expect(target(folder.id)).toEqual({
       environmentId,
-      input: { projectId: folder.id, host: "github.com", repository: "acme/other", number: 7 },
+      input: { projectId: folder.id, host: "gitlab.com", repository: "acme/other", number: 7 },
     });
     expect(target(undefined)).toBeNull();
   });
