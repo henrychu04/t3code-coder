@@ -993,6 +993,24 @@ const DELETED_PATHS = {
     "apps/server/src/provider/localBinaryProbe.ts",
     "packages/client-runtime/src/state/threadSelection.ts",
   ],
+  // 48308f146c sync: the Windows reveal worker (#51623, local reveal is cut) and custom desktop
+  // frontends (#51214); files the fork had already dropped that upstream went on changing (the
+  // quit-hold overlay, permission update notice, device host settings logic, managed Codex driver,
+  // pull request list, and workspace state); and #51386's browser test, which needs upstream's
+  // fake environment.
+  "48308f146c cuts": [
+    "apps/server/src/process/windowsShellOpen.ts",
+    "apps/server/src/process/windowsShellOpen.test.ts",
+    "apps/server/src/process/windowsShellOpenWorker.ts",
+    "docs/user/custom-frontends.md",
+    "apps/web/src/components/QuitHoldOverlay.tsx",
+    "apps/web/src/components/PermissionUpdateNotice.ts",
+    "apps/web/src/components/settings/deviceHostsSettings.logic.ts",
+    "apps/server/src/provider/Drivers/CodexManagedProvider.ts",
+    "packages/client-runtime/src/pullRequestList.ts",
+    "packages/client-runtime/src/state/workspace.ts",
+    "apps/web/src/components/ChatView.bootstrapThreadModel.browser.test.tsx",
+  ],
   // Test fixtures the work download scanner blocks, even base64-encoded, and the test that only
   // reads one of them.
   "download scanner": [

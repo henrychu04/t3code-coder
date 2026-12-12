@@ -38,6 +38,7 @@ describe("chat canvas model", () => {
     expect(resolve(1400, 900)).toBe("popover");
   });
 
+  // Coder: no floating preview, so #51635's dragged-preview case is not carried.
   it("keeps state identity when a measurement repeats", () => {
     const store = createChatCanvasStore();
     store.getState().setMeasurements(measurements(1400), false);

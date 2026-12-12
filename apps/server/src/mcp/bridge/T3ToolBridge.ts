@@ -51,6 +51,7 @@ import { MessageToolkit } from "../toolkits/message/tools.ts";
 import * as WorkflowToolkitHandlers from "../toolkits/workflow/handlers.ts";
 import { WorkflowToolkit } from "../toolkits/workflow/tools.ts";
 import * as HtmlRender from "../../htmlRender/HtmlRender.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as WorktreeMcpService from "../WorktreeMcpService.ts";
 import {
   type FileBridgeCatalogEntry,
@@ -120,6 +121,11 @@ export const T3_TOOL_CATALOG: ReadonlyArray<FileBridgeCatalogEntry> = [
   })),
 ];
 
+const THREAD_GROUP_TOOL = ThreadToolkit.tools.t3_thread_group.name;
+const CATALOG_WITHOUT_THREAD_GROUPS = T3_TOOL_CATALOG.filter(
+  (entry) => entry.name !== THREAD_GROUP_TOOL,
+);
+
 const READ_ONLY_TOOLS = new Set(
   T3_TOOL_CATALOG.filter((entry) => entry.readOnly).map((entry) => entry.name),
 );
@@ -153,6 +159,29 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
   const services = yield* Effect.context<never>();
   const engine = yield* Orchestrator.OrchestratorV2;
   const random = yield* SecureRandom.SecureRandom;
+  // As upstream's `/mcp` middleware, which sets the scope's Labs flags from settings per request.
+  const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+  const threadGroupsEnabled = Option.match(serverSettings, {
+    onNone: () => Effect.succeed(false),
+    onSome: (settings) =>
+      settings.getSettings.pipe(
+        Effect.map((value) => value.threadGroupsEnabled),
+        Effect.orElseSucceed(() => false),
+      ),
+  });
+  // Subscribe before the initial read so already-issued bridges keep discovery in sync with Labs.
+  const settingsChanges = Option.isSome(serverSettings)
+    ? yield* serverSettings.value.subscribeChanges
+    : Stream.empty;
+  let catalog = (yield* threadGroupsEnabled) ? T3_TOOL_CATALOG : CATALOG_WITHOUT_THREAD_GROUPS;
+  yield* settingsChanges.pipe(
+    Stream.runForEach((settings) =>
+      Effect.sync(() => {
+        catalog = settings.threadGroupsEnabled ? T3_TOOL_CATALOG : CATALOG_WITHOUT_THREAD_GROUPS;
+      }),
+    ),
+    Effect.forkScoped,
+  );
   const jobScope = yield* Effect.scope;
   const jobs = new Map<string, BridgeJob>();
   // Calls still inside their inline budget, per thread; they count toward the cap before they
@@ -164,38 +193,48 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
     scope: McpInvocationContext.McpInvocationScope,
     request: FileBridgeRequest,
   ): Effect.Effect<unknown, FileBridgeToolFailure> =>
-    // @effect-diagnostics-next-line anyUnknownInErrorContext:off - name-based dispatch erases each tool's error type; mapped below.
-    (
-      toolkit.handle as (
-        name: string,
-        params: unknown,
-      ) => Effect.Effect<
-        Stream.Stream<
-          Tool.HandlerResult<Tool.Any>,
-          unknown,
-          McpInvocationContext.McpInvocationContext
-        >,
-        unknown
-      >
-    )(request.tool, request.params).pipe(
-      Effect.flatMap(Stream.runLast),
-      Effect.flatMap((last) =>
-        Option.match(last, {
-          onNone: () => Effect.fail(failure("T3ToolFailed", "The T3 tool returned no result.")),
-          onSome: (result) =>
-            // A declared failure reaches the agent as its encoded result, like MCP's
-            // structured content.
-            result.isFailure
-              ? Effect.fail(new FileBridgeToolFailure({ value: result.encodedResult }))
-              : Effect.succeed(result.encodedResult),
+    Effect.gen(function* () {
+      const threadGroups = yield* threadGroupsEnabled;
+      // Check before toolkit routing so a linked workspace cannot bypass local Labs settings.
+      if (request.tool === THREAD_GROUP_TOOL && !threadGroups) {
+        return yield* failure("UnknownTool", "Unknown T3 tool. Run --list to see the tools.");
+      }
+      // @effect-diagnostics-next-line anyUnknownInErrorContext:off - name-based dispatch erases each tool's error type; mapped below.
+      return yield* (
+        toolkit.handle as (
+          name: string,
+          params: unknown,
+        ) => Effect.Effect<
+          Stream.Stream<
+            Tool.HandlerResult<Tool.Any>,
+            unknown,
+            McpInvocationContext.McpInvocationContext
+          >,
+          unknown
+        >
+      )(request.tool, request.params).pipe(
+        Effect.flatMap(Stream.runLast),
+        Effect.flatMap((last) =>
+          Option.match(last, {
+            onNone: () => Effect.fail(failure("T3ToolFailed", "The T3 tool returned no result.")),
+            onSome: (result) =>
+              // A declared failure reaches the agent as its encoded result, like MCP's
+              // structured content.
+              result.isFailure
+                ? Effect.fail(new FileBridgeToolFailure({ value: result.encodedResult }))
+                : Effect.succeed(result.encodedResult),
+          }),
+        ),
+        Effect.mapError((cause) =>
+          Schema.is(FileBridgeToolFailure)(cause) ? cause : toolFailure(cause),
+        ),
+        Effect.provideService(McpInvocationContext.McpInvocationContext, {
+          ...scope,
+          threadGroups,
         }),
-      ),
-      Effect.mapError((cause) =>
-        Schema.is(FileBridgeToolFailure)(cause) ? cause : toolFailure(cause),
-      ),
-      Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
-      Effect.provide(services),
-    );
+        Effect.provide(services),
+      );
+    });
 
   /** The bridge task a `task_status` request reads, if it names one. */
   const jobTaskId = (request: FileBridgeRequest) => {
@@ -319,7 +358,7 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
       ? run(scope, request)
       : failure("UnknownTool", "Unknown T3 tool.");
 
-  return { catalog: T3_TOOL_CATALOG, dispatch, published, invoke } satisfies T3ToolBinding;
+  return { catalog: () => catalog, dispatch, published, invoke } satisfies T3ToolBinding;
 });
 
 export const makeBinding = makeBindingWith();

@@ -41,9 +41,26 @@ If a turn fails because its workspace folder is missing, T3 Coder pauses sending
 
 ### Working section (beta)
 
-Enabled by default (**Settings → General → Working section**, per browser). Unpinned threads that are actively running—or waiting on subagents, watched merge requests, or monitors—collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input.
+Enabled by default (**Settings → General → Working section**, per browser). Unpinned threads that are actively running—or waiting on subagents, watched merge requests, or monitors—collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
 
 Drag a thread in **Active** to change its position. When a thread returns from **Working**, it goes to the top of **Active**. The other threads keep their order.
+
+### Thread groups (beta)
+
+Enable **Settings → Labs → Thread groups** for each workspace. The setting belongs to the workspace, so every browser follows it. A group keeps threads with a shared goal together in the sidebar. Its threads can be in different projects and in different workspaces.
+
+- **Add threads**: Open **Add to group** in a thread's menu and pick a group, or choose **New group…** to name one. Select several threads first to add them together. **Remove from group** takes a thread out.
+- **Start a thread in a group**: Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group's threads are in more than one project or in more than one workspace, pick where the thread starts. The draft is separate from the project's normal new-thread draft.
+- **Drag**: In **Pinned** and **Active**, drop a thread on a group's heading or between its threads to add it. Drag a thread out of the group to remove it. Drag the heading to move the whole group.
+- **Threads an agent starts**: When a thread starts another thread, the new thread joins its group. If the first thread has no group, both join a new group named after it. This also applies to a thread started in a linked workspace when both workspaces have the setting on. A fork joins the group of the thread you forked, and a thread with no group joins a new group with its first fork. Subagents, side chats, delegated tasks, and workflow steps do not join groups, and a thread one of them starts gets no new group. A thread you take out of a group stays out. If you take the first thread out, the next thread it starts joins a new group with it.
+- **Ask an agent**: Agents can read each thread's group and add or remove threads, in this workspace and in linked workspaces. Ask one to organize your threads, or schedule a task that keeps them organized.
+- **What each row shows**: Only the details that differ between the group's threads: workspace, model, merge request, or project. Details that all threads share are left out.
+- **Act on the group**: Right-click the group's heading or open its **⋯** menu. It renames or ungroups the group's threads. Pin, settle, reopen, snooze, and wake act on the threads under that heading. **Unpin group** in **Pinned** unpins every pinned thread in the group, also threads in other projects and snoozed threads. Snoozed threads stay snoozed. A group with threads in more than one section has a heading in each. Each thread still has its own menu and hover controls. **Settled** lists a large group one page at a time: a count such as **10+** means more of the group's settled threads are below **Show more**.
+- **Order**: A group stays in place while its threads run, ask for input, or finish, also with the **Working** section on. The first thread in the group lists first, and new threads join below the others. Snoozed and settled threads stay in their sections.
+
+While the setting is off for a workspace, its threads list as normal threads, and its agents cannot see or change groups. The threads keep their groups, which show again when you turn the setting on. A group with threads in several workspaces shows only the threads from workspaces that have it on.
+
+Threads in a workspace with an older T3 Coder helper cannot join a group until you update it. Rename and ungroup do not reach archived threads, or older settled threads this browser has not loaded.
 
 ### Group threads by project (beta)
 
@@ -83,7 +100,7 @@ The workspace automatically links the open GitLab merge request matching an unse
 ## Usage limits, subagents, and thread details
 
 - **Usage limits**: When a provider hits a rate/usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**—or enable defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**). The workspace helper must be running when the reset arrives; it resumes overdue continuations after it restarts.
-- **Subagents**: Follow delegated work from the conversation card or **Agents**. Stopping a parent thread also stops its delegated subagents. Subagents started internally by the provider are read-only; message the parent thread instead.
+- **Subagents**: Follow delegated work from the conversation card, **Lineage**, or the right panel's **Subagents** tab (which opens automatically when proactive panels are enabled, stays closed for the same subagents after dismissal until a new subagent starts, and can always be opened manually). Stopping a parent thread also stops its delegated subagents. Subagents started internally by the provider are read-only; message the parent thread instead.
 - **Running dev servers**: The thread details card lists local servers started in the workspace by the thread's terminals or Claude agent, with their ports. Select one to forward it to `127.0.0.1` on this computer and open it in a new tab; the forward is saved under **Settings → Environments → Port forwarding** and uses the same port when it is free, otherwise the next free one. **Stop forwarding** removes the forward; **Stop** ends the server's job.
 - **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show/hide rows. Turn on **Context window** there to show the thread's context use against the model's limit.
 
@@ -100,6 +117,7 @@ Subagents and side chats open as a tab in the right panel by default so your mai
 Ask a quick side question about a thread without polluting its history. A side chat starts with the parent thread's context, folder, model, and permissions while the parent keeps working.
 
 - **Start**: Send `/side <question>` or `/btw <question>`, or choose **Side chat** from the right panel's **+** menu.
+- **Ask about a passage**: Select text in an assistant message and click **Ask in side chat**. A new side chat opens with the selection quoted in its composer. Nothing is sent until you send it, and the parent thread's draft stays as it is. The action shows once the thread's worktree is set up.
 - **Find later**: Listed under **Side chats** in thread details; hidden from the main sidebar.
 - **Bring results back**: Click **Add to chat** in the side chat, or `@`-mention its title in the parent composer.
 - **Lifecycle**: Closing an unused side chat deletes it. Deleting or archiving the parent thread deletes or archives its side chats.

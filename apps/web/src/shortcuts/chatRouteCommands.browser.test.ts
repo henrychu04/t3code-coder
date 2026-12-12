@@ -1,18 +1,30 @@
+import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import type { AnyRouter } from "@tanstack/react-router";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
+import * as chatThreadActions from "../lib/chatThreadActions";
 import { isMacPlatform } from "../lib/utils";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { primaryServerKeybindingsAtom } from "../state/server";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { installChatRouteCommands } from "./chatRouteCommands";
 
-type Match = { readonly routeId: string; readonly pathname: string };
+vi.mock(import("../lib/chatThreadActions"), { spy: true });
+
+type Match = {
+  readonly routeId: string;
+  readonly pathname: string;
+  readonly params?:
+    | { readonly environmentId: string; readonly threadId: string }
+    | { readonly draftId: string };
+};
 
 function routerAt(matches: Match[]) {
-  const state = { matches: matches.map((match) => ({ ...match, params: {} })) };
+  const state = { matches: matches.map((match) => ({ ...match, params: match.params ?? {} })) };
   return {
     router: { state } as unknown as AnyRouter,
     navigate: (next: Match[]) => {
-      state.matches = next.map((match) => ({ ...match, params: {} }));
+      state.matches = next.map((match) => ({ ...match, params: match.params ?? {} }));
     },
   };
 }
@@ -79,5 +91,40 @@ describe("chat route commands", () => {
     for (const key of ["r", "l", "=", "+", "-", "0"])
       expect(pressMod(key).defaultPrevented).toBe(false);
     // Coder: no in-app browser preview, so no panel claims the zoom keys (#39207's browser case).
+  });
+
+  it("runs New Local bindings conditioned on draftThreadRoute only on a draft", () => {
+    const { router, navigate } = routerAt([
+      ...CHAT,
+      { routeId: "/_chat/draft/$draftId", pathname: "/draft/d1", params: { draftId: "d1" } },
+    ]);
+    const keybindings = compileResolvedKeybindingsConfig([
+      { key: "mod+j", command: "chat.newLocal", when: "draftThreadRoute" },
+    ]);
+    const get = appAtomRegistry.get.bind(appAtomRegistry);
+    using _keybindings = vi
+      .spyOn(appAtomRegistry, "get")
+      .mockImplementation(((atom: Parameters<typeof get>[0]) =>
+        atom === primaryServerKeybindingsAtom ? keybindings : get(atom)) as typeof get);
+    using startNewThread = vi
+      .spyOn(chatThreadActions, "startNewThreadFromContext")
+      .mockResolvedValue(true);
+    using stack = new DisposableStack();
+    stack.defer(installChatRouteCommands(router));
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    expect(pressMod("j").defaultPrevented).toBe(true);
+    expect(startNewThread).toHaveBeenCalledOnce();
+
+    navigate([
+      ...CHAT,
+      {
+        routeId: "/_chat/$environmentId/$threadId",
+        pathname: "/local/thread-1",
+        params: { environmentId: "local", threadId: "thread-1" },
+      },
+    ]);
+    expect(pressMod("j").defaultPrevented).toBe(false);
+    expect(startNewThread).toHaveBeenCalledOnce();
   });
 });
