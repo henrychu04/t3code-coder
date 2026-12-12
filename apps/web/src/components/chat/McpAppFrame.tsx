@@ -329,7 +329,8 @@ export function McpAppFrame(props: {
           throw new McpAppHostRefusal({ message: "Links open only from a click in the app." });
         }
         const { environmentId } = readLive().props;
-        const link = parseThreadLinkHref(url);
+        // Coder: copied thread URLs use the loopback gateway origin.
+        const link = parseThreadLinkHref(url, window.location.origin);
         if (link !== null && (link.environmentId ?? environmentId) === environmentId) {
           const candidates = threadLinkCandidates(link, environmentId);
           const ref = candidates.find((ref) => readThreadShell(ref) !== null) ?? candidates[0]!;

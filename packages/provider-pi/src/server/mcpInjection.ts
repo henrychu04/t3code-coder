@@ -327,8 +327,8 @@ export function buildPiRpcLaunch(input: {
             {
               [T3_TOOL_COMMAND_ENV]: input.mcpSession.toolCommand,
               [T3_TOOL_CATALOG_ENV]: `${input.mcpSession.endpoint}/tools.json`,
-              [T3_MCP_BROWSER_TOOLS_ENV]:
-                input.mcpSession.capabilities?.has("preview") === true ? "1" : "0",
+              // Coder: preview is absent from the file bridge.
+              [T3_MCP_BROWSER_TOOLS_ENV]: "0",
             }
           : {
               [T3_MCP_URL_ENV]: input.mcpSession.endpoint,

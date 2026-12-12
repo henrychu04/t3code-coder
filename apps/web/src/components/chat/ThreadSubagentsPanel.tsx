@@ -358,7 +358,7 @@ function RemoteSubagentRow(props: {
       gt`Subagent`,
   );
   // Coder: no read-only linked-thread view (#39406); the task opens where it runs, when connected.
-  const opener = useRemoteThreadOpener(remoteChild);
+  const opener = useRemoteThreadOpener(connected ? remoteChild : undefined);
   const provider = ctx.providersByEnvironment
     .get(remoteChild.environmentId)
     ?.find((entry) => entry.instanceId === subagent.providerInstanceId);

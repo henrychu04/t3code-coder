@@ -95,10 +95,15 @@ export interface FileBridge {
   readonly close: () => Promise<void>;
 }
 
+/** Catalog snapshots may change while an agent keeps its bridge open. */
+export type FileBridgeCatalog =
+  | ReadonlyArray<FileBridgeCatalogEntry>
+  | (() => ReadonlyArray<FileBridgeCatalogEntry>);
+
 export async function createFileBridge(
   handler: (request: FileBridgeRequest, signal: AbortSignal) => Promise<unknown>,
   options: {
-    readonly catalog: ReadonlyArray<FileBridgeCatalogEntry>;
+    readonly catalog: FileBridgeCatalog;
     /** The directory name, stable for the thread that owns the bridge. */
     readonly name: string;
     readonly parent?: string;
@@ -117,10 +122,15 @@ export async function createFileBridge(
   const calls = join(directory, "calls");
   const ownerFile = join(directory, "owner");
   const owner = randomUUID();
+  const catalogPath = join(directory, "tools.json");
+  const configuredCatalog = options.catalog;
+  const readCatalog =
+    typeof configuredCatalog === "function" ? configuredCatalog : () => configuredCatalog;
+  let catalog = readCatalog();
   try {
     await writeFile(ownerFile, owner, { mode: 0o600 });
     await writeFile(script, clientSource, { mode: 0o600 });
-    await writeFile(join(directory, "tools.json"), JSON.stringify(options.catalog), {
+    await writeFile(catalogPath, JSON.stringify(catalog), {
       mode: 0o600,
     });
     await mkdir(calls, { mode: 0o700 });
@@ -225,6 +235,20 @@ export async function createFileBridge(
       closed = true;
       clearInterval(timer);
       return;
+    }
+    const nextCatalog = readCatalog();
+    if (nextCatalog !== catalog) {
+      const temporaryCatalog = join(directory, `tools-${owner}.json`);
+      try {
+        await writeFile(temporaryCatalog, JSON.stringify(nextCatalog), { mode: 0o600 });
+        if ((await ownsDirectory()) !== true) return;
+        await rename(temporaryCatalog, catalogPath);
+        catalog = nextCatalog;
+      } catch {
+        // Retry on the next tick and keep serving calls.
+      } finally {
+        await rm(temporaryCatalog, { force: true }).catch(() => {});
+      }
     }
     let entries: ReadonlyArray<string>;
     try {

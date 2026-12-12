@@ -708,7 +708,8 @@ checks that every name here still exists and that every modified upstream file i
 - Pi: `buildPiRpcLaunch` hands upstream's T3 extension the file bridge (`T3_TOOL_COMMAND`,
   `T3_TOOL_CATALOG`); it registers the catalog's tools under upstream's names, runs each through the
   bridge with arguments on stdin, returns the printed JSON as `structuredContent`, and maps
-  `readOnly` to `readOnlyHint`. `mcpExtensionSource.ts` keeps upstream's HTTP MCP client dormant
+  `readOnly` to `readOnlyHint`. The bridge launch in `mcpInjection.ts` sets `T3_MCP_BROWSER_TOOLS`
+  to `0` because preview is cut. `mcpExtensionSource.ts` keeps upstream's HTTP MCP client dormant
   (never given `T3_MCP_URL`).
 - Pi text generation (`provider-pi/src/server/textGeneration.ts`) loads the workspace's Pi
   extensions (no `--no-extensions`), since one may register the only reachable model providers.
@@ -903,14 +904,16 @@ checks that every name here still exists and that every modified upstream file i
 - From the 48308f146c sync: `coderEnvironment.ts` advertises `threadGroups` (#51000, behind Labs →
   Thread groups) and `runScopedThreadWait` (#50798). `mcp/bridge/T3ToolBridge.ts` gives every
   bridged call, including one the gateway hub forwards, `McpInvocationContext`'s `threadGroups`
-  from the `threadGroupsEnabled` server setting, so `t3_thread_group` works over the bridge.
+  from the `threadGroupsEnabled` server setting. The file bridge updates its catalog on setting
+  changes and lists `t3_thread_group` only while enabled. The bridge checks the current setting
+  before toolkit routing, including on both ends of a forwarded call. The upstream handler
+  also checks the setting where the tool runs.
   `peer/RemoteDelegation.ts` takes the waited run's own `resultRun` without asking the peer for
   `runScopedThreadWait`: every workspace the hub reaches runs the helper bundle this gateway
   installed. `ws.ts`'s `withLateScratchRoot` carries only #51212's late scratch root of upstream's
   `withLateConfigDiscovery` (no late editors, remote open targets, or direct endpoints).
   `ClaudeAdapterV2.ts` sends upstream's background-wait text to bridge sessions as is, since #51045
-  dropped its ToolSearch sentence. Provider-pi `mcpInjection.ts`'s bridge branch sets #31540's
-  `T3_MCP_BROWSER_TOOLS` as the MCP branch does (always `0`: no session has `preview`).
+  dropped its ToolSearch sentence.
 
 ### HTML renders
 
@@ -1243,6 +1246,8 @@ checks that every name here still exists and that every modified upstream file i
   `chat/McpAppFrame.tsx` (#38303) read a zero titlebar height,
   `chat/ZoomableImage.tsx` sizes to the window, and
   the sidebar sheet gets no inset. `env.ts` reports `isElectron = false`.
+- `chat/McpAppFrame.tsx` passes the current gateway origin to shared `threadLinks.ts` so a copied
+  gateway thread URL can open in-app. The same thread path validation and environment check apply.
 - Branding: `ui/standalone-page.tsx`'s wordmark reads "T3 Coder", `SidebarChrome.tsx`'s logo link
   is "T3 Coder home", `QueuedRunsControl.tsx` says "Sent by T3 Coder", and `PullRequestsColumn.tsx`
   labels its F6 area "Merge requests".
@@ -1377,8 +1382,8 @@ checks that every name here still exists and that every modified upstream file i
   `ThreadTerminalDrawer.tsx` opens no path links, so #43088's grep link detection reaches only
   `terminal-links.ts` and the Ghostty surface.
 - From the 48308f146c sync: the subagents panel (db982ed7f4) opens a remote subagent through
-  `coder/remoteThreadOpener.ts` (`ThreadSubagentsPanel.tsx`), with no linked-thread surface in
-  `RightPanelSurfaceContent.tsx` and no `subagentThreadTarget` in client-runtime
+  `coder/remoteThreadOpener.ts` (`ThreadSubagentsPanel.tsx`) only while its workspace is connected,
+  with no linked-thread surface in `RightPanelSurfaceContent.tsx` and no `subagentThreadTarget` in client-runtime
   `threadSubagents.ts`. Thread pop-outs (#49694) are carried without the desktop bridge's window
   raise and allow calls (`threadPopoutStore.ts`, `ThreadPopoutHost.tsx`), and `ChatView.tsx` focuses
   no browser preview. `AssistantCitationCommentEditor.tsx`'s handle has #51578's `confirmDiscard`

@@ -15,7 +15,7 @@ import * as Ref from "effect/Ref";
 
 import type * as McpInvocationContext from "../McpInvocationContext.ts";
 import {
-  type FileBridgeCatalogEntry,
+  type FileBridgeCatalog,
   type FileBridgeRequest,
   FileBridgeToolFailure,
 } from "./FileBridge.ts";
@@ -25,7 +25,7 @@ export const t3ToolFailure = (error: string, message: string) =>
 
 export interface T3ToolBinding {
   /** What `--list` and `--schema` show. */
-  readonly catalog: ReadonlyArray<FileBridgeCatalogEntry>;
+  readonly catalog: FileBridgeCatalog;
   readonly dispatch: (
     scope: McpInvocationContext.McpThreadInvocationScope,
     request: FileBridgeRequest,
