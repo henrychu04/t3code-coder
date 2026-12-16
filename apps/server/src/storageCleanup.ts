@@ -2036,7 +2036,7 @@ const make = Effect.gen(function* () {
               headSha: head.commitSha,
               integrated: false,
             });
-            if (eligible) removalReason = "pull request was merged";
+            if (eligible) removalReason = "merge request was merged";
           } else if (
             !eligible &&
             remote !== null &&
@@ -2062,7 +2062,7 @@ const make = Effect.gen(function* () {
               integrated,
               checkedOut,
             });
-            if (eligible) removalReason = "pull request was merged";
+            if (eligible) removalReason = "merge request was merged";
           }
           // Squash and rebase merges leave a subagent's commits off the default branch, so
           // its work counts as shipped when a parent's merged pull request head contains it.
@@ -2094,7 +2094,7 @@ const make = Effect.gen(function* () {
                 allowNonZeroExit: true,
               });
               eligible = shipped.exitCode === 0;
-              if (eligible) removalReason = "parent's pull request was merged";
+              if (eligible) removalReason = "parent's merge request was merged";
             }
           }
           if (!eligible && remote === null)

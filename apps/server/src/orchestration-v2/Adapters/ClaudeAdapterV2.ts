@@ -14838,7 +14838,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ...(mcpOverrides.mcpServers === undefined
               ? {}
               : { mcpServers: mcpOverrides.mcpServers }),
-            browserToolsAvailable: mcpSession?.capabilities?.has("preview") === true,
+            // Coder: the file bridge has no browser tools, even with user MCP servers.
+            browserToolsAvailable: false,
             // Coder: the T3 tool bridge's command, in place of a device-tools flag (no devices).
             ...(mcpOverrides.t3ToolCommand === undefined
               ? {}

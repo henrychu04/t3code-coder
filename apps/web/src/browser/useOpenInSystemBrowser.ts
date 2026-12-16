@@ -53,9 +53,8 @@ export function useOpenInSystemBrowser(
       await api.shell.openExternal(url);
       return;
     }
-    // Coder: this computer's loopback port that serves T3 Coder (a copied thread link) is already
-    // reachable; it is never a workspace port.
-    if (port === gatewayPort()) {
+    // Coder: copied gateway links use loopback. Wildcard hosts always name workspace servers.
+    if (port === gatewayPort() && !isWildcardHost(new URL(url).hostname)) {
       await api.shell.openExternal(url);
       return;
     }
