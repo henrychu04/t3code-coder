@@ -9,6 +9,7 @@ import type {
   ComposerContextId,
   EnvironmentContextRecord,
   EnvironmentId,
+  ProjectId,
   ThreadContextRecord,
 } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
@@ -89,6 +90,7 @@ export type ComposerDraftContextRecord =
 export interface ComposerContextActions {
   environmentId: EnvironmentId | null;
   cwd?: string | undefined;
+  projectId?: ProjectId | undefined;
   expandImage: (imageId: string) => void;
   expandVideo: (fileId: string) => void;
   openFile: (fileId: string) => void;
@@ -332,6 +334,7 @@ function PullRequestContextChip(props: { record: ReviewCommentContext; kind: Con
     <PullRequestChip
       metadata={metadata}
       environmentId={actions.environmentId}
+      projectId={actions.projectId}
       label={reviewCommentContextLabel(props.record, messages)}
       kindLabel={pullRequestContextKindLabel(props.record, messages)}
       kind={props.kind}

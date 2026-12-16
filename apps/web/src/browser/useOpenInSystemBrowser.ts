@@ -1,4 +1,5 @@
 import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
+import { isWildcardHost } from "@t3tools/shared/hostClassification";
 import { isLoopbackHost } from "@t3tools/shared/preview";
 import { msg } from "gt-react";
 
@@ -19,12 +20,12 @@ import {
   readyServerForward,
 } from "~/coder/serverForwards";
 
-/** The port of an http(s) URL on localhost, 127.0.0.1 or ::1; null for any other URL. */
+/** The port of an http(s) URL on a loopback or wildcard host; null for any other URL. */
 export function loopbackWebPort(url: string): number | null {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-    if (!isLoopbackHost(parsed.hostname)) return null;
+    if (!isLoopbackHost(parsed.hostname) && !isWildcardHost(parsed.hostname)) return null;
     return Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80));
   } catch {
     return null;
@@ -52,9 +53,8 @@ export function useOpenInSystemBrowser(
       await api.shell.openExternal(url);
       return;
     }
-    // Coder: this computer's loopback port that serves T3 Coder (a copied thread link) is already
-    // reachable; it is never a workspace port.
-    if (port === gatewayPort()) {
+    // Coder: copied gateway links use loopback. Wildcard hosts always name workspace servers.
+    if (port === gatewayPort() && !isWildcardHost(new URL(url).hostname)) {
       await api.shell.openExternal(url);
       return;
     }

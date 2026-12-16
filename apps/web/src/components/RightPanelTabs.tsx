@@ -151,6 +151,8 @@ export interface RightPanelTabsProps {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
+  /** Absent where subagents are not offered (e.g. non-thread pages). */
+  onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   terminalAvailable: boolean;
@@ -158,6 +160,8 @@ export interface RightPanelTabsProps {
   filesAvailable: boolean;
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
+  subagentsAvailable?: boolean;
+  subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
   sideChatAvailable?: boolean;
   /** Overrides the default reason while side chats are available but cannot start. */
   sideChatDisabledReason?: string | null;
@@ -182,6 +186,7 @@ const SURFACE_DISABLED_REASONS = {
   diff: msg("Diff is only available for server threads in Git repositories."),
   pullRequest: msg("This thread's branch has no merge request yet."),
   pullRequests: msg("This thread has no linked items."),
+  subagents: msg("This thread has no subagents yet."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
 
@@ -206,6 +211,7 @@ const SURFACE_UNAVAILABLE_HINTS = {
   diff: msg("Available for Git repositories."),
   pullRequest: msg("No merge request on this branch yet."),
   pullRequests: msg("No linked items available."),
+  subagents: msg("No subagents in this thread yet."),
   sideChat: msg("Available after the first message."),
 } as const;
 
@@ -254,7 +260,7 @@ function surfaceShortcutTargetsTypingContext(
 }
 
 function DisabledReasonTooltip(props: { reason: string; trigger: ReactElement }) {
-  return <SharedTooltipTrigger render={props.trigger} label={props.reason} />;
+  return <SharedTooltipTrigger render={props.trigger} label={props.reason} disabled={false} />;
 }
 
 function SurfaceMenuItem(props: {
@@ -289,6 +295,8 @@ function RightPanelEmptyState(props: {
   onAddFiles: () => void;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
+  /** Absent where subagents are not offered. */
+  onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   terminalAvailable: boolean;
@@ -296,6 +304,7 @@ function RightPanelEmptyState(props: {
   filesAvailable: boolean;
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
+  subagentsAvailable: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
 }) {
@@ -347,6 +356,19 @@ function RightPanelEmptyState(props: {
       onClick: props.onAddPullRequests,
     },
 
+    ...(props.onAddSubagents
+      ? [
+          {
+            label: msg("Subagents"),
+            description: msg("Watch and open subagents running for this thread."),
+            icon: Bot,
+            shortcut: "A",
+            available: props.subagentsAvailable,
+            disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.subagents),
+            onClick: props.onAddSubagents,
+          },
+        ]
+      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -518,6 +540,8 @@ function surfaceTitle(
       return `!${surface.number}`;
     case "pull-requests":
       return resolve(msg("Linked items"));
+    case "subagents":
+      return resolve(msg("Subagents"));
     case "issue":
       // A git host numbers its issues; a tracker with keys of its own, such as Linear, names them.
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
@@ -540,11 +564,13 @@ function SurfaceIcon({
   theme,
   environmentId,
   pullRequestStatusSeeds,
+  subagentsStatus,
 }: {
   surface: RightPanelSurface;
   theme: "light" | "dark";
   environmentId: EnvironmentId | null;
   pullRequestStatusSeeds: Readonly<Record<string, PullRequestTabStatusSeed>> | undefined;
+  subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
 }) {
   switch (surface.kind) {
     case "diff":
@@ -572,6 +598,21 @@ function SurfaceIcon({
       );
     case "pull-requests":
       return <PullRequestGlyph.link className="size-3 shrink-0" />;
+    case "subagents":
+      return (
+        <>
+          <Bot className="size-3 shrink-0" />
+          {subagentsStatus ? (
+            <span
+              className={cn(
+                "absolute -top-0.5 -right-0.5 size-1.5 rounded-full",
+                subagentsStatus === "running" ? "bg-muted-foreground" : "bg-info",
+              )}
+              aria-hidden
+            />
+          ) : null}
+        </>
+      );
     case "issue":
       return <IssueSurfaceIcon surface={surface} environmentId={environmentId} />;
     case "thread":
@@ -638,6 +679,7 @@ function RightPanelTabContent(props: {
   theme: "light" | "dark";
   environmentId: EnvironmentId | null;
   pullRequestStatusSeeds: Readonly<Record<string, PullRequestTabStatusSeed>> | undefined;
+  subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
   onActivate: (surface: RightPanelSurface, extendSelection: boolean) => void;
   onKeepFile: (relativePath: string) => void;
   onClose: (surface: RightPanelSurface) => void;
@@ -657,6 +699,17 @@ function RightPanelTabContent(props: {
         ? sideChatShell.title
         : formatSubagentDisplayTitle(sideChatShell.title);
   const sideChatState = sideChatTabState(sideChatShell);
+  const subagentsTabState =
+    surface.kind !== "subagents" ||
+    props.subagentsStatus === null ||
+    props.subagentsStatus === undefined
+      ? null
+      : props.subagentsStatus === "approval"
+        ? "needs approval"
+        : props.subagentsStatus === "user_input"
+          ? "needs input"
+          : "running";
+  const tabActivityState = sideChatState ?? subagentsTabState;
   return (
     <>
       <PanelTabCloseButton label={gt`Close ${{ title }}`} onClick={() => props.onClose(surface)}>
@@ -665,6 +718,7 @@ function RightPanelTabContent(props: {
           theme={props.theme}
           environmentId={props.environmentId}
           pullRequestStatusSeeds={props.pullRequestStatusSeeds}
+          subagentsStatus={props.subagentsStatus}
         />
         {props.pending ? (
           <span
@@ -680,9 +734,9 @@ function RightPanelTabContent(props: {
             className="cursor-pointer flex min-w-0 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md"
             aria-pressed={props.active || props.selected}
             aria-label={
-              sideChatState === null
+              tabActivityState === null
                 ? undefined
-                : gt`${{ title }}, ${{ state: messages(SIDE_CHAT_STATE_LABELS[sideChatState]) }}`
+                : gt`${{ title }}, ${{ state: messages(SIDE_CHAT_STATE_LABELS[tabActivityState]) }}`
             }
             onDoubleClick={(event) => {
               if (!event.shiftKey && isPreviewFileSurface(surface)) {
@@ -1066,6 +1120,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       onClick: props.onAddPullRequests,
     },
 
+    ...(props.onAddSubagents
+      ? [
+          {
+            label: msg("Subagents"),
+            icon: Bot,
+            shortcut: "A",
+            available: props.subagentsAvailable === true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.subagents),
+            onClick: props.onAddSubagents,
+          },
+        ]
+      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -1372,6 +1438,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                         theme={resolvedTheme}
                         environmentId={props.environmentId}
                         pullRequestStatusSeeds={props.pullRequestStatusSeeds}
+                        subagentsStatus={props.subagentsStatus}
                         onActivate={onActivateTab}
                         onKeepFile={onKeepFileTab}
                         onClose={props.onCloseSurface}
@@ -1492,12 +1559,14 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddFiles={props.onAddFiles}
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
+            onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}
             filesAvailable={props.filesAvailable}
             pullRequestAvailable={props.pullRequestAvailable}
             pullRequestsAvailable={props.pullRequestsAvailable}
+            subagentsAvailable={props.subagentsAvailable === true}
             sideChatAvailable={props.sideChatAvailable === true}
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}
           />

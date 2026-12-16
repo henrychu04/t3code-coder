@@ -60,11 +60,12 @@ export const liveShellEnvironmentIdsAtom = Atom.make((get) => {
 }).pipe(Atom.withLabel("web-live-shell-environment-ids"));
 
 export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
-  const catalog = AsyncResult.value(get(environmentCatalog.catalogAtom));
-  if (Option.isNone(catalog)) {
+  const catalog = get(environmentCatalog.catalogValueAtom);
+  // Coder: no primary environment is expected, so a ready catalog is enough (#51977).
+  if (!catalog.isReady) {
     return false;
   }
-  for (const environmentId of catalog.value.entries.keys()) {
+  for (const environmentId of enabledEnvironmentIds(catalog)) {
     if (Option.isSome(get(environmentShell.stateValueAtom(environmentId)).snapshot)) {
       continue;
     }
@@ -72,7 +73,11 @@ export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
       get(environmentCatalog.stateAtom(environmentId)),
       () => AVAILABLE_CONNECTION_STATE,
     );
-    if (connectionProjectionPhase(connection) !== "disconnected") {
+    // An enabled environment only reads as available until its supervisor publishes.
+    if (
+      connection.phase === "available" ||
+      connectionProjectionPhase(connection) !== "disconnected"
+    ) {
       return false;
     }
     if (connection.phase === "backoff" && connection.desired && connection.attempt <= 2) {

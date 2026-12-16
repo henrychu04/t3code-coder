@@ -28,6 +28,10 @@
     "packages/client-runtime/src/state/threadUndo.ts": ["exports", "nsExports"],
     "packages/shared/src/orchestrationV2DedupedBodies.ts": ["exports", "nsExports"],
     "packages/shared/src/reviewCommentFormat.ts": ["exports", "nsExports"],
+    // 48308f146c sync: the Antigravity and Kiro drivers (cut) read extractPermissionFilePaths
+    // (#49833), and custom-endpoint provider badges (cut) providerInstanceGlyphs (#50979).
+    "packages/provider-acp/src/server/runtimeModel.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/providerInstanceDisplay.ts": ["exports", "nsExports"],
     // c4c0b716c2 sync: #49319 deleted the tests that read these here. Mobile and cloud (cut) read
     // findErrorTraceId, resolveMobileSideThreadPresentation, turnHasChanges,
     // resolveUserMessageGrouping, and the workflow ask helpers; upstream's ACP adapter test (cut)

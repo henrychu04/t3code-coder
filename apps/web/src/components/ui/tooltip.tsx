@@ -14,6 +14,7 @@ import { cn } from "~/lib/utils";
 // Coder: there is no desktop window-controls overlay (upstream's `lib/windowControlsOverlay.ts`),
 // so no native titlebar strip covers the page.
 const useNativeTitlebarHeight = () => 0;
+import { usePortalContainer } from "./portal-container";
 
 // Base UI's default, restated because a padding object zeroes the sides it omits.
 const COLLISION_PADDING = 5;
@@ -172,7 +173,7 @@ function TooltipPopup({
   instantPosition?: boolean;
 }) {
   return (
-    <TooltipPrimitive.Portal>
+    <TooltipPrimitive.Portal container={usePortalContainer()}>
       <TooltipPositioner
         align={align}
         anchor={anchor}

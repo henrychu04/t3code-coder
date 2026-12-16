@@ -68,6 +68,7 @@ import {
   type CompactServerConfig,
   type ResolvedKeybindingsConfig,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
+  type ServerConfig as ClientServerConfig,
   type ServerConfigStreamEvent,
   type ServerDirectEndpoint,
   type ServerLifecycleStreamEvent,
@@ -230,6 +231,44 @@ const isOrchestratorThreadAlreadyExistsError = Schema.is(
   Orchestrator.OrchestratorThreadAlreadyExistsError,
 );
 
+// Coder: upstream's `withLateConfigDiscovery` also delivers late editors, remote open targets, and
+// direct endpoints, which the helper does not discover. Only #51212's late scratch root is carried,
+// with the accumulator cases its snapshot needs.
+const withLateScratchRoot = <E, R>(
+  config: ClientServerConfig,
+  liveUpdates: Stream.Stream<ServerConfigStreamEvent, E, R>,
+  scratchRoot: Effect.Effect<Option.Option<string>>,
+): Stream.Stream<ServerConfigStreamEvent, E, R> => {
+  if (config.scratchWorkspaceRoot !== undefined) return liveUpdates;
+  // A Git check that timed out during the snapshot left scratch off; deliver it once Git answers.
+  const lateScratchRoot = Stream.fromEffect(scratchRoot).pipe(
+    Stream.catchCause(() => Stream.empty),
+    Stream.filter(Option.isSome),
+    Stream.map((root) => ({ type: "scratchRootResolved" as const, root: root.value })),
+  );
+  return Stream.merge(liveUpdates, lateScratchRoot).pipe(
+    Stream.mapAccum(
+      (): ClientServerConfig => config,
+      (current, event): readonly [ClientServerConfig, ReadonlyArray<ServerConfigStreamEvent>] => {
+        switch (event.type) {
+          case "scratchRootResolved": {
+            const next = { ...current, scratchWorkspaceRoot: event.root };
+            return [next, [{ version: 1, type: "snapshot", config: next }]];
+          }
+          case "keybindingsUpdated":
+            return [{ ...current, ...event.payload }, [event]];
+          case "providerStatuses":
+            return [{ ...current, providers: event.payload.providers }, [event]];
+          case "settingsUpdated":
+            return [{ ...current, settings: event.payload.settings }, [event]];
+          default:
+            return [current, [event]];
+        }
+      },
+    ),
+  );
+};
+
 // A failed scan leaves no cwd snapshot, so a client without the machine catalog gets it
 // as a pending snapshot, which it shows while it retries the scan.
 function workspaceSnapshotOrCatalog(
@@ -296,7 +335,10 @@ function withoutWorkspaceSnapshots(
     return catalogDigests
       ? {
           ...provider,
-          slashCommands: [],
+          // Kept so clients can offer compaction before they load the catalog.
+          slashCommands: provider.slashCommands
+            .filter(({ name }) => name === "compact")
+            .map(({ name }) => ({ name })),
           skills: [],
           catalogDigest: machineCatalogDigest(provider),
         }
@@ -1732,7 +1774,7 @@ const layerWsRpc = () =>
         function* (
           options:
             | { readonly location: "active"; readonly familyOf: ThreadId }
-            | { readonly worktreePath: string },
+            | { readonly worktreePath: string; readonly insideWorktreePath: true },
           message: string,
         ) {
           const { threads, snapshotSequence } = yield* loadShellSnapshotParts({
@@ -1971,9 +2013,10 @@ const layerWsRpc = () =>
             ),
           ),
         [ORCHESTRATION_V2_WS_METHODS.getWorktreeThreadIds]: (input) =>
-          // Archived threads still own their checkout, so they keep the worktree too.
+          // Archived threads still own their checkout, and a thread in a folder inside the worktree
+          // loses its files with it, so both keep the worktree too.
           readOmittableShellRows(
-            { worktreePath: input.worktreePath },
+            { worktreePath: input.worktreePath, insideWorktreePath: true },
             "Failed to load the worktree's threads",
           ).pipe(Effect.map(({ threads }) => ({ threadIds: threads.map((thread) => thread.id) }))),
         [ORCHESTRATION_V2_WS_METHODS.getThreadProjection]: (input) => {
@@ -2117,6 +2160,7 @@ const layerWsRpc = () =>
                     runtimeMode: input.runtimeMode,
                     interactionMode: input.interactionMode,
                     workspaceStrategy,
+                    ...(input.group === undefined ? {} : { group: input.group }),
                     ...(input.initialMessage === undefined
                       ? {}
                       : {
@@ -3189,6 +3233,11 @@ const layerWsRpc = () =>
                 ),
               );
 
+              const lateUpdates = withLateScratchRoot(
+                config,
+                liveUpdates,
+                managedFolders.settledScratchRoot,
+              );
               // Coder: typed as the stream event, so either branch joins the fork's `Stream.make`
               // snapshot.
               const updates: Stream.Stream<
@@ -3196,13 +3245,13 @@ const layerWsRpc = () =>
                 Stream.Error<typeof liveUpdates>,
                 Stream.Services<typeof liveUpdates>
               > = input.providerStatusDeltas === true || input.checkStampDeltas === true
-                ? liveUpdates.pipe(
+                ? lateUpdates.pipe(
                     withConfigDeltas(config.providers, {
                       providerStatusDeltas: input.providerStatusDeltas === true,
                       checkStampDeltas: input.checkStampDeltas === true,
                     }),
                   )
-                : liveUpdates;
+                : lateUpdates;
               const events = Stream.concat(
                 Stream.make({ version: 1 as const, type: "snapshot" as const, config }),
                 updates,

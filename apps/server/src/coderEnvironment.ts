@@ -109,9 +109,13 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   vcsBranchStatus: true,
   // Links are the gateway's workspace link rules; calls between workspaces go through its hub.
   peerLinks: true,
+  // Labs → Thread groups; `t3_thread_group` runs over the bridge and, between workspaces, the hub.
+  threadGroups: true,
   linkFence: true,
   // A handoff's bundle arrives through the gateway hub's transfer (`coderHub.ts`).
   threadImport: true,
+  // `t3_thread_wait` names the waited run's own answer (#50798), also for a call through the hub.
+  runScopedThreadWait: true,
 } satisfies ExecutionEnvironmentCapabilities;
 
 export const CODER_OMITTED_CAPABILITIES = {

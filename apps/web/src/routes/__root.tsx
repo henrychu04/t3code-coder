@@ -20,6 +20,8 @@ import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost } from "../components/LazyRootDialogs";
 import { ThreadWorkspaceDialogHost } from "../components/chat/ThreadWorkspaceDialog";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
+import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
+import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
 import { WorktreeLayoutApprovalDialogHost } from "../components/WorktreeLayoutApprovalDialogHost";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
@@ -77,6 +79,7 @@ function RootRouteView() {
     <CommandPalette>
       <AppSidebarLayout>
         <Outlet />
+        <ThreadPopoutHost />
       </AppSidebarLayout>
     </CommandPalette>
   );
@@ -91,6 +94,7 @@ function RootRouteView() {
           <ConfirmDialogHost />
           <WorktreeLayoutApprovalDialogHost />
           <CustomSnoozeDialogHost />
+          <ThreadGroupDialogHost />
           <ThreadHandoffDialogHost />
           <ThreadWorkspaceDialogHost />
           <ProjectCloneToastCoordinator />
