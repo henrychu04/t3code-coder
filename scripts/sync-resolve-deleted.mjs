@@ -999,6 +999,14 @@ const DELETED_PATHS = {
   // pull request list, and workspace state); and #51386's browser test, which needs upstream's
   // fake environment.
   "48308f146c cuts": [
+    "apps/server/src/peer/PeerNameLookup.ts",
+    "apps/server/src/peer/peerNameLookupWorker.ts",
+    "apps/server/src/outboundHttp.ts",
+    "apps/web/vite/desktopFrontend.ts",
+    "apps/web/src/desktopFrontend.test.ts",
+    "apps/web/src/connection/onboarding.ts",
+    "packages/client-runtime/src/state/pullRequestDiffHttp.ts",
+    "patches/knip@6.53.0.patch",
     "apps/server/src/process/windowsShellOpen.ts",
     "apps/server/src/process/windowsShellOpen.test.ts",
     "apps/server/src/process/windowsShellOpenWorker.ts",

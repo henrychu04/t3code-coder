@@ -1586,12 +1586,12 @@ it.effect.each(["committed", "unborn"] as const)(
 
 it.effect("restores empty checkpoints without changing paths outside the workspace", () =>
   Effect.gen(function* () {
-    // Coder: #50743's case-insensitive second pass fails this on macOS in upstream's own copy too.
-    if (MACOS_HOST) return;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const driver = yield* GitVcsDriver.makeVcsDriverShape();
     for (const nested of [false, true]) {
+      // Coder: #50743's second pass fails only the nested case on macOS in upstream too.
+      if (nested && MACOS_HOST) continue;
       const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-empty-checkpoint-" });
       yield* runGit(root, ["init"]);
       yield* runGit(root, ["config", "user.email", "test@test.com"]);

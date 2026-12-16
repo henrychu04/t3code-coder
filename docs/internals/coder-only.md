@@ -625,7 +625,7 @@ checks that every name here still exists and that every modified upstream file i
   are not the declared type, so #44902's media-type sniff is not taken; bridge sessions get
   `t3ToolBridgeInstructions` with upstream's background-wait and `send_to_user` text (#51045
   dropped the ToolSearch sentence the fork used to strip); no `deviceToolsAvailable` input or
-  device `SubagentStart` hook (#31540's browser hook stays upstream's, inert without `preview`); `resolveBypassAvailability` reads the settings files (cached
+  device `SubagentStart` hook (#31540's browser hook stays upstream's, disabled by passing `browserToolsAvailable: false` even with user MCP servers); `resolveBypassAvailability` reads the settings files (cached
   remote, user, project, local, managed) where upstream calls the SDK's `resolveSettings`, and
   `resolveSubagentPromptCacheTtl` reads `subagentPromptCacheTtl` from them (last set wins).
   `Drivers/ClaudeSkills.ts` keeps `claudeSettingsPaths` exported for that. Upstream's out-of-process
@@ -1335,11 +1335,11 @@ checks that every name here still exists and that every modified upstream file i
 - Localhost links (#44452): chat and terminal links go through upstream's
   `browser/useOpenInSystemBrowser.ts` (from `useOpenLink.ts`, `ChatMarkdown.tsx`, and
   `ThreadTerminalDrawer.tsx`), whose forward step is Forward's: an http(s) link to localhost,
-  127.0.0.1, or ::1 in a connected workspace reuses that workspace's saved TCP rule for the port
+  127.0.0.1, ::1, 0.0.0.0, or [::] in a connected workspace reuses that workspace's saved TCP rule for the port
   once Coder reports it running, starting a stopped or failed one again (`findServerForward`,
   `readyServerForward`), or saves Forward's rule and waits for it (`forwardServer`), with a tab
   opened during the click, then opens `forwardedServerUrl` with the link's path, query, and
-  hash. A link to the gateway's own port (a copied thread link) and other links open directly;
+  hash. A loopback link to the gateway's port opens directly. Wildcard hosts still use a forward on that port;
   a disconnected workspace shows upstream's "runs on another machine" error, a failed forward
   its own error, and a blocked tab the forwarded address. There is no desktop forward or
   private-address fallback (`browserTargetResolver.ts`, `state/portForwards.ts`).
@@ -1688,7 +1688,7 @@ checks that every name here still exists and that every modified upstream file i
   `GitManager.test.ts`'s #51541 case publishes GitLab's merge request head ref;
   `canvasStore.test.ts` drops #51635's dragged-preview case; the fork-only
   `useThreadActionMenu.test.tsx` mocks #51000's `readEnvironmentThreadGroupsEnabled`;
-  `GitVcsDriver.test.ts`'s empty-checkpoint restore returns early on macOS, where #50743's
+  `GitVcsDriver.test.ts`'s empty-checkpoint restore skips only the nested case on macOS, where #50743's
   case-insensitive pass fails it in upstream's own copy too; `ProjectionStore.test.ts` runs #52035's VM-step comparison only where Node has
   `StatementSync.stat`; and `ChatView.bootstrapThreadModel.browser.test.tsx` (#51386) is not carried,
   since it needs upstream's cut fake environment harness.
@@ -2322,8 +2322,8 @@ them, the file is named here.
     notice (#47724), Devin skills (#40280), OpenCode's pre-update stop (#51876), usage limit bar
     fill (#49835), environment auth failure reasons (#49759), the MCP sign-in dismissal (#51141;
     its move-failure dismissal is carried), device tools by opened id (#51711), the Browser
-    panel's history and startup errors (#50624, #50651), Claude's browser and device guidance
-    blocks (#31540), and #51516's export of `formatBytes.ts`'s `formatFixed`, which only
+    panel's history and startup errors (#50624, #50651), Claude's device guidance
+    block (#31540), and #51516's export of `formatBytes.ts`'s `formatFixed`, which only
     Diagnostics reads.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
