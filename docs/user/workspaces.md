@@ -67,7 +67,7 @@ gateway starts; a rule that failed stays stopped until you restart it or change 
 A dev server a thread started can also be forwarded from the thread details card's **Servers**
 section, which saves the same kind of TCP rule (see [Thread sidebar](thread-sidebar.md)).
 
-Links to `localhost`, `127.0.0.1`, or `::1` in agent replies and terminals point at the workspace,
+Links to `localhost`, `127.0.0.1`, `::1`, `0.0.0.0`, or `[::]` in agent replies and terminals point at the workspace,
 not this computer. Opening one uses the workspace's saved TCP rule for that port, starting it again
 if it stopped, or saves one the same way, and opens it once the forward is ready, keeping the
 link's path and query. If the workspace is not connected, T3 Coder says the address runs on another
@@ -108,10 +108,32 @@ thread moves and picks up where it said it would. Sending a message before then 
 The thread continues there in a new worktree of the project with the same repository, and the copy
 here becomes read-only with a way to open it there. The project has to exist in the other workspace
 already. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the
-branch first. A long conversation arrives with its most recent messages. Thread moves require a
-repository without Git submodules. If the other workspace's branch has commits this one lacks, the
-move is refused and nothing changes on either side. Repositories with Git LFS files stay where they
-are.
+branch first. A long conversation arrives with its most recent messages. The repository must have at least
+one commit. If the destination branch has commits this workspace lacks, the move is refused and
+nothing changes on either side.
+
+Scheduled tasks that send to the thread stay in the original workspace and turn off the next time
+they run. Create them again in the destination workspace.
+
+Commit and push changes inside submodules first. The destination checks them out from their remotes
+according to its worktree submodule setting. If that setting is **Skip**, commit any changes to the
+parent repository's submodule references or choose another setting before moving. To run Git
+submodule commands in the new worktree later, run `git submodule init -- <path>` there first.
+
+Stage renames, copies and deletions of Git LFS files. Commit and push new or changed LFS content
+before moving. LFS files inside a submodule cannot move. Other LFS files arrive as pointers.
+Downloading their contents requires Git LFS and a trusted LFS endpoint in the destination workspace.
+If the agent cannot verify the endpoint, it will ask you to confirm it first.
+
+Let subagents finish or stop them before moving. Their threads stay in the original workspace.
+The conversation carries their tasks and last reports, with shorter summaries for older tasks
+when space is limited.
+
+For a subagent's separate checkout, the report gives the remote commit if all work missing from
+the thread's branch was pushed. Unpushed work travels on a `t3code/moved/…` branch. Its last
+commit includes uncommitted changes. If the staged version differed, the preceding commit preserves
+it. These branches travel with the thread on later moves. The report lists work left behind, such
+as a checkout with unpushed LFS files or one that would put the bundle over 50 MB.
 
 The code travels as a Git bundle through T3 Coder on your computer, in memory and one piece at a
 time; nothing is written to disk on the way. A move needs a link from this workspace to the other

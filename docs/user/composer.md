@@ -108,6 +108,15 @@ had typed in the composer before starting the edit is restored afterwards. If th
 starts or is removed while you are editing, the edit ends: changed content moves into the composer
 when it is empty, and is discarded otherwise.
 
+## Quote an assistant response
+
+Select text in an assistant message or an expanded proposed plan and click **Cite** in the toolbar
+next to the selection. Click the pencil on the chip to add or edit a comment. Click the chip to
+jump back to the source.
+
+Quoted text and comments count toward the message length limit and are preserved when you copy,
+paste or stash a prompt.
+
 ## Inline context
 
 Review comments and pasted images appear as chips within the prompt alongside file mentions,
