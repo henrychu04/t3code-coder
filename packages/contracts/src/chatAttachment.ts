@@ -269,7 +269,8 @@ export const ChatAttachment = Schema.Union([
   LegacyPastedImageAttachment,
 ]).pipe(
   Schema.decodeTo(
-    KnownChatAttachment,
+    // The union above already applies `ChatFileAttachment`'s wire form, so this targets its type.
+    Schema.toType(KnownChatAttachment),
     SchemaTransformation.transform({
       decode: (attachment): typeof KnownChatAttachment.Type => {
         if ("mimeType" in attachment) return attachment;
