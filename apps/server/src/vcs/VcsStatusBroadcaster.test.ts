@@ -2115,7 +2115,7 @@ describe("Coder auto-pull policy", () => {
             remoteStatus: () => Effect.sync(() => ({ ...baseRemoteStatus, behindCount })),
             invalidateStatus: () => Effect.void,
             invalidateLocalStatus: () => Effect.void,
-            pullCurrentBranch: () =>
+            autoPullDefaultBranch: () =>
               Effect.sync(() => {
                 pullCalls++;
                 behindCount = 0;
