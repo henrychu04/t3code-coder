@@ -62,10 +62,14 @@ const removeContentsExceptGit = Effect.fn("WorktreeRemoval.removeContentsExceptG
 ) {
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  // In a bundle import.meta.url is bin.mjs; development and tests use this source module.
+  // Coder: the helper entry point dispatches `__remove-worktree-contents` (upstream's server
+  // `bin.ts` is not carried). In the helper bundle import.meta.url is that bundle; from source it is
+  // the helper's bin.ts.
   const entry = yield* path
     .fromFileUrl(
-      new URL(import.meta.url.endsWith(".ts") ? "../bin.ts" : "./bin.mjs", import.meta.url),
+      import.meta.url.endsWith(".ts")
+        ? new URL("../../../coder-helper/src/bin.ts", import.meta.url)
+        : new URL(import.meta.url),
     )
     .pipe(Effect.orDie);
   const child = yield* spawner.spawn(

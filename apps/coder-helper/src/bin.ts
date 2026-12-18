@@ -1,7 +1,11 @@
-// Coder: upstream's `bin.ts` dispatch for `DocumentText.ts`, which runs office document text
-// extraction in a child process of the server's own entry point; here that is the helper bundle.
-// Both branches import lazily so the extraction child loads only its worker, as upstream's does.
-if (process.argv[2] === "__document-text") {
+// Coder: upstream's `bin.ts` dispatch for `worktreeRemoval.ts` and `DocumentText.ts`, which delete a
+// worktree's files and extract office document text in a child process of the server's own entry
+// point; here that is the helper bundle. Every branch imports lazily so a child loads only its
+// worker, as upstream's does.
+if (process.argv[2] === "__remove-worktree-contents") {
+  const { removeWorktreeContents } = await import("t3/src/vcs/worktreeContentsWorker.ts");
+  await removeWorktreeContents(process.argv[3]!);
+} else if (process.argv[2] === "__document-text") {
   const { extractDocumentText } = await import("t3/src/provider/documentTextWorker.ts");
   try {
     process.stdout.write(await extractDocumentText(process.argv[3]!, process.argv[4]!));
