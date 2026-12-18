@@ -457,6 +457,12 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   upstream toolkit over the bridge and cut any new path that hands a provider T3's MCP endpoint.
   Listeners inside the workspace are otherwise allowed. Search the range:
   `git diff "$MB" "$SHA" -- apps/server/src packages ':!*.test.*' | rg '^\+.*(mcp_servers|mcpServers|McpHttpServer)'`.
+- **Child processes of the entry point.** Upstream code can re-run its own `bin.ts` with a hidden
+  argument; the fork's entry point is `apps/coder-helper/src/bin.ts`, so an undispatched argument
+  starts a second helper instead. 447c4291c4's #52154 added `__remove-worktree-contents`, and only
+  `pnpm knip:check` noticed (an unused worker file). Compare the dispatches and dispatch each
+  carried one there:
+  `git diff "$MB" "$SHA" -- apps/server/src/bin.ts apps/server/src/binMain.ts | grep '^+.*command ==='`.
 - **Capabilities.** `coderEnvironment.test.ts` fails when upstream adds an
   `ExecutionEnvironmentCapabilities` key; decide it (advertise, or add to
   `CODER_OMITTED_CAPABILITIES` with a reason).
