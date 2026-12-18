@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the test reads files and starts processes directly
 import { deepStrictEqual, rejects, strictEqual } from "node:assert";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { EventEmitter } from "node:events";

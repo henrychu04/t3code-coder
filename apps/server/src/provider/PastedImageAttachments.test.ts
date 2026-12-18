@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the test reads files and starts processes directly
 import * as NodeFS from "node:fs/promises";
 import * as NodePath from "node:path";
 

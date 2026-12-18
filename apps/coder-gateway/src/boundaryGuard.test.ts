@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the test reads files and starts processes directly
 // A mechanical check of the laptop boundary in AGENTS.md: the gateway and coder-cli sources may
 // reach only loopback, may spawn only the Coder CLI or the OS browser opener, and write no file
 // but the T3 Coder config and the saved port. It reads the sources as text, so it stays fast and

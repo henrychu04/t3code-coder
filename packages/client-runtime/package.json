@@ -87,6 +87,10 @@
       "types": "./src/handoffRequest.ts",
       "default": "./src/handoffRequest.ts"
     },
+    "./scheduled-task-destination": {
+      "types": "./src/scheduledTaskDestination.ts",
+      "default": "./src/scheduledTaskDestination.ts"
+    },
     "./work-log/embedded-scripts": {
       "types": "./src/work-log/embeddedScripts.ts",
       "default": "./src/work-log/embeddedScripts.ts"
@@ -262,10 +266,6 @@
     "./state/issue-trackers": {
       "types": "./src/state/issueTrackers.ts",
       "default": "./src/state/issueTrackers.ts"
-    },
-    "./state/source-control": {
-      "types": "./src/state/sourceControl.ts",
-      "default": "./src/state/sourceControl.ts"
     },
     "./state/terminal": {
       "types": "./src/state/terminal.ts",

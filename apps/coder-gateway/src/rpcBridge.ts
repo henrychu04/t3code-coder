@@ -36,7 +36,7 @@ export interface WorkspaceRpcBridgeOptions {
   readonly cleanupTimeout?: Duration.Input;
 }
 
-// @effect-diagnostics-next-line extendsNativeError:off -- Coder: native error the gateway matches with instanceof and renders by message at the HTTP boundary.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- Coder: native error the gateway matches with instanceof and renders by message at the HTTP boundary.
 export class RpcBridgeConflictError extends Error {
   readonly _tag = "RpcBridgeConflictError";
 
@@ -46,7 +46,7 @@ export class RpcBridgeConflictError extends Error {
   }
 }
 
-// @effect-diagnostics-next-line extendsNativeError:off -- Coder: native error the gateway matches with instanceof and renders by message at the HTTP boundary.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- Coder: native error the gateway matches with instanceof and renders by message at the HTTP boundary.
 export class RpcBridgeSessionError extends Error {
   readonly _tag = "RpcBridgeSessionError";
   readonly kind: "protocol" | "helper";

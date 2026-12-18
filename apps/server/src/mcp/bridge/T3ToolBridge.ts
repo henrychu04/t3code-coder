@@ -112,14 +112,14 @@ const isReadOnly = (tool: Tool.Any) => Context.get(tool.annotations, Tool.Readon
  * What `--list` and `--schema` show; built from the tool definitions alone. Schemas are the compact
  * ones upstream's MCP server advertises.
  */
-export const T3_TOOL_CATALOG: ReadonlyArray<FileBridgeCatalogEntry> = [
-  ...Object.values(BridgedToolkit.tools as Record<string, Tool.Any>).map((tool) => ({
-    name: tool.name,
-    description: Tool.getDescription(tool) ?? "",
-    readOnly: isReadOnly(tool),
-    inputSchema: advertisedJsonSchema(tool),
-  })),
-];
+export const T3_TOOL_CATALOG: ReadonlyArray<FileBridgeCatalogEntry> = Object.values(
+  BridgedToolkit.tools as Record<string, Tool.Any>,
+).map((tool) => ({
+  name: tool.name,
+  description: Tool.getDescription(tool) ?? "",
+  readOnly: isReadOnly(tool),
+  inputSchema: advertisedJsonSchema(tool),
+}));
 
 const THREAD_GROUP_TOOL = ThreadToolkit.tools.t3_thread_group.name;
 const CATALOG_WITHOUT_THREAD_GROUPS = T3_TOOL_CATALOG.filter(
@@ -199,7 +199,7 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
       if (request.tool === THREAD_GROUP_TOOL && !threadGroups) {
         return yield* failure("UnknownTool", "Unknown T3 tool. Run --list to see the tools.");
       }
-      // @effect-diagnostics-next-line anyUnknownInErrorContext:off - name-based dispatch erases each tool's error type; mapped below.
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- name-based dispatch erases each tool's error type; mapped below.
       return yield* (
         toolkit.handle as (
           name: string,

@@ -11,7 +11,7 @@
  *
  * @module provider/Drivers/ClaudeAgentSdk
  */
-// @effect-diagnostics nodeBuiltinImport:off -- Reads the workspace-owned Claude transcript store.
+// oxlint-disable effecttsgo/node-builtin-import -- Reads the workspace-owned Claude transcript store.
 import { constants } from "node:fs";
 import { open, readdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";

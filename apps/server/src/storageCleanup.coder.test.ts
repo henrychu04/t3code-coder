@@ -1,5 +1,5 @@
 // Coder: artifact retention and worktree safety for the workspace helper's storage cleanup.
-// @effect-diagnostics-next-line nodeBuiltinImport:off - fixture paths are joined with Node's path.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- fixture paths are joined with Node's path.
 import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";

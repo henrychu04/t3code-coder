@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the guarded file read needs open
+// oxlint-disable effecttsgo/node-builtin-import -- the guarded file read needs open
 // flags (O_NOFOLLOW, O_NONBLOCK) the FileSystem service does not expose.
 /** Coder: see "Workspace themes" in docs/internals/coder-only.md.
  * Workspace-published palettes, delivered as decoded metadata through helper stdio.

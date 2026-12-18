@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: a synchronous config reader
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Schema from "effect/Schema";

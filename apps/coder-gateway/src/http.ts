@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the gateway is a plain Node process on the laptop
 import * as NodeHttp from "node:http";
 import * as NodeFS from "node:fs/promises";
 import * as NodePath from "node:path";

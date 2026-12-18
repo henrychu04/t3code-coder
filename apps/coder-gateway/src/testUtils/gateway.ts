@@ -1,5 +1,5 @@
-// @effect-diagnostics unknownInEffectCatch:off -- Coder: test harness wraps the gateway's untyped effects.
-// @effect-diagnostics anyUnknownInErrorContext:off -- Coder: test harness wraps the gateway's untyped effects.
+// oxlint-disable effecttsgo/unknown-in-effect-catch -- Coder: test harness wraps the gateway's untyped effects.
+// oxlint-disable effecttsgo/any-unknown-in-error-context -- Coder: test harness wraps the gateway's untyped effects.
 import { CoderHelperConnectionError } from "@t3tools/coder-cli/helperConnection";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

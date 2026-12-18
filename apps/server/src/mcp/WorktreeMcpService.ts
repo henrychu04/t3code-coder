@@ -186,6 +186,7 @@ const make = Effect.gen(function* () {
       // A thread that cannot be read might be below Full access.
       Effect.orElseSucceed((): TaskFolders.ProjectCommands => "agent-below-full-access"),
     );
+    // Coder: no repository-hooks policy (#53385); its driver half is the cut #42535.
 
     // A project that tracks repositories moves into a task folder: its own folder, which need
     // not be a repository, and a worktree of each tracked one.

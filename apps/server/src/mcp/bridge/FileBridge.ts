@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Coder: a private local-file transport, no listener.
-// @effect-diagnostics globalDate:off globalTimers:off - Coder: the bridge polls with plain Node timers outside Effect.
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: a private local-file transport, no listener.
+// oxlint-disable effecttsgo/global-date, effecttsgo/global-timers -- Coder: the bridge polls with plain Node timers outside Effect.
 /**
  * Coder: the transport that carries T3 tool calls to agents without MCP or a socket.
  *

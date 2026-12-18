@@ -106,6 +106,7 @@ export interface ProviderDriverCreateInput<Config> {
 }
 
 /** create calls with different instanceId/config must share no mutable state. */
+// oxlint-disable-next-line eslint/no-unused-vars -- Coder: `UsageR` stays for upstream's types
 export interface ProviderDriver<Config, R = never, UsageR = never> {
   readonly driverKind: ProviderDriverKind;
   readonly metadata: ProviderDriverMetadata;

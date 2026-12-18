@@ -1,5 +1,5 @@
-// @effect-diagnostics globalTimers:off -- Coder: waits in real time for fake helper stdio traffic.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/global-timers -- Coder: waits in real time for fake helper stdio traffic.
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the test reads files and starts processes directly
 import { deepStrictEqual, rejects, strictEqual } from "node:assert";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { EventEmitter } from "node:events";

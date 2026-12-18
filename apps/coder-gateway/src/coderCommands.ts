@@ -1,6 +1,6 @@
-// @effect-diagnostics globalDate:off -- Coder: formats Coder's build deadline from `coder list` JSON synchronously.
-// @effect-diagnostics globalErrorInEffectFailure:off -- Coder: a cancelled connection fails with the message the settings UI shows.
-// @effect-diagnostics globalJsonInEffect:off -- Coder: parses `coder` CLI JSON output; the caller treats a parse failure as unavailable.
+// oxlint-disable effecttsgo/global-date -- Coder: formats Coder's build deadline from `coder list` JSON synchronously.
+// oxlint-disable effecttsgo/global-error-in-effect-failure -- Coder: a cancelled connection fails with the message the settings UI shows.
+// oxlint-disable effecttsgo/global-json-in-effect -- Coder: parses `coder` CLI JSON output; the caller treats a parse failure as unavailable.
 import type { DiscoveredCoderWorkspace } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 

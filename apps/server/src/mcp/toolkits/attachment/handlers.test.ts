@@ -1,6 +1,6 @@
 // Coder: upstream's attachment cases from `toolkits/core.test.ts`, which runs them through its MCP
 // server; here they call the toolkit as the file bridge does.
-// @effect-diagnostics nodeBuiltinImport:off -- the test writes the workspace file an agent uploads.
+// oxlint-disable effecttsgo/node-builtin-import -- the test writes the workspace file an agent uploads.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

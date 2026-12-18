@@ -1536,6 +1536,7 @@ function OpenCommandPaletteDialog(props: {
       (candidate) => candidate.environmentId === pendingAddProjectEnvironmentId,
     );
     if (!canCreateProjectInEnvironment(environment?.connection.phase)) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Coder: the environment connecting is what continues Add project
     setPendingAddProjectEnvironmentId(null);
     setConnectingCoderWorkspace(null);
     startAddProjectSourceSelection(pendingAddProjectEnvironmentId);

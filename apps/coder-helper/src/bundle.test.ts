@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalTimers:off -- Coder: waits in real time for the spawned helper bundle.
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the test reads files and starts processes directly
+// oxlint-disable effecttsgo/global-timers -- Coder: waits in real time for the spawned helper bundle.
 import { deepStrictEqual, doesNotMatch, match, strictEqual } from "node:assert";
 import { spawn } from "node:child_process";
 import { once } from "node:events";

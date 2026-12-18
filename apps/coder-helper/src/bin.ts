@@ -4,7 +4,7 @@
 // worker, as upstream's does.
 if (process.argv[2] === "__remove-worktree-contents") {
   const { removeWorktreeContents } = await import("t3/src/vcs/worktreeContentsWorker.ts");
-  await removeWorktreeContents(process.argv[3]!);
+  removeWorktreeContents(process.argv[3]!);
 } else if (process.argv[2] === "__document-text") {
   const { extractDocumentText } = await import("t3/src/provider/documentTextWorker.ts");
   try {

@@ -144,15 +144,17 @@ export function CoderWorkspaceLatency({
   const [cardOpen, setCardOpen] = useState(false);
   const [resourceUsage, setResourceUsage] = useState<CoderWorkspaceResourceUsage | null>(null);
   const [resourceError, setResourceError] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const environment = environments.find((entry) => entry.environmentId === environmentId);
   const workspaceId = coderWorkspaceIdForEnvironment(environmentId);
   const network = workspaceId === null ? undefined : workspaceNetwork[workspaceId];
   const runtime = workspaceId === null ? undefined : workspaceRuntime[workspaceId];
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Coder: another workspace starts without the last one's usage
     setResourceUsage(null);
     setResourceError(false);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Coder: the reset runs when the workspace changes
   }, [workspaceId]);
 
   useEffect(() => {
@@ -192,6 +194,7 @@ export function CoderWorkspaceLatency({
     ) {
       return;
     }
+    // oxlint-disable-next-line react/set-state-in-effect -- Coder: the countdown restarts from the current time when the card opens
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), AUTOSTOP_REFRESH_MS);
     return () => window.clearInterval(timer);

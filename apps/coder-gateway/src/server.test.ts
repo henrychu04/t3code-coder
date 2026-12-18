@@ -1,9 +1,9 @@
-// @effect-diagnostics anyUnknownInErrorContext:off -- Coder: test helpers run untyped gateway effects.
+// oxlint-disable effecttsgo/any-unknown-in-error-context -- Coder: test helpers run untyped gateway effects.
 import {
   startLocalCoderGateway,
   type PromiseCoderHelperConnection as CoderHelperConnection,
 } from "./testUtils/gateway.ts";
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the test reads files and starts processes directly
 import { deepStrictEqual, strictEqual } from "node:assert";
 import { createHash } from "node:crypto";
 import { once } from "node:events";

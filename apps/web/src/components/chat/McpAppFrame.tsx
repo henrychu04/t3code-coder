@@ -330,7 +330,7 @@ export function McpAppFrame(props: {
         }
         const { environmentId } = readLive().props;
         // Coder: copied thread URLs use the loopback gateway origin.
-        const link = parseThreadLinkHref(url, window.location.origin);
+        const link = parseThreadLinkHref(url, [window.location.origin]);
         if (link !== null && (link.environmentId ?? environmentId) === environmentId) {
           const candidates = threadLinkCandidates(link, environmentId);
           const ref = candidates.find((ref) => readThreadShell(ref) !== null) ?? candidates[0]!;

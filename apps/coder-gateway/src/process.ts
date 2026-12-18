@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- This module adapts Node child processes to Effect.
+// oxlint-disable effecttsgo/node-builtin-import -- This module adapts Node child processes to Effect.
 import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 
 import * as Deferred from "effect/Deferred";
@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import type { CoderInvocation } from "@t3tools/coder-cli/command";
 import { terminateChildProcess } from "@t3tools/coder-cli/processTermination";
 
-// @effect-diagnostics-next-line extendsNativeError:off -- Coder: native error the gateway matches with instanceof and renders by message at the HTTP boundary.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- Coder: native error the gateway matches with instanceof and renders by message at the HTTP boundary.
 export class GatewayProcessError extends Error {
   readonly _tag = "GatewayProcessError";
 

@@ -90,20 +90,21 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         title: environmentReconnecting
           ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
           : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`,
-        actions:
-          unavailableConnection.phase !== "connecting" ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              onClick={() =>
-                void handleReconnectActiveEnvironmentStable(
-                  activeEnvironmentUnavailableState.environmentId,
-                )
-              }
-            >
-              {environmentReconnecting ? gt`Retry now` : gt`Reconnect`}
-            </Button>
-          ) : undefined,
+        // The retry button stays mounted while an attempt starts.
+        actions: (
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={unavailableConnection.phase === "connecting"}
+            onClick={() =>
+              void handleReconnectActiveEnvironmentStable(
+                activeEnvironmentUnavailableState.environmentId,
+              )
+            }
+          >
+            {environmentReconnecting ? gt`Retry now` : gt`Reconnect`}
+          </Button>
+        ),
       });
     }
     return items;

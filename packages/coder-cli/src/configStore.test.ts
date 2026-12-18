@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the test reads files and starts processes directly
 import { deepStrictEqual, throws } from "node:assert";
 import * as NodeFS from "node:fs/promises";
 import * as NodeOS from "node:os";

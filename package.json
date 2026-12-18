@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "check": "effect-tsgo vp check",
     "knip": "knip --preprocessor ./scripts/knip-schemas.ts",
     "knip:check": "knip --include files,dependencies --no-config-hints && pnpm knip:exports",
     "build": "pnpm --filter @t3tools/coder-helper build && pnpm --filter @t3tools/web build",
@@ -33,7 +34,7 @@
     "sync:resolve-deleted": "node scripts/sync-resolve-deleted.mjs"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.67.1",
+    "@effect/tsgo": "0.76.2",
     "@types/node": "catalog:",
     "knip": "6.53.0",
     "typescript-legacy": "npm:typescript@~6.0.3",

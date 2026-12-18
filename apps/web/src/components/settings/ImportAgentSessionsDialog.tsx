@@ -148,6 +148,7 @@ function ImportStep({
           project.environmentId === landingProject.environmentId,
       )
     ) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Coder: the imported project arriving is what finishes the import
       setLandingProject(null);
       void onDone(landingProject, importWarningRef.current, importedThreadCountRef.current).then(
         (completed) => {

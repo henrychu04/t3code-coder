@@ -1,5 +1,5 @@
 // Coder: only #41086's program check is carried; see `ClaudeExecutable.ts`.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- lays out fake launcher scripts and symlinks synchronously for the resolver to find
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

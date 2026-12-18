@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the gateway is a plain Node process on the laptop
 import * as NodeHttp from "node:http";
 
 import type { CoderProfileConfig } from "@t3tools/coder-cli/configStore";

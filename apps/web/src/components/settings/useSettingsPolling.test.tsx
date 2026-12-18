@@ -1,3 +1,4 @@
+// oxlint-disable react/globals -- Coder: the probe component hands the hook's value to the test
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
