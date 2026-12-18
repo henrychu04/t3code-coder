@@ -52,6 +52,11 @@
     "packages/shared/src/composerContextReferences.ts": ["exports", "nsExports"],
     "packages/shared/src/markdownScriptPunctuationAutolinks.ts": ["exports", "nsExports"],
     "packages/source-control-core/src/server/PullRequestProvider.ts": ["exports", "nsExports"],
+    // 447c4291c4 sync: mobile (cut) reads readRefExists, the Cursor driver (cut) reads
+    // SKILL_TRAILING_BOUNDARY, and upstream's direct upload route (cut) directFileAttachmentUploadBytes.
+    "packages/client-runtime/src/state/attachments.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/vcs.ts": ["exports", "nsExports"],
+    "packages/shared/src/composerInlineTokens.ts": ["exports", "nsExports"],
     "apps/server/src/auth/PayloadSigner.ts": ["exports", "nsExports"],
     "apps/server/src/auth/ServerSecretStore.ts": ["exports", "nsExports"],
     "apps/server/src/environmentTheme.ts": ["exports", "nsExports"],
