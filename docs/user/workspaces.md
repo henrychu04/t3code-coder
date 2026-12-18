@@ -104,11 +104,12 @@ the workspace and confirm, or decline. Once you accept, the agent finishes its r
 thread moves and picks up where it said it would. Sending a message before then cancels the move.
 
 The thread continues there in a new worktree of the project with the same repository, and the copy
-here becomes read-only with a way to open it there. The project has to exist in the other workspace
-already. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the
+here becomes read-only with a way to open it there. If the thread's branch is already checked out in
+the other workspace, that checkout is left alone and the new worktree starts without a branch, on the
+thread's commit. The project has to exist in the other workspace already. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the
 branch first. A long conversation arrives with its most recent messages. The repository must have at least
-one commit. If the destination branch has commits this workspace lacks, the move is refused and
-nothing changes on either side.
+one commit. If the other workspace's branch is not checked out there and has commits this one lacks,
+the move is refused and nothing changes on either side.
 
 Scheduled tasks that send to the thread stay in the original workspace and turn off the next time
 they run. Create them again in the destination workspace.
@@ -131,7 +132,9 @@ For a subagent's separate checkout, the report gives the remote commit if all wo
 the thread's branch was pushed. Unpushed work travels on a `t3code/moved/…` branch. Its last
 commit includes uncommitted changes. If the staged version differed, the preceding commit preserves
 it. These branches travel with the thread on later moves. The report lists work left behind, such
-as a checkout with unpushed LFS files or one that would put the bundle over 50 MB.
+as a checkout with unpushed LFS files or one that would put the bundle over 50 MB. If the other
+workspace has one of these subagent branches checked out at a different commit, the move is refused.
+Switch that worktree to another branch before you try again.
 
 The code travels as a Git bundle through T3 Coder on your computer, in memory and one piece at a
 time; nothing is written to disk on the way. A move needs a link from this workspace to the other
