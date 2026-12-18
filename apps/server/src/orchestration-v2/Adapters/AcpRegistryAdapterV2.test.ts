@@ -25,11 +25,14 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpProtocol from "effect-acp/protocol";
 
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
+import type { ProviderReplayGate } from "@t3tools/provider-testing/replayGate";
+import type { ProviderContinuationRequest } from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ServerSettings from "../../serverSettings.ts";
 import type { AcpRegistryLiveConfiguration } from "@t3tools/provider-acp-registry/testing";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
@@ -84,6 +87,329 @@ const layerTest = Layer.mergeAll(
   layerHost,
   ServerSettings.layerTest(),
 );
+
+const CLAUDE_ROOT_SESSION = "claude-session";
+
+/** Replay frames of Claude Agent (claude-agent-acp 0.90.0) on ACP v2. */
+const claudeFrames = {
+  open: [
+    { type: "expect_outbound", frame: { kind: "request", method: "initialize", params: "<any>" } },
+    {
+      type: "emit_inbound",
+      frame: {
+        kind: "response",
+        method: "initialize",
+        result: {
+          protocolVersion: 2,
+          info: { name: "@agentclientprotocol/claude-agent-acp", version: "0.90.0" },
+          capabilities: { session: {} },
+          authMethods: [],
+        },
+      },
+    },
+    { type: "expect_outbound", frame: { kind: "request", method: "session/new", params: "<any>" } },
+    {
+      type: "emit_inbound",
+      frame: {
+        kind: "response",
+        method: "session/new",
+        result: { sessionId: CLAUDE_ROOT_SESSION },
+      },
+    },
+  ],
+  update: (sessionId: string, sessionUpdate: Record<string, unknown>) => ({
+    type: "emit_inbound",
+    frame: {
+      kind: "notification",
+      method: "session/update",
+      params: { sessionId, update: sessionUpdate },
+    },
+  }),
+  childState: (parent: string, child: string, state: string) =>
+    claudeFrames.update(parent, {
+      sessionUpdate: "subagent_update",
+      sessionId: child,
+      state: { state },
+    }),
+  /** A prompt Claude takes in and works on. */
+  prompt: (ordinal: number) => [
+    {
+      type: "expect_outbound",
+      frame: { kind: "request", method: "session/prompt", params: "<any>" },
+    },
+    claudeFrames.update(CLAUDE_ROOT_SESSION, {
+      sessionUpdate: "user_message",
+      messageId: `user-${ordinal}`,
+      content: [{ type: "text", text: "test prompt" }],
+    }),
+    {
+      type: "emit_inbound",
+      frame: {
+        kind: "response",
+        method: "session/prompt",
+        result: { messageId: `user-${ordinal}` },
+      },
+    },
+    claudeFrames.update(CLAUDE_ROOT_SESSION, { sessionUpdate: "state_update", state: "running" }),
+  ],
+  idle: (stopReason: string) =>
+    claudeFrames.update(CLAUDE_ROOT_SESSION, {
+      sessionUpdate: "state_update",
+      state: "idle",
+      stopReason,
+    }),
+  closeRequest: {
+    type: "expect_outbound",
+    frame: {
+      kind: "request",
+      method: "session/close",
+      params: { sessionId: CLAUDE_ROOT_SESSION },
+    },
+  },
+  closed: {
+    type: "emit_inbound",
+    frame: { kind: "response", method: "session/close", result: {} },
+  },
+};
+
+const openClaudeReplaySession = Effect.fn("openClaudeReplaySession")(function* (
+  entries: ReadonlyArray<unknown>,
+  replayGate?: ProviderReplayGate,
+  continuationEnabled = true,
+  agentId: string | Record<string, unknown> = "claude-acp",
+  replacementEntries?: ReadonlyArray<unknown>,
+  runtimeMode: "approval-required" | "full-access" = "approval-required",
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const replayDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-lifecycle-" });
+  const scriptPath = yield* path.fromFileUrl(
+    new URL("../../../scripts/acp-replay-agent.ts", import.meta.url),
+  );
+  const makeReplay = Effect.fn("openClaudeReplaySession.makeReplay")(function* (
+    entries: ReadonlyArray<unknown>,
+    name: string,
+  ) {
+    const transcript = yield* decodeAcpReplayTranscript(
+      {
+        provider: ACP_REGISTRY_PROVIDER,
+        protocol: "acp.ndjson-jsonrpc",
+        version: "1",
+        scenario: name,
+        entries: entries as never,
+      },
+      ACP_REGISTRY_PROVIDER,
+    );
+    return makeAcpReplayRuntime({
+      transcript,
+      statusPath: path.join(replayDir, `${name}.json`),
+      scriptPath,
+      childProcessSpawner,
+      fileSystem,
+      ...(replayGate === undefined ? {} : { replayGate }),
+    });
+  });
+  const offers: Array<ProviderContinuationRequest> = [];
+  const offered = yield* Queue.unbounded<void>();
+  const continuationRequests = {
+    offer: (request: ProviderContinuationRequest) =>
+      Effect.sync(() => {
+        offers.push(request);
+      }).pipe(Effect.andThen(Queue.offer(offered, undefined)), Effect.asVoid),
+  };
+  const instanceId = ProviderInstanceId.make("claude-lifecycle");
+  const outgoing = yield* Queue.unbounded<unknown>();
+  let onTermination: NonNullable<
+    AcpSessionRuntime.AcpSessionRuntimeOptions["onTermination"]
+  > = () => Effect.die("Runtime has not started");
+  const replayRuntime = yield* makeReplay(entries, "claude-lifecycle");
+  const replacementRuntime =
+    replacementEntries === undefined
+      ? replayRuntime
+      : yield* makeReplay(replacementEntries, "replacement");
+  let started = false;
+  let retiredRuntimes = 0;
+  const adapterOptions = {
+    instanceId,
+    settings: yield* decodeAcpRegistryAdapterSettings(
+      typeof agentId === "string" ? { agentId } : agentId,
+    ),
+    environment: {},
+    ...(continuationEnabled ? { continuationRequests } : {}),
+    makeRuntime: (runtimeInput: Parameters<typeof replayRuntime>[0]) => {
+      onTermination = runtimeInput.onTermination;
+      const replay = started ? replacementRuntime : replayRuntime;
+      started = true;
+      return replay({
+        ...runtimeInput,
+        protocolLogging: {
+          logIncoming: false,
+          logOutgoing: true,
+          logger: (event) =>
+            event.stage === "raw" && typeof event.payload === "string"
+              ? Queue.offer(outgoing, JSON.parse(event.payload)).pipe(Effect.asVoid)
+              : Effect.void,
+        },
+      }).pipe(
+        Effect.tap(() =>
+          Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              retiredRuntimes += 1;
+            }),
+          ),
+        ),
+      );
+    },
+  };
+  const adapter = yield* makeAcpRegistryAdapterV2(adapterOptions).pipe(
+    Effect.provide(layerInjectedRuntimeCatalog),
+  );
+  const threadId = ThreadId.make("thread-claude-lifecycle");
+  const modelSelection = { instanceId, model: "default" } as const;
+  const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+    runtimeMode,
+    interactionMode: "default",
+    cwd: replayDir,
+  });
+  const runtime = yield* adapter.openSession({
+    threadId,
+    providerSessionId: ProviderSessionId.make("session-claude-lifecycle"),
+    modelSelection,
+    runtimePolicy,
+  });
+  yield* Effect.addFinalizer(() => Effect.sync(() => replayGate?.releaseAll()));
+  if (continuationEnabled && agentId === "claude-acp") {
+    assert.isDefined(
+      runtime.hasPendingBackgroundWork,
+      "Claude ACP v2 must report background work after foreground idle",
+    );
+  }
+  const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+  yield* runtime.events.pipe(
+    Stream.runForEach((event) => Queue.offer(events, event)),
+    Effect.forkScoped,
+  );
+  const providerThread = yield* runtime.ensureThread({ threadId, modelSelection, runtimePolicy });
+  const now = yield* DateTime.now;
+  const turnInput = (
+    ordinal: number,
+    options: { readonly continuation?: boolean } = {},
+  ): ProviderAdapter.ProviderAdapterV2TurnInput => ({
+    appThread: {
+      createdBy: "user",
+      creationSource: "web",
+      id: threadId,
+      projectId: ProjectId.make(`project-claude-lifecycle`),
+      title: "Claude Agent",
+      providerInstanceId: instanceId,
+      modelSelection,
+      runtimeMode,
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      activeProviderThreadId: providerThread.id,
+      lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+      forkedFrom: null,
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
+      settledOverride: null,
+      settledAt: null,
+      lastVisitedAt: null,
+      deletedAt: null,
+    },
+    threadId,
+    runId: RunId.make(`run-claude-lifecycle-${ordinal}`),
+    runOrdinal: ordinal,
+    providerTurnOrdinal: ordinal,
+    attemptId: RunAttemptId.make(`attempt-claude-lifecycle-${ordinal}`),
+    rootNodeId: NodeId.make(`node-claude-lifecycle-${ordinal}`),
+    providerThread,
+    message: {
+      ...(options.continuation === true
+        ? { createdBy: "agent" as const, creationSource: "provider" as const }
+        : { createdBy: "user" as const, creationSource: "web" as const }),
+      messageId: MessageId.make(`message-claude-lifecycle-${ordinal}`),
+      text: "test prompt",
+      attachments: [],
+    },
+    modelSelection,
+    runtimePolicy,
+  });
+  const until = (predicate: (event: ProviderAdapter.ProviderAdapterV2Event) => boolean) =>
+    Effect.gen(function* () {
+      const seen: Array<ProviderAdapter.ProviderAdapterV2Event> = [];
+      while (true) {
+        const event = yield* Queue.take(events);
+        seen.push(event);
+        if (predicate(event)) return seen;
+      }
+    });
+  const throughMarker = (title: string) =>
+    until(
+      (event) =>
+        event.type === "provider_thread.updated" &&
+        event.providerThread.nativeMetadata?.title === title,
+    );
+  const terminal = until((event) => event.type === "turn.terminal").pipe(
+    Effect.map((seen) => {
+      const event = seen.at(-1)!;
+      if (event.type !== "turn.terminal") throw new Error("Missing terminal");
+      return event;
+    }),
+  );
+  return {
+    runtime,
+    providerThread,
+    turnInput,
+    until,
+    throughMarker,
+    terminal,
+    offers,
+    offered,
+    outgoing,
+    retiredRuntimes: () => retiredRuntimes,
+    terminate: () =>
+      onTermination(
+        new EffectAcpErrors.AcpTransportError({
+          detail: "Injected fixture process exit",
+          cause: "test",
+        }),
+      ),
+  };
+});
+
+const claudeMarker = (title: string) =>
+  claudeFrames.update(CLAUDE_ROOT_SESSION, {
+    sessionUpdate: "session_info_update",
+    title,
+  });
+const claudeChild = [
+  claudeFrames.update(CLAUDE_ROOT_SESSION, {
+    sessionUpdate: "tool_call_update",
+    toolCallId: "agent-1",
+    name: "Agent",
+    title: "Review",
+    kind: "think",
+    status: "in_progress",
+    rawInput: { prompt: "Review the code", description: "Review", run_in_background: true },
+  }),
+  claudeFrames.childState(CLAUDE_ROOT_SESSION, "child-1", "running"),
+  claudeFrames.update("child-1", {
+    sessionUpdate: "session_message",
+    messageId: "agent-1",
+    senderSessionId: CLAUDE_ROOT_SESSION,
+    recipientSessionId: "child-1",
+    content: [{ type: "text", text: "Review the code" }],
+  }),
+  claudeFrames.update(CLAUDE_ROOT_SESSION, {
+    sessionUpdate: "tool_call_update",
+    toolCallId: "agent-1",
+    status: "completed",
+    _meta: { claudeCode: { toolResponse: { isAsync: true } } },
+  }),
+];
 
 describe("AcpRegistryAdapterV2", () => {
   it("is registered as the Kilo Code driver with schema defaults", () => {
@@ -1056,4 +1382,253 @@ describe("AcpRegistryAdapterV2", () => {
 
   // Coder: upstream's Copilot lost-session restart cases (#26651) are not carried; the adapter has
   // no Copilot flavor.
+
+  // regression: #52414 standard v2 subagent sessions render whatever the executable is named
+  it.effect.each([
+    { frames: "Claude's Agent tool plus v2 subagent frames", withAgentTool: true },
+    { frames: "only v2 subagent frames", withAgentTool: false },
+  ])("shows a subagent a local v2 agent announces with $frames", ({ withAgentTool }) =>
+    Effect.gen(function* () {
+      const { update } = claudeFrames;
+      const session = yield* openClaudeReplaySession(
+        [
+          ...claudeFrames.open,
+          ...claudeFrames.prompt(1),
+          ...(withAgentTool ? [claudeChild[0]!] : []),
+          update(CLAUDE_ROOT_SESSION, {
+            sessionUpdate: "subagent_update",
+            sessionId: "child-1",
+            title: "Review",
+            description: "general-purpose",
+            state: { state: "running" },
+          }),
+          update("child-1", {
+            sessionUpdate: "session_message",
+            messageId: "agent-1",
+            senderSessionId: CLAUDE_ROOT_SESSION,
+            recipientSessionId: "child-1",
+            content: [{ type: "text", text: "Review the code" }],
+          }),
+          update(CLAUDE_ROOT_SESSION, {
+            sessionUpdate: "subagent_update",
+            sessionId: "child-1",
+            state: { state: "idle", stopReason: "end_turn" },
+          }),
+          ...(withAgentTool
+            ? [
+                update(CLAUDE_ROOT_SESSION, {
+                  sessionUpdate: "tool_call_update",
+                  toolCallId: "agent-1",
+                  status: "completed",
+                }),
+              ]
+            : []),
+          claudeFrames.idle("end_turn"),
+        ],
+        undefined,
+        true,
+        { source: "local", commandPath: "/opt/bin/qoder-acp" },
+      );
+      yield* session.runtime.startTurn(session.turnInput(1));
+      const events = yield* session.until((event) => event.type === "turn.terminal");
+      const child = events.findLast((event) => event.type === "subagent.updated");
+      if (child?.type !== "subagent.updated") throw new Error("Missing subagent card");
+      assert.equal(child.subagent.status, "completed");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("keeps a v2 child announced without a state in one subagent with its tools", () =>
+    Effect.gen(function* () {
+      const { update } = claudeFrames;
+      const session = yield* openClaudeReplaySession(
+        [
+          ...claudeFrames.open,
+          ...claudeFrames.prompt(1),
+          update(CLAUDE_ROOT_SESSION, {
+            sessionUpdate: "subagent_update",
+            sessionId: "child-1",
+            title: "Review",
+          }),
+          update(CLAUDE_ROOT_SESSION, {
+            sessionUpdate: "subagent_update",
+            sessionId: "child-2",
+            title: "Never starts",
+          }),
+          update(CLAUDE_ROOT_SESSION, {
+            sessionUpdate: "session_message",
+            messageId: "outgoing-1",
+            senderSessionId: CLAUDE_ROOT_SESSION,
+            recipientSessionId: "child-1",
+            content: [{ type: "text", text: "Review the code" }],
+          }),
+          update("child-1", {
+            sessionUpdate: "session_message",
+            messageId: "delegate-1",
+            senderSessionId: CLAUDE_ROOT_SESSION,
+            recipientSessionId: "child-1",
+            content: [{ type: "text", text: "Review the code" }],
+          }),
+          update("child-1", {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "read-1",
+            name: "Read",
+            title: "Read package.json",
+            kind: "read",
+            status: "in_progress",
+            rawInput: { file_path: "package.json" },
+          }),
+          update("child-1", {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "read-1",
+            status: "completed",
+          }),
+          update(CLAUDE_ROOT_SESSION, {
+            sessionUpdate: "subagent_update",
+            sessionId: "child-1",
+            state: { state: "idle", stopReason: "end_turn" },
+          }),
+          claudeFrames.idle("end_turn"),
+        ],
+        undefined,
+        true,
+        { source: "local", commandPath: "/opt/bin/qoder-acp" },
+      );
+      yield* session.runtime.startTurn(session.turnInput(1));
+      const events = yield* session.until((event) => event.type === "turn.terminal");
+      const child = events.findLast((event) => event.type === "subagent.updated");
+      if (child?.type !== "subagent.updated") throw new Error("Missing subagent card");
+      assert.equal(child.subagent.status, "completed");
+      assert.equal(child.subagent.title, "Review");
+      const cards = new Set(
+        events.flatMap((event) => (event.type === "subagent.updated" ? [event.subagent.id] : [])),
+      );
+      assert.equal(cards.size, 1);
+      const tool = events.findLast(
+        (event) =>
+          event.type === "turn_item.updated" &&
+          event.turnItem.type === "dynamic_tool" &&
+          event.turnItem.nativeItemRef?.nativeId?.endsWith("read-1") === true,
+      );
+      if (tool?.type !== "turn_item.updated") throw new Error("Missing child tool");
+      assert.equal(tool.turnItem.threadId, child.subagent.childThreadId);
+      assert.isFalse(yield* session.runtime.hasPendingBackgroundWork!);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  // regression: #52414 claude-agent-acp 0.116 publishes each session_message on both sessions
+  it.effect("completes a v2 subagent whose reply is also published on the parent session", () =>
+    Effect.gen(function* () {
+      const { update } = claudeFrames;
+      const message = (sessionId: string, messageId: string, from: string, to: string) =>
+        update(sessionId, {
+          sessionUpdate: "session_message",
+          messageId,
+          senderSessionId: from,
+          recipientSessionId: to,
+          content: [{ type: "text", text: messageId }],
+        });
+      const session = yield* openClaudeReplaySession(
+        [
+          ...claudeFrames.open,
+          ...claudeFrames.prompt(1),
+          update(CLAUDE_ROOT_SESSION, {
+            sessionUpdate: "subagent_update",
+            sessionId: "child-1",
+            title: "Read package name",
+            description: "general-purpose",
+            state: { state: "running" },
+          }),
+          update("child-1", { sessionUpdate: "state_update", state: "running" }),
+          message(CLAUDE_ROOT_SESSION, "delegate", CLAUDE_ROOT_SESSION, "child-1"),
+          message("child-1", "delegate", CLAUDE_ROOT_SESSION, "child-1"),
+          update("child-1", {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "read-1",
+            name: "Read",
+            title: "Read package.json",
+            kind: "read",
+            status: "pending",
+            rawInput: { file_path: "package.json" },
+          }),
+          update("child-1", {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "read-1",
+            status: "completed",
+          }),
+          message("child-1", "reply", "child-1", CLAUDE_ROOT_SESSION),
+          message(CLAUDE_ROOT_SESSION, "reply", "child-1", CLAUDE_ROOT_SESSION),
+          claudeFrames.childState(CLAUDE_ROOT_SESSION, "child-1", "idle"),
+          update("child-1", {
+            sessionUpdate: "state_update",
+            state: "idle",
+            stopReason: "end_turn",
+          }),
+          update(CLAUDE_ROOT_SESSION, {
+            sessionUpdate: "agent_message_chunk",
+            messageId: "root-reply",
+            content: { type: "text", text: "Done." },
+          }),
+          claudeFrames.idle("end_turn"),
+        ],
+        undefined,
+        true,
+        { source: "local", commandPath: "/opt/bin/qoder-acp" },
+      );
+      yield* session.runtime.startTurn(session.turnInput(1));
+      const events = yield* session.until((event) => event.type === "turn.terminal");
+      const terminal = events.at(-1);
+      if (terminal?.type !== "turn.terminal") throw new Error("Missing root terminal");
+      const cards = events.flatMap((event) => (event.type === "subagent.updated" ? [event] : []));
+      assert.deepEqual([...new Set(cards.map((event) => event.subagent.id))].length, 1);
+      assert.equal(cards.at(-1)?.subagent.status, "completed");
+      assert.isFalse(yield* session.runtime.hasPendingBackgroundWork!);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("does not take a nested child's reply on its parent as new work for the parent", () =>
+    Effect.gen(function* () {
+      const { update, childState } = claudeFrames;
+      const message = (sessionId: string, messageId: string, from: string, to: string) =>
+        update(sessionId, {
+          sessionUpdate: "session_message",
+          messageId,
+          senderSessionId: from,
+          recipientSessionId: to,
+          content: [{ type: "text", text: messageId }],
+        });
+      const session = yield* openClaudeReplaySession(
+        [
+          ...claudeFrames.open,
+          ...claudeFrames.prompt(1),
+          update(CLAUDE_ROOT_SESSION, {
+            sessionUpdate: "subagent_update",
+            sessionId: "parent",
+            title: "Plan",
+            state: { state: "running" },
+          }),
+          message("parent", "plan-work", CLAUDE_ROOT_SESSION, "parent"),
+          childState("parent", "nested", "running"),
+          message("nested", "nested-work", "parent", "nested"),
+          message("parent", "nested-reply", "nested", "parent"),
+          childState("parent", "nested", "idle"),
+          childState(CLAUDE_ROOT_SESSION, "parent", "idle"),
+          claudeFrames.idle("end_turn"),
+        ],
+        undefined,
+        true,
+        { source: "local", commandPath: "/opt/bin/qoder-acp" },
+      );
+      yield* session.runtime.startTurn(session.turnInput(1));
+      const events = yield* session.until((event) => event.type === "turn.terminal");
+      const card = events.findLast((event) => event.type === "subagent.updated");
+      if (card?.type !== "subagent.updated") throw new Error("Missing subagent card");
+      assert.equal(card.subagent.status, "completed");
+      assert.isFalse(
+        events.some(
+          (event) => event.type === "message.updated" && event.message.text === "nested-reply",
+        ),
+        "a reply to the parent is not a prompt for it",
+      );
+    }).pipe(Effect.provide(layerTest)),
+  );
 });

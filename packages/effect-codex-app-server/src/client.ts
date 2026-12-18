@@ -19,6 +19,10 @@ import {
 } from "./_internal/shared.ts";
 import { makeChildStdio, makeStderrTail, makeTerminationError } from "./_internal/stdio.ts";
 
+// Coder: managed workspace wrappers can emit a scanner banner before Codex starts its JSONL
+// protocol, so a spawned child may print up to this many bytes of non-JSON lines first.
+const CHILD_PROCESS_STARTUP_PREAMBLE_MAX_BYTES = 16 * 1024;
+
 export interface CodexAppServerClientOptions {
   readonly logIncoming?: boolean;
   readonly logOutgoing?: boolean;
@@ -101,6 +105,7 @@ export const make = Effect.fn("effect-codex-app-server/CodexAppServerClient.make
   stdio: Stdio.Stdio,
   options: CodexAppServerClientOptions = {},
   terminationError?: Effect.Effect<CodexError.CodexAppServerError>,
+  startupPreambleMaxBytes?: number,
 ): Effect.fn.Return<CodexAppServerClient["Service"], never, Scope.Scope> {
   const requestHandlers = new Map<string, ServerRequestHandler>();
   const termination = yield* Deferred.make<never, CodexError.CodexAppServerError>();
@@ -226,6 +231,7 @@ export const make = Effect.fn("effect-codex-app-server/CodexAppServerClient.make
   const transport = yield* CodexProtocol.makeCodexAppServerPatchedProtocol({
     stdio,
     ...(terminationError ? { terminationError } : {}),
+    ...(startupPreambleMaxBytes === undefined ? {} : { startupPreambleMaxBytes }),
     ...(options.logIncoming !== undefined ? { logIncoming: options.logIncoming } : {}),
     ...(options.logOutgoing !== undefined ? { logOutgoing: options.logOutgoing } : {}),
     ...(options.logger ? { logger: options.logger } : {}),
@@ -317,5 +323,6 @@ const makeChildProcessClient = Effect.fn(
     makeChildStdio(handle, stderrTail.awaitDrained),
     options,
     makeTerminationError(handle, stderrTail.read),
+    CHILD_PROCESS_STARTUP_PREAMBLE_MAX_BYTES,
   );
 });

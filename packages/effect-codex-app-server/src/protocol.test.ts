@@ -308,6 +308,34 @@ it.layer(NodeServices.layer)("effect-codex-app-server protocol", (it) => {
       }),
   );
 
+  it.effect("ignores a bounded startup preamble without logging its contents", () =>
+    Effect.gen(function* () {
+      const { stdio, input, output } = yield* makeInMemoryStdio();
+      const events: Array<CodexProtocol.CodexAppServerProtocolLogEvent> = [];
+      const transport = yield* CodexProtocol.makeCodexAppServerPatchedProtocol({
+        stdio,
+        startupPreambleMaxBytes: 16 * 1024,
+        logIncoming: true,
+        logger: (event) =>
+          Effect.sync(() => {
+            events.push(event);
+          }),
+      });
+      const response = yield* transport.request("initialize", {}).pipe(Effect.forkScoped);
+      yield* Queue.take(output);
+
+      yield* Queue.offer(
+        input,
+        encoder.encode(
+          `${"[GS] Inspecting workspace environment\n".repeat(CodexProtocol.MAX_CONSECUTIVE_STRAY_LINES + 1)}${encodeUnknownJsonString({ id: 1, result: { ok: true } })}\n`,
+        ),
+      );
+
+      assert.deepEqual(yield* Fiber.join(response), { ok: true });
+      assert.notInclude(encodeUnknownJsonString(events), "Inspecting workspace environment");
+    }),
+  );
+
   it.effect("keeps processing protocol messages while an approval is pending", () =>
     Effect.gen(function* () {
       const { stdio, input, output } = yield* makeInMemoryStdio();

@@ -33,6 +33,7 @@ export function resolveAgentTools(
     .filter(([, server]) => server.enabled)
     .map(([name, server]) => ({ name, transport: server.transport }))
     .toSorted((left, right) => left.name.localeCompare(right.name));
+  // Coder: no `disabledAgentMcpServers` (#52997, cut with the MCP sign-in notice).
   return agentTools(servers, effective.disabledSkills);
 }
 

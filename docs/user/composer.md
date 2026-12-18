@@ -290,6 +290,9 @@ tokens. Each Claude provider's settings can override it:
   thread as a `/compact` turn sent by T3 Coder.
 - **Never** skips idle compaction and Claude's resume prompt. You can still compact by hand.
 
+A scheduled task that continues the same thread compacts right after its run when its next run comes
+after the cache expires. **Never** turns this off.
+
 The cache lasts about an hour on a Claude subscription and 5 minutes with an API key, Bedrock, or
 Vertex.
 

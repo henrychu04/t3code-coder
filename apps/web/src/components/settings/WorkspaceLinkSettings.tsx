@@ -61,7 +61,7 @@ export function WorkspaceLinkSettings({
       <SettingsSection
         id="workspace-links"
         title="Linked workspaces"
-        description="Let agents in one workspace delegate tasks to and work in another while both are connected. Turn on Linked environments in Labs in both workspaces."
+        description="Let agents in one workspace delegate tasks to and work in another while both are connected."
         headerAction={
           <Button
             size="xs"

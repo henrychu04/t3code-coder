@@ -1572,9 +1572,10 @@ checks that every name here still exists and that every modified upstream file i
 - `patches/@ff-labs__fff-node@0.11.0.patch` adds the native grep struct's `fuzzy_score` read at its
   real u16 width.
 - `knip.jsonc` lists upstream files whose exports only cut surfaces use.
-- `packages/effect-codex-app-server`: the `probe` script is not carried. A workspace wrapper's
-  startup banner on stdout needs no seam: upstream skips up to `MAX_CONSECUTIVE_STRAY_LINES` lines
-  that are not JSON-RPC.
+- `packages/effect-codex-app-server`: the `probe` script is not carried. `client.ts` passes
+  `startupPreambleMaxBytes` (16 KiB) for a spawned child, and `protocol.ts` drops non-JSON lines
+  within it before the first protocol message, unlogged: a workspace wrapper's startup banner can
+  run past upstream's `MAX_CONSECUTIVE_STRAY_LINES`, which handles every later stray line.
 - No tracked shell scripts (a corporate download scanner rejects archives with one):
   `ProviderInstanceRegistry.test.ts` and `GitVcsDriverCore.test.ts` write upstream's
   `codexCollabMockPeer.sh` and `GitVcsDriverCore.fixture.sh` into their temp directories.
@@ -1737,13 +1738,13 @@ checks that every name here still exists and that every modified upstream file i
   `MessagesTimeline.browser`); `ChatMarkdown.test.tsx` mocks `useDiffThemeName` (#46111) for its static
   renders; and the fork-only `projectAutoPull.test.ts` mocks #45904's remote status read and
   `GitWorkflowService.autoPullDefaultBranch` (#52950), which now decides whether a checkout is dirty.
-  The 447c4291c4 sync's tests drop the registry adapter's v2 subagent ACP cases (#52414), the two
+  The 447c4291c4 sync's tests drop the two
   "Linked environments is off" refusals in `coderHub.test.ts`, the text generator patch case in
   shared `serverSettings.test.ts` (#52334), the Windows and vendor CLI cases of
   `instanceEnvironment.test.ts`, the linked-thread case of `useCopyToClipboard.test.ts`, the
   desktop preview bridge case of `ReopenClosedViewShortcut.browser`, the player-on-the-left case of
-  `chatCanvasLayout.test.ts`, and `useComposerAttachmentIntake.browser`'s local path fallback and
-  one-slot oversized image cases; `AssetAccess.test.ts`'s deeply nested folder case (#52403) returns
+  `chatCanvasLayout.test.ts`, and `useComposerAttachmentIntake.browser`'s local path fallback
+  case (its last-slot part is kept on its own); `AssetAccess.test.ts`'s deeply nested folder case (#52403) returns
   early on macOS, whose paths cap at 1024 bytes; `CodexTextGeneration.test.ts` uses Pi as the writer that cannot
   investigate a checkout.
 
@@ -2353,12 +2354,15 @@ them, the file is named here.
   - Keeping the chosen base branch when Run on changes (#52182) is carried for the manual switch
     only (`useDraftEnvironmentRouting.ts`); auto balance stays cut.
   - A stash's thread mentions (#52363) are checked with no linked machines (`ChatComposer.tsx`).
-  - Voice input across thread switches (#52134: `assistantCitationCommentDismissal.ts`,
+  - Voice input across thread switches (#52134; its saving and closing of a hidden thread's open citation
+    comment is carried: `assistantCitationCommentDismissal.ts`,
     `usePendingThreadRequests.ts`, `questionAttachments.ts`), the voice composer and settings
     redesign (#52979, #53176, #53099: `AdvancedSettings.tsx`), PCM16 voice uploads (#52990), and
     Read Aloud's alert offsets (#53070: shared `markdownGithubAlerts.ts`).
   - Turning off an agent's MCP server from its sign-in notice (#52997: `resolveAgentTools.ts`,
-    contracts `settings.ts`'s `disabledAgentMcpServers`), text generator `{ update }` patches
+    `CodexAdapterV2.ts`, `ClaudeAdapterV2.ts`, `ProviderSessionManager.ts`, `serverSettings.ts`,
+    provider-core `mcpSession.ts`, and contracts `settings.ts`'s `disabledAgentMcpServers`; its
+    read of a resumed Codex thread's saved cwd is carried), text generator `{ update }` patches
     (#52334: contracts `TextGeneratorUpdate`, shared `serverSettings.ts`), custom frontends in the
     palette (#51722), T3 Connect on first run (#53061), the Tailscale Serve output (#53127),
     agent recording clips (#52993), the Browser address bar's search (#53223) and background tabs

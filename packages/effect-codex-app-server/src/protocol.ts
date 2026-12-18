@@ -18,6 +18,7 @@ const isJsonRpcId = Schema.is(JsonRpcId);
 const isJsonRpcResponseEnvelope = Schema.is(JsonRpcResponseEnvelope);
 const isCodexAppServerError = Schema.is(CodexError.CodexAppServerError);
 const MAX_BUFFERED_RAW_MESSAGES = 32;
+const textEncoder = new TextEncoder();
 // Bound JSONL lines before joining and parsing; the LF delimiter is excluded.
 const MAX_INCOMING_MESSAGE_BYTES = 128 * 1024 * 1024;
 export const MAX_CONSECUTIVE_STRAY_LINES = 100;
@@ -43,6 +44,8 @@ export interface CodexAppServerIncomingRequest {
 export interface CodexAppServerPatchedProtocolOptions {
   readonly stdio: Stdio.Stdio;
   readonly terminationError?: Effect.Effect<CodexError.CodexAppServerError>;
+  /** Coder: non-JSON bytes dropped unlogged before the first protocol message (workspace wrappers). */
+  readonly startupPreambleMaxBytes?: number;
   readonly logIncoming?: boolean;
   readonly logOutgoing?: boolean;
   // Test override; production uses MAX_INCOMING_MESSAGE_BYTES.
@@ -176,6 +179,7 @@ export const makeCodexAppServerPatchedProtocol = Effect.fn("makeCodexAppServerPa
     const remainder: Array<string> = [];
     let remainderBytes = 0;
     let consecutiveStrayLines = 0;
+    let startupPreambleBudget = options.startupPreambleMaxBytes ?? 0;
     const terminationHandled = yield* Ref.make(false);
     const terminationFailure = yield* Ref.make(Option.none<CodexError.CodexAppServerError>());
     const terminationSignal = yield* Deferred.make<void>();
@@ -434,13 +438,22 @@ export const makeCodexAppServerPatchedProtocol = Effect.fn("makeCodexAppServerPa
         );
       }
       consecutiveStrayLines = 0;
+      startupPreambleBudget = 0;
       if (isIncomingRequest(message)) return yield* handleRequest(message);
       if (isIncomingNotification(message)) return yield* handleNotification(message);
       return yield* handleResponse(message);
     });
 
+    // Coder: drop a bounded non-JSON startup banner from workspace wrappers before it reaches the
+    // protocol log or upstream's stray-line limit, which handles every later line.
+    const isStartupPreamble = (line: string) => {
+      if (startupPreambleBudget <= 0 || line.trimStart().startsWith("{")) return false;
+      startupPreambleBudget -= textEncoder.encode(line).byteLength + 1;
+      return startupPreambleBudget >= 0;
+    };
+
     const handleLine = (line: string): Effect.Effect<void, CodexError.CodexAppServerError> => {
-      if (line.trim().length === 0) {
+      if (line.trim().length === 0 || isStartupPreamble(line)) {
         return Effect.void;
       }
       return logProtocol({
