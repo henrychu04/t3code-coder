@@ -99,8 +99,12 @@ const CLEAR_FAILED_INTERVAL = "1 second";
 const CLEAR_FAILED_ATTEMPTS = 120;
 const MAX_TRACKED_THREADS = 500;
 
+const unitName = (name: string, suffix: string) =>
+  `t3code-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.${suffix}`;
+
 export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
+  // Coder: no Windows kill jobs (#52705, `windowsJob.ts`); agents run in Linux workspaces only.
   if (platform !== "linux") return AgentScope.defaultValue();
 
   const runner = yield* ProcessRunner.ProcessRunner;
@@ -463,7 +467,7 @@ export const make = Effect.gen(function* () {
       const scope = yield* systemd;
       if (scope === undefined) return agentScopeCommand({ command: resolved, args, shell });
       yield* scope.applyMemoryLimits;
-      const unit = `t3code-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.scope`;
+      const unit = unitName(name, "scope");
       // A continuing shared scope cannot attribute a tool's OOM to one thread.
       // Clear the launch thread's previous scope instead.
       const continuing = shared === true && scope.supportsOomPolicy;
@@ -492,6 +496,7 @@ export const make = Effect.gen(function* () {
     }),
     oomKilled,
     stop,
+    hold: () => Effect.void,
     kill,
     clear,
   } satisfies AgentScopeShape;

@@ -520,7 +520,9 @@ checks that every name here still exists and that every modified upstream file i
   `__document-text` argument and imports only the worker on that path (the stdio runtime in
   `helper.ts` loads lazily); `DocumentText.ts` runs that `bin.ts` from source or the bundle
   (`import.meta.url`); `coderServer.ts` provides `DocumentText.layer`, and `ProviderHostLive`
-  carries `resolveExtractedTextPath`.
+  carries `resolveExtractedTextPath`. Deleting a worktree's files (#52154) works the same way:
+  `vcs/worktreeRemoval.ts` runs that `bin.ts` with `__remove-worktree-contents`, which imports only
+  `worktreeContentsWorker.ts`.
 - `config.ts` (server) is paths under the workspace state directory only.
 - Transcript drops: client-runtime's `threadTranscript` is an RPC command, so the orchestration
   atoms need no HTTP client; the composer reports `OrchestrationThreadTranscriptTooLargeError` as
@@ -534,8 +536,8 @@ checks that every name here still exists and that every modified upstream file i
   target helper as `coder-link:<rule id>` with the rule's access and the caller's modes as
   `narrowedTo`. A workspace that is not connected answers `orchestration_error`; no matching rule
   answers `capability_denied`; editing a rule's endpoints mints a new id. No `T3-Mode-Limit` header;
-  `PeerLinks` has no pairing, storage, or expiry (`expiresAt` is far-future); `coder.hub.invoke`
-  refuses calls while Labs' switch is off with a non-final `orchestration_error`; `T3ToolBridge`'s
+  `PeerLinks` has no pairing, storage, or expiry (`expiresAt` is far-future) and never sets
+  `disabled`, which upstream reads from managed policy (links are always on, #52140); `T3ToolBridge`'s
   binding gains `invoke`; `t3_environment_links`' `notListed` and the orchestration instructions
   point to the Links settings. Migrations 070, 071, and 120 (#45137) keep their IDs and create
   nothing. `peerLinks`
@@ -548,7 +550,7 @@ checks that every name here still exists and that every modified upstream file i
   surfaces](#cut-surfaces).
 - `@`-mentioning a machine (#17130) is carried; its machines are the connected workspaces the
   composer's workspace links to. `coder/linkedWorkspaces.ts` reads the `workspaceLinks` rules from
-  that workspace and the Linked environments switch, in place of `offersLinkedEnvironmentsAtom`
+  that workspace, in place of `offersLinkedEnvironmentsAtom`
   (`state/peerLinks.ts`, cut), and `useComposerMenuItems.ts` offers only those environments.
   Shared `composerContextReferences.ts` tells the agent to ask for a link in the Links settings in
   place of calling `t3_environment_link`.
@@ -558,7 +560,7 @@ checks that every name here still exists and that every modified upstream file i
   (and reads its environment id from `coderEnvironment.ts`). Helper protocol v5 adds the hub's
   `Transfer` request and reply and two gateway-only methods in `packages/coder-cli/src/rpc.ts`:
   `CoderHubTransferUpload` accepts only a git bundle's MIME type, so a transfer can carry nothing
-  else; the target's `coder.hub.receive` checks the Labs switch and refuses a read-only link, then mints
+  else; the target's `coder.hub.receive` refuses a read-only link, then mints
   upstream's attachment upload URL and records it in `PendingUploadOwners` under the link's
   request namespace (`client:coder-link:<link id>`, the owner `t3_thread_import` checks over the
   same link, #49264), and the source's `coder.hub.transferRead` streams the bytes it
@@ -1084,7 +1086,8 @@ checks that every name here still exists and that every modified upstream file i
 - `GitManager.ts`: merge request wording in its ref fetch and uncommitted-changes errors.
 - GitHub emoji shortcodes (#39315) are carried as upstream's, which turns them on only for GitHub
   changes (upstream keeps GitLab comments literal), so they never run here;
-  `pullRequestMarkdown.logic.test.ts` drops the GitHub case. Cutting them would add seams to three
+  `pullRequestMarkdown.logic.test.ts` and `pullRequestDetail.logic.test.ts` (#52551) drop the GitHub
+  cases. Cutting them would add seams to three
   carried files for no visible change. Likewise `2576936451`'s retired-Grok messages in
   `ProviderAdapterRegistry.ts` and `ProviderInstanceRegistry.ts` are carried as upstream's,
   unreachable because no Grok driver is carried.
@@ -1520,7 +1523,9 @@ checks that every name here still exists and that every modified upstream file i
   v12's `msg`/`gt`/`part` templates, `!<Var>` in `<T>` text in `PullRequestThreadDialog.tsx`, `PullRequestStackHeader.tsx`, and
   `PullRequestStackPopover.tsx`). Sentences that upstream made fixed where the fork had read GitLab's
   terminology are reworded too: `SavedViewsMenu.tsx`'s `pullRequest` branch, `copyThreadReference.ts`'s
-  clipboard messages, shared `paletteSearchCopy.ts`'s match hint ("MR"), `KeybindingsSettings.logic.ts`'s
+  clipboard messages, shared `paletteSearchCopy.ts`'s match hint ("MR"), shared `paletteSearch.ts`'s
+  linked-item query and hint (also `mr`, `!12`, and `group/repo!12`, matched against
+  `threadPullRequests.ts`'s `group/repo!12` references), `KeybindingsSettings.logic.ts`'s
   `pullRequest.copyNumber` label, and client-runtime `t3ToolSentences.ts`, which is keyed by the
   fork's merge-request tool labels and has no rows for the cut environment-link and theme tools.
   `composerContextRecords.ts`'s `reviewCommentSectionText` matches the fork's `MR !123 review`
@@ -1567,9 +1572,10 @@ checks that every name here still exists and that every modified upstream file i
 - `patches/@ff-labs__fff-node@0.11.0.patch` adds the native grep struct's `fuzzy_score` read at its
   real u16 width.
 - `knip.jsonc` lists upstream files whose exports only cut surfaces use.
-- `packages/effect-codex-app-server`: a spawned Codex child may print a bounded non-JSON preamble
-  (`CHILD_PROCESS_STARTUP_PREAMBLE_MAX_BYTES`) before its first message; the `probe` script is not
-  carried.
+- `packages/effect-codex-app-server`: the `probe` script is not carried. `client.ts` passes
+  `startupPreambleMaxBytes` (16 KiB) for a spawned child, and `protocol.ts` drops non-JSON lines
+  within it before the first protocol message, unlogged: a workspace wrapper's startup banner can
+  run past upstream's `MAX_CONSECUTIVE_STRAY_LINES`, which handles every later stray line.
 - No tracked shell scripts (a corporate download scanner rejects archives with one):
   `ProviderInstanceRegistry.test.ts` and `GitVcsDriverCore.test.ts` write upstream's
   `codexCollabMockPeer.sh` and `GitVcsDriverCore.fixture.sh` into their temp directories.
@@ -1730,7 +1736,17 @@ checks that every name here still exists and that every modified upstream file i
   `pullRequestLinkInput.test.ts`, `pullRequests.test.ts`, `IssueDetailPanel.browser`,
   `ThreadRelationshipsControl.browser`, `settingsSearch.test.ts`, `shell-sync.test.ts`,
   `MessagesTimeline.browser`); `ChatMarkdown.test.tsx` mocks `useDiffThemeName` (#46111) for its static
-  renders; and the fork-only `projectAutoPull.test.ts` mocks #45904's remote and local status reads.
+  renders; and the fork-only `projectAutoPull.test.ts` mocks #45904's remote status read and
+  `GitWorkflowService.autoPullDefaultBranch` (#52950), which now decides whether a checkout is dirty.
+  The 447c4291c4 sync's tests drop the two
+  "Linked environments is off" refusals in `coderHub.test.ts`, the text generator patch case in
+  shared `serverSettings.test.ts` (#52334), the Windows and vendor CLI cases of
+  `instanceEnvironment.test.ts`, the linked-thread case of `useCopyToClipboard.test.ts`, the
+  desktop preview bridge case of `ReopenClosedViewShortcut.browser`, the player-on-the-left case of
+  `chatCanvasLayout.test.ts`, and `useComposerAttachmentIntake.browser`'s local path fallback
+  case (its last-slot part is kept on its own); `AssetAccess.test.ts`'s deeply nested folder case (#52403) returns
+  early on macOS, whose paths cap at 1024 bytes; `CodexTextGeneration.test.ts` uses Pi as the writer that cannot
+  investigate a checkout.
 
 ## Cut surfaces
 
@@ -1751,7 +1767,7 @@ them, the file is named here.
   navigation (`HistorySwipeNavigation.tsx`, `navigationHistory.ts`), mobile app links
   (`MobileAppSettingsRow`, #29815's `.well-known` files), hosted app, or prompt links
   (`components/promptLinks/`, the "Copy prompt link" actions, the automation row's link). Copied
-  thread links (#26290) use the gateway's own origin: `ChatView.tsx`, `CommandPalette.tsx`,
+  thread links (#26290) use the gateway's own origin: `useActiveCopyReferenceTarget.ts`,
   `Sidebar.tsx`, `useThreadActionMenu.ts`, and `MarkdownThreadLink.tsx` pass
   `window.location.origin` where upstream calls `configuredHostedAppUrl`, and shared
   `threadLinks.ts` declares `DEFAULT_HOSTED_APP_URL` (upstream's `connectAuth.ts` is cut), so
@@ -2048,7 +2064,8 @@ them, the file is named here.
   - Agent feedback (#35871: T3-owned problem reports through telemetry): no `feedback/` service,
     feedback toolkit, `FeedbackRequestCard.tsx`, contracts `agentFeedback.ts`, Labs toggle, or
     `mcp/ToolFailures.ts` (#46222's failure codes, which `McpToolAccess.ts` does not record);
-    migration 108 keeps its ID and creates nothing. `McpInvocationContext.ts`,
+    migration 108 keeps its ID and creates nothing. `MessagesTimeline.browser.test.tsx` has
+    no feedback report case (#52937). `McpInvocationContext.ts`,
     `OrchestratorMcpService.ts`, `ClaudeAdapterV2.ts`, `CodexAdapterV2.ts`, `Orchestrator.ts`,
     `ProviderRuntimeRecoveryService.ts`, `ProviderSessionManager.ts`, `runtimeLayer.ts`,
     `CodexDeveloperInstructions.ts`, `serverSettings.ts`, `ws.ts`, `TimelineV2EventRow.tsx`,
@@ -2300,12 +2317,12 @@ them, the file is named here.
     `ServerProcessResourceHistoryInput.sinceTimestamp` and its result's `incremental`), and
     #48443's device and preview stream changes.
   - #49422's Codex direct-tools MCP registration (provider-core `mcpSession.ts` has no
-    `MCP_DIRECT_TOOLS_HEADER` or `CODEX_DIRECT_ONLY_T3_TOOLS`), and #39930's Antigravity-only
-    `preferResumeSession` (provider-acp `adapter.ts` loads first) with its `acp-mock-agent.ts`
-    switches; its reset after a failed configure is carried.
+    `MCP_DIRECT_TOOLS_HEADER` or `CODEX_DIRECT_ONLY_T3_TOOLS`). #39930's `preferResumeSession` hook in provider-acp's
+    `adapter.ts` is upstream's, and only the cut Antigravity driver sets it, so Kilo Code still
+    loads a session before it tries to resume one.
   - Later commits on cut surfaces: #49966's no-copy-on-write probe for `t3 service`
     (`noCopyOnWrite.ts`'s `setNoCopyOnWrite`), #49745's oversize attachment local path (desktop;
-    `useComposerAttachmentIntake.ts`), #49891's agent feedback inheritance label
+    `useComposerAttachmentIntake.ts`, which is otherwise upstream's), #49891's agent feedback inheritance label
     (`SettingInheritance.tsx`), the mobile Home reorder exports of client-runtime
     `threadShell.ts` (#49742), contracts `previewAutomation.ts`'s `profileWarning` (#50155,
     browser preview), #50503's trace upload pacing, the wire benchmark environment names in shared
@@ -2323,8 +2340,34 @@ them, the file is named here.
     fill (#49835), environment auth failure reasons (#49759), the MCP sign-in dismissal (#51141;
     its move-failure dismissal is carried), device tools by opened id (#51711), the Browser
     panel's history and startup errors (#50624, #50651), Claude's device guidance
-    block (#31540), and #51516's export of `formatBytes.ts`'s `formatFixed`, which only
-    Diagnostics reads.
+    block (#31540).
+- From the 447c4291c4 sync:
+  - Attachments up to 2 GiB on a direct route (#51627): every upload goes through the gateway, so
+    web `composerAttachmentFiles.ts`'s `environmentFileAttachmentBytes` takes only the server config
+    and applies `PROVIDER_SEND_TURN_MAX_FILE_BYTES`, as `http.ts`'s upload route does;
+    contracts and client-runtime keep upstream's larger constant and helper.
+  - Windows kill jobs (#52705: `windowsJob.ts`, `process/agentScope.ts`) and the peer name lookup
+    cap (#52654); agents run in Linux workspaces only.
+  - The copy shortcut for the active right-panel surface (#52141) is carried without browser pages
+    (`useActiveCopyReferenceTarget.ts`, `ReopenClosedViewShortcut.tsx`) or linked-thread surfaces
+    (`copyThreadReference.ts`).
+  - Keeping the chosen base branch when Run on changes (#52182) is carried for the manual switch
+    only (`useDraftEnvironmentRouting.ts`); auto balance stays cut.
+  - A stash's thread mentions (#52363) are checked with no linked machines (`ChatComposer.tsx`).
+  - Voice input across thread switches (#52134; its saving and closing of a hidden thread's open citation
+    comment is carried: `assistantCitationCommentDismissal.ts`,
+    `usePendingThreadRequests.ts`, `questionAttachments.ts`), the voice composer and settings
+    redesign (#52979, #53176, #53099: `AdvancedSettings.tsx`), PCM16 voice uploads (#52990), and
+    Read Aloud's alert offsets (#53070: shared `markdownGithubAlerts.ts`).
+  - Turning off an agent's MCP server from its sign-in notice (#52997: `resolveAgentTools.ts`,
+    `CodexAdapterV2.ts`, `ClaudeAdapterV2.ts`, `ProviderSessionManager.ts`, `serverSettings.ts`,
+    provider-core `mcpSession.ts`, and contracts `settings.ts`'s `disabledAgentMcpServers`; its
+    read of a resumed Codex thread's saved cwd is carried), text generator `{ update }` patches
+    (#52334: contracts `TextGeneratorUpdate`, shared `serverSettings.ts`), custom frontends in the
+    palette (#51722), T3 Connect on first run (#53061), the Tailscale Serve output (#53127),
+    agent recording clips (#52993), the Browser address bar's search (#53223) and background tabs
+    (#53257), #52341's `xs-multiline` button size, #52378's provider environment rows, and the
+    ACP tool proxy for other agents in #50365 (its gate scripts are carried).
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and

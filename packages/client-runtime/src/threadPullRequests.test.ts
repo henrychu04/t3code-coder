@@ -196,7 +196,8 @@ describe("threadSearchPullRequests", () => {
       {
         number: 42,
         title: "Fix login crash",
-        references: ["pingdotgg/t3code#42", "https://github.com/pingdotgg/t3code/pull/42"],
+        // Coder: GitLab merge request references.
+        references: ["pingdotgg/t3code!42", "https://github.com/pingdotgg/t3code/pull/42"],
       },
     ]);
   });
@@ -224,7 +225,7 @@ describe("threadPullRequestSearchTerms", () => {
       ],
     });
     expect(terms).toContain("#12");
-    expect(terms).toContain("pingdotgg/t3code#12");
+    expect(terms).toContain("pingdotgg/t3code!12");
     expect(terms).toContain("https://github.com/pingdotgg/t3code/pull/12");
     expect(terms).toContain("Fix login");
     expect(terms).toContain("#34");

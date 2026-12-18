@@ -6,6 +6,7 @@ import type { SearchMatchHintField } from "./paletteSearch.ts";
 const MATCH_HINT_LABELS: Readonly<Record<SearchMatchHintField, string | Msg>> = {
   // Coder: GitLab merge request wording.
   "pull-request": msg({ context: "abbreviation of merge request" })`MR`,
+  issue: msg("Issue"),
   branch: msg("Branch"),
   project: msg("Project"),
   environment: msg("Environment"),

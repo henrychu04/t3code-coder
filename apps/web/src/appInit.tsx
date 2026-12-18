@@ -38,6 +38,7 @@ import {
 } from "./hooks/useSettings";
 import { syncBrowserChromeTheme } from "./hooks/useTheme";
 import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
+import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
 import { getRouter, type AppRouter } from "./router";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { environmentProjects } from "./state/projects";
@@ -240,6 +241,8 @@ export function startAppServices(): AppRouter {
   // preview title recording or browser profile reporting, Open in editor command, SSH password
   // prompt, host-freeze toast, pairing-permission notice, or desktop update notice.
   const router = getRouter(createBrowserHistory());
+
+  syncDocumentPinchZoomAttribute();
   guardDomAgainstPageTranslation();
 
   startClientAppearance();

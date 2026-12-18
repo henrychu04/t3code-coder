@@ -16,10 +16,13 @@ import {
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
 import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
-import { readProjects, subscribeProjects, useProjects } from "../../state/entities";
+import { readProject, readProjects, subscribeProjects, useProjects } from "../../state/entities";
+import { useAtomCommand } from "../../state/use-atom-command";
 import type { DraftSessionState } from "../../composerDraftStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
+import { vcsEnvironment } from "../../state/vcs";
+import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
 
@@ -53,6 +56,11 @@ function changesProject(draft: DraftSessionState, projectRef: ScopedProjectRef) 
   );
 }
 
+// The base a new worktree starts from follows the draft to another machine when it exists there.
+function worktreeBase(draft: DraftSessionState) {
+  return draft.envMode === "worktree" && draft.worktreePath === null ? draft.branch : null;
+}
+
 /**
  * Which machine an unsent draft runs on: a manual switch, which may first open a scratch
  * project on the target machine. Coder: there is no automatic load balancing across machines.
@@ -74,6 +82,37 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   );
   const allProjects = useProjects();
   const { openScratchProject } = useScratchProject();
+  const readRefs = useAtomCommand(vcsEnvironment.readRefs, { reportFailure: false });
+  const readWorktreeBase = async (projectRef: ScopedProjectRef, branch: string | null) => {
+    const cwd = readProject(projectRef)?.workspaceRoot;
+    if (!cwd) return null;
+    const { environmentId } = projectRef;
+    const call = { signal: AbortSignal.timeout(5_000) };
+    if (branch) {
+      let cursor: number | undefined;
+      do {
+        const matching = await readRefs(
+          {
+            environmentId,
+            input: {
+              cwd,
+              query: branch.slice(0, 256),
+              cursor,
+              includeMatchingRemoteRefs: true,
+              // Only a refresh confirms a base created outside T3 Code since the last listing.
+              refresh: cursor === undefined,
+            },
+          },
+          call,
+        );
+        if (matching._tag !== "Success") break;
+        if (matching.value.refs.some((ref) => ref.name === branch)) return branch;
+        cursor = matching.value.nextCursor ?? undefined;
+      } while (cursor !== undefined && !call.signal.aborted);
+    }
+    const result = await readRefs({ environmentId, input: { cwd, limit: 2 } }, call);
+    return result._tag === "Success" ? resolveDefaultWorktreeBaseBranch(result.value.refs) : null;
+  };
 
   // A change in flight belongs to the draft and project it started on.
   const environmentChangeScope = `${draftId ?? ""}:${activeProjectKey ?? ""}`;
@@ -164,7 +203,11 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
               projectRef,
               AbortSignal.any([request.controller.signal, controller.signal]),
             );
-      const defaultWorkspace = await workspaceRead.finally(unsubscribe);
+      const base = worktreeBase(draft);
+      const [defaultWorkspace, resolvedBase] = await Promise.all([
+        workspaceRead.finally(unsubscribe),
+        base === null ? null : readWorktreeBase(projectRef, base),
+      ]);
       const currentDraft = readSwitchingDraft();
       if (!currentDraft) return;
       const destination = findDestination(readProjects());
@@ -181,18 +224,30 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       if (controller.signal.aborted || destination.workspaceRoot !== workspaceRoot) {
         return retarget(destination);
       }
-      const workspace =
+      const workspace: Partial<Pick<DraftSessionState, "envMode" | "startFromOrigin">> =
         currentDraft.workspaceExplicit || currentDraft.worktreePath !== null
           ? {}
           : defaultWorkspace;
       const moved = changesProject(currentDraft, projectRef);
+      const keptBase =
+        moved &&
+        resolvedBase !== null &&
+        (workspace.envMode ?? currentDraft.envMode) === "worktree" &&
+        worktreeBase(currentDraft) === base
+          ? { branch: resolvedBase }
+          : {};
       carryFanoutSelections(currentDraft, target.environmentId);
       if (activeProjectIsScratch) {
         setLogicalProjectDraftThreadId(
           deriveLogicalProjectKeyFromSettings(destination, projectGroupingSettings),
           projectRef,
           draftId,
-          { environmentSelection: "manual", loadBalancedEnvironmentId: null, ...workspace },
+          {
+            environmentSelection: "manual",
+            loadBalancedEnvironmentId: null,
+            ...workspace,
+            ...keptBase,
+          },
         );
       } else {
         setDraftThreadContext(draftId, {
@@ -200,6 +255,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           environmentSelection: "manual",
           loadBalancedEnvironmentId: null,
           ...workspace,
+          ...keptBase,
         });
       }
       if (moved) seedDraftModelSelection(draftId, projectRef);

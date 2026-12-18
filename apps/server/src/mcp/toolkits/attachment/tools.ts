@@ -1,6 +1,6 @@
 import { McpAttachmentInput } from "./input.ts";
 import {
-  AttachmentCreateUploadUrlInput,
+  AgentAttachmentCreateUploadUrlInput,
   AttachmentCreateUploadUrlResult,
   AttachmentDeleteInput,
   MessageId,
@@ -42,7 +42,7 @@ const AttachmentUploadTool = Tool.make("t3_attachment_prepare_upload", {
   description:
     "Upload a workspace file: `path` is its absolute path and `upload.sizeBytes` its exact size. Then send via `t3_thread_send_attachments` with the returned `attachmentId`.",
   parameters: Schema.Struct({
-    upload: AttachmentCreateUploadUrlInput,
+    upload: AgentAttachmentCreateUploadUrlInput,
     path: TrimmedNonEmptyString.check(Schema.isMaxLength(1024)),
   }),
   success: AttachmentCreateUploadUrlResult.mapFields(Struct.pick(["attachmentId"])),

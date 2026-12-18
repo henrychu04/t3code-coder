@@ -1140,6 +1140,7 @@ it("opens a disclosure only when find selects a match inside it", async () => {
       container,
       query: searching ? "needle" : "",
       activeRowId: "row",
+      navigationId: 0,
       activeOccurrence,
       onActiveRange: () => {},
     });
@@ -1207,6 +1208,7 @@ it("keeps Mermaid diagrams rendered until find selects a match in their source",
       container,
       query,
       activeRowId: "row",
+      navigationId: 0,
       activeOccurrence: 0,
       onActiveRange: () => {},
     });
@@ -1297,6 +1299,7 @@ it.each([
         container,
         query,
         activeRowId: "row",
+        navigationId: 0,
         activeOccurrence: 0,
         onActiveRange: () => {},
       });

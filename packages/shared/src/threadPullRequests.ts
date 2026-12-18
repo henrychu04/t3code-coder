@@ -20,7 +20,7 @@ export function threadPullRequestUpdatedAtMs(link: ThreadPullRequestLink): numbe
 export interface ThreadSearchPullRequest {
   readonly number: number;
   readonly title: string | null;
-  /** `owner/repo#123` and the pull request URL, matched only by a whole query. */
+  /** Coder: `group/repo!123` and the merge request URL, matched only by a whole query. */
   readonly references: ReadonlyArray<string>;
 }
 
@@ -38,7 +38,7 @@ export function threadSearchPullRequests(thread: {
   ): ThreadSearchPullRequest => ({
     number: link.number,
     title,
-    references: [`${link.repository}#${link.number}`, link.url],
+    references: [`${link.repository}!${link.number}`, link.url],
   });
   const branch = thread.branchPullRequest ? [entry(thread.branchPullRequest, null)] : [];
   if (thread.pullRequests !== undefined && thread.pullRequests.length > 0) {

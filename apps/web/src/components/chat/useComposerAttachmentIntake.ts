@@ -1,3 +1,4 @@
+// Coder: no local file path fallback; an attachment always uploads or is refused.
 import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 import { getFormattingLocale } from "~/i18n/runtime";
@@ -48,6 +49,7 @@ import {
 } from "@t3tools/client-runtime/text-paste";
 import {
   inheritComposerImageThumbnail,
+  MAX_COMPRESSIBLE_SOURCE_BYTES,
   prepareImageForAttachment,
 } from "../../lib/imageCompression";
 import { requestConfirmDialog } from "~/confirmDialog";
@@ -176,10 +178,48 @@ export function useComposerAttachmentIntake(input: {
     const acceptedImages: File[] = [];
     const acceptedFiles: ComposerFileAttachment[] = [];
     let error: string | null = null;
+    const attachmentLimitError = m(
+      msg`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`,
+    );
+    const fileAttachment = (file: File): ComposerFileAttachment => {
+      const mimeType = composerFileAttachmentMimeType(file);
+      const attachmentFile =
+        file.type === mimeType
+          ? file
+          : new File([file], file.name, { type: mimeType, lastModified: file.lastModified });
+      return {
+        type: "file",
+        id: randomUUID(),
+        name: attachmentFile.name || "file",
+        mimeType,
+        sizeBytes: attachmentFile.size,
+        file: attachmentFile,
+        ...(options?.source ? { source: options.source } : {}),
+      };
+    };
     for (const file of files) {
       const attachmentKind = classifyComposerAttachmentFile(file);
       const fileMimeType =
         attachmentKind === "file" ? composerFileAttachmentMimeType(file) : file.type;
+      // Rejected before it reserves a slot that a readable image later in the batch needs.
+      if (attachmentKind === "image" && file.size === 0) {
+        error = m(msg`'${{ name: file.name }}' could not be read as an image.`);
+        continue;
+      }
+      const normalizedImage =
+        attachmentKind === "image" ? normalizeComposerImageFileMimeType(file) : null;
+      const unstageableError =
+        attachmentKind === "file" && fileStagingLimit === null
+          ? m(msg("This server does not support file attachments."))
+          : attachmentKind === "file" && fileStagingLimit !== null && file.size > fileStagingLimit
+            ? fileAttachmentTooLargeMessage(file.name, fileStagingLimit, m)
+            : attachmentKind === "unsupported-image"
+              ? m(
+                  msg`'${{ name: file.name }}' is not a supported image type. Attach GIF, HEIC, HEIF, JPEG, PNG, or WebP images.`,
+                )
+              : normalizedImage !== null && file.size > MAX_COMPRESSIBLE_SOURCE_BYTES
+                ? m(msg`'${{ name: file.name }}' is too large to attach, even after compression.`)
+                : null;
       const matchingReattachMarker =
         attachmentKind === "file"
           ? reattachMarkers.find(
@@ -195,28 +235,19 @@ export function useComposerAttachmentIntake(input: {
       if (matchingReattachMarker) {
         replacedReattachMarkerIds.add(matchingReattachMarker.id);
       }
-      // Rejected before it reserves a slot that a readable image later in the batch needs.
-      if (attachmentKind === "image" && file.size === 0) {
-        error = m(msg`'${{ name: file.name }}' could not be read as an image.`);
-        continue;
-      }
       if (!matchingReattachMarker && reservedCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
-        error = m(
-          msg`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`,
-        );
+        error = attachmentLimitError;
         continue;
       }
-      if (attachmentKind === "unsupported-image") {
-        error = m(
-          msg`'${{ name: file.name }}' is not a supported image type. Attach GIF, HEIC, HEIF, JPEG, PNG, or WebP images.`,
-        );
+      if (attachmentKind !== "file" && unstageableError !== null) {
+        error = unstageableError;
         continue;
       }
-      if (attachmentKind === "image") {
-        acceptedImages.push(normalizeComposerImageFileMimeType(file));
+      if (normalizedImage !== null) {
+        acceptedImages.push(normalizedImage);
       } else {
         if (fileStagingLimit === null) {
-          error = m(msg("This server does not support file attachments."));
+          error = unstageableError;
           continue;
         }
         if (file.size <= 0) {
@@ -224,22 +255,10 @@ export function useComposerAttachmentIntake(input: {
           continue;
         }
         if (file.size > fileStagingLimit) {
-          error = fileAttachmentTooLargeMessage(file.name, fileStagingLimit, m);
+          error = unstageableError;
           continue;
         }
-        const attachmentFile =
-          file.type === fileMimeType
-            ? file
-            : new File([file], file.name, { type: fileMimeType, lastModified: file.lastModified });
-        acceptedFiles.push({
-          type: "file",
-          id: randomUUID(),
-          name: attachmentFile.name || "file",
-          mimeType: fileMimeType,
-          sizeBytes: attachmentFile.size,
-          file: attachmentFile,
-          ...(options?.source ? { source: options.source } : {}),
-        });
+        acceptedFiles.push(fileAttachment(file));
       }
       if (!matchingReattachMarker) {
         reservedCount += 1;
@@ -248,19 +267,27 @@ export function useComposerAttachmentIntake(input: {
     setThreadError(threadId, error);
     let insertedAny = false;
     let stagedCount = 0;
-    if (acceptedFiles.length > 0) {
-      const { addedIds, committedIds } = addComposerFilesToDraft(acceptedFiles);
+    const addFilesToDraft = (
+      files: ComposerFileAttachment[],
+      selection: { start: number; end: number } | undefined,
+    ) => {
+      const { addedIds, committedIds } = addComposerFilesToDraft(files);
       const storedIds = new Set(addedIds);
-      const storedFiles = acceptedFiles.filter((file) => storedIds.has(file.id));
-      stagedCount = committedIds.length;
+      const storedFiles = files.filter((file) => storedIds.has(file.id));
+      stagedCount += committedIds.length;
       if (storedFiles.length > 0) {
-        insertedAny = insertAttachmentReferences(
-          storedFiles.map(fileContextReference),
-          options?.selection,
-          undefined,
-          options?.focus,
-        );
+        insertedAny =
+          insertAttachmentReferences(
+            storedFiles.map(fileContextReference),
+            selection,
+            undefined,
+            options?.focus,
+          ) || insertedAny;
       }
+      return storedFiles;
+    };
+    if (acceptedFiles.length > 0) {
+      const storedFiles = addFilesToDraft(acceptedFiles, options?.selection);
       if (options?.source?._tag === "pasted-text" && storedFiles.length > 0) {
         const attached = storedFiles[0]!;
         toastManager.add({
@@ -273,6 +300,7 @@ export function useComposerAttachmentIntake(input: {
         });
       }
     }
+
     if (acceptedImages.length === 0) return { inserted: insertedAny, staged: stagedCount };
 
     // The store drops a repeated image only after compressing it, so a likely repeat prepares
@@ -293,12 +321,13 @@ export function useComposerAttachmentIntake(input: {
     addPreparingComposerImages(attachmentTargetKey, preparingImages);
     if (questionAttachmentTarget)
       changeQuestionAttachmentPreparation(questionAttachmentTarget, acceptedImages.length);
+    const pendingInsertion =
+      imageAttachmentsGetChips && !insertedAny
+        ? composerEditorRef.current?.captureAttachmentInsertion()
+        : undefined;
     const compressed: { id: string; file: File }[] = [];
     // Keyed by image so a failure whose tile was removed (even mid-compression) is not reported.
     const compressionErrors = new Map<string, string>();
-    const pendingInsertion = imageAttachmentsGetChips
-      ? composerEditorRef.current?.captureAttachmentInsertion()
-      : undefined;
     for (const image of preparingImages) {
       const { id, file } = image;
       const movedThread = movedPreparingImageThread(image);

@@ -2,6 +2,7 @@
 // (Devin, GitHub Copilot, Mistral Vibe), URL authentication, and native protocol logging are not
 // carried, and T3 tools reach the agent over the workspace file bridge rather than a
 // self-invoked MCP bridge.
+import { extractAcpSubagentSessionEvent } from "./subagentSessions.ts";
 import { defaultInstanceIdForDriver, ProviderDriverKind } from "@t3tools/contracts";
 import { readCustomModelEntries } from "@t3tools/shared/model";
 import { AcpRegistrySettings } from "../settings.ts";
@@ -141,6 +142,9 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
     compactViaAdvertisedCommand: true,
     promptFailure: acpRegistryPromptFailure,
     makeRuntime: options.makeRuntime ?? makeAcpRegistryRuntime(options, catalog),
+    // Both take effect only when the agent negotiates ACP v2.
+    followAgentWorkState: true,
+    extractSubagentSessionEvent: extractAcpSubagentSessionEvent,
     ...(runtimeCoordinator === undefined
       ? {}
       : {

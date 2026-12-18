@@ -314,7 +314,7 @@ it.layer(NodeServices.layer)("effect-codex-app-server protocol", (it) => {
       const events: Array<CodexProtocol.CodexAppServerProtocolLogEvent> = [];
       const transport = yield* CodexProtocol.makeCodexAppServerPatchedProtocol({
         stdio,
-        startupPreambleMaxBytes: 1024,
+        startupPreambleMaxBytes: 16 * 1024,
         logIncoming: true,
         logger: (event) =>
           Effect.sync(() => {
@@ -327,64 +327,12 @@ it.layer(NodeServices.layer)("effect-codex-app-server protocol", (it) => {
       yield* Queue.offer(
         input,
         encoder.encode(
-          `[GS] Inspecting workspace environment\n${encodeUnknownJsonString({ id: 1, result: { ok: true } })}\n`,
+          `${"[GS] Inspecting workspace environment\n".repeat(CodexProtocol.MAX_CONSECUTIVE_STRAY_LINES + 1)}${encodeUnknownJsonString({ id: 1, result: { ok: true } })}\n`,
         ),
       );
 
       assert.deepEqual(yield* Fiber.join(response), { ok: true });
       assert.notInclude(encodeUnknownJsonString(events), "Inspecting workspace environment");
-    }),
-  );
-
-  it.effect("fails closed when a startup preamble exceeds its byte limit", () =>
-    Effect.gen(function* () {
-      const { stdio, input } = yield* makeInMemoryStdio();
-      const termination = yield* Deferred.make<CodexError.CodexAppServerError>();
-      yield* CodexProtocol.makeCodexAppServerPatchedProtocol({
-        stdio,
-        startupPreambleMaxBytes: 8,
-        onTermination: (error) => Deferred.succeed(termination, error).pipe(Effect.asVoid),
-      });
-
-      yield* Queue.offer(input, encoder.encode("a startup banner\n"));
-
-      const error = yield* Deferred.await(termination);
-      assert.instanceOf(error, CodexError.CodexAppServerProtocolParseError);
-      assert.equal(error.operation, "decode-wire-message");
-    }),
-  );
-
-  it.effect("rejects malformed JSON and post-handshake text even when preambles are allowed", () =>
-    Effect.gen(function* () {
-      const malformed = yield* makeInMemoryStdio();
-      const malformedTermination = yield* Deferred.make<CodexError.CodexAppServerError>();
-      yield* CodexProtocol.makeCodexAppServerPatchedProtocol({
-        stdio: malformed.stdio,
-        startupPreambleMaxBytes: 1024,
-        onTermination: (error) => Deferred.succeed(malformedTermination, error).pipe(Effect.asVoid),
-      });
-      yield* Queue.offer(malformed.input, encoder.encode('{"id":1,\n'));
-
-      const malformedError = yield* Deferred.await(malformedTermination);
-      assert.instanceOf(malformedError, CodexError.CodexAppServerProtocolParseError);
-      assert.equal(malformedError.operation, "decode-wire-message");
-
-      const afterHandshake = yield* makeInMemoryStdio();
-      const postHandshakeTermination = yield* Deferred.make<CodexError.CodexAppServerError>();
-      yield* CodexProtocol.makeCodexAppServerPatchedProtocol({
-        stdio: afterHandshake.stdio,
-        startupPreambleMaxBytes: 1024,
-        onTermination: (error) =>
-          Deferred.succeed(postHandshakeTermination, error).pipe(Effect.asVoid),
-      });
-      yield* Queue.offer(
-        afterHandshake.input,
-        encoder.encode('{"method":"server/ready"}\nlate banner\n'),
-      );
-
-      const postHandshakeError = yield* Deferred.await(postHandshakeTermination);
-      assert.instanceOf(postHandshakeError, CodexError.CodexAppServerProtocolParseError);
-      assert.equal(postHandshakeError.operation, "decode-wire-message");
     }),
   );
 
@@ -586,6 +534,45 @@ it.layer(NodeServices.layer)("effect-codex-app-server protocol", (it) => {
         requestId: "1",
         operation: "receive-response",
       });
+    }),
+  );
+
+  it.effect.each([
+    "warning: codex shim update available",
+    encodeUnknownJsonString({ unexpected: true }),
+  ])("keeps a pending request alive after a stray stdout line: %s", (strayLine) =>
+    Effect.gen(function* () {
+      const { stdio, input, output } = yield* makeInMemoryStdio();
+      const transport = yield* CodexProtocol.makeCodexAppServerPatchedProtocol({ stdio });
+
+      const response = yield* transport.request("thread/start", {}).pipe(Effect.forkScoped);
+      yield* Queue.take(output);
+      yield* Queue.offer(input, encoder.encode(`${strayLine}\n`));
+      yield* Queue.offer(input, encodeJsonl({ id: 1, result: { ok: true } }));
+
+      assert.deepEqual(yield* Fiber.join(response), { ok: true });
+    }),
+  );
+
+  it.effect("fails pending requests when stdout is only stray lines", () =>
+    Effect.gen(function* () {
+      const { stdio, input, output } = yield* makeInMemoryStdio();
+      const transport = yield* CodexProtocol.makeCodexAppServerPatchedProtocol({ stdio });
+
+      const response = yield* transport.request("thread/start", {}).pipe(Effect.forkScoped);
+      yield* Queue.take(output);
+      yield* Queue.offer(
+        input,
+        encoder.encode("not json\n".repeat(CodexProtocol.MAX_CONSECUTIVE_STRAY_LINES + 1)),
+      );
+
+      const error = yield* Fiber.join(response).pipe(
+        Effect.match({
+          onFailure: (error) => error,
+          onSuccess: () => assert.fail("Expected Codex App Server request to fail"),
+        }),
+      );
+      assert.instanceOf(error, CodexError.CodexAppServerProtocolParseError);
     }),
   );
 

@@ -1019,6 +1019,19 @@ const DELETED_PATHS = {
     "packages/client-runtime/src/state/workspace.ts",
     "apps/web/src/components/ChatView.bootstrapThreadModel.browser.test.tsx",
   ],
+  "447c4291c4 cuts": [
+    "apps/server/src/persistence/AuthConnectDevices.ts",
+    "apps/server/src/process/windowsJob.ts",
+    "apps/web/src/components/chat/VoiceLevelLine.tsx",
+    "apps/web/src/components/settings/DeviceHostEditor.tsx",
+    "apps/web/src/editorPreferences.ts",
+    "apps/web/src/routes/welcome.tsx",
+    "docs/user/providers-fx.md",
+    "packages/provider-acp-registry/src/server/claudeAcp.ts",
+    "scripts/smoke-desktop-app.ts",
+    "scripts/whats-new-clip.ts",
+    /^patches\/@muse-code__sdk@/,
+  ],
   // Test fixtures the work download scanner blocks, even base64-encoded, and the test that only
   // reads one of them.
   "download scanner": [

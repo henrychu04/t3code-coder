@@ -197,7 +197,6 @@ const here = EnvironmentId.make("environment:here");
 
 /** The hub handlers over a fake tool binding that records each call's scope. */
 const invokeWith = (options: {
-  readonly linkedEnvironmentsEnabled: boolean;
   readonly bound: boolean;
   readonly answer?: Effect.Effect<unknown, FileBridgeToolFailure>;
 }) =>
@@ -243,7 +242,7 @@ const invokeWith = (options: {
         ServerConfig.layerTest(process.cwd(), { prefix: "t3-coder-hub-" }).pipe(
           Layer.provide(NodeServices.layer),
         ),
-        ServerSettings.layerTest({ linkedEnvironmentsEnabled: options.linkedEnvironmentsEnabled }),
+        ServerSettings.layerTest({}),
         Layer.succeed(
           ServerEnvironmentIdentity,
           ServerEnvironmentIdentity.of({ getEnvironmentId: Effect.succeed(here) }),
@@ -254,7 +253,7 @@ const invokeWith = (options: {
 
 it.effect("runs an invoked tool as the link's caller, capped by the calling agent's modes", () =>
   Effect.gen(function* () {
-    const { outcome, scopes } = yield* invokeWith({ linkedEnvironmentsEnabled: true, bound: true });
+    const { outcome, scopes } = yield* invokeWith({ bound: true });
     assert.deepStrictEqual(outcome, {
       _tag: "Success",
       value: { tool: "t3_thread_read", params: { threadId: "thread-1" } },
@@ -277,21 +276,9 @@ it.effect("runs an invoked tool as the link's caller, capped by the calling agen
   }),
 );
 
-it.effect("refuses an invoked tool while Linked environments is off here", () =>
-  Effect.gen(function* () {
-    const { outcome, scopes } = yield* invokeWith({
-      linkedEnvironmentsEnabled: false,
-      bound: true,
-    });
-    assert.strictEqual(outcome._tag, "Failure");
-    if (outcome._tag === "Failure") assert.strictEqual(outcome.failure.code, "orchestration_error");
-    assert.strictEqual(scopes.length, 0);
-  }),
-);
-
 it.effect("asks the caller to retry while the tools are still starting", () =>
   Effect.gen(function* () {
-    const { outcome } = yield* invokeWith({ linkedEnvironmentsEnabled: true, bound: false });
+    const { outcome } = yield* invokeWith({ bound: false });
     assert.strictEqual(outcome._tag, "Failure");
     if (outcome._tag === "Failure") {
       assert.strictEqual(outcome.failure.code, "orchestration_error");
@@ -306,7 +293,6 @@ it.effect("passes the tool's own failure back, and names any other one", () =>
       message: "No such thread.",
     });
     const passed = yield* invokeWith({
-      linkedEnvironmentsEnabled: true,
       bound: true,
       answer: Effect.fail(
         new FileBridgeToolFailure({
@@ -320,7 +306,6 @@ it.effect("passes the tool's own failure back, and names any other one", () =>
       assert.strictEqual(passed.outcome.failure.message, "No such thread.");
     }
     const other = yield* invokeWith({
-      linkedEnvironmentsEnabled: true,
       bound: true,
       answer: Effect.fail(
         new FileBridgeToolFailure({ value: { error: "UnknownTool", message: "Unknown T3 tool." } }),
@@ -336,7 +321,7 @@ it.effect("passes the tool's own failure back, and names any other one", () =>
 
 it.effect("accepts a transfer over a link with an upload URL, unless the link is read-only", () =>
   Effect.gen(function* () {
-    const { receive } = yield* invokeWith({ linkedEnvironmentsEnabled: true, bound: true });
+    const { receive } = yield* invokeWith({ bound: true });
     const accepted = yield* receive("approval-required");
     assert.strictEqual(accepted._tag, "Success");
     if (accepted._tag === "Success") {
@@ -346,12 +331,5 @@ it.effect("accepts a transfer over a link with an upload URL, unless the link is
     const readOnly = yield* receive("read-only");
     assert.strictEqual(readOnly._tag, "Failure");
     if (readOnly._tag === "Failure") assert.strictEqual(readOnly.failure.code, "capability_denied");
-  }),
-);
-
-it.effect("refuses a transfer while Linked environments is off here", () =>
-  Effect.gen(function* () {
-    const { receive } = yield* invokeWith({ linkedEnvironmentsEnabled: false, bound: true });
-    assert.strictEqual((yield* receive("approval-required"))._tag, "Failure");
   }),
 );

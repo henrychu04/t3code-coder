@@ -14,7 +14,7 @@ const NO_LINKS: readonly CoderWorkspaceLinkProfile[] = [];
 
 /**
  * Coder: the machines an environment's agents can work on are the connected workspaces its
- * workspace link rules reach through the gateway hub, while its Linked environments beta is on
+ * workspace link rules reach through the gateway hub
  * (upstream's `offersLinkedEnvironments`, `client-runtime/linkRequest.ts`, not carried).
  */
 export function linkedWorkspaceEnvironmentIds(input: {
@@ -25,7 +25,6 @@ export function linkedWorkspaceEnvironmentIds(input: {
 }): ReadonlySet<EnvironmentId> {
   const config = input.serverConfig;
   if (config?.environment.capabilities.peerLinks !== true) return NO_ENVIRONMENTS;
-  if (!config.settings.linkedEnvironmentsEnabled) return NO_ENVIRONMENTS;
   const workspaceId = input.environments.find(
     (entry) => entry.descriptor.environmentId === input.environmentId,
   )?.workspaceId;
