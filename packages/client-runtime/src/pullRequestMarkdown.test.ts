@@ -198,6 +198,7 @@ describe("pull request body segmentation", () => {
           id: "attachment:1",
           kind: "attachment",
           url: "https://example.com/demo.mp4",
+          hostLabel: "example.com",
           media: "video",
         },
       ]);
