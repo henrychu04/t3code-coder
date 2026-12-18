@@ -309,7 +309,9 @@ describe("PullRequestWatchService", () => {
         headBranch: "feature",
       });
       const harness = yield* makeHarness({ thread: makeThread([linked]) });
-      yield* harness.setWatching(true, { url: "https://gitlab.com/t3tools/new-name/-/merge_requests/9" });
+      yield* harness.setWatching(true, {
+        url: "https://gitlab.com/t3tools/new-name/-/merge_requests/9",
+      });
       expect(yield* Ref.get(harness.commands)).toMatchObject([
         {
           type: "thread.pull-request.watch",
