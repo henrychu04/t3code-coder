@@ -21,7 +21,7 @@ export function isSidebarUtilityPage(pathname: string) {
 // a page to return to. Other paths seen before auth or on a prompt-link landing
 // are still recorded; they are real app URLs, so returning to one is harmless.
 // Coder: no guest page.
-const SHELL_LESS_PATHS = new Set(["/pair", "/connect", "/connect-agent"]);
+const SHELL_LESS_PATHS = new Set(["/pair", "/connect", "/connect-agent", "/approve-agent"]);
 
 export function isShellLessPage(pathname: string) {
   return SHELL_LESS_PATHS.has(pathname);

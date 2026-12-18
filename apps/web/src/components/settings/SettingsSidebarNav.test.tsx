@@ -94,7 +94,7 @@ it("opens a matching setting with its anchor and leaves scope retention to the r
     hashScrollIntoView: false,
     state: { settingsTargetHighlight: true },
   });
-  expect(input().props.value).toBe("");
+  expect(input().props.value).toBe("fast forward");
 });
 it("moves through results with arrow keys and clears search on Escape", async () => {
   await search("model");

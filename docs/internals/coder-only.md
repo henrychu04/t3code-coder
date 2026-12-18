@@ -1086,7 +1086,8 @@ checks that every name here still exists and that every modified upstream file i
 - `GitManager.ts`: merge request wording in its ref fetch and uncommitted-changes errors.
 - GitHub emoji shortcodes (#39315) are carried as upstream's, which turns them on only for GitHub
   changes (upstream keeps GitLab comments literal), so they never run here;
-  `pullRequestMarkdown.logic.test.ts` drops the GitHub case. Cutting them would add seams to three
+  `pullRequestMarkdown.logic.test.ts` and `pullRequestDetail.logic.test.ts` (#52551) drop the GitHub
+  cases. Cutting them would add seams to three
   carried files for no visible change. Likewise `2576936451`'s retired-Grok messages in
   `ProviderAdapterRegistry.ts` and `ProviderInstanceRegistry.ts` are carried as upstream's,
   unreachable because no Grok driver is carried.
@@ -2062,7 +2063,8 @@ them, the file is named here.
   - Agent feedback (#35871: T3-owned problem reports through telemetry): no `feedback/` service,
     feedback toolkit, `FeedbackRequestCard.tsx`, contracts `agentFeedback.ts`, Labs toggle, or
     `mcp/ToolFailures.ts` (#46222's failure codes, which `McpToolAccess.ts` does not record);
-    migration 108 keeps its ID and creates nothing. `McpInvocationContext.ts`,
+    migration 108 keeps its ID and creates nothing. `MessagesTimeline.browser.test.tsx` has
+    no feedback report case (#52937). `McpInvocationContext.ts`,
     `OrchestratorMcpService.ts`, `ClaudeAdapterV2.ts`, `CodexAdapterV2.ts`, `Orchestrator.ts`,
     `ProviderRuntimeRecoveryService.ts`, `ProviderSessionManager.ts`, `runtimeLayer.ts`,
     `CodexDeveloperInstructions.ts`, `serverSettings.ts`, `ws.ts`, `TimelineV2EventRow.tsx`,
