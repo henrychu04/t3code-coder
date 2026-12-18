@@ -98,13 +98,13 @@ import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
-import { copyActiveReference } from "../lib/copyThreadReference";
+import { copyActiveReference, resolveActiveReferenceCopyTarget } from "../lib/copyThreadReference";
 import { moveDraftToProject } from "../lib/moveDraftToProject";
 import {
   queueWorkspaceFocusFromPalette,
   restoreWorkspaceFocusFromPalette,
 } from "../lib/workspaceFocus";
-import { useClientSettings } from "../hooks/useSettings";
+import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { filesystemEnvironment } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
@@ -147,6 +147,7 @@ import {
   isExplicitRelativeProjectPath,
   isFilesystemBrowseQuery,
   isScratchProject,
+  isUnrepresentablePickedProjectPath,
   isUnsupportedWindowsProjectPath,
   resolveProjectPathForDispatch,
 } from "@t3tools/client-runtime/state/projects";
@@ -473,6 +474,9 @@ function OpenCommandPaletteDialog(props: {
     setHighlightedItemValue(null);
   }
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);
+  const boringSidebarEnabled = useClientSettings((settings) =>
+    settings.labsWarningAccepted ? settings.boringSidebarEnabled : null,
+  );
   const moveWorkspace = useAtomCommand(projectEnvironment.moveThreadWorkspace, {
     reportFailure: false,
   });
@@ -557,6 +561,21 @@ function OpenCommandPaletteDialog(props: {
     if (activeThreadReferenceCopyTarget === null) return;
     await copyActiveReference(activeThreadReferenceCopyTarget, { notifySuccess: true });
   };
+  // The thread menu's Copy link, kept findable when the context-sensitive row copies something else.
+  const activeThreadLinkCopyTarget = activeThread
+    ? resolveActiveReferenceCopyTarget(
+        {
+          activeSurface: null,
+          thread: {
+            threadRef: scopeThreadRef(activeThread.environmentId, activeThread.id),
+            title: activeThread.title,
+          },
+          // Coder: the gateway that serves this page is the hosted app.
+          hostedAppUrl: window.location.origin,
+        },
+        messages,
+      )
+    : null;
   // Exclude subagents, delegated tasks, side chats, workflow steps, and departed copies so opening a project lands on a top-level thread.
   const threads = filterSearchableThreads(useVisibleThreadShells());
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -1641,6 +1660,22 @@ function OpenCommandPaletteDialog(props: {
   }
 
   if (
+    activeThreadLinkCopyTarget !== null &&
+    activeThreadLinkCopyTarget.value !== activeThreadReferenceCopyTarget?.value
+  ) {
+    const target = activeThreadLinkCopyTarget;
+    actionItems.push({
+      kind: "action",
+      value: "action:copy-thread-link",
+      searchTerms: [...target.paletteSearchTerms],
+      title: target.paletteTitle,
+      description: target.description,
+      icon: <LinkIcon className={ITEM_ICON_CLASS} />,
+      run: () => copyActiveReference(target, { notifySuccess: true }),
+    });
+  }
+
+  if (
     activeThread !== null &&
     threadPullRequestLinkMode(activeThreadServerConfig?.environment.capabilities) !== "unsupported"
   ) {
@@ -1807,6 +1842,22 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push(changeAppearanceItem);
 
   actionItems.push(themeEditorItem);
+
+  if (boringSidebarEnabled !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:toggle-boring-sidebar",
+      title: boringSidebarEnabled ? gt`Turn off boring sidebar` : gt`Turn on boring sidebar`,
+      searchTerms: [
+        "toggle boring sidebar",
+        "group by project",
+        "project folders",
+        gt`Boring sidebar (group by project)`,
+      ],
+      icon: <FolderIcon className={ITEM_ICON_CLASS} />,
+      run: () => updateClientSettings({ boringSidebarEnabled: !boringSidebarEnabled }),
+    });
+  }
 
   if (environments.some((environment) => environment.serverConfig !== null)) {
     actionItems.push({
@@ -2061,6 +2112,8 @@ function OpenCommandPaletteDialog(props: {
     readonly rawCwd: string;
     readonly platform: string;
     readonly currentProjectCwd: string | null;
+    /** A native or WSL picker returned this physical folder instead of typed text. */
+    readonly pathSource?: "typed" | "picked";
   };
   type AddProjectSubmission = {
     readonly isCurrentView: () => boolean;
@@ -2074,6 +2127,21 @@ function OpenCommandPaletteDialog(props: {
     input: AddProjectInput,
     closeProjectView = captureProjectViewClose(),
   ) => {
+    // The trimmed path would name the folder's sibling and open or create the wrong project.
+    if (
+      input.pathSource === "picked" &&
+      isUnrepresentablePickedProjectPath(input.rawCwd, input.platform)
+    ) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Failed to add project`,
+          description: gt`This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.`,
+        }),
+      );
+      return;
+    }
+
     const key = `${input.environmentId}\0${resolveProjectPathForDispatch(
       input.rawCwd,
       input.currentProjectCwd,
@@ -2262,7 +2330,11 @@ function OpenCommandPaletteDialog(props: {
     closeProjectView();
   };
 
-  const submitBrowseFolder = async (rawCwd: string, closeProjectView?: () => void) => {
+  const submitBrowseFolder = async (
+    rawCwd: string,
+    closeProjectView?: () => void,
+    pathSource: "typed" | "picked" = "typed",
+  ) => {
     if (!browseEnvironmentId) return;
     if (workspaceFolder !== null) {
       if (workspaceFolderSubmitting.current || !rawCwd.trim()) return;
@@ -2319,6 +2391,7 @@ function OpenCommandPaletteDialog(props: {
         rawCwd,
         platform: browseEnvironmentPlatform,
         currentProjectCwd: currentProjectCwdForBrowse,
+        pathSource,
       },
       closeProjectView,
     );

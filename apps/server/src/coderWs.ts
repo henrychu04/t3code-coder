@@ -173,6 +173,7 @@ export const makeHandlers = Effect.fn("makeHandlers")(function* ({
       readonly threadId: ThreadId;
       readonly cursor: string;
       readonly throughEntryId?: string | undefined;
+      readonly throughStart?: boolean;
       readonly view?: "conversation" | "activity" | "work" | undefined;
       readonly deferWork?: boolean;
       readonly detach?: boolean;
@@ -206,6 +207,7 @@ export const makeHandlers = Effect.fn("makeHandlers")(function* ({
               : input.deferWork === true
                 ? "deferred"
                 : undefined,
+          input.throughStart === true,
         )
         .pipe(Effect.mapError(failure));
       if (exceedsHelperStdioFrame(page)) {

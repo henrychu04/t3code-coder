@@ -496,10 +496,13 @@ checks that every name here still exists and that every modified upstream file i
 - Settings' **Reclaim freed database space** (#32941): upstream provides `ServerRestart` only
   under its desktop app or background service. `coderServer.ts` provides it to every helper as the
   helper's normal SIGTERM shutdown (what `coder.helper.shutdown` does), and
-  `apps/coder-helper/src/helper.ts`'s `coderHelperMain` runs upstream's
-  `DatabaseMaintenance.runRequestedReclaim` after the runtime's finalizers close the database and
-  before the process exits, as upstream's `runServerCommand` does with `Effect.ensuring`. The helper
-  exits as on any shutdown (130 after SIGTERM, an expected exit); the browser's reconnect then
+  `apps/coder-helper/src/helper.ts`'s `coderHelperMain` wraps the runtime in upstream's
+  `DatabaseMaintenance.withReclaimOnExit`, as upstream's `runServerCommand` does (#54689's replacement
+  for the request file): the request stops the runtime, the repair runs on the closed database, and
+  `ServerRestart` then ends the process. The repair takes no server ownership lock, because
+  `serverOwnership.ts` guards upstream's standalone server; SQLite's exclusive lock still refuses a
+  database another helper holds. The helper exits as on any shutdown (130 after SIGTERM, an expected
+  exit); the browser's reconnect then
   makes the gateway start a fresh helper over the same `coder ssh` launch as **Connect** (see the
   helper lifecycle above), which reads `reclaim-failed` for Settings if the repair failed. No new
   exit code, gateway path, or listener. The repair logs to stderr like the rest of the helper,

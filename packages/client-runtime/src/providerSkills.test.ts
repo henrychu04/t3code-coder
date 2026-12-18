@@ -70,8 +70,13 @@ describe("getProviderSlashCommandsForSlashMenu", () => {
   it("hides a skill's same-named command when skills are hidden from the slash menu", () => {
     expect(getProviderSkillsForSlashMenu(skills, false)).toEqual([]);
     expect(
-      getProviderSlashCommandsForSlashMenu(slashCommands, skills).map((command) => command.name),
-    ).toEqual(["compact"]);
+      getProviderSlashCommandsForSlashMenu(
+        slashCommands,
+        skills,
+        ProviderDriverKind.make("claudeAgent"),
+        false,
+      ),
+    ).toEqual([{ name: "compact" }]);
   });
 });
 

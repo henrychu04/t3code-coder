@@ -21,7 +21,11 @@ import {
   useProjects,
   useVisibleThreadShells,
 } from "../state/entities";
-import { useEnvironments } from "../state/environments";
+import {
+  useConnectedEnvironmentIds,
+  useEnvironments,
+  usePrimaryEnvironment,
+} from "../state/environments";
 
 function ChatIndexRouteView() {
   return <IndexDraftLanding />;
@@ -33,6 +37,8 @@ function IndexDraftLanding() {
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const { config } = useCoder();
   const { environments } = useEnvironments();
+  const primary = usePrimaryEnvironment();
+  const connected = useConnectedEnvironmentIds();
   const handleNewThread = useNewThreadHandler();
   const router = useRouter();
   // Read at effect time; this page can stay mounted while the router is already navigating away.
@@ -40,12 +46,23 @@ function IndexDraftLanding() {
   const startedAttemptRef = useRef<number | null>(null);
   const [startState, setStartState] = useState({ failed: false, retryRequest: 0 });
 
-  const mostRecentProject =
-    sortScopedProjectsForSidebar(
-      projects.filter((project) => project.archivedAt == null),
-      threads,
-      "updated_at",
-    )[0] ?? null;
+  // Coder: no bounded wait for a primary server (`expectsPrimaryEnvironment`); a project of a
+  // connected workspace, else of the active one while it connects, comes before the most recent.
+  const phase = primary?.connection.phase ?? "available";
+  const starting = phase === "available" || phase === "connecting";
+  const recentProjects = sortScopedProjectsForSidebar(
+    projects.filter((project) => project.archivedAt == null),
+    threads,
+    "updated_at",
+  );
+  // Keep the primary's cached projects usable while it connects. If every
+  // machine is offline, preserve the existing recency order.
+  const availableProject = recentProjects.find(
+    (project) =>
+      connected.includes(project.environmentId) ||
+      (starting && project.environmentId === primary?.environmentId),
+  );
+  const mostRecentProject = availableProject ?? recentProjects[0] ?? null;
   const attempt = startState.retryRequest;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts a draft thread in the most recent project and navigates to it while still on the index

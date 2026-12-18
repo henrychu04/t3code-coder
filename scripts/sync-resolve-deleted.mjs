@@ -421,7 +421,6 @@ const DELETED_PATHS = {
   // archives, or release notes.
   "updates and releases": [
     "apps/web/src/components/sidebar/updateEverythingRun.tsx",
-    "apps/server/src/persistence/databaseMigrationHead.ts",
     "apps/server/src/serverOwnership.ts",
     "apps/web/src/components/ServerUpdateAction.tsx",
     "apps/web/src/components/sidebar/SidebarUpdatePill.tsx",
@@ -511,9 +510,10 @@ const DELETED_PATHS = {
     "docs/user/secrets.md",
   ],
   // Voice input (#30623, #30625, #31769 and follow-ups): work workspaces cannot download speech
-  // models, and the audio transport would need a second laptop-to-workspace upload path.
+  // models, and the audio transport would need a second laptop-to-workspace upload path. speech/
+  // keeps only the MP3 frame reader that Codex audio attachments use (#54619).
   "voice input": [
-    "apps/server/src/speech/",
+    /^apps\/server\/src\/speech\/(?!synthesisTimings\.ts$)/,
     "apps/server/scripts/speech-catalog.ts",
     "apps/server/scripts/speech-catalog.test.ts",
     "apps/server/scripts/sync-speech-catalog.ts",
@@ -1068,6 +1068,30 @@ const DELETED_PATHS = {
     "scripts/mock-update-server.ts",
     "scripts/setup-worktree.ts",
     "scripts/tsconfig.json",
+  ],
+  // 27a7299ec7 sync: the Claude history worker (the CLI transport reads transcripts itself), replay
+  // and adapter fixtures of providers not carried, guest share and Codex account dialogs, renaming
+  // a remote environment, the remote environment descriptor, shared modules only the mobile app
+  // imports, a Windows environment test, and the provider registry mock only the cut MCP toolkit test used.
+  "27a7299ec7 cuts": [
+    "apps/server/src/claudeHistoryWorker.ts",
+    "apps/server/src/orchestration-v2/Adapters/MuseAdapterV2.testkit.ts",
+    "apps/server/src/orchestration-v2/Adapters/OpenCodeAdapterV2.testkit.ts",
+    "apps/server/src/orchestration-v2/replays/Cursor.replay.test.ts",
+    "apps/server/src/orchestration-v2/replays/Fx.replay.test.ts",
+    "apps/server/src/orchestration-v2/replays/Kiro.replay.test.ts",
+    "apps/server/src/orchestration-v2/replays/Muse.replay.test.ts",
+    "apps/server/src/orchestration-v2/replays/OpenCode.replay.test.ts",
+    "apps/web/src/components/chat/guestShareDialogState.ts",
+    "apps/web/src/components/settings/AddCodexAccountDialog.tsx",
+    "apps/web/src/components/settings/RenameEnvironmentDialog.tsx",
+    "packages/client-runtime/src/environment/descriptor.ts",
+    "packages/client-runtime/src/mobileTerminalInput.ts",
+    "patches/@react-native-menu__menu@2.0.0.patch",
+    "apps/server/src/process/windowsProcessEnvironment.test.ts",
+    "apps/server/src/provider/testUtils/providerRegistryMock.ts",
+    "packages/client-runtime/src/mobileThreadTitle.ts",
+    "packages/client-runtime/src/welcomeMotion.ts",
   ],
   // Test fixtures the work download scanner blocks, even base64-encoded, and the test that only
   // reads one of them.

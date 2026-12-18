@@ -823,7 +823,7 @@ const gitLabLineRange = Effect.fn("GitLabPullRequestCli.lineRange")(function* (
     gitLabLineCounters(patch, header, comment.position),
   );
   return first.line_code === last.line_code ? {} : { line_range: { start: first, end: last } };
-}, Effect.provide(Digest.layerWebCrypto));
+});
 
 function stateParam(state: PullRequestListState): string {
   return state === "open" ? "opened" : state;
@@ -1086,6 +1086,7 @@ function actionArgs(
 /** @public */
 export const make = Effect.gen(function* () {
   const gitlab = yield* GitLabCli.GitLabCli;
+  const digest = yield* Digest.Digest;
 
   const api = (input: {
     readonly cwd: string;
@@ -3124,6 +3125,7 @@ export const make = Effect.gen(function* () {
           input.comments,
           (comment) =>
             gitLabLineRange(patch, comment).pipe(
+              Effect.provideService(Digest.Digest, digest),
               Effect.flatMap((lineRange) =>
                 api({
                   cwd: input.cwd,

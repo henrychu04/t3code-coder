@@ -30,9 +30,15 @@ import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRe
 // Coder: the replay runtime replaces the local Kilo command, so the defaults serve.
 const REPLAY_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({});
 
-function layerAcpRegistryProviderAdapterRegistryReplay(
+export function layerAcpRegistryProviderAdapterRegistryReplay(
   transcript: AcpReplayTranscript,
-  options: { readonly replayGate?: ProviderReplayGate } = {},
+  options: {
+    readonly replayGate?: ProviderReplayGate;
+    /** The server always supplies these; the adapter follows ACP v2 work state only with them. */
+    readonly continuationRequests?: Parameters<
+      typeof makeAcpRegistryAdapterV2
+    >[0]["continuationRequests"];
+  } = {},
 ) {
   const layerHost = TestProviderHost.layer().pipe(
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -57,6 +63,9 @@ function layerAcpRegistryProviderAdapterRegistryReplay(
         instanceId: ACP_REGISTRY_DEFAULT_INSTANCE_ID,
         settings: REPLAY_SETTINGS,
         environment: {},
+        ...(options.continuationRequests === undefined
+          ? {}
+          : { continuationRequests: options.continuationRequests }),
         makeRuntime: makeAcpReplayRuntime({
           transcript,
           statusPath,
@@ -73,13 +82,11 @@ function layerAcpRegistryProviderAdapterRegistryReplay(
     Layer.provide(
       Layer.mergeAll(
         layerHost,
-        NodeServices.layer,
-        NodeCrypto.layer,
         IdAllocator.layer,
         Layer.mock(AcpRegistrySupport.AcpRegistryCatalog)({
           resolve: () => Effect.die("ACP registry resolver must not run during replay"),
         }),
-      ),
+      ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
     ),
     // Held inbound lines must not outlive the scenario and wedge teardown.
     Layer.merge(

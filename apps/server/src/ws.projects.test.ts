@@ -54,6 +54,7 @@ import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolve
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
 import { ProviderMaintenanceRunner } from "./provider/providerMaintenanceRunner.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
@@ -269,6 +270,7 @@ const harness = (
       // The Tools page's handlers (#47948) capture these.
       stub(AgentMcpServers.AgentMcpServers),
       stub(McpServerIcons.McpServerIcons),
+      McpProviderSessions.layer,
       Layer.succeed(BuiltInDrivers.SourceControlDrivers, BuiltInDrivers.fromInstances([])),
       ServerConfig.layer(config),
       WorkspacePaths.layer,

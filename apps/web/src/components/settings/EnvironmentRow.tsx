@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { textDirection } from "~/textDirection";
 
 // Coder: every workspace is reached through the gateway's Coder CLI connection, so there are no
 // routes, T3 Connect, WSL, or SSH targets to name.
@@ -55,7 +56,12 @@ export function EnvironmentRow({
         className={cn("size-4 text-muted-foreground", dimmed && "opacity-60")}
       />
       <div className={cn("min-w-0", dimmed && "opacity-60")}>
-        <p className="truncate text-sm font-medium text-foreground">{label}</p>
+        <p
+          className="truncate text-left text-sm font-medium text-foreground"
+          dir={textDirection(label)}
+        >
+          {label}
+        </p>
         <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
         {below}
       </div>

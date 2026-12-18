@@ -2,11 +2,14 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import * as Effect from "effect/Effect";
+import type * as FileSystem from "effect/FileSystem";
 
 import { LEGACY_PASTED_IMAGE_ATTACHMENT_SEGMENT, type ChatAttachment } from "@t3tools/contracts";
 import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
 
 import {
+  attachmentStoragePaths,
   normalizeAttachmentRelativePath,
   resolveAttachmentRelativePath,
 } from "./attachmentPaths.ts";
@@ -188,6 +191,17 @@ export function resolveAttachmentPath(input: {
     relativePath,
   });
 }
+
+export const removeAttachmentFiles = Effect.fn("AttachmentStore.removeAttachmentFiles")(function (
+  fileSystem: FileSystem.FileSystem,
+  path: string,
+) {
+  return Effect.forEach(
+    attachmentStoragePaths(path),
+    (stored) => fileSystem.remove(stored, { force: true }),
+    { discard: true },
+  );
+});
 
 export function resolveAttachmentPathById(input: {
   readonly attachmentsDir: string;

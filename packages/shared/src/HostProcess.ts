@@ -17,6 +17,36 @@ export const Architecture = Context.Reference<NodeJS.Architecture>(
 );
 
 // Coder: no `KernelRelease` (#29399; only fx's CLI maintenance reads it) or `LinuxLibc` (voice).
+// A failed read can be transient.
+let cachedGlibcVersionRuntime: string | undefined;
+
+// Without excludeNetwork, getReport() does a synchronous reverse DNS lookup per open socket.
+function readGlibcVersionRuntime(): string | undefined {
+  if (cachedGlibcVersionRuntime !== undefined) return cachedGlibcVersionRuntime;
+  const report = process.report as (NodeJS.ProcessReport & { excludeNetwork: boolean }) | undefined;
+  if (!report) return undefined;
+  const excludeNetwork = report.excludeNetwork;
+  try {
+    report.excludeNetwork = true;
+    const header = (report.getReport() as { header?: { glibcVersionRuntime?: unknown } }).header;
+    if (typeof header?.glibcVersionRuntime !== "string") return undefined;
+    cachedGlibcVersionRuntime = header.glibcVersionRuntime;
+    return cachedGlibcVersionRuntime;
+  } catch {
+    return undefined;
+  } finally {
+    report.excludeNetwork = excludeNetwork;
+  }
+}
+
+/** The running glibc, such as `2.39`; undefined off glibc. */
+export const GlibcVersion = Context.Reference<string | undefined>(
+  "@t3tools/shared/HostProcess/GlibcVersion",
+  {
+    defaultValue: readGlibcVersionRuntime,
+  },
+);
+
 export const Hostname = Context.Reference<string>("@t3tools/shared/HostProcess/Hostname", {
   defaultValue: () => NodeOS.hostname(),
 });

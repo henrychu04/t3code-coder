@@ -116,6 +116,19 @@ upstream. T3 Coder only pulls when it can fast-forward and the checkout has no c
 untracked files, or local commits. It skips checkouts on another branch or without an upstream.
 Resolve local work yourself before automatic pulls can resume.
 
+## Scheduled tasks
+
+Create and edit scheduled tasks in **Settings → Scheduled tasks**. They run in the workspace.
+
+- **Delivery** applies when runs continue a conversation in one thread. **Queue**, the default, waits
+  for the current turn to finish. **Steer or start** sends the prompt to the active turn when the
+  agent can accept it without interrupting work, and queues it during approvals, questions,
+  compaction, or a queue pause. Both start a turn when the thread is idle.
+- **Quiet runs**: a successful run with no reply, such as a check that found nothing, moves its
+  thread to Settled without a completion alert. The thread stays when it is pinned, snoozed, has
+  auto-settle turned off, watches a merge request, or waits on you or on work. A reply, a failure, or
+  a question works as usual.
+
 ## Scripts
 
 Saving a script does not execute it. At most one script can be selected to run automatically when

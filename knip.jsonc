@@ -235,6 +235,25 @@
     "packages/client-runtime/src/state/threadOrder.ts": ["exports", "nsExports"],
     "apps/server/src/mcp/mcpEnvironmentReferences.ts": ["exports", "nsExports"],
     "packages/contracts/src/baseSchemas.ts": ["exports", "nsExports"],
+    // 27a7299ec7 sync: mobile (cut) reads withHttpsScheme, splitPendingBackgroundWork,
+    // resolveThreadRequest, normalizeQueuedCodexEffort, the thread-group list helpers, and, through
+    // its thread feed and steady shells, subagentGroupSummary and sameQuietThread; the ACP adapter
+    // test and other ACP drivers' tests (cut) read makeTurnInput and the fake runtime's errors and
+    // scripts, and their registry rows AcpRegistryAdapterV2Driver; the Codex replay recorder (cut)
+    // reads CODEX_THREAD_CONFIG, `t3 doctor` (cut) formatDatabaseBytes, and Pi usage (cut) piHome.
+    "apps/server/src/orchestration-v2/Adapters/AcpAdapterV2.testkit.ts": ["exports", "nsExports"],
+    "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts": ["exports", "nsExports"],
+    "apps/server/src/persistence/DatabaseMaintenance.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/pullRequestReferences.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/subagentDisplay.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadExecution.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadGroups.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadShell.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadStatus.ts": ["exports", "nsExports"],
+    "packages/provider-acp-registry/src/server.ts": ["exports", "nsExports"],
+    "packages/provider-acp/src/testing.ts": ["exports", "nsExports"],
+    "packages/provider-pi/src/server/maintenance.ts": ["exports", "nsExports"],
+    "packages/shared/src/model.ts": ["exports", "nsExports"],
   },
   "workspaces": {
     ".": {

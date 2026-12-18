@@ -152,7 +152,13 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
           render={
             <MenuTrigger render={<Button variant="outline" />} aria-label={savedViewsLabel} />
           }
-          label={selectedView?.name ?? savedViewsLabel}
+          label={
+            selectedView ? (
+              <span dir={textDirection(selectedView.name)}>{selectedView.name}</span>
+            ) : (
+              savedViewsLabel
+            )
+          }
         >
           <BookmarkIcon aria-hidden className="size-4" />
           <span
@@ -176,7 +182,7 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
                   }}
                 />
               }
-              label={view.name}
+              label={<span dir={textDirection(view.name)}>{view.name}</span>}
               side="right"
             >
               {selectedView?.id === view.id && !modified ? (
@@ -184,7 +190,7 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
               ) : (
                 <BookmarkIcon aria-hidden />
               )}
-              <MenuItemLabel>{view.name}</MenuItemLabel>
+              <MenuItemLabel dir={textDirection(view.name)}>{view.name}</MenuItemLabel>
             </SharedTooltipTrigger>
           ))}
           {views.length > 0 ? <MenuSeparator /> : null}
@@ -268,6 +274,7 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
                 </Label>
                 <Input
                   id={inputId}
+                  dir="auto"
                   autoFocus
                   value={editor?.name ?? ""}
                   maxLength={SAVED_VIEW_NAME_MAX_LENGTH}
