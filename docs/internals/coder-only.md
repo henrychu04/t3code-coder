@@ -1742,7 +1742,8 @@ checks that every name here still exists and that every modified upstream file i
   `instanceEnvironment.test.ts`, the linked-thread case of `useCopyToClipboard.test.ts`, the
   desktop preview bridge case of `ReopenClosedViewShortcut.browser`, the player-on-the-left case of
   `chatCanvasLayout.test.ts`, and `useComposerAttachmentIntake.browser`'s local path fallback and
-  one-slot oversized image cases; `CodexTextGeneration.test.ts` uses Pi as the writer that cannot
+  one-slot oversized image cases; `AssetAccess.test.ts`'s deeply nested folder case (#52403) returns
+  early on macOS, whose paths cap at 1024 bytes; `CodexTextGeneration.test.ts` uses Pi as the writer that cannot
   investigate a checkout.
 
 ## Cut surfaces

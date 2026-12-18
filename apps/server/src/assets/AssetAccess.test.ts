@@ -1203,6 +1203,8 @@ describe("AssetAccess", () => {
 
   it.effect("issues URLs the contracts accept for images in deeply nested folders", () =>
     Effect.gen(function* () {
+      // Coder: macOS caps a path at 1024 bytes (PATH_MAX), so this path exists only on Linux.
+      if ((yield* HostProcess.Platform) === "darwin") return;
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-asset-deep-" });
