@@ -370,6 +370,17 @@ export const AwaitStatusFetch = Context.Reference<boolean>("t3/vcs/AwaitStatusFe
   defaultValue: () => false,
 });
 
+/**
+ * Which repository hooks Git runs for the calling work. "none" runs with hooks off: no hooks
+ * directory and no configured hook.
+ * Coder: upstream's "approved-push" policy belongs to the cut push-hook approval (#42535).
+ */
+export type RepositoryHooksPolicy = { readonly _tag: "all" } | { readonly _tag: "none" };
+
+export const RepositoryHooks = Context.Reference<RepositoryHooksPolicy>("t3/vcs/RepositoryHooks", {
+  defaultValue: () => ({ _tag: "all" }),
+});
+
 /** Set by background discovery so its Git commands run in their own small lane, not the user's. */
 export const BackgroundGitWork = Context.Reference<boolean>("t3/vcs/BackgroundGitWork", {
   defaultValue: () => false,

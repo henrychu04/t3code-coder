@@ -2184,9 +2184,10 @@ them, the file is named here.
     lacks): `GitManager.ts`, `vcs/GitVcsDriver.ts`, `GitVcsDriverCore.ts` and its tests, pull
     request `handlers.ts` and `tools.ts`, the Claude and Codex adapters, `TimelinePendingApprovalRow.tsx`,
     `ChildThreadApprovals.tsx`, client-runtime `threadRequests.ts`, and provider-core
-    `McpProviderSessions.ts`. Later parts that set its `RepositoryHooks` policy are cut with it:
-    worktree handoffs below Full access (#53385: `mcp/WorktreeMcpService.ts`) and background
-    fetches (#53376: `GitVcsDriverCore.ts`).
+    `McpProviderSessions.ts`. Its `RepositoryHooks` policy is carried with `all` and `none` only
+    (`GitVcsDriver.ts`; `GitVcsDriverCore.ts`'s `hookLimits`, and `readConfiguredHooks` returning
+    names), so worktree handoffs below Full access (#53385) and background fetches (#53376) run
+    no repository hooks, as upstream.
   - GitHub-only: stack auto-merge through `includeStack` (#41809: `PullRequestService.ts`,
     `PullRequestDetailPanel.tsx`, `PullRequestStackMenu.tsx`, pull request `handlers.ts` and
     `tools.ts`), issue statuses (#41795), and same-repository workflow approvals (#26561).

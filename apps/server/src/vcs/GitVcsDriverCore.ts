@@ -1274,6 +1274,52 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const fetchedObjectsRepackNotBefore = new Map<string, number>();
   const fetchedObjectsRepacks = yield* Semaphore.make(1);
 
+  /**
+   * The name of every hook Git's configuration defines (Git 2.54 and later run these beside the
+   * hook files), from all of its files and whatever they include. Asked with hooks on and not
+   * through `execute`.
+   * Coder: names only; upstream also reads the push events for the cut push-hook approval (#42535).
+   */
+  const readConfiguredHooks = Effect.fnUntraced(function* (cwd: string) {
+    const args = ["config", "--null", "--get-regexp", "^hook\\..+\\.(command|event|enabled)$"];
+    // `git config` alone reads only the file `GIT_CONFIG` names, and Git itself reads all of them.
+    const env = { GIT_CONFIG: undefined };
+    const command = { operation: "GitVcsDriver.configuredHooks", cwd, args, env };
+    const listed = yield* executeRaw({ ...command, allowNonZeroExit: true }).pipe(
+      Effect.provideService(GitVcsDriver.RepositoryHooks, { _tag: "all" }),
+    );
+    // Git exits 1 when no key matches.
+    if (listed.exitCode === 1 && listed.stdout === "") return [];
+    const unreadable = new GitCommandError({
+      ...gitCommandContext(command),
+      detail: "Could not read the hooks in Git's configuration.",
+      exitCode: listed.exitCode,
+    });
+    if (listed.exitCode !== 0 || listed.stdoutTruncated) return yield* unreadable;
+    const names = new Set<string>();
+    // One `key\nvalue` per record, or the key alone for a valueless one. A key holds no newline.
+    for (const record of listed.stdout.split("\0")) {
+      if (record === "") continue;
+      const end = record.indexOf("\n");
+      const key = /^hook\.(.+)\.(command|event|enabled)$/.exec(
+        end === -1 ? record : record.slice(0, end),
+      );
+      if (key === null) return yield* unreadable;
+      names.add(key[1]!);
+    }
+    return [...names];
+  });
+
+  /**
+   * How this command's hooks are limited; undefined leaves the repository's. `hooksPath` replaces
+   * its hooks directory and `off` names the configured hooks it may not start.
+   */
+  const hookLimits = Effect.fnUntraced(function* (input: GitVcsDriver.ExecuteGitInput) {
+    const policy = yield* GitVcsDriver.RepositoryHooks;
+    if (policy._tag === "all") return undefined;
+    return { hooksPath: "/dev/null", off: yield* readConfiguredHooks(input.cwd) };
+  });
+
   const executeRaw: GitVcsDriver.GitVcsDriver["Service"]["execute"] = Effect.fnUntraced(
     function* (input) {
       const commandInput = {
@@ -1306,7 +1352,18 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           ...input.env,
           ...trace2Monitor.env,
         };
-        const env = { ...baseEnv, ...serverGitConfigEnv(baseEnv, hostPlatform) };
+        const serverEnv = { ...baseEnv, ...serverGitConfigEnv(baseEnv, hostPlatform) };
+        const limits = yield* hookLimits(input);
+        // Git reads these from the environment since 2.31, well before it had configured hooks.
+        const env = { ...serverEnv };
+        for (const name of limits?.off ?? []) {
+          Object.assign(env, gitConfigEnv(env, `hook.${name}.enabled`, "false", hostPlatform));
+        }
+        // On the command line, which every Git reads and which wins over all other configuration.
+        const spawnArgs =
+          limits === undefined
+            ? commandInput.args
+            : ["-c", `core.hooksPath=${limits.hooksPath}`, ...commandInput.args];
         const spawnEnv = { ...env, ...windowsLongPathConfigEnv(hostPlatform, env) };
         const resolved = yield* resolveSpawnCommand("git", [], { env: spawnEnv });
         const spawnError = (cause: unknown) =>
@@ -1319,7 +1376,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         const executable = resolved.shell ? "git" : resolved.command;
         const child = yield* commandSpawner
           .spawn(
-            ChildProcess.make(executable, commandInput.args, {
+            ChildProcess.make(executable, spawnArgs, {
               cwd: commandInput.cwd,
               env: spawnEnv,
               // SIGTERM first lets git remove its lock files; SIGKILL ends one that ignores it.
@@ -2103,6 +2160,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             ),
           ),
     ).pipe(
+      // A background poll must not start the repository's hooks (e.g. reference-transaction).
+      Effect.provideService(GitVcsDriver.RepositoryHooks, { _tag: "none" }),
       Effect.mapError((error) =>
         error._tag === "GitCommandError"
           ? error
