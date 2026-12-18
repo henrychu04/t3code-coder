@@ -11,7 +11,7 @@
  *
  * @module mcp/McpSessionRegistry
  */
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Coder: a synchronous name hash for the bridge directory.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Coder: a synchronous name hash for the bridge directory.
 import * as NodeCrypto from "node:crypto";
 
 import { ProviderInstanceId, ThreadId } from "@t3tools/contracts";
@@ -142,6 +142,7 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
         ];
       }),
     ).pipe(
+      // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- Coder: every bridge close has already started
       Effect.flatMap((closing) => Effect.promise(() => Promise.all(closing))),
       Effect.asVoid,
     );

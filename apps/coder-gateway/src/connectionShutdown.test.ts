@@ -1,6 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Coder: spawns and drives the real gateway over Node HTTP.
-// @effect-diagnostics globalFetch:off -- Coder: drives the real gateway over loopback HTTP, as a browser would.
-// @effect-diagnostics anyUnknownInErrorContext:off -- Coder: test helpers run untyped gateway effects.
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: spawns and drives the real gateway over Node HTTP.
+// oxlint-disable effecttsgo/global-fetch -- Coder: drives the real gateway over loopback HTTP, as a browser would.
+// oxlint-disable effecttsgo/any-unknown-in-error-context -- Coder: test helpers run untyped gateway effects.
 import { it } from "node:test";
 import { channel } from "node:diagnostics_channel";
 import type { IncomingMessage } from "node:http";

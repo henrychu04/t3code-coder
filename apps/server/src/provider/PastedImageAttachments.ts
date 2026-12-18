@@ -1,5 +1,5 @@
 import { detectImageMimeType } from "@t3tools/shared/imageSignature";
-// @effect-diagnostics nodeBuiltinImport:off -- Images live in the Linux workspace.
+// oxlint-disable effecttsgo/node-builtin-import -- Images live in the Linux workspace.
 import { constants as FILE_SYSTEM_CONSTANTS } from "node:fs";
 import * as NodeFS from "node:fs/promises";
 import * as NodePath from "node:path";

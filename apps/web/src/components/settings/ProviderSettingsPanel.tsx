@@ -41,7 +41,7 @@ import * as Duration from "effect/Duration";
 import * as Result from "effect/Result";
 import { PlusIcon } from "lucide-react";
 import { useContext, useRef, useState, type ReactNode } from "react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, plural, T, useGT, useMessages, Var } from "gt-react";
 import { m as resolveNow, type MessageResolver } from "../../i18n/messages";
 
 import {
@@ -1118,7 +1118,10 @@ export function EnvironmentProviderSettings({
                 }
               />
               <span className="text-xs text-muted-foreground">
-                <T>seconds</T>
+                {gt`${plural(
+                  { count: providerHealthRefreshIntervalSeconds },
+                  { one: "second", other: "seconds" },
+                )}`}
               </span>
             </div>
           }
@@ -1171,7 +1174,7 @@ const NO_MODELS: ReadonlyArray<string> = [];
 /** Stable props let this boundary return cached cards even when settings rebuild parent row elements. */
 function ProviderInstanceRow({
   environmentId,
-  environmentLabel,
+  // Coder: `environmentLabel` and `canWriteSettings` serve only the cut provider sign-in.
   instanceId,
   driver,
   explicitInstance,
@@ -1180,7 +1183,6 @@ function ProviderInstanceRow({
   mode,
   selected,
   readOnly,
-  canWriteSettings,
   liveProvider,
   isUpdateDispatching,
   showProjectOverride,

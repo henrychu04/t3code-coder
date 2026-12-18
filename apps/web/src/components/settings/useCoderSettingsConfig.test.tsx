@@ -1,3 +1,4 @@
+// oxlint-disable react/globals -- Coder: the probe component hands the hook's value to the test
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { CoderProfileConfig } from "../../coder/api";

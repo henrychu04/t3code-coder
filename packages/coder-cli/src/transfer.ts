@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: Coder CLI plumbing that runs on plain Node
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import * as NodeFS from "node:fs/promises";
@@ -24,7 +24,7 @@ const DEFAULT_TERMINATION_GRACE_MS = 5_000;
 const TRANSFER_READY_SENTINEL = "T3_CODER_TRANSFER_READY";
 const TAR_BLOCK_BYTES = 512;
 
-// @effect-diagnostics-next-line extendsNativeError:off -- Coder: native error the gateway matches with instanceof and renders by message at the HTTP boundary.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- Coder: native error the gateway matches with instanceof and renders by message at the HTTP boundary.
 export class CoderProcessError extends Error {
   readonly _tag = "CoderProcessError";
 

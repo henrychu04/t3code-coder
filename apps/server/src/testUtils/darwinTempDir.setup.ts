@@ -2,7 +2,7 @@
 // a different path than os.tmpdir(). Upstream canonicalizes only Windows temp paths
 // (packages/shared/src/testing/longTempDir.ts) because its CI runs on Linux; the fork's tests also
 // run on a macOS development machine.
-// @effect-diagnostics nodeBuiltinImport:off - runs once at test setup, outside any Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- runs once at test setup, outside any Effect runtime.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 

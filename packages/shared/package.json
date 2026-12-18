@@ -96,6 +96,10 @@
       "types": "./src/KeyedCoalescingWorker.ts",
       "import": "./src/KeyedCoalescingWorker.ts"
     },
+    "./Quiescence": {
+      "types": "./src/Quiescence.ts",
+      "import": "./src/Quiescence.ts"
+    },
     "./schemaJson": {
       "types": "./src/schemaJson.ts",
       "import": "./src/schemaJson.ts"

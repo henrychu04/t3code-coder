@@ -173,6 +173,7 @@ export function CoderBootstrap({ app }: { readonly app: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Coder: the first load; state changes only after the request
     void reload();
   }, [reload]);
 
@@ -230,6 +231,7 @@ export function CoderBootstrap({ app }: { readonly app: ReactNode }) {
     if (config === null) return;
     const allowedWorkspaceIds = new Set(config.workspaces.map((workspace) => workspace.id));
     setCoderWorkspaceOrder([...allowedWorkspaceIds]);
+    // oxlint-disable-next-line react/set-state-in-effect -- Coder: drops the state of workspaces a saved configuration removed
     setWorkspaceRuntime((current) =>
       Object.fromEntries(Object.entries(current).filter(([id]) => allowedWorkspaceIds.has(id))),
     );
@@ -400,6 +402,7 @@ export function CoderBootstrap({ app }: { readonly app: ReactNode }) {
         }
       }
     },
+    // oxlint-disable-next-line react/memo-dependencies -- Coder: the finally block calls it
     [refreshWorkspaceRuntime],
   );
 
@@ -489,6 +492,7 @@ export function CoderBootstrap({ app }: { readonly app: ReactNode }) {
     [config, saveConfig],
   );
 
+  // oxlint-disable-next-line react/refs -- Coder: the value holds callbacks that read refs only when called
   if (value === null) {
     return (
       <main className="grid min-h-screen place-items-center bg-background p-6 text-foreground">

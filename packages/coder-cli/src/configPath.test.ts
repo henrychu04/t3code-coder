@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import { strictEqual } from "node:assert";
 import { describe, it } from "node:test";
 

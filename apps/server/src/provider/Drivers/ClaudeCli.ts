@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the CLI transport is plain Node code
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 

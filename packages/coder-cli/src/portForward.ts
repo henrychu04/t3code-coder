@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- This module adapts Node child processes to Effect.
+// oxlint-disable effecttsgo/node-builtin-import -- This module adapts Node child processes to Effect.
 import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 
 import * as Deferred from "effect/Deferred";
@@ -11,7 +11,7 @@ import { terminateChildProcess } from "./processTermination.ts";
 const MAX_ERROR_BYTES = 16 * 1024;
 const DEFAULT_TERMINATION_GRACE_MS = 5_000;
 
-// @effect-diagnostics-next-line extendsNativeError:off -- Coder: native error the gateway matches with instanceof and renders by message at the HTTP boundary.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- Coder: native error the gateway matches with instanceof and renders by message at the HTTP boundary.
 export class CoderPortForwardError extends Error {
   readonly _tag = "CoderPortForwardError";
 

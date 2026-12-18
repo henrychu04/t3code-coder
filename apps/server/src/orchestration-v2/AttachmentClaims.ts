@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Coder: staged uploads are read without following links.
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: staged uploads are read without following links.
 import { constants as FILE_SYSTEM_CONSTANTS } from "node:fs";
 import * as NodeFS from "node:fs/promises";
 

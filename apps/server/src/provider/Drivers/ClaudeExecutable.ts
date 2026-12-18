@@ -1,6 +1,6 @@
 // Coder: only #41086's program check is carried. The CLI transport (`ClaudeCli.ts`) spawns the
 // workspace's `claude` itself, so upstream's SDK executable resolution for Windows shims is not.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- reads the link of an installed binary synchronously
 import * as NodeFS from "node:fs";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";

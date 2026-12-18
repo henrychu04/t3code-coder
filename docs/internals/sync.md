@@ -507,6 +507,16 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   only node builtins and the root devDependencies. #46016 made `knip-schemas.ts` import Effect
   packages, and `knip:check` failed with `ERR_MODULE_NOT_FOUND`. Run `pnpm knip:check` after a
   sync that touches `scripts/`.
+- **Lint and type coverage.** Root `vite.config.ts` takes upstream's `EFFECT_RULES`, rules, and
+  overrides whole, minus the `t3code/*` and `shadcn/*` ones. Fork code and fork-only packages use
+  the same suppression syntax, `// oxlint-disable-next-line effecttsgo/<rule> -- Coder: <reason>`;
+  `@effect-diagnostics` comments do nothing (9f49fdc79b converted about 100). When upstream touches
+  `typecheck` scripts, `tsconfig.json` includes, or the lint file patterns, add a file with a
+  deliberate type error to each carried package and confirm that its typecheck and `pnpm check`
+  both report it.
+- **Server Story suites.** `*.story.ts` files under `apps/server/src/orchestration-v2/story/` run
+  because `vite.coder.config.ts` includes them; `knip.jsonc` lists them as entries. When upstream
+  moves test cases to a new file suffix, add it in both places, or the suites silently never run.
 - **Translation catalogs.** The fork keeps `apps/web/src/i18n/translations/` verbatim:
   `git diff "$SHA" -- apps/web/src/i18n/translations` must print nothing. The 1e6e7d745a merge
   dropped two keys there, which `seams-check` reported as unmarked upstream files.
@@ -571,10 +581,11 @@ in `knip.jsonc`'s `ignoreIssues`, and delete the export instead when it is in a 
 ## 7. Verify
 
 In this order, fixing each failure before the next: `pnpm test:coder`; every typecheck listed in
-`AGENTS.md`; `pnpm knip:check`; `node scripts/seams-check.mjs "$SHA"`; `pnpm build`; then
-`pnpm exec vp fmt --check $(git diff --name-only "$PREV" HEAD -- '*.ts' '*.tsx' '*.mjs' '*.md')`
-over the files the merge changed, since a comment deletion can leave a doubled blank line that
-typecheck and tests never see (cfafb4bb54: `ModelManifest.test.ts`). Typecheck before the full suite finds most merge
+`AGENTS.md`; `pnpm check` (format, lint, and types for every package); `pnpm knip:check`;
+`node scripts/seams-check.mjs "$SHA"`; `pnpm build`. The format check catches a doubled blank line
+a comment deletion leaves, which typecheck and tests never see (cfafb4bb54:
+`ModelManifest.test.ts`), and lint is the only place the Effect rules run since 9f49fdc79b
+(#53486): `typecheck` no longer reports them. Typecheck before the full suite finds most merge
 breakage faster. For one file, `pnpm exec vp test run --config vite.coder.config.ts <file>`
 covers `apps/server` only; run web, client-runtime, and package tests from the package
 directory with `pnpm exec vp test run <file>`.

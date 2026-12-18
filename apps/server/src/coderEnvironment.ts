@@ -1,4 +1,3 @@
-// @effect-diagnostics globalProcess:off -- The helper runs only inside a Linux Coder workspace.
 import {
   EnvironmentId,
   type ExecutionEnvironmentCapabilities,
@@ -47,7 +46,7 @@ export class ServerEnvironmentIdentity extends Context.Service<
   {
     readonly getEnvironmentId: Effect.Effect<EnvironmentId>;
   }
-  // @effect-diagnostics-next-line deterministicKeys:off - upstream's key for the service ThreadManagementService reads.
+  // oxlint-disable-next-line effecttsgo/deterministic-keys -- upstream's key for the service ThreadManagementService reads.
 >()("t3/environment/ServerEnvironment/ServerEnvironmentIdentity") {}
 
 // Coder: upstream's capabilities minus the cut surfaces in CODER_OMITTED_CAPABILITIES. Every
@@ -226,6 +225,7 @@ const makeIdentity = Effect.gen(function* () {
     ),
   );
 
+  // oxlint-disable-next-line effecttsgo/nested-effect-gen-yield -- Coder: its early returns end only this block
   const environmentIdRaw = yield* Effect.gen(function* () {
     const persisted = yield* readPersistedEnvironmentId;
     if (persisted) {

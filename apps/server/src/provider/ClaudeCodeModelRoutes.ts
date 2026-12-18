@@ -69,6 +69,7 @@ const readModelSettings = Effect.fnUntraced(function* (
     return [];
   });
   let effective: ClaudeSdkSettings = {};
+  // oxlint-disable-next-line oxc/no-accumulating-spread -- Coder: at most three settings files
   for (const file of files) {
     const settings = yield* readSettingsFile(file);
     // An unreadable file makes the key unknown, as a failed SDK read did.

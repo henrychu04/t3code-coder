@@ -302,6 +302,7 @@ function CoderWorkspaceRow({
             <Badge variant="outline">
               {formatCoderAutostop(
                 runtime.autostopAt,
+                // oxlint-disable-next-line react/purity -- Coder: the badge is refreshed with the polled runtime
                 Date.now(),
                 runtime.requiredStopAt === runtime.autostopAt ? "required" : "idle",
               ) ?? "Stop scheduled"}
@@ -309,6 +310,7 @@ function CoderWorkspaceRow({
           ) : null}
           {runtime?.requiredStopAt && runtime.requiredStopAt !== runtime.autostopAt ? (
             <Badge variant="outline">
+              {/* oxlint-disable-next-line react/purity -- Coder: the badge is refreshed with the polled runtime */}
               {formatCoderAutostop(runtime.requiredStopAt, Date.now(), "required") ??
                 "Required stop scheduled"}
             </Badge>

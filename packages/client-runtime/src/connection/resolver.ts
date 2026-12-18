@@ -23,15 +23,15 @@ function primarySocketUrl(wsBaseUrl: string): string {
 
 const make = Effect.succeed(
   ConnectionResolver.of({
-    prepare: Effect.fn("clientRuntime.connection.resolver.prepare")(function* (entry) {
+    prepare: Effect.fn("clientRuntime.connection.resolver.prepare")((entry) => {
       const target = entry.target;
-      return {
+      return Effect.succeed({
         environmentId: target.environmentId,
         label: target.label,
         httpBaseUrl: target.httpBaseUrl,
         socketUrl: primarySocketUrl(target.wsBaseUrl),
         target,
-      } satisfies PreparedConnection;
+      } satisfies PreparedConnection);
     }),
   }),
 );

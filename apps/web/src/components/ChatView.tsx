@@ -3289,6 +3289,7 @@ export default function ChatView(props: ChatViewProps) {
     composerDraftTarget,
     resendAfterWorkLocallyStable,
     sendInFlightRef,
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Coder: upstream's dependency; its feedback upload check is not carried
     routeThreadKey,
     sendEnvMode,
     setDraftThreadContext,

@@ -423,6 +423,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
   // Coder: with no better routes or relay credentials only a disconnect ends a connected lease;
   // the result type keeps upstream's "reset" so the callers stay upstream's.
+  // oxlint-disable-next-line eslint/require-yield -- Coder: upstream's effectful shape
   const connectedLeaseEnd = Effect.fnUntraced(function* (
     next: ConnectedLeaseSignal,
   ): Generator<never, "end" | "reset" | undefined> {
@@ -828,7 +829,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   }, Effect.ensuring(clearLease));
 
   const waitForRetrySignal = Effect.fnUntraced(function* (delayMs: number) {
-    // @effect-diagnostics-next-line raceFirstWithSleepToTimeout:off - the sleep is the retry delay (false), not a timeout around the signal loop
+    // oxlint-disable-next-line effecttsgo/race-first-with-sleep-to-timeout -- the sleep is the retry delay (false), not a timeout around the signal loop
     return yield* Effect.raceFirst(
       Effect.sleep(delayMs).pipe(Effect.as(false)),
       Effect.gen(function* () {

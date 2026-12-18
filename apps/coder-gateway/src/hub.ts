@@ -348,7 +348,7 @@ export function makeCoderHub(options: CoderHubOptions): CoderHub {
   function detach(entry: Attached): void {
     if (attached.get(entry.workspaceId) !== entry) return;
     attached.delete(entry.workspaceId);
-    for (const callback of [...entry.onDetach]) callback();
+    for (const callback of entry.onDetach) callback();
     entry.onDetach.clear();
   }
 

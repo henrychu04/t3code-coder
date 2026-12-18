@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Coder: build-time Git and file reads outside any Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: build-time Git and file reads outside any Effect runtime.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

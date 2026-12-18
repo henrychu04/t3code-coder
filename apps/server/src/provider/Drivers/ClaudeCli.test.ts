@@ -1,4 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable eslint/require-yield -- Coder: prompts that stay open without a message
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the test reads files and starts processes directly
 import { rejects } from "node:assert/strict";
 import * as NodeFS from "node:fs/promises";
 import * as NodeOS from "node:os";
@@ -210,7 +211,7 @@ for await (const line of lines) {
             message: { role: "user", content: "hello" },
           };
           await dialogHandled;
-          // @effect-diagnostics-next-line globalTimers:off - the CLI transport is plain async code.
+          // oxlint-disable-next-line effecttsgo/global-timers -- the CLI transport is plain async code.
           await new Promise((resolve) => setTimeout(resolve, 25));
         })(),
         options: {

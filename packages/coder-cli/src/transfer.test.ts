@@ -1,5 +1,5 @@
-// @effect-diagnostics globalDate:off -- Coder: asserts wall-clock transfer timing.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/global-date -- Coder: asserts wall-clock transfer timing.
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the test reads files and starts processes directly
 import { match, rejects, strictEqual } from "node:assert";
 import { existsSync } from "node:fs";
 import * as NodeFS from "node:fs/promises";

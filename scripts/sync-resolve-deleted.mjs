@@ -1032,6 +1032,43 @@ const DELETED_PATHS = {
     "scripts/whats-new-clip.ts",
     /^patches\/@muse-code__sdk@/,
   ],
+  // 9f49fdc79b sync: files the fork had already dropped that upstream's lint sweep (#53347, #53461,
+  // #53486) went on changing: managed Codex accounts, desktop and Windows process helpers, replay
+  // recording, test sharding, dev and mobile tooling, the page-render proxy, and the dictation
+  // text-generation test.
+  "9f49fdc79b cuts": [
+    "apps/server/scripts/record-muse-msp-replay-fixture.ts",
+    "apps/server/scripts/record-pi-rpc-replay-fixture.ts",
+    "apps/server/scripts/update-test-shard-weights.ts",
+    "apps/server/src/bootstrap.ts",
+    "apps/server/src/entrypoint.ts",
+    "apps/server/src/htmlRender/publicProxy.ts",
+    "apps/server/src/process/windowsVerbatimSpawn.ts",
+    "apps/server/src/provider/CodexChatGptHandoff.ts",
+    "apps/server/src/provider/CodexChatGptSessionLock.ts",
+    "apps/server/src/provider/CodexManagedTokenBroker.ts",
+    "apps/server/src/provider/CodexManagedTokenProtocol.ts",
+    "apps/server/src/provider/providerInstallation.ts",
+    "apps/server/src/testUtils/weightedShardSequencer.ts",
+    "apps/server/src/zipArchive.ts",
+    "apps/web/scripts/warm-dep-cache.ts",
+    "apps/web/src/bundledDev.test.ts",
+    "packages/client-runtime/src/hostPressureDismissals.ts",
+    "packages/client-runtime/src/state/threadOrderHold.ts",
+    "packages/contracts/src/previewCapture.ts",
+    "packages/provider-core/src/server/textGenerationOperations.test.ts",
+    "packages/shared/src/codexAuthCallback.ts",
+    "scripts/lib/cli-executable-imports.ts",
+    "scripts/lib/public-config.ts",
+    "scripts/lib/sharded-tests.ts",
+    "scripts/lib/tagged-source-version.ts",
+    "scripts/mobile-behavior.ts",
+    "scripts/mobile-e2e.ts",
+    "scripts/mobile-showcase-environment.ts",
+    "scripts/mock-update-server.ts",
+    "scripts/setup-worktree.ts",
+    "scripts/tsconfig.json",
+  ],
   // Test fixtures the work download scanner blocks, even base64-encoded, and the test that only
   // reads one of them.
   "download scanner": [

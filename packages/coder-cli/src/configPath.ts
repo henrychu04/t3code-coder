@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: Coder CLI plumbing that runs on plain Node
 import * as NodePath from "node:path";
 
 export function resolveCoderConfigPath(input: {

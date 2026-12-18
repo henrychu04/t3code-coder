@@ -209,6 +209,7 @@ export function WorkspaceConnectionStatus({
       workspaceUnavailable ||
       phase === "error"
     ) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Coder: polling ended, so its last phase no longer applies
       setDiagnosticPhase(null);
       return;
     }
@@ -235,6 +236,7 @@ export function WorkspaceConnectionStatus({
     if (phase !== "error" || deployment === undefined) return;
 
     let cancelled = false;
+    // oxlint-disable-next-line react/set-state-in-effect -- Coder: shows the check this effect starts
     setAuthenticationCheck({ deploymentId: deployment.id, status: "checking" });
     void readCoderAuthenticationStatus(deployment.id).then((status) => {
       if (!cancelled) {
@@ -247,6 +249,7 @@ export function WorkspaceConnectionStatus({
     return () => {
       cancelled = true;
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Coder: a new request repeats the check
   }, [authenticationCheckRequest, deployment, phase]);
 
   const retry =

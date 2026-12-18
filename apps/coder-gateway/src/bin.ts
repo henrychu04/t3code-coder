@@ -1,7 +1,7 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Coder: the CLI entry point reads its static files with Node fs.
-// @effect-diagnostics anyUnknownInErrorContext:off -- Coder: the entry point runs the gateway whose route errors stay untyped (rendered by message).
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the CLI entry point reads its static files with Node fs.
+// oxlint-disable effecttsgo/any-unknown-in-error-context -- Coder: the entry point runs the gateway whose route errors stay untyped (rendered by message).
 import { readFile } from "node:fs/promises";
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: the gateway is a plain Node process on the laptop
 import { spawn } from "node:child_process";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

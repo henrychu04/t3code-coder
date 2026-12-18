@@ -1,5 +1,5 @@
-// @effect-diagnostics globalDate:off -- Coder: waits in real time for fake helper stdio traffic.
-// @effect-diagnostics globalTimers:off -- Coder: waits in real time for fake helper stdio traffic.
+// oxlint-disable effecttsgo/global-date -- Coder: waits in real time for fake helper stdio traffic.
+// oxlint-disable effecttsgo/global-timers -- Coder: waits in real time for fake helper stdio traffic.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -53,7 +53,7 @@ function fakeHelper(environmentId: string, protocolVersion = 3): FakeHelper {
     return outbox.id;
   };
   const emit = (message: unknown) => {
-    for (const listener of [...listeners]) listener(message);
+    for (const listener of listeners) listener(message);
   };
   return {
     connection: {
@@ -175,11 +175,7 @@ test("refuses a call without a link rule, and one whose target is disconnected",
   api.ask(call("unknown", "env-elsewhere"));
   await eventually(() => assert.equal(replies(api).length, 2));
   for (const reply of replies(api)) {
-    assert.equal((reply?.outcome as { _tag: string })._tag, "Failure");
-    assert.equal(
-      ((reply?.outcome as { failure: { code: string } }).failure as { code: string }).code,
-      "capability_denied",
-    );
+    assert.equal(failureOf(reply)?.code, "capability_denied");
   }
   assert.equal(web.requests(CODER_HUB_INVOKE_METHOD).length, 0);
 
@@ -187,10 +183,9 @@ test("refuses a call without a link rule, and one whose target is disconnected",
   detachWeb();
   api.ask(call("gone", "env-web"));
   await eventually(() => assert.equal(replies(api).length, 3));
-  const failure = (replies(api)[2]?.outcome as { failure: { code: string; message: string } })
-    .failure;
-  assert.equal(failure.code, "orchestration_error");
-  assert.equal(failure.message, "Workspace Web is not connected.");
+  const failure = failureOf(replies(api)[2]);
+  assert.equal(failure?.code, "orchestration_error");
+  assert.equal(failure?.message, "Workspace Web is not connected.");
 });
 
 test("fails a call whose target exits before answering", async () => {
@@ -247,7 +242,10 @@ test("lists this workspace's links to workspaces seen this run", async () => {
   detachWeb();
   api.ask({ _tag: "ListLinks", id: "links-2" });
   await eventually(() => assert.equal(replies(api).length, 2));
-  assert.equal((replies(api)[1]?.links as Array<{ connected: boolean }>)[0]?.connected, false);
+  assert.equal(
+    (replies(api)[1]?.links as Array<{ connected: boolean }> | undefined)?.[0]?.connected,
+    false,
+  );
 });
 
 test("leaves helpers older than protocol 3 alone", () => {
@@ -268,7 +266,8 @@ const succeed = (helper: FakeHelper, request: SentRequest | undefined, value: un
   helper.emit({ _tag: "Exit", requestId: request?.id, exit: { _tag: "Success", value } });
 
 const failureOf = (reply: Record<string, unknown> | undefined) =>
-  (reply?.outcome as { _tag: string; failure?: { code: string; message: string } }).failure;
+  (reply?.outcome as { _tag: string; failure?: { code: string; message: string } } | undefined)
+    ?.failure;
 
 test("carries a transfer to the target's upload route one acknowledged chunk at a time", async () => {
   const { api, web } = setup();

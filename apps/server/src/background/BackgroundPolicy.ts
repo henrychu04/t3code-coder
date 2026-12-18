@@ -18,9 +18,7 @@ export class BackgroundPolicy extends Context.Service<
 
 const shouldRunScopeWork: BackgroundPolicy["Service"]["shouldRunScopeWork"] = Effect.fn(
   "BackgroundPolicy.shouldRunScopeWork",
-)(function* () {
-  return true;
-});
+)(() => Effect.succeed(true));
 
 export const layer = Layer.succeed(BackgroundPolicy, {
   shouldRunScopeWork,

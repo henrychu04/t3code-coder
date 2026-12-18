@@ -106,8 +106,8 @@ export const layer = Layer.succeed(
       return yield* unavailable(input.instanceId, "logout");
     }),
     subscribe: (input) => Stream.fail(unavailable(input.instanceId, "subscribe")),
-    tryHandlePromptCommand: Effect.fn("ProviderAuthService.tryHandlePromptCommand")(function* () {
-      return false;
-    }),
+    tryHandlePromptCommand: Effect.fn("ProviderAuthService.tryHandlePromptCommand")(() =>
+      Effect.succeed(false),
+    ),
   }),
 );

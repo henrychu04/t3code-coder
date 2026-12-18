@@ -1,18 +1,24 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { LayersIcon } from "lucide-react";
+import { FolderOpenIcon, FolderPlusIcon, LayersIcon } from "lucide-react";
 
+import { openCommandPalette } from "../../commandPaletteBus";
+import { PageEmptyState } from "../PageEmptyState";
 import { Button } from "../ui/button";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
-import { SettingsPageContainer } from "./settingsLayout";
-import { ALL_ENVIRONMENTS_VALUE, selectEnvironmentAxis } from "./settingsScopeAxis";
+import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+import {
+  ALL_ENVIRONMENTS_VALUE,
+  projectScopeMenuGroups,
+  selectEnvironmentAxis,
+} from "./settingsScopeAxis";
 
 export function ProjectsSettings() {
   const gt = useGT();
-  const { search: value, scope, selectScope } = useSettingsScope();
+  const { search: value, scope, selectScope, groups } = useSettingsScope();
   const unavailable =
     scope.kind === "unavailable" ? (
       <SettingsPageContainer>
@@ -39,7 +45,6 @@ export function ProjectsSettings() {
       (scope.reason === "project-missing" || scope.reason === "checkout-missing"));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Coder: no "Import projects and their threads" row; it opens the cut Welcome page (#44662). */}
       {value.project && projectScope ? (
         <ProjectSettingsPanel
           projectKey={value.project}
@@ -50,11 +55,30 @@ export function ProjectsSettings() {
       ) : unavailable ? (
         unavailable
       ) : (
-        <SettingsPageContainer className="gap-6">
-          <ProjectActionsSettings />
-          <SettingsScopeNotice inline target="project">
-            {gt`Choose a project to manage its name, icon, checkouts and actions.`}
-          </SettingsScopeNotice>
+        <SettingsPageContainer className="min-h-full">
+          <div className="flex flex-1 flex-col justify-center gap-4">
+            <PageEmptyState
+              icon={<FolderOpenIcon />}
+              title={gt`Choose a project`}
+              description={gt`Choose a project to manage its name, icon, checkouts and actions.`}
+            >
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => openCommandPalette({ open: "add-project" })}
+              >
+                <FolderPlusIcon />
+                <T>Add project</T>
+              </Button>
+            </PageEmptyState>
+            {/* Coder: no "Import projects and their threads" section; it opens the cut Welcome page (#44662). */}
+            {projectScopeMenuGroups(groups, value).length > 0 ? (
+              <SettingsSection title={gt`Your projects`} variant="plain">
+                <SettingsScopeNotice inline target="project" />
+              </SettingsSection>
+            ) : null}
+            <ProjectActionsSettings />
+          </div>
         </SettingsPageContainer>
       )}
     </div>

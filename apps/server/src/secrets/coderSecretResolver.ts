@@ -18,7 +18,7 @@ export class SecretResolver extends Context.Service<
     /** Forgets the given references, or every reference, so the next read asks the provider again. */
     readonly invalidate: (references?: ReadonlyArray<SecretReference>) => Effect.Effect<void>;
   }
-  // @effect-diagnostics-next-line deterministicKeys:off - Coder: stands in for upstream's resolver under its key.
+  // oxlint-disable-next-line effecttsgo/deterministic-keys -- Coder: stands in for upstream's resolver under its key.
 >()("@t3tools/secret-provider-core/server/SecretResolver") {}
 
 export const layer = Layer.succeed(

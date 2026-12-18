@@ -1129,7 +1129,8 @@ checks that every name here still exists and that every modified upstream file i
 - `state/primaryEnvironment.ts` makes `primaryEnvironmentIdAtom` the active workspace (the first to
   send its welcome); `__root.tsx`'s `EventRouter` reads welcome events per workspace,
   `state/entities.ts` keeps only `initializeActiveEnvironmentId`, there is no available-editors
-  atom, and `usePrimarySettingsAvailable` has no hosted-app case.
+  atom, and `usePrimarySettingsAvailable` has no hosted-app case. `SettingsScopeContext.tsx` uses it
+  as upstream's `localEnvironmentIdAtom`, because this computer runs no T3 server.
 - Always-grant scopes (Coder owns authentication): `useEnvironmentScope`, `readEnvironmentScope`,
   and `useFilesystemReadAccess` grant for a known workspace; client-runtime `commandPermissions`
   authorizes every command and installs the `RpcPermissionGuard`; settings sync writes without grant
@@ -1249,8 +1250,9 @@ checks that every name here still exists and that every modified upstream file i
   `chat/McpAppFrame.tsx` (#38303) read a zero titlebar height,
   `chat/ZoomableImage.tsx` sizes to the window, and
   the sidebar sheet gets no inset. `env.ts` reports `isElectron = false`.
-- `chat/McpAppFrame.tsx` passes the current gateway origin to shared `threadLinks.ts` so a copied
-  gateway thread URL can open in-app. The same thread path validation and environment check apply.
+- `chat/McpAppFrame.tsx` passes the gateway's origin as `appOrigins` to shared `threadLinks.ts`
+  (upstream passes none there), so a copied gateway thread URL opens in-app. `ChatMarkdown.tsx`
+  passes the page's origin as upstream does (#53431), without its configured hosted app.
 - Branding: `ui/standalone-page.tsx`'s wordmark reads "T3 Coder", `SidebarChrome.tsx`'s logo link
   is "T3 Coder home", `QueuedRunsControl.tsx` says "Sent by T3 Coder", and `PullRequestsColumn.tsx`
   labels its F6 area "Merge requests".
@@ -1546,7 +1548,14 @@ checks that every name here still exists and that every modified upstream file i
 - Root `vite.config.ts` is upstream's without the remote task cache and cached test tasks (`infra/`
   is cut), the per-package test projects (`vite.coder.config.ts` replaces upstream's
   `apps/server/vite.config.ts` and extends this file, which therefore loads `gitConfig.setup.ts`),
-  and the `oxlint-plugin-t3code` and `@shadcn/lint` rules.
+  and the `oxlint-plugin-t3code` and `@shadcn/lint` rules. Upstream's suppressions of `t3code/*`
+  rules stay verbatim, so the fork turns `reportUnusedDisableDirectives` off.
+  `vite.coder.config.ts` runs the server's Story suites (`*.story.ts`, #53201) with its tests.
+- Lint is upstream's (#53347, #53461, #53486): the Effect rules run in Oxlint as `effecttsgo/*`,
+  and `pnpm check` (`effect-tsgo vp check`) checks format, lint, and types for every package,
+  the fork-only ones included. Upstream's marketing typecheck is dropped from the script. Upstream
+  deleted the per-package `typecheck` scripts in #53461; the fork keeps them, since `AGENTS.md`'s
+  verification commands run one package at a time.
 - `pnpm-workspace.yaml` sets `supportedArchitectures` (Linux x64 glibc) on every host, because the
   helper bundle ships those native modules (upstream sets it in the uncarried `.pnpmfile.cjs`);
   `overrides` pin only the patched packages the fork carries plus Tailwind and lightningcss;
@@ -1599,7 +1608,6 @@ checks that every name here still exists and that every modified upstream file i
   `threadCommands` tests build the gateway target in place of upstream's bearer target (#31028);
   `ClaudeAdapterV2.test.ts` drives the MCP control-channel tests through a fake `claude`;
   `ClaudeAgentSdkQueryRunner.test.ts` stubs the CLI transport's `query`;
-  `ProviderSessionManager.test.ts`'s parallel shutdown test waits in real time;
   `storageCleanup.test.ts` uses real temp paths; `serverSettings.test.ts`'s duplicate-row case
   (#31337) builds settings without the cut managed policy layer; `serverSettings.test.ts`,
   `DatabaseStorage.test.ts`, `PullRequestService.test.ts`, `SourceControlRepositoryService.test.ts`,
@@ -1635,10 +1643,10 @@ checks that every name here still exists and that every modified upstream file i
   `useComposerSelection.browser` runs on a Claude instance without #24872's two Cursor catalog-gap
   cases; `PullRequestWatchService.test.ts` uses GitLab fixtures; `pullRequestWatch.test.ts`
   and shared `orchestrationV2PendingBackgroundWork.test.ts` expect `!N`; `runtimeLayer.test.ts`'s
-  queued-edit cleanup (#29699) expects the removed attachment to stay; `ProjectionStore.test.ts`
+  live-fork deletion case (#29699) expects the removed attachment to stay; `ProjectionStore.test.ts`
   guards #36146's VM step count on Node 24.
   From 83119ae8bd: `sourceControlDefinitions.test.ts` runs upstream's merge-command cases (#26271)
-  as `glab mr merge`, and `runtimeLayer.test.ts`'s own-merge watch case merges with `glab`;
+  as `glab mr merge`;
   `ThreadPullRequestService.test.ts`'s tracked-repository cases (#35925) link a GitLab merge
   request;
   `Orchestrator.control-reads.test.ts` guards #39027's card-read VM steps on Node 24; and
@@ -1673,8 +1681,8 @@ checks that every name here still exists and that every modified upstream file i
   in for #44452's `ChatMarkdown.permissions.browser` localhost case with a saved Coder forward.
   `Sidebar.search.browser.test.tsx` (#30278) needs upstream's cut fake environment harness, so it
   is not carried.
-  From c2e3cec139: the watch race cases in `PullRequestWatchService.test.ts` and
-  `runtimeLayer.test.ts` watch a GitLab merge request URL, and
+  From c2e3cec139: the watch race cases in `PullRequestWatchService.test.ts` watch a GitLab merge
+  request URL, and
   `DiffPanel.browser.test.tsx`'s nested-repository case (#47394) expects no editor open.
   From 43c58fae01: `PullRequestService.test.ts` drops #48507's two Azure DevOps selector-identity
   cases and `SourceControlProviderRegistry.test.ts` #50226's two-host claim case; #49381's
@@ -1747,6 +1755,18 @@ checks that every name here still exists and that every modified upstream file i
   case (its last-slot part is kept on its own); `AssetAccess.test.ts`'s deeply nested folder case (#52403) returns
   early on macOS, whose paths cap at 1024 bytes; `CodexTextGeneration.test.ts` uses Pi as the writer that cannot
   investigate a checkout.
+  From 9f49fdc79b: `runtimeLayer.test.ts`, `ProviderSessionManager.test.ts`, and
+  `testkit/ProviderReplayHarness.ts` run upstream's `layerCore` (#53427) with the workspace file
+  bridge's session registry and the gateway hub's peer links, and without the cut device, preview,
+  managed-policy, and secret layers; `ProviderSessionManager.test.ts`'s terminal-detach case also
+  checks that revoking a credential removes its bridge. The Story suites (`story/`: `Step.ts`,
+  `Runner.ts`, `Report.ts`, `Story.ts`) have no `BrowserFocus` step, so
+  `specs/run-execution.story.ts` checks no browser focus. `PullRequestWatchReactor.test.ts` expects
+  `!N` and drops #33548's host-change case; `ProviderTurnStartWorkspace.test.ts` provides no
+  managed-policy layer; `ws.test.ts` drops #53454's symlinked-worktree case with the rest of its
+  `callOmittableShellWire` cases; `settingsScopeNavigation.test.ts` drops the redirect to the
+  cut Settings → Browser page; and `ChatMarkdown.test.tsx`'s file chip cases label the link with
+  its file name, since any other label is now a plain link (#53085).
 
 ## Cut surfaces
 
@@ -1877,7 +1897,7 @@ them, the file is named here.
   source-control-core's `PullRequestProvider.ts` (no `changeRequestEvents`), and
   `runtimeLayer.test.ts` keep their form from before it. `PullRequestWatchReactor.ts` is upstream's
   (its `pass(changed)` sweep and #37741's first read for a new watch) without the host change
-  feeds.
+  feeds, so its `PullRequestWatchSource` (#53528) has no `changes`.
 - **Linked-environment client pieces.** The hub replaces pairing, so web
   `chat/LinkRequestCard.tsx`, `settings/LinkAccessPicker.tsx`, `LinkMachineSelect.tsx`,
   `LinkedEnvironmentsSettings.tsx`, `state/peerLinks.ts`, `state/peerPairingCode.ts`,
@@ -2165,7 +2185,10 @@ them, the file is named here.
     lacks): `GitManager.ts`, `vcs/GitVcsDriver.ts`, `GitVcsDriverCore.ts` and its tests, pull
     request `handlers.ts` and `tools.ts`, the Claude and Codex adapters, `TimelinePendingApprovalRow.tsx`,
     `ChildThreadApprovals.tsx`, client-runtime `threadRequests.ts`, and provider-core
-    `McpProviderSessions.ts`.
+    `McpProviderSessions.ts`. Its `RepositoryHooks` policy is carried with `all` and `none` only
+    (`GitVcsDriver.ts`; `GitVcsDriverCore.ts`'s `hookLimits`, and `readConfiguredHooks` returning
+    names), so worktree handoffs below Full access (#53385) and background fetches (#53376) run
+    no repository hooks, as upstream.
   - GitHub-only: stack auto-merge through `includeStack` (#41809: `PullRequestService.ts`,
     `PullRequestDetailPanel.tsx`, `PullRequestStackMenu.tsx`, pull request `handlers.ts` and
     `tools.ts`), issue statuses (#41795), and same-repository workflow approvals (#26561).
@@ -2368,6 +2391,12 @@ them, the file is named here.
     agent recording clips (#52993), the Browser address bar's search (#53223) and background tabs
     (#53257), #52341's `xs-multiline` button size, #52378's provider environment rows, and the
     ACP tool proxy for other agents in #50365 (its gate scripts are carried).
+- From the 9f49fdc79b sync: dictation cleanup's plain-text JSON reply (#53616, voice input:
+  provider-core `textGenerationOperations.ts`, `ClaudeTextGeneration.ts` and its
+  `testing/ClaudeTextGeneration.fixture.mjs`, `CodexTextGeneration.ts`), and `ProviderRegistry.ts`'s
+  `layerEmpty` (#53528) stubs no secret, update, or usage-limit method. Antigravity's background
+  command, worker watchdog, and steering fixes (#53485, #52163, #53525) leave generic hooks in
+  provider-acp's `adapter.ts` as upstream's, though no carried driver sets them.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and

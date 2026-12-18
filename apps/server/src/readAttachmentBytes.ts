@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Attachments live in the Linux workspace.
+// oxlint-disable effecttsgo/node-builtin-import -- Attachments live in the Linux workspace.
 import type { FileHandle } from "node:fs/promises";
 
 import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@t3tools/contracts";

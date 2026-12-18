@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Coder: runs the bridge CLI as an agent would and reads its files.
+// oxlint-disable effecttsgo/node-builtin-import -- Coder: runs the bridge CLI as an agent would and reads its files.
 import { execFile } from "node:child_process";
 import { access, readFile } from "node:fs/promises";
 import { promisify } from "node:util";
