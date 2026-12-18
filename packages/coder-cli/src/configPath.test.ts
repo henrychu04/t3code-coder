@@ -1,4 +1,3 @@
-// oxlint-disable effecttsgo/node-builtin-import -- Coder: the test reads files and starts processes directly
 import { strictEqual } from "node:assert";
 import { describe, it } from "node:test";
 

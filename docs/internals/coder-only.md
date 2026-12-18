@@ -1129,7 +1129,8 @@ checks that every name here still exists and that every modified upstream file i
 - `state/primaryEnvironment.ts` makes `primaryEnvironmentIdAtom` the active workspace (the first to
   send its welcome); `__root.tsx`'s `EventRouter` reads welcome events per workspace,
   `state/entities.ts` keeps only `initializeActiveEnvironmentId`, there is no available-editors
-  atom, and `usePrimarySettingsAvailable` has no hosted-app case.
+  atom, and `usePrimarySettingsAvailable` has no hosted-app case. `SettingsScopeContext.tsx` uses it
+  as upstream's `localEnvironmentIdAtom`, because this computer runs no T3 server.
 - Always-grant scopes (Coder owns authentication): `useEnvironmentScope`, `readEnvironmentScope`,
   and `useFilesystemReadAccess` grant for a known workspace; client-runtime `commandPermissions`
   authorizes every command and installs the `RpcPermissionGuard`; settings sync writes without grant
