@@ -173,6 +173,11 @@
     "packages/provider-core/src/server/snapshotProbe.ts": ["exports", "nsExports"],
     "packages/provider-core/src/server/textGenerationOperations.ts": ["exports", "nsExports"],
     "packages/provider-testing/src/fakeCli.ts": ["exports", "nsExports"],
+    // Only upstream's uncarried replay recorders and cut-surface tests read these since #53528.
+    "packages/provider-testing/src/replayTranscript.ts": ["exports", "nsExports"],
+    "packages/provider-testing/src/replayWorkspace.ts": ["exports", "nsExports"],
+    // `findWorktreeThreadIds` (#53454): its other reader is an uncarried `ws.test.ts` case.
+    "apps/server/src/workspace/TaskFolders.ts": ["exports", "nsExports"],
     "packages/shared/src/AgentScope.ts": ["exports", "nsExports"],
     "packages/shared/src/agentAwareness.ts": ["exports", "nsExports"],
     "packages/shared/src/HostProcess.ts": ["exports", "nsExports"],
@@ -244,6 +249,8 @@
         "src/coder*.ts!",
         "src/provider/testFixtures/*.mjs",
         "src/**/testing/*.fixture.{mjs,sh}",
+        // Upstream's Story tests run through vite.coder.config.ts, not a test script Knip reads.
+        "src/**/*.story.ts",
       ],
     },
     "apps/web": { "entry": ["src/main.tsx!", "src/routes/**/*.tsx!"] },

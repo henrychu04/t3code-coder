@@ -81,7 +81,7 @@ describe("settings scope navigation", () => {
   it.each([
     ["/settings", "/settings/general"],
     ["/settings/", "/settings/general"],
-    ["/settings/integrations/", "/settings/browser"],
+    // Coder: no Settings → Browser page, so the old Integrations address has no redirect.
   ])("redirects %s to %s", (pathname, to) => {
     const location = { pathname, hash: "" } as ParsedLocation;
     expect(() => redirectSettingsEntry({ location })).toThrow(

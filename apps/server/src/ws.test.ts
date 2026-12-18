@@ -1431,7 +1431,8 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
 // settings-edit RX bytes…" (#48486), "falls back to full settings and keybindings when defaults
 // digests are missing or mismatched" (#48446), "subscribeServerConfig with checkStampDeltas…"
 // (#48446), "getThreadFamily with compactShell and compactIds…" (#48483), "getWorktreeThreadIds
-// returns both active and archived threads…" (#48483), "getThreadProjection serves targeted
+// returns both active and archived threads…" (#48483) and its symlink alias case (#53454),
+// "getThreadProjection serves targeted
 // slices…" (#48480), "searchThread and searchThreadStream resolve skills from
 // ProviderRegistry…" (#48467), and "vcs.refreshStatus omits the full status payload when
 // omitResult is true" (#48467), "a scratch folder whose Git check recovers after the snapshot

@@ -640,7 +640,7 @@ describe("ChatMarkdown skill chips", () => {
 describe("ChatMarkdown file option chips", () => {
   it("keeps the fallback button text selectable", () => {
     const html = renderToStaticMarkup(
-      <ChatMarkdown cwd="/tmp/project" text="[Source](/tmp/project/src/main.ts)" />,
+      <ChatMarkdown cwd="/tmp/project" text="[main.ts](/tmp/project/src/main.ts)" />,
     );
 
     expect(html).toContain("<button");
@@ -928,9 +928,8 @@ describe("ChatMarkdown Windows file links", () => {
       />,
     );
 
-    // Coder: no local editor, so the chip offers its copy menu instead of an editor link.
     expect(html).toContain('data-markdown-copy="[Open](C:/Users/shawn/project/src/main.ts)"');
-    expect(html).toContain("chat-markdown-file-link");
+    expect(html).toContain('href="C:/Users/shawn/project/src/main.ts"');
   });
 
   it.each([true, false])("normalizes backslashes with parseRawHtml=%s", (parseRawHtml) => {
@@ -944,13 +943,11 @@ describe("ChatMarkdown Windows file links", () => {
       />,
     );
 
-    // Coder: no local editor, so the chip offers its copy menu instead of an editor link. The
-    // copied Markdown keeps the source text verbatim.
+    // The copied Markdown keeps the source text verbatim.
     expect(html).toContain(
       String.raw`data-markdown-copy="[Open](C:\Users\shawn\project\src\main.ts)"`,
     );
-    expect(html).toContain('aria-label="File options for main.ts"');
-    expect(html).toContain("chat-markdown-file-link");
+    expect(html).toContain('href="C:/Users/shawn/project/src/main.ts"');
   });
 
   it.each([true, false])(
@@ -966,11 +963,10 @@ describe("ChatMarkdown Windows file links", () => {
         />,
       );
 
-      // Coder: file links render as a menu chip rather than an anchor.
       expect(html).toContain(
         String.raw`data-markdown-copy="[settings](C:\Users\shawn\.claude\settings.json)"`,
       );
-      expect(html).toContain('aria-label="File options for settings.json"');
+      expect(html).toContain('href="C:/Users/shawn/.claude/settings.json"');
     },
   );
 
@@ -981,7 +977,7 @@ describe("ChatMarkdown Windows file links", () => {
         <ChatMarkdown
           cwd="C:/Users/shawn/project"
           environmentId={environmentId}
-          text={String.raw`[Source](C:\Users\shawn\project\src\index.ts) and [Test](C:\Users\shawn\project\test\index.ts)`}
+          text={String.raw`[index.ts](C:\Users\shawn\project\src\index.ts) and [index.ts](C:\Users\shawn\project\test\index.ts)`}
           lineBreaks={!parseRawHtml}
           parseRawHtml={parseRawHtml}
         />,
@@ -1000,7 +996,7 @@ describe("ChatMarkdown Windows file links", () => {
         <ChatMarkdown
           cwd="C:/Users/shawn/project"
           environmentId={environmentId}
-          text={`[Source](${path}) and \`${path}\``}
+          text={`[main.ts](${path}) and \`${path}\``}
           lineBreaks={!parseRawHtml}
           parseRawHtml={parseRawHtml}
         />,
@@ -1022,9 +1018,8 @@ describe("ChatMarkdown Windows file links", () => {
       />,
     );
 
-    // Coder: no local editor, so the chip offers its copy menu instead of an editor link.
     expect(html).toContain('data-markdown-copy="[Open](C:/Users/shawn/project/src/main.ts)"');
-    expect(html).toContain("chat-markdown-file-link");
+    expect(html).toContain('href="C:/Users/shawn/project/src/main.ts"');
   });
 
   it.each([true, false])("still rejects unsafe schemes with parseRawHtml=%s", (parseRawHtml) => {
