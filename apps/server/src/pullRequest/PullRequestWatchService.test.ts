@@ -300,18 +300,20 @@ describe("PullRequestWatchService", () => {
   it.effect("watches a PR linked before a repository rename on its existing link", () =>
     Effect.gen(function* () {
       // link_pull_request on the old name stores the old repository with the URL the host reports.
+      // Coder: GitLab URLs; the registry parses no other host.
       const linked = makeLink(9, {
+        host: "gitlab.com",
         repository: "t3tools/old-name",
-        url: "https://github.com/t3tools/new-name/pull/9",
+        url: "https://gitlab.com/t3tools/new-name/-/merge_requests/9",
         source: "agent",
         headBranch: "feature",
       });
       const harness = yield* makeHarness({ thread: makeThread([linked]) });
-      yield* harness.setWatching(true, { url: "https://github.com/t3tools/new-name/pull/9" });
+      yield* harness.setWatching(true, { url: "https://gitlab.com/t3tools/new-name/-/merge_requests/9" });
       expect(yield* Ref.get(harness.commands)).toMatchObject([
         {
           type: "thread.pull-request.watch",
-          host: "github.com",
+          host: "gitlab.com",
           repository: "t3tools/old-name",
           number: 9,
           watching: true,
