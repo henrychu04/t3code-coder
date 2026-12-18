@@ -258,13 +258,13 @@ export const make = Effect.gen(function* () {
   const remove = Effect.fn("EnvironmentRegistry.remove")(function* (environmentId: EnvironmentId) {
     yield* mutationLock.withPermits(1)(
       Effect.gen(function* () {
-        yield* closeServiceScope(environmentId);
         yield* SubscriptionRef.update(entries, (current) => {
           if (!current.has(environmentId)) return current;
           const next = new Map(current);
           next.delete(environmentId);
           return next;
         });
+        yield* closeServiceScope(environmentId);
         yield* Effect.all(
           [
             cache.clear(environmentId).pipe(

@@ -78,9 +78,8 @@ machine instead of opening it; if the forward cannot start, it shows why.
 A link lets agents in one workspace delegate tasks to another workspace and work on its threads.
 It works only while T3 Coder is connected to both workspaces; nothing else connects them.
 
-1. In each workspace, turn on **Linked environments** under **Settings → Labs**.
-2. Under **Settings → Environments → Linked workspaces**, choose **Add link**, then pick the
-   workspace whose agents act, the workspace they may work in, and an access mode.
+Under **Settings → Environments → Linked workspaces**, choose **Add link**, then pick the
+workspace whose agents act, the workspace they may work in, and an access mode.
 
 A link goes one way. The access mode caps what those agents may do in the other workspace, from
 **Read only** to **Full access**; below full access they can change only the work they started
@@ -91,8 +90,7 @@ workspace stops its helper and the work running there; the task waits and report
 ended once the workspace is connected again.
 
 To point an agent at a linked workspace in a message, type `@` and part of the workspace's name in
-the composer and pick it. The list shows the connected workspaces the current one links to, once
-**Linked environments** is turned on in **Settings → Labs** for the current workspace.
+the composer and pick it. The list shows the connected workspaces the current one links to.
 
 ### Moving a thread to a linked workspace
 

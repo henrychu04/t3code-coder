@@ -120,7 +120,10 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { holdComposerSend, watchComposerSendEdits } from "./preparingComposerImages";
-import { fileAttachmentCapabilityBlockReason } from "./composerAttachmentFiles";
+import {
+  environmentFileAttachmentBytes,
+  fileAttachmentCapabilityBlockReason,
+} from "./composerAttachmentFiles";
 import { readEnvironmentScope } from "../../state/session";
 import { ensureWorktreeLayoutApproved } from "../../worktreeLayoutApproval";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -170,10 +173,10 @@ function liveAttachmentCapabilities(
     supportsAttachmentUploads,
     fileBlockReason: fileAttachmentCapabilityBlockReason({
       files,
+      environmentId,
       attachmentUploadsCapabilityKnown: config !== null,
       supportsAttachmentUploads,
-      maxFileAttachmentBytes:
-        config?.environment.capabilities.fileAttachments?.maxUploadBytes ?? null,
+      maxFileAttachmentBytes: environmentFileAttachmentBytes(config),
     }),
   };
 }

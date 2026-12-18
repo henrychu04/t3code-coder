@@ -2,6 +2,7 @@
 // gateway forwards each `/api/assets/*` and `/api/attachments/upload/*` request to it over
 // `coder.serveAsset` (see `coderAssets.ts`). Upstream's other HTTP routes are not carried.
 import * as Mime from "effect/http/Mime";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
 import {
   FILE_PREVIEW_SCROLL_SCRIPT,
   HTML_RENDER_ESCAPE_SCRIPT,
@@ -18,6 +19,7 @@ import * as Effect from "effect/Effect";
 import * as Digest from "effect/crypto/Digest";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { pipe } from "effect/Function";
 import { HttpRouter, HttpServerResponse, HttpServerRequest } from "effect/http";
@@ -517,9 +519,26 @@ export const layerAttachmentUploadRoute = HttpRouter.add(
       });
     }
 
-    // Keep the request stream in the route scope until the response is sent.
-    const bodyPull = yield* Stream.toPull(request.stream);
-    const stored = yield* storeAttachmentUpload(claims, Stream.fromPull(Effect.succeed(bodyPull)));
+    // Coder: uploads arrive through the gateway, never on upstream's direct route (this machine or
+    // Tailscale), so every file keeps the usual cap.
+    if (claims.sizeBytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES) {
+      return HttpServerResponse.text("This connection accepts files up to 50 MB.", {
+        status: 413,
+      });
+    }
+
+    // The store reads the body only after it accepts the upload, so a refused upload is not read
+    // and keeps its time limit. The request stream stays in the route scope until the response
+    // is sent.
+    const scope = yield* Effect.scope;
+    const stored = yield* storeAttachmentUpload(
+      claims,
+      Stream.fromPull(
+        Effect.suspend(() => {
+          return Stream.toPull(request.stream);
+        }).pipe(Effect.provideService(Scope.Scope, scope)),
+      ),
+    );
     return stored.ok
       ? HttpServerResponse.empty({ status: 204 })
       : HttpServerResponse.text(stored.detail, { status: stored.status });

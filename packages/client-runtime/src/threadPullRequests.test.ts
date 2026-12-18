@@ -196,7 +196,8 @@ describe("threadSearchPullRequests", () => {
       {
         number: 42,
         title: "Fix login crash",
-        references: ["pingdotgg/t3code#42", "https://github.com/pingdotgg/t3code/pull/42"],
+        // Coder: GitLab merge request references.
+        references: ["pingdotgg/t3code!42", "https://github.com/pingdotgg/t3code/pull/42"],
       },
     ]);
   });

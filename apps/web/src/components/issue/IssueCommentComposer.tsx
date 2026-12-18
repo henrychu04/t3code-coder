@@ -15,6 +15,7 @@ import { flushSync } from "react-dom";
 import { m } from "~/i18n/messages";
 import { issueEnvironment, refreshIssueLists } from "~/state/issues";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { markdownProseDirection } from "~/textDirection";
 
 import { ComposerSurface } from "../chat/ComposerSurface";
 import { readableFailure } from "../pullRequest/pullRequestDetail.logic";
@@ -84,6 +85,7 @@ export function IssueCommentComposer({
           >
             <textarea
               ref={textareaRef}
+              dir={markdownProseDirection(body)}
               rows={2}
               className="field-sizing-content max-h-64 min-h-[2lh] w-full resize-none bg-transparent px-3.5 pt-3 pb-1 text-base text-foreground outline-none wrap-anywhere placeholder:text-muted-foreground/70 disabled:opacity-64 sm:text-sm"
               aria-label={gt`Add a comment`}

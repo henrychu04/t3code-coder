@@ -52,7 +52,6 @@ import * as ServerConfig from "./config.ts";
 import { ServerEnvironmentIdentity } from "./coderEnvironment.ts";
 import { T3ToolDispatch } from "./mcp/bridge/T3ToolDispatch.ts";
 import type * as McpInvocationContext from "./mcp/McpInvocationContext.ts";
-import * as ServerSettings from "./serverSettings.ts";
 
 /** How long one call waits for the gateway's answer; forwarded waits go in 50 s pieces. */
 export const CODER_HUB_CALL_TIMEOUT = Duration.minutes(2);
@@ -302,12 +301,12 @@ const linkSessionId = (linkId: string) => `coder-link:${linkId}`;
 /**
  * The hub methods the gateway calls. `invoke` runs a tool here as the link's caller, as upstream's
  * `/mcp` runs a linked environment's OAuth session: what it starts here carries the link as its
- * origin, its modes are capped by the calling agent's, and the Labs beta must be on here.
+ * origin, and its modes are capped by the calling agent's. The gateway's link rules decide who may
+ * call.
  */
 export const makeHandlers = Effect.gen(function* () {
   const hub = yield* CoderHub;
   const tools = yield* T3ToolDispatch;
-  const settings = yield* ServerSettings.ServerSettingsService;
   const environmentId = yield* ServerEnvironmentIdentity.pipe(
     Effect.flatMap((identity) => identity.getEnvironmentId),
   );
@@ -315,16 +314,6 @@ export const makeHandlers = Effect.gen(function* () {
     ServerConfig.ServerConfig | AssetSigner.AssetSigner
   >();
   const uploadOwners = yield* PendingUploadOwners.PendingUploadOwners;
-
-  const linkedEnvironmentsEnabled = settings.getSettings.pipe(
-    Effect.map((value) => value.linkedEnvironmentsEnabled),
-    Effect.orElseSucceed(() => false),
-  );
-  const linkedEnvironmentsOff = new OrchestratorMcpFailure({
-    code: "orchestration_error",
-    message:
-      "The linked workspace has Linked environments turned off. Turn it on in its Settings → Labs.",
-  });
 
   const invoke = Effect.fn("CoderHub.invoke")(function* (input: {
     readonly link: {
@@ -337,11 +326,6 @@ export const makeHandlers = Effect.gen(function* () {
     readonly limits: CoderHubCallLimits;
     readonly sender?: OrchestrationV2LinkedSender | undefined;
   }) {
-    if (!(yield* linkedEnvironmentsEnabled)) {
-      // As upstream's PeerMcpClient: not final, so a task already running here resumes once
-      // the beta is on here again.
-      return { _tag: "Failure", failure: linkedEnvironmentsOff } satisfies CoderHubCallOutcome;
-    }
     const binding = yield* tools.binding;
     if (binding === undefined) {
       return {
@@ -369,7 +353,6 @@ export const makeHandlers = Effect.gen(function* () {
         "pull-requests",
       ]),
       issuedAt: yield* Effect.clockWith((clock) => clock.currentTimeMillis),
-      linkedEnvironments: true,
     };
     return yield* binding
       .invoke(scope, { id: sessionId, tool: input.tool, params: { ...input.arguments } })
@@ -397,9 +380,6 @@ export const makeHandlers = Effect.gen(function* () {
     };
     readonly upload: CoderHubTransferUpload;
   }) {
-    if (!(yield* linkedEnvironmentsEnabled)) {
-      return { _tag: "Failure", failure: linkedEnvironmentsOff } satisfies CoderHubReceiveOutcome;
-    }
     if (input.link.access === "read-only") {
       return {
         _tag: "Failure",

@@ -18,9 +18,9 @@ const isJsonRpcId = Schema.is(JsonRpcId);
 const isJsonRpcResponseEnvelope = Schema.is(JsonRpcResponseEnvelope);
 const isCodexAppServerError = Schema.is(CodexError.CodexAppServerError);
 const MAX_BUFFERED_RAW_MESSAGES = 32;
-const textEncoder = new TextEncoder();
 // Bound JSONL lines before joining and parsing; the LF delimiter is excluded.
 const MAX_INCOMING_MESSAGE_BYTES = 128 * 1024 * 1024;
+export const MAX_CONSECUTIVE_STRAY_LINES = 100;
 const EXIT_STATUS_GRACE = "250 millis";
 
 export interface CodexAppServerProtocolLogEvent {
@@ -43,8 +43,6 @@ export interface CodexAppServerIncomingRequest {
 export interface CodexAppServerPatchedProtocolOptions {
   readonly stdio: Stdio.Stdio;
   readonly terminationError?: Effect.Effect<CodexError.CodexAppServerError>;
-  /** Coder: non-JSON lines tolerated before the first protocol message (workspace wrappers). */
-  readonly startupPreambleMaxBytes?: number;
   readonly logIncoming?: boolean;
   readonly logOutgoing?: boolean;
   // Test override; production uses MAX_INCOMING_MESSAGE_BYTES.
@@ -177,12 +175,11 @@ export const makeCodexAppServerPatchedProtocol = Effect.fn("makeCodexAppServerPa
     const maxIncomingMessageBytes = options.maxIncomingMessageBytes ?? MAX_INCOMING_MESSAGE_BYTES;
     const remainder: Array<string> = [];
     let remainderBytes = 0;
+    let consecutiveStrayLines = 0;
     const terminationHandled = yield* Ref.make(false);
     const terminationFailure = yield* Ref.make(Option.none<CodexError.CodexAppServerError>());
     const terminationSignal = yield* Deferred.make<void>();
     const activeRequestHandlers = yield* Ref.make(0);
-    const receivedWireMessage = yield* Ref.make(false);
-    const startupPreambleBytes = yield* Ref.make(0);
     const requestHandlers = yield* FiberMap.make<string | number>().pipe(
       Scope.provide(requestHandlerScope),
     );
@@ -411,84 +408,73 @@ export const makeCodexAppServerPatchedProtocol = Effect.fn("makeCodexAppServerPa
         Effect.asVoid,
       );
 
-    const routeMessage = Effect.fnUntraced(function* (message: unknown) {
-      if (Option.isSome(yield* Ref.get(terminationFailure))) return;
-      if (isIncomingRequest(message)) return yield* handleRequest(message);
-      if (isIncomingNotification(message)) return yield* handleNotification(message);
-      if (isIncomingResponse(message)) return yield* handleResponse(message);
-      return yield* CodexError.CodexAppServerProtocolParseError.fromUnroutableMessage(message);
-    });
-
-    // Coder: drop a bounded non-JSON startup banner from workspace wrappers.
-    const shouldIgnoreStartupPreamble = (line: string) => {
-      const maximumBytes = options.startupPreambleMaxBytes ?? 0;
-      if (maximumBytes <= 0 || line.trimStart().startsWith("{")) {
-        return Effect.succeed(false);
-      }
-      return Ref.get(receivedWireMessage).pipe(
-        Effect.flatMap((received) => {
-          if (received) return Effect.succeed(false);
-          const lineBytes = textEncoder.encode(line).byteLength + 1;
-          return Ref.modify(startupPreambleBytes, (current) => {
-            const next = current + lineBytes;
-            return [next <= maximumBytes, next] as const;
-          });
+    // The transport is shared by every thread; a stray stdout line (a wrapper's
+    // warning, say) costs only that line. A stdout that is only noise still ends it.
+    const skipStrayLine = (error: CodexError.CodexAppServerProtocolParseError) => {
+      consecutiveStrayLines += 1;
+      if (consecutiveStrayLines > MAX_CONSECUTIVE_STRAY_LINES) return Effect.fail(error);
+      return Effect.logWarning("Skipped a Codex App Server stdout line that is not JSON-RPC").pipe(
+        Effect.annotateLogs({
+          operation: error.operation,
+          ...(error.payloadKind === undefined ? {} : { payloadKind: error.payloadKind }),
+          ...(error.presentFields === undefined ? {} : { presentFields: error.presentFields }),
         }),
       );
     };
 
-    const logDecodeFailure = (error: CodexError.CodexAppServerProtocolParseError) =>
-      logProtocol({
-        direction: "incoming",
-        stage: "decode_failed",
-        payload: {
-          operation: error.operation,
-          ...(error.method === undefined ? {} : { method: error.method }),
-          ...(error.requestId === undefined ? {} : { requestId: error.requestId }),
-          ...(error.issueCount === undefined ? {} : { issueCount: error.issueCount }),
-          ...(error.issueKinds === undefined ? {} : { issueKinds: error.issueKinds }),
-          ...(error.maximumPathDepth === undefined
-            ? {}
-            : { maximumPathDepth: error.maximumPathDepth }),
-        },
-      });
+    const routeMessage = Effect.fnUntraced(function* (message: unknown) {
+      if (Option.isSome(yield* Ref.get(terminationFailure))) return;
+      if (
+        !isIncomingRequest(message) &&
+        !isIncomingNotification(message) &&
+        !isIncomingResponse(message)
+      ) {
+        return yield* skipStrayLine(
+          CodexError.CodexAppServerProtocolParseError.fromUnroutableMessage(message),
+        );
+      }
+      consecutiveStrayLines = 0;
+      if (isIncomingRequest(message)) return yield* handleRequest(message);
+      if (isIncomingNotification(message)) return yield* handleNotification(message);
+      return yield* handleResponse(message);
+    });
 
     const handleLine = (line: string): Effect.Effect<void, CodexError.CodexAppServerError> => {
       if (line.trim().length === 0) {
         return Effect.void;
       }
-      return decodeWireMessage(line).pipe(
+      return logProtocol({
+        direction: "incoming",
+        stage: "raw",
+        payload: line,
+      }).pipe(
+        Effect.flatMap(() => decodeWireMessage(line)),
+        Effect.tap((decoded) =>
+          logProtocol({
+            direction: "incoming",
+            stage: "decoded",
+            payload: decoded,
+          }),
+        ),
+        Effect.tapErrorTag("CodexAppServerProtocolParseError", (error) =>
+          logProtocol({
+            direction: "incoming",
+            stage: "decode_failed",
+            payload: {
+              operation: error.operation,
+              ...(error.method === undefined ? {} : { method: error.method }),
+              ...(error.requestId === undefined ? {} : { requestId: error.requestId }),
+              ...(error.issueCount === undefined ? {} : { issueCount: error.issueCount }),
+              ...(error.issueKinds === undefined ? {} : { issueKinds: error.issueKinds }),
+              ...(error.maximumPathDepth === undefined
+                ? {}
+                : { maximumPathDepth: error.maximumPathDepth }),
+            },
+          }),
+        ),
         Effect.matchEffect({
-          onFailure: (error) =>
-            shouldIgnoreStartupPreamble(line).pipe(
-              Effect.flatMap((ignore) => {
-                if (ignore) return Effect.void;
-                return logProtocol({
-                  direction: "incoming",
-                  stage: "raw",
-                  payload: line,
-                }).pipe(
-                  Effect.andThen(logDecodeFailure(error)),
-                  Effect.andThen(Effect.fail(error)),
-                );
-              }),
-            ),
-          onSuccess: (decoded) =>
-            logProtocol({
-              direction: "incoming",
-              stage: "raw",
-              payload: line,
-            }).pipe(
-              Effect.andThen(
-                logProtocol({
-                  direction: "incoming",
-                  stage: "decoded",
-                  payload: decoded,
-                }),
-              ),
-              Effect.andThen(routeMessage(decoded)),
-              Effect.andThen(Ref.set(receivedWireMessage, true)),
-            ),
+          onFailure: skipStrayLine,
+          onSuccess: routeMessage,
         }),
       );
     };

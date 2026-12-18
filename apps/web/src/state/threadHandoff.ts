@@ -10,12 +10,11 @@ import { environmentPresentations } from "./presentation";
 
 /**
  * Coder: upstream's `offersLinkedEnvironments` (`client-runtime/linkRequest.ts`, not carried):
- * the environment supports links and its Linked environments beta is on.
+ * whether the environment supports links.
  */
 const offersLinkedEnvironments = (
-  config: Pick<ServerConfig, "environment" | "settings"> | null | undefined,
-): boolean =>
-  config?.environment.capabilities.peerLinks === true && config.settings.linkedEnvironmentsEnabled;
+  config: Pick<ServerConfig, "environment"> | null | undefined,
+): boolean => config?.environment.capabilities.peerLinks === true;
 
 export const threadHandoffEnvironment = createThreadHandoffEnvironmentAtoms(connectionAtomRuntime);
 

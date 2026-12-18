@@ -21,7 +21,6 @@ import * as Option from "effect/Option";
 
 import type { CoderHubLink } from "@t3tools/coder-cli/rpc";
 import * as CoderHub from "../coderHub.ts";
-import * as ServerSettings from "../serverSettings.ts";
 
 /** Link rules do not expire and record no linking time; these stand in for upstream's fields. */
 const LINK_RULE_LINKED_AT = DateTime.makeUnsafe("1970-01-01T00:00:00.000Z");
@@ -30,8 +29,8 @@ const LINK_RULE_EXPIRES_AT = DateTime.makeUnsafe("9999-12-31T00:00:00.000Z");
 export class PeerLinks extends Context.Service<
   PeerLinks,
   {
-    /** Whether the Linked environments beta (Settings → Labs) is on here. */
-    readonly enabled: Effect.Effect<boolean>;
+    /** Never set: upstream's managed policy is not carried, and link rules decide in the gateway. */
+    readonly disabled?: string | undefined;
     readonly list: Effect.Effect<ReadonlyArray<PeerLinkSummary>, PeerLinkError>;
     /** The link rule to `environmentId`, without asking whether it answers. */
     readonly get: (
@@ -54,12 +53,6 @@ const toSummary = (link: CoderHubLink): PeerLinkSummary => ({
 
 const make = Effect.gen(function* () {
   const hub = yield* CoderHub.CoderHub;
-  const serverSettings = yield* ServerSettings.ServerSettingsService;
-
-  const enabled = serverSettings.getSettings.pipe(
-    Effect.map((settings) => settings.linkedEnvironmentsEnabled),
-    Effect.orElseSucceed(() => false),
-  );
 
   const list: PeerLinks["Service"]["list"] = hub.listLinks.pipe(
     Effect.map((links) => links.map(toSummary)),
@@ -77,7 +70,6 @@ const make = Effect.gen(function* () {
     );
 
   return PeerLinks.of({
-    enabled,
     list,
     get,
   });
