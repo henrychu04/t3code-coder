@@ -457,6 +457,10 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   settings files:
   `rg -n -U 'import \{[^}]*\} from "@anthropic-ai/claude-agent-sdk"' apps/server/src -g '!*.test.ts'`
   and read each block for names without `type`.
+  Upstream can reach a method through a cast that the search above misses, and treat its absence as
+  "off": 3896b36e4f reads `getSettings` from `queryRuntime as { getSettings? }`, so a transport
+  without it would silently never prepare a background compaction. Search the range for
+  `queryRuntime as` too, and prove both answers against the real CLI.
   SDK `hooks` (724f5c6bec: the goal Stop hook) reach the CLI in `initialize` as
   `hookCallbackIds`, and the CLI calls back with `hook_callback` control requests; a new hook
   event works once `ClaudeCli.ts`'s request schema keeps the fields its callback reads.
@@ -536,6 +540,8 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
 - **Translation catalogs.** The fork keeps `apps/web/src/i18n/translations/` verbatim:
   `git diff "$SHA" -- apps/web/src/i18n/translations` must print nothing. The 1e6e7d745a merge
   dropped two keys there, which `seams-check` reported as unmarked upstream files.
+  Reverting a cut commit also removes its keys, so restore the folder from `$SHA` after the merge
+  (ca9acf868e: 10 files).
 - **Source-control host definitions.** `source-control-definitions`' `registry.ts` and the server's
   `sourceControl/sourceControlDefinitions.ts` register only GitLab. When upstream moves host
   behavior into definitions or driver hooks, delete the fork's per-kind GitLab shims that the
