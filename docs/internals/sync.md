@@ -227,6 +227,19 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
   Translation API and CDN) must make no request from the laptop. Read its loader and runtime
   translation paths in `node_modules`, then grep the built `apps/web/dist` for the service's hosts
   and confirm each hit is a default the configured path never reaches.
+- A range that mixes file moves, renames, and normal commits (0bfb0baf93: the testkit move #55708,
+  the adapter renames #55591, the `ws.ts` split #56170, and #54122's i18n rewrite of 600 files)
+  merges best in sub-steps: merge each structural commit's parent, then the commit, as temporary
+  merge commits with typechecks after each, and squash them at the end with `git commit-tree` into
+  one merge commit whose parents are `$PREV` and `$SHA`. For every renamed file the fork changed,
+  compare the old delta (`$MB..$PREV` on the old path) with the new one (`$SHA..HEAD` on the new
+  path); section 6's new-delta list needs the same rename map, or it prints those files whole.
+- A translator argument with a default (`resolve: MessageResolver = mSource`, #54122) hides a lost
+  argument from typecheck: the text only stays English. Compare each call that omits one with
+  upstream's copy of the file (four were lost in 0bfb0baf93; lint's unused `m` showed one).
+- A fork seam that changes a native CLI's files must be checked against the real CLI when upstream
+  changes the code around it: in 0bfb0baf93 the fork's compaction copy passed every test and was
+  refused with a job running, because the CLI writes to the copy as it opens (#55950).
 - `apps/coder-helper/src/build.ts` bundles server entry points by path. When upstream removes or
   renames one (72d700a78c's #44095 replaced `process-launcher.ts` with Effect's proxy process),
   only `pnpm build` fails; follow upstream's `apps/server/vite.config.ts` entries.
@@ -354,10 +367,10 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   `CoderRuntimeDependenciesLive` as upstream does in its runtime (the S2 review moved the fetch
   interval below every layer that builds `GitVcsDriver`).
 - `apps/server/src/ws.ts`: upstream's file minus the cut surfaces, with in-place `Coder:` changes;
-  the fork-only methods live in `coderWs.ts`, merged in at the `return` hook. Keep upstream's
-  handler and helper order and take upstream's handler edits. Its handler object is typed by
-  `CoderWsRpcGroup` minus `CODER_WS_METHODS`, so typecheck fails until every served upstream
-  method has a handler there (see section 5 for adding RPCs). `coderWs.ts` wraps upstream's Files
+  the fork-only methods live in `coderWs.ts` as their own group and layer (`layerCoderWsRpc`). Keep
+  upstream's layers and handler order and take upstream's handler edits. Each layer is typed by its
+  group's method list, which holds only served methods, so typecheck fails until every served
+  upstream method has a handler (see section 5 for adding RPCs). `coderWs.ts` wraps upstream's Files
   list, read, and write handlers rather than copying them, so their upstream edits apply as they
   merge.
 - `apps/web/src/components/ChatView.tsx`: the fork removes preview, device, usage, self-update,
@@ -416,7 +429,7 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
 - **Claude CLI transport.** Every option upstream passes to `query()` must be in `ClaudeAgentSdk.ts`'s
   `SUPPORTED_QUERY_OPTIONS`, and every `Query` method it calls in the seams doc's mapped list; an
   unsupported option fails every Claude turn at runtime only. Read `makeClaudeQueryOptions` and the
-  `query({` call: `git diff "$MB" "$SHA" -- apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts apps/server/src/provider/ClaudeProvider.ts`.
+  `query({` call: `git diff "$MB" "$SHA" -- apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts apps/server/src/provider/ClaudeProvider.ts`.
   New `Query` calls, by method name, since upstream's receivers vary (`q`, `queryRuntime`,
   `liveQuery.query`):
   ```sh
@@ -517,7 +530,7 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   `typecheck` scripts, `tsconfig.json` includes, or the lint file patterns, add a file with a
   deliberate type error to each carried package and confirm that its typecheck and `pnpm check`
   both report it.
-- **Server Story suites.** `*.story.ts` files under `apps/server/src/orchestration-v2/story/` run
+- **Server Story suites.** `*.story.ts` files under `apps/server/stories/` run
   because `vite.coder.config.ts` includes them; `knip.jsonc` lists them as entries. When upstream
   moves test cases to a new file suffix, add it in both places, or the suites silently never run.
 - **Translation catalogs.** The fork keeps `apps/web/src/i18n/translations/` verbatim:
@@ -645,7 +658,7 @@ minutes, under the limit). Known results:
   two full runs of 724f5c6bec (each time the file passed alone).
   `workflows/WorkflowRuntime.test.ts` joined it in 30a7aae9a3: its definition-verification case
   checks several workflow files (about 12 s for the file alone) and ran past 120 s in two parallel
-  runs. c4c0b716c2 (#49319) deleted the cases that had put `ClaudeAdapterV2.test.ts`,
+  runs. c4c0b716c2 (#49319) deleted the cases that had put `ClaudeAdapter.test.ts`,
   `watchDirectoryReplacements.test.ts`, `vcs/GitVcsDriverCore.test.ts`, `environmentTheme.test.ts`,
   and `serverSettings.test.ts` (#39598's directory replacement cases) in the tail, so they run in
   the parallel pass again.
