@@ -1552,10 +1552,10 @@ checks that every name here still exists and that every modified upstream file i
   rules stay verbatim, so the fork turns `reportUnusedDisableDirectives` off.
   `vite.coder.config.ts` runs the server's Story suites (`*.story.ts`, #53201) with its tests.
 - Lint is upstream's (#53347, #53461, #53486): the Effect rules run in Oxlint as `effecttsgo/*`,
-  and `pnpm check` (`effect-tsgo vp check`) checks format, lint, and types for every package,
-  the fork-only ones included. Upstream's marketing typecheck is dropped from the script. Upstream
-  deleted the per-package `typecheck` scripts in #53461; the fork keeps them, since `AGENTS.md`'s
-  verification commands run one package at a time.
+  and `pnpm check` (`effect-tsgo --tsrs-lint vp check`) checks format, lint, and types for every
+  package, the fork-only ones included. The fork drops upstream's marketing typecheck and keeps
+  the per-package `typecheck` scripts deleted in #53461 so the verification commands in
+  `AGENTS.md` can run one package at a time.
 - `pnpm-workspace.yaml` sets `supportedArchitectures` (Linux x64 glibc) on every host, because the
   helper bundle ships those native modules (upstream sets it in the uncarried `.pnpmfile.cjs`);
   `overrides` pin only the patched packages the fork carries plus Tailwind and lightningcss;
@@ -1564,9 +1564,14 @@ checks that every name here still exists and that every modified upstream file i
   laptop. Peers are not auto-installed, so with upstream's `strictPeerDependencies`
   `peerDependencyRules.ignoreMissing` also lists `@effect/platform-node`'s unused `redis` peer and
   the Agent SDK's `@modelcontextprotocol/sdk` peer (the SDK is type-only, so it is never loaded).
-- Typechecks run upstream's `@effect/tsgo` (`effect-tsgo tsrs`, #31028), whose platform
-  packages ship native binaries. The root `typecheck:*` scripts are the fork's and run the same
-  command per app; `typescript-legacy` sits in the root devDependencies, because knip's
+- The work npm registry lacks `tsrs`, so a pnpm override removes it from `vite-plus`.
+  `patches/vite-plus@1.9.0.patch` lets Vite+ use the linter path supplied by `effect-tsgo`.
+  Both `pnpm check` and `scripts/lint-staged.ts` select the `tsrs` linter already bundled in
+  `@effect/tsgo` with `--tsrs-lint`. Bare `vp lint` and `vp check` still require the missing package.
+- The per-package `typecheck` scripts, root `typecheck:*` scripts, and `scripts/sync-check.mjs`
+  run stable `tsc` from the root `typescript` dependency. The fork keeps upstream's
+  `@effect/tsgo` for lint only.
+  The root devDependencies include `typescript-legacy` because knip's
   `scripts/knip-schemas.ts` preprocessor needs the JavaScript compiler API (upstream keeps it in the
   uncarried `scripts/package.json`). Upstream's cached knip runner (#46016: `scripts/knip-check.ts`,
   `patches/knip@6.34.0.patch` for `knip --cache`, and the preprocessor's verdict cache, which

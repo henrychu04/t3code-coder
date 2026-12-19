@@ -352,7 +352,7 @@ export default defineConfig({
       "react",
       "unicorn",
       "typescript",
-      // Only the Effect build of Oxlint knows this plugin, so lint runs through `effect-tsgo vp`.
+      // Coder: `effect-tsgo --tsrs-lint vp` supplies both the Effect plugin and the bundled linter.
       "effecttsgo" as never,
     ],
     // Coder: oxlint-plugin-t3code and @shadcn/lint are not carried, so their t3code/* and
