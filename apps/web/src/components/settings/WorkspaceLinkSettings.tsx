@@ -1,5 +1,5 @@
 import { AuthMcpClientAccess } from "@t3tools/contracts";
-import { mFallback, type Msg } from "gt-react";
+import { mSource, type Msg } from "gt-react";
 import { EyeIcon, type LucideIcon, MoreHorizontalIcon, PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
 
@@ -28,7 +28,7 @@ const EMPTY_LINKS: readonly CoderWorkspaceLinkProfile[] = [];
 
 /**
  * Upstream's link access labels (`ConnectAgentSurface.tsx`'s `accessConfig`, not carried). The
- * runtime-mode labels are GT messages; this English page renders them with `mFallback`.
+ * runtime-mode labels are GT messages; this English page renders them with `mSource`.
  */
 export const workspaceLinkAccessConfig: Record<
   AuthMcpClientAccess,
@@ -89,7 +89,7 @@ export function WorkspaceLinkSettings({
               <SettingsResource
                 key={link.id}
                 title={`${from.name} → ${to.name}`}
-                description={`Agents in ${from.name} may work in ${to.name}: ${mFallback(workspaceLinkAccessConfig[link.access].label)}.`}
+                description={`Agents in ${from.name} may work in ${to.name}: ${mSource(workspaceLinkAccessConfig[link.access].label)}.`}
                 actions={
                   <Menu>
                     <MenuTrigger
@@ -261,7 +261,7 @@ export function WorkspaceLinkEditor({
           >
             {AuthMcpClientAccess.literals.map((option) => (
               <option key={option} value={option}>
-                {mFallback(workspaceLinkAccessConfig[option].label)}
+                {mSource(workspaceLinkAccessConfig[option].label)}
               </option>
             ))}
           </SettingsSelect>

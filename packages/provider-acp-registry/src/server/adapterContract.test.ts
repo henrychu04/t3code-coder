@@ -6,17 +6,17 @@ import * as Schema from "effect/Schema";
 
 import { AcpRegistrySettings } from "../settings.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
-import { ACP_REGISTRY_PROVIDER, makeAcpRegistryAdapterV2 } from "./adapter.ts";
+import { ACP_REGISTRY_PROVIDER, makeAcpRegistryAdapter } from "./adapter.ts";
 
 // Coder: the local Kilo Code command, so no registry index stub, agent ID, or self invocation.
 const FIXTURE_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({ enabled: true });
 
-AdapterContract.suite("AcpRegistryAdapterV2", {
+AdapterContract.suite("AcpRegistryAdapter", {
   ...makeAcpContractDriver({
     driver: ACP_REGISTRY_PROVIDER,
     defaultModel: "default",
     makeAdapter: ({ attach }) =>
-      makeAcpRegistryAdapterV2({
+      makeAcpRegistryAdapter({
         instanceId: ProviderInstanceId.make("acp-registry-contract"),
         settings: FIXTURE_SETTINGS,
         environment: {},

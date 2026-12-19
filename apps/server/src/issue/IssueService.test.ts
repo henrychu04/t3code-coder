@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -106,34 +107,55 @@ function fakeTracker(overrides: Partial<IssueTrackerApi> = {}): IssueTrackerApi 
   };
 }
 
+const unexpected = (name: string) => () => Effect.die(new Error(`Unexpected call to ${name}`));
+
+function projectServiceLayer(projects: ReadonlyArray<OrchestrationProjectShell>) {
+  return Layer.succeed(
+    ProjectService.ProjectService,
+    ProjectService.ProjectService.of({
+      create: unexpected("ProjectService.create"),
+      bootstrap: unexpected("ProjectService.bootstrap"),
+      update: unexpected("ProjectService.update"),
+      finishClone: unexpected("ProjectService.finishClone"),
+      delete: unexpected("ProjectService.delete"),
+      getById: unexpected("ProjectService.getById"),
+      getByWorkspaceRoot: unexpected("ProjectService.getByWorkspaceRoot"),
+      workspaceScanDirectory: unexpected("ProjectService.workspaceScanDirectory"),
+      snapshot: Effect.die(new Error("Unexpected call to ProjectService.snapshot")),
+      listPage: unexpected("ProjectService.listPage"),
+      getShell: (projectId) =>
+        Effect.succeed(Option.fromNullishOr(projects.find((p) => p.id === projectId))),
+      listShells: () => Effect.succeed(projects),
+      topologyRevision: Effect.die(new Error("Unexpected call to ProjectService.topologyRevision")),
+    }),
+  );
+}
+
 function makeService(input: {
   readonly projects: ReadonlyArray<OrchestrationProjectShell>;
   readonly trackers: ReadonlyArray<IssueTrackerApi>;
 }) {
-  return IssueService.IssueService.pipe(
-    Effect.provide(
-      IssueService.layer.pipe(
-        Layer.provide(
-          Layer.mergeAll(
-            Layer.succeed(
-              IssueTrackerRegistry.IssueTrackerRegistry,
-              IssueTrackerRegistry.fromTrackers(input.trackers),
-            ),
-            Layer.mock(ProjectService.ProjectService)({
-              listShells: () => Effect.succeed(input.projects),
-              getShell: (projectId) =>
-                Effect.succeed(
-                  Option.fromNullishOr(input.projects.find((p) => p.id === projectId)),
-                ),
-            }),
-            Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
+  return Effect.gen(function* () {
+    const serviceLayer = IssueService.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          Layer.succeed(
+            IssueTrackerRegistry.IssueTrackerRegistry,
+            IssueTrackerRegistry.fromTrackers(input.trackers),
+          ),
+          projectServiceLayer(input.projects),
+          Layer.succeed(
+            RepositoryIdentityResolver.RepositoryIdentityResolver,
+            RepositoryIdentityResolver.RepositoryIdentityResolver.of({
               resolve: () => Effect.succeed(null),
             }),
           ),
         ),
       ),
-    ),
-  );
+    );
+    const services = yield* Layer.build(serviceLayer);
+    return Context.get(services, IssueService.IssueService);
+  });
 }
 
 describe("IssueService", () => {
@@ -221,7 +243,7 @@ describe("IssueService", () => {
         _tag: "IssueUnavailableError",
         reason: "tracker-unsupported",
       });
-    }),
+    }).pipe(Effect.scoped),
   );
 
   // Coder: #49703's GitHub project and URL are GitLab's, as GitLab is the only host definition.
@@ -242,7 +264,7 @@ describe("IssueService", () => {
       // `web` only lends its tracker; the MCP link tool refuses to store the link under it.
       expect(resolved).toMatchObject({ projectId: "web", scope: "acme/api", writable: false });
       expect(yield* service.detail(resolved)).toMatchObject({ key: "5", writable: false });
-    }),
+    }).pipe(Effect.scoped),
   );
 
   it.effect("shares one tracker read of an issue until a write or an explicit refresh", () =>
@@ -282,7 +304,7 @@ describe("IssueService", () => {
       yield* service.detail({ ...ref, refresh: true });
       yield* service.detail(ref);
       expect(reads).toBe(4);
-    }),
+    }).pipe(Effect.scoped),
   );
 
   it.effect("deduplicates and pages repositories despite partial failures", () =>
@@ -402,7 +424,7 @@ describe("IssueService", () => {
       });
       expect(listed).toEqual(["acme/web"]);
       expect(through.entries.map((entry) => entry.key)).toEqual(["4"]);
-    }),
+    }).pipe(Effect.scoped),
   );
 });
 

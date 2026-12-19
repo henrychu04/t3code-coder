@@ -1,15 +1,16 @@
 // Coder: the helper's fork-only RPC methods, served beside upstream's handlers in `ws.ts`.
 import { CODER_RPC_FRAME_MAX_BYTES } from "@t3tools/coder-cli/rpc";
 import * as Cause from "effect/Cause";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import type * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcGroup from "effect/rpc/RpcGroup";
 import {
-  type CommandId,
-  type CoderWsRpcGroup,
+  CommandId,
+  CoderWsRpcGroup,
   OrchestrationV2GetThreadProjectionError,
   OrchestrationThreadTranscriptTooLargeError,
   ThreadId,
@@ -58,6 +59,15 @@ export const CODER_WS_METHODS = [
   WS_METHODS.reviewReadDiffFileChunk,
 ] as const;
 
+type CoderWsRpc = RpcGroup.Rpcs<typeof CoderWsRpcGroup>;
+type CoderOnlyWsRpc = Extract<CoderWsRpc, { readonly _tag: (typeof CODER_WS_METHODS)[number] }>;
+const coderWsMethods = new Set<string>(CODER_WS_METHODS);
+export const CoderOnlyWsRpcGroup = RpcGroup.make(
+  ...Array.from(CoderWsRpcGroup.requests.values()).filter((rpc): rpc is CoderOnlyWsRpc =>
+    coderWsMethods.has(rpc._tag),
+  ),
+);
+
 // Leaves room for the RPC envelope around the value inside one helper stdio frame.
 const HELPER_STDIO_FRAME_LIMIT_BYTES = CODER_RPC_FRAME_MAX_BYTES - 64 * 1024;
 
@@ -66,18 +76,15 @@ export function exceedsHelperStdioFrame(value: unknown): boolean {
   return Buffer.byteLength(JSON.stringify(value), "utf8") > HELPER_STDIO_FRAME_LIMIT_BYTES;
 }
 
-type CoderWsHandlers = RpcGroup.HandlersFrom<RpcGroup.Rpcs<typeof CoderWsRpcGroup>>;
-
 interface UpstreamHelpers {
-  readonly serverCommandId: (tag: string) => Effect.Effect<CommandId>;
   readonly refreshGitStatus: (cwd: string) => Effect.Effect<void>;
 }
 
-/** The fork-only handlers. `ws.ts` spreads these after its own handlers. */
+/** The fork-only handlers; `ws.ts` merges their layer with upstream's. */
 export const makeHandlers = Effect.fn("makeHandlers")(function* ({
-  serverCommandId,
   refreshGitStatus,
 }: UpstreamHelpers) {
+  const random = yield* SecureRandom.SecureRandom;
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const projectService = yield* ProjectService.ProjectService;
   const orchestrationEngine = yield* Orchestrator.OrchestratorV2;
@@ -94,11 +101,12 @@ export const makeHandlers = Effect.fn("makeHandlers")(function* ({
   const processRunner = yield* ProcessRunner.ProcessRunner;
 
   // Coder: upstream's HTTP bounded thread snapshot, served over helper stdio.
-  const loadThreadSnapshotWindow = (threadId: ThreadId, deferWork: boolean) =>
+  const loadThreadSnapshotWindow = (threadId: ThreadId, deferWork: boolean, historyGap: boolean) =>
     threadManagement
       .getThreadSnapshotWindow(threadId, {
         rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
         deferWork,
+        detachPrompt: historyGap,
         userTurnLimit: THREAD_HISTORY_PAGE_POLICY.maxUserTurns,
       })
       .pipe(
@@ -117,11 +125,12 @@ export const makeHandlers = Effect.fn("makeHandlers")(function* ({
       );
 
   const getThreadBoundedSnapshot = Effect.fn("ws.orchestrationV2.getThreadBoundedSnapshot")(
-    function* (threadId: ThreadId, deferWork: boolean) {
-      const snapshot = yield* loadThreadSnapshotWindow(threadId, deferWork);
+    function* (threadId: ThreadId, deferWork: boolean, historyGap: boolean) {
+      const snapshot = yield* loadThreadSnapshotWindow(threadId, deferWork, historyGap);
       const bounded = buildBoundedThreadProjection({
         projection: snapshot.projection,
         snapshotSequence: snapshot.snapshotSequence,
+        detachedPrompt: snapshot.detachedPrompt,
       });
       const result = {
         snapshotSequence: snapshot.snapshotSequence,
@@ -129,6 +138,9 @@ export const makeHandlers = Effect.fn("makeHandlers")(function* ({
         historyCursor: bounded.historyCursor,
         hasMoreHistory: bounded.hasMoreHistory,
         latestLocalTurnOrdinal: bounded.latestLocalTurnOrdinal,
+        ...(bounded.historyGapCursor === undefined
+          ? {}
+          : { historyGapCursor: bounded.historyGapCursor }),
       };
       if (exceedsHelperStdioFrame(result)) {
         return yield* new OrchestrationV2GetThreadProjectionError({
@@ -375,7 +387,9 @@ export const makeHandlers = Effect.fn("makeHandlers")(function* ({
 
         yield* orchestrationEngine.dispatch({
           type: "thread.metadata.update",
-          commandId: yield* serverCommandId("thread-branch-rename"),
+          commandId: CommandId.make(
+            `server:thread-branch-rename:${yield* random.uuidV4().pipe(Effect.orDie)}`,
+          ),
           threadId: thread.id,
           branch: input.newBranch,
           worktreePath: nextWorktreePath,
@@ -416,10 +430,10 @@ export const makeHandlers = Effect.fn("makeHandlers")(function* ({
     }).pipe(Effect.ignore);
     return { branch: input.newBranch, worktreePath: nextWorktreePath };
   });
-  return {
+  return CoderOnlyWsRpcGroup.of({
     // Coder: upstream's HTTP bounded snapshot and history routes over helper stdio.
     [WS_METHODS.orchestrationGetThreadBoundedSnapshot]: (input) =>
-      getThreadBoundedSnapshot(input.threadId, input.deferWork === true),
+      getThreadBoundedSnapshot(input.threadId, input.deferWork === true, input.historyGap === true),
     [WS_METHODS.orchestrationGetThreadHistoryPage]: (input) => getThreadHistoryPage(input),
     [WS_METHODS.orchestrationGetThreadTranscript]: (input) => getThreadTranscript(input.threadId),
     // Coder: serve GitLab diffs over stdio instead of environment HTTP.
@@ -454,5 +468,5 @@ export const makeHandlers = Effect.fn("makeHandlers")(function* ({
     [WS_METHODS.reviewOpenDiffFileContents]: (input) => review.openDiffFileContents(input),
     // Coder: read bounded chunks with a revision check.
     [WS_METHODS.reviewReadDiffFileChunk]: (input) => review.readDiffFileChunk(input),
-  } satisfies Partial<CoderWsHandlers>;
+  });
 });

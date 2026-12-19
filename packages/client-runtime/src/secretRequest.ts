@@ -1,5 +1,5 @@
 import { errorDisplayMessage } from "./errors/translatable.ts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import {
   secretRequestPageUrl,
@@ -14,7 +14,7 @@ export type SecretRequestItem = Extract<
 
 export const secretRequestPrivacyLabel = (
   item: Pick<SecretRequestItem, "delivery">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) =>
   item.delivery === "file"
     ? resolve(msg("Agent access for 24h"))
@@ -23,7 +23,7 @@ export const secretRequestPrivacyLabel = (
 /** A `file` request lets the agent's commands read the value, so its card must not promise more. */
 export const secretRequestPrivacyNote = (
   item: Pick<SecretRequestItem, "delivery" | "fields">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) =>
   item.delivery !== "file"
     ? resolve(msg("Stored securely, never shown to the agent"))
@@ -49,7 +49,7 @@ export interface SecretRequestInput {
 
 export function secretRequestInputs(
   item: Pick<SecretRequestItem, "label" | "placeholder" | "fields">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<SecretRequestInput> {
   if (item.fields === undefined) {
     return [
@@ -185,7 +185,7 @@ const PENDING_DISPLAY: SecretRequestDisplay = { kind: "pending" };
 export function secretRequestDisplay(
   item: Pick<SecretRequestItem, "secretStatus">,
   visibility: "local" | "inherited" | "synthetic",
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): SecretRequestDisplay {
   switch (item.secretStatus) {
     case "pending":
@@ -246,7 +246,7 @@ const USER_FACING_FAILURE_TAGS = new Set(["SecretRequestError", "EnvironmentAuth
  * Only known server errors pass their message through: anything else (transport or encoding
  * failures) gets the generic copy, so the typed value can never surface in the UI.
  */
-export function secretRequestFailureMessage(failure: unknown, resolve: M = mFallback): string {
+export function secretRequestFailureMessage(failure: unknown, resolve: M = mSource): string {
   if (
     typeof failure === "object" &&
     failure !== null &&

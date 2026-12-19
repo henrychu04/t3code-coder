@@ -1,35 +1,47 @@
 import { render, fakeTimers } from "../../../test/render";
-import { type AuthSessionState, EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts";
+import { Cause } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-const { runAtomCommand, getUnsavedFile } = vi.hoisted(() => ({
+const { runAtomCommand, getUnsavedFile, connectionPhase } = vi.hoisted(() => ({
   runAtomCommand: vi.fn(),
   getUnsavedFile: vi.fn(),
+  connectionPhase: { atom: null as unknown },
 }));
 vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
   ...(await original()),
   runAtomCommand: runAtomCommand as never,
 }));
-// The real session atom boots the connection runtime, whose endless discovery poll
+// The real phase atom boots the connection runtime, whose endless discovery poll
 // would keep vi.runAllTimersAsync from ever draining once its timers are faked.
-vi.mock(import("~/state/session"), async (original) => {
+// Coder: reconnecting, not a regained session grant, makes the target writable again.
+vi.mock(import("~/state/presentation"), async (original) => {
   const actual = await original();
   const reactivity = await import("effect/reactivity");
-  const signedOut = reactivity.Atom.make(reactivity.AsyncResult.initial<AuthSessionState>());
+  const phaseAtom = reactivity.Atom.make<EnvironmentConnectionPhase>("connected");
+  connectionPhase.atom = phaseAtom;
   return {
     ...actual,
-    environmentSession: { ...actual.environmentSession, sessionStateAtom: () => signedOut },
-    readEnvironmentScope: () => true,
+    environmentPresentations: {
+      ...actual.environmentPresentations,
+      connectionPhaseAtom: () => phaseAtom,
+    },
   };
 });
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  readEnvironmentScope: () => true,
+}));
 vi.mock(import("./projectFilesQueryState"), async (original) => ({
   ...(await original()),
   confirmProjectFileQueryData: () => true,
   getUnsavedProjectFileQueryData: getUnsavedFile,
 }));
 
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { changeFileSaveSession, useFileSaveSession } from "./fileSaveSessions";
 
 const target = {
@@ -85,6 +97,34 @@ describe("file save sessions in React", () => {
         environmentId: target.environmentId,
         input: { cwd: "/workspace", relativePath: "README.md", contents: "draft" },
       },
+    ]);
+    expect(onPendingChange).toHaveBeenLastCalledWith("README.md", false);
+  });
+
+  it("writes a draft that failed while disconnected once the environment reconnects", async () => {
+    const phaseAtom = connectionPhase.atom as Parameters<typeof appAtomRegistry.set>[0];
+    appAtomRegistry.set(phaseAtom, "connected");
+    runAtomCommand
+      .mockReset()
+      .mockResolvedValueOnce(AsyncResult.failure(Cause.fail("host is not connected")))
+      .mockResolvedValue(AsyncResult.success(undefined));
+    getUnsavedFile.mockReset().mockReturnValue(null);
+    await using _screen = await render(<EditorSurface />, { router: false });
+    using _timers = fakeTimers();
+
+    appAtomRegistry.set(phaseAtom, "reconnecting");
+    getUnsavedFile.mockReturnValue({ contents: "- jam" });
+    changeFileSaveSession(target, "- jam");
+    await vi.runAllTimersAsync();
+    expect(runAtomCommand).toHaveBeenCalledOnce();
+
+    // The unsaved draft must be written.
+    appAtomRegistry.set(phaseAtom, "connected");
+    await vi.runAllTimersAsync();
+
+    expect(runAtomCommand.mock.calls.map(([, , request]) => request.input.contents)).toEqual([
+      "- jam",
+      "- jam",
     ]);
     expect(onPendingChange).toHaveBeenLastCalledWith("README.md", false);
   });

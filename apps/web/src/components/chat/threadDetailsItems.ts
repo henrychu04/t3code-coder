@@ -6,7 +6,8 @@ import { msg } from "gt-react";
 // Coder: no "openIn" (no local editor) or "usage" (no plan windows) items. The retired Labs usage
 // flag, which T3 Coder never offered, defaults nothing, so Context starts hidden.
 export const THREAD_DETAILS_ITEMS = [
-  { id: "environment", label: msg("Environment and worktree"), defaultVisible: true },
+  { id: "environment", label: msg("Environment"), defaultVisible: true },
+  { id: "workspace", label: msg("Local checkout or worktree"), defaultVisible: true },
   { id: "scripts", label: msg("Project scripts"), defaultVisible: true },
   { id: "branch", label: msg("Branch and merge request"), defaultVisible: true },
   { id: "gitActions", label: msg("Git actions"), defaultVisible: true },
@@ -38,9 +39,13 @@ export type ThreadDetailsVisibility = Readonly<Record<ThreadDetailsItemId, boole
 type ThreadDetailsItem = (typeof THREAD_DETAILS_ITEMS)[number];
 type ThreadDetailsItemSettings = Pick<ClientSettings, "threadDetailsItems">;
 
-// Coder: no Usage item, so the retired Labs flag defaults nothing; Repositories follows Git actions.
+// Items split out of an older one start as that one was set, until changed here.
+const SPLIT_FROM = { repositories: "gitActions", workspace: "environment" } as const;
+
+// Coder: no Usage item, so the retired Labs flag defaults nothing.
 function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSettings) {
-  if (item.id === "repositories") return settings.threadDetailsItems.gitActions ?? true;
+  if (item.id === "repositories" || item.id === "workspace")
+    return settings.threadDetailsItems[SPLIT_FROM[item.id]] ?? true;
   return item.defaultVisible;
 }
 
@@ -63,8 +68,10 @@ export function setThreadDetailsItem(
 ): ClientSettings["threadDetailsItems"] {
   const { [item.id]: _previous, ...rest } = settings.threadDetailsItems;
   const next = visible === defaultVisible(item, settings) ? rest : { ...rest, [item.id]: visible };
-  return item.id === "gitActions" && rest.repositories === undefined
-    ? { ...next, repositories: settings.threadDetailsItems.gitActions ?? true }
+  // Changing the older item would otherwise change the split one's default with it.
+  const split = Object.entries(SPLIT_FROM).find(([, from]) => from === item.id)?.[0];
+  return split !== undefined && rest[split] === undefined
+    ? { ...next, [split]: settings.threadDetailsItems[item.id] ?? true }
     : next;
 }
 
@@ -76,7 +83,8 @@ export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibi
 // Ids are stored in client settings, so never rename one.
 // Coder: no "openIn", "usage" or "machineLoad" blocks; their items are cut (see above).
 export const THREAD_DETAILS_BLOCKS = [
-  { id: "environment", group: "workspace", label: msg("Environment and worktree") },
+  { id: "environment", group: "workspace", label: msg("Environment") },
+  { id: "workspace", group: "workspace", label: msg("Local checkout or worktree") },
   { id: "scripts", group: "workspace", label: msg("Project scripts") },
   { id: "branch", group: "versionControl", label: msg("Branch and merge request") },
   { id: "git", group: "versionControl", label: msg("Git actions") },

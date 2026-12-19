@@ -89,9 +89,11 @@ function fixtures(snapshot: Snapshot = emptySnapshot) {
     // Upstream's cleanup keeps a thread's worktree while a settle script is queued for it.
     Layer.succeed(PendingSettleScripts.PendingSettleScripts, {
       has: () => false,
+      isQueued: () => false,
       track: () => (effect) => effect,
       unstarted: [],
-      enqueue: () => Effect.void,
+      enqueue: () => Effect.succeed(false),
+      isPersisted: () => Effect.succeed(false),
       settle: () => Effect.void,
     }),
     SqlitePersistence.layerMemory,

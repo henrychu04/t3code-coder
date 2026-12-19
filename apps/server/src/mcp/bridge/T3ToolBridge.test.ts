@@ -42,7 +42,7 @@ import * as ProjectSetupScriptRunner from "../../project/ProjectSetupScriptRunne
 import * as ServerSettings from "../../serverSettings.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as VcsStatusBroadcaster from "../../vcs/VcsStatusBroadcaster.ts";
-import { v2PullRequestThread } from "../../orchestration-v2/testkit/PullRequestFixtures.ts";
+import { v2PullRequestThread } from "../../../testkit/PullRequestFixtures.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
 import * as IssueService from "../../issue/IssueService.ts";

@@ -137,7 +137,7 @@ function claudeManagedSettingsPaths(
 }
 
 /** Claude Code settings files, lowest precedence first. */
-// Coder: exported for ClaudeAdapterV2, which reads bypass availability from the same settings files.
+// Coder: exported for ClaudeAdapter, which reads bypass availability from the same settings files.
 export function claudeSettingsPaths(
   path: Path.Path,
   configDirPath: string,

@@ -31,7 +31,7 @@ import {
   makeLayerQueryRunner,
   selectMarkedMacOsDescendants,
   spawnClaudeProcessGroup,
-} from "./ClaudeAdapterV2.ts";
+} from "./ClaudeAdapter.ts";
 
 const makeTestQueryRunner = (sdk: ClaudeAgentSdkBindings = {}) =>
   makeLayerQueryRunner(sdk).pipe(

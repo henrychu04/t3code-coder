@@ -112,6 +112,8 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   scheduledTaskSendMode: true,
   scheduledTaskGateScripts: true,
   vcsBranchStatus: true,
+  // The helper runs on Linux without upstream's WSL path translation (`hostDrivePath.ts`).
+  windowsDrivePaths: false,
   // Links are the gateway's workspace link rules; calls between workspaces go through its hub.
   peerLinks: true,
   // Labs → Thread groups; `t3_thread_group` runs over the bridge and, between workspaces, the hub.

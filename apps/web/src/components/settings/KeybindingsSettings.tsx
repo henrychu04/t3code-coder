@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m as resolveMessage } from "~/i18n/messages";
+
 import { useEnvironmentsWithScope, readEnvironmentScope } from "../../state/session";
 import {
   ChevronDownIcon,
@@ -1580,7 +1580,7 @@ export function KeybindingsSettingsPanel() {
           title: gt`Unable to save keybinding`,
           description:
             error instanceof Error
-              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+              ? (thrownErrorMessage(error, m) ?? error.message)
               : gt`The keybinding was not saved.`,
           type: "error",
         });
@@ -1614,7 +1614,7 @@ export function KeybindingsSettingsPanel() {
           title: gt`Unable to remove keybinding`,
           description:
             error instanceof Error
-              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+              ? (thrownErrorMessage(error, m) ?? error.message)
               : gt`The keybinding was not removed.`,
           type: "error",
         });

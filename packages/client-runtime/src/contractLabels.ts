@@ -13,7 +13,7 @@ import {
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
 } from "@t3tools/contracts";
 import type { IdleCompactionMode } from "@t3tools/contracts/settings";
-import { mFallback, msg, type Msg } from "gt-i18n";
+import { mSource, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 // Contracts decides each stage's English label; this table only makes that text translatable.
@@ -27,7 +27,7 @@ const WORKTREE_SETUP_STAGE_LABELS: Readonly<Record<string, string>> = {
 };
 
 /** @public */
-export function worktreeSetupStageLabel(id: WorktreeSetupStageId, resolve: M = mFallback): string {
+export function worktreeSetupStageLabel(id: WorktreeSetupStageId, resolve: M = mSource): string {
   const english = contractsWorktreeSetupStageLabel(id);
   return resolve(WORKTREE_SETUP_STAGE_LABELS[english] ?? english);
 }
@@ -38,7 +38,7 @@ const RUN_STOP_REASON_LABELS: Readonly<Record<string, string>> = {
   [RUN_STOPPED_BY_PROVIDER_REASON]: msg("Stopped by the provider"),
 };
 
-export function runStopReasonLabel(reason: string, resolve: M = mFallback): string {
+export function runStopReasonLabel(reason: string, resolve: M = mSource): string {
   const label = RUN_STOP_REASON_LABELS[reason];
   return label === undefined ? reason : resolve(label);
 }
@@ -52,14 +52,14 @@ const PROJECT_CLONE_STAGE_LABELS: Record<ProjectCloneStage, string | Msg> = {
 };
 
 /** @public */
-export function projectCloneStageLabel(stage: ProjectCloneStage, resolve: M = mFallback): string {
+export function projectCloneStageLabel(stage: ProjectCloneStage, resolve: M = mSource): string {
   return resolve(PROJECT_CLONE_STAGE_LABELS[stage]);
 }
 
 /** @public */
 export function projectCloneProgressSummary(
   snapshot: Pick<ProjectCloneSnapshot, "stage" | "percent" | "detail" | "stalled">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   const parts = [projectCloneStageLabel(snapshot.stage, resolve)];
   if (snapshot.percent !== null) parts.push(`${snapshot.percent}%`);
@@ -76,7 +76,7 @@ export function projectCloneProgressSummary(
 export function providerRuntimeModeLimitMessage(
   limits: ReadonlyArray<ProviderRuntimeModeLimit> | undefined,
   mode: RuntimeMode,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined {
   const limit = limits?.find((candidate) => candidate.mode === mode);
   if (limit === undefined) return undefined;
@@ -106,7 +106,7 @@ const IDLE_COMPACTION_MODE_LABELS: Record<IdleCompactionMode | "default", string
 /** @public Labels for `IDLE_COMPACTION_MODES` values, plus the per-instance "default". */
 export function idleCompactionModeLabel(
   mode: IdleCompactionMode | "default",
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   return resolve(IDLE_COMPACTION_MODE_LABELS[mode]);
 }
@@ -122,7 +122,7 @@ const INSTALL_HINTS = [
 ];
 
 /** @public A source-control `installHint`, translated when it is one of the server's fixed hints. */
-export function sourceControlInstallHintText(hint: string, resolve: M = mFallback): string {
-  const known = INSTALL_HINTS.find((entry) => mFallback(entry) === hint);
+export function sourceControlInstallHintText(hint: string, resolve: M = mSource): string {
+  const known = INSTALL_HINTS.find((entry) => mSource(entry) === hint);
   return known === undefined ? hint : resolve(known);
 }

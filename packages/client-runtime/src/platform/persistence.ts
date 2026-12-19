@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { DeferredShellSnapshot } from "../state/shellPullRequests.ts";
 import * as Schema from "effect/Schema";
+import { MarkedText } from "../errors/translatable.ts";
 import type { ShellCacheOrigin } from "./orchestrationCache.ts";
 
 export type { ShellCacheOrigin };
@@ -39,6 +40,7 @@ export class ConnectionPersistenceError extends Schema.TaggedError<ConnectionPer
       "clear-environment",
     ]),
     message: Schema.String,
+    i18nMessage: Schema.optionalKey(MarkedText),
   },
 ) {}
 

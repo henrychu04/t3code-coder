@@ -1,19 +1,25 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { AuthFilesystemWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import { thrownErrorMessage, translatableError } from "@t3tools/client-runtime/errors";
+import {
+  AuthFilesystemWriteScope,
+  CODER_RPC_FRAME_MAX_BYTES,
+  type EnvironmentId,
+} from "@t3tools/contracts";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { msg } from "gt-react";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
+import { getMessages, msg } from "gt-react";
 import { useEffect } from "react";
 
 import { toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { projectEnvironment } from "~/state/projects";
+import { environmentPresentations } from "~/state/presentation";
 import { readEnvironmentScope } from "~/state/session";
 
 import { FileSaveCoordinator } from "./fileSaveCoordinator";
@@ -171,30 +177,60 @@ function fileSaveKey({ environmentId, cwd, relativePath }: FileSaveTarget): stri
   return `${environmentId}\u0000${cwd}\u0000${relativePath}`;
 }
 
+// Room for the request around the contents: its id, method and file path.
+const RPC_ENVELOPE_BYTES = 64 * 1024;
+
+/**
+ * Coder: the gateway closes the connection on a larger frame, and the reconnect would retry the
+ * same save.
+ */
+const fitsRpcFrame = (contents: string) =>
+  new TextEncoder().encode(JSON.stringify(contents)).byteLength <=
+  CODER_RPC_FRAME_MAX_BYTES - RPC_ENVELOPE_BYTES;
+
 const fileSaveSessions = createFileSaveSessions({
   debounceMs: 500,
   canPersist: ({ environmentId }) => readEnvironmentScope(environmentId, AuthFilesystemWriteScope),
-  // Coder: the helper grants every scope, so a target never becomes writable later.
-  subscribeWritable: () => () => {},
-  persist: ({ environmentId, cwd, relativePath }, contents) =>
-    runAtomCommand(appAtomRegistry, projectEnvironment.writeFile, {
-      environmentId,
-      input: { cwd, relativePath, contents },
-    }),
+  // Coder: the helper grants every scope, so a target regains write access when it reconnects.
+  subscribeWritable: ({ environmentId }, onWritable) => {
+    const phaseAtom = environmentPresentations.connectionPhaseAtom(environmentId);
+    let writable = appAtomRegistry.get(phaseAtom) === "connected";
+    return appAtomRegistry.subscribe(phaseAtom, (phase) => {
+      const next = phase === "connected";
+      if (next && !writable) onWritable();
+      writable = next;
+    });
+  },
+  persist: async ({ environmentId, cwd, relativePath }, contents) =>
+    fitsRpcFrame(contents)
+      ? runAtomCommand(appAtomRegistry, projectEnvironment.writeFile, {
+          environmentId,
+          input: { cwd, relativePath, contents },
+        })
+      : AsyncResult.failure(Cause.fail(translatableError(msg("This file is too large to save.")))),
   confirm: ({ environmentId, cwd, relativePath }, contents) =>
     confirmProjectFileQueryData(environmentId, cwd, relativePath, contents),
   reportFailure: (_target, result, onDismissed) => {
-    const reason =
-      result._tag === "Failure" && !isAtomCommandInterrupted(result)
-        ? thrownErrorMessage(squashAtomCommandFailure(result), m)
-        : null;
-    const toastId = toastManager.add({
-      type: "error",
-      title: m(msg("Could not save file")),
-      description: reason ?? m(msg("Please try again.")),
-      onRemove: onDismissed,
+    let closed = false;
+    let dismiss: (() => void) | undefined;
+    void getMessages().then((m) => {
+      if (closed) return;
+      const reason =
+        result._tag === "Failure" && !isAtomCommandInterrupted(result)
+          ? thrownErrorMessage(squashAtomCommandFailure(result), m)
+          : null;
+      const toastId = toastManager.add({
+        type: "error",
+        title: m(msg("Could not save file")),
+        description: reason ?? m(msg("Please try again.")),
+        onRemove: onDismissed,
+      });
+      dismiss = () => toastManager.close(toastId);
     });
-    return () => toastManager.close(toastId);
+    return () => {
+      closed = true;
+      dismiss?.();
+    };
   },
   readUnsaved: ({ environmentId, cwd, relativePath }) =>
     getUnsavedProjectFileQueryData(environmentId, cwd, relativePath)?.contents ?? null,

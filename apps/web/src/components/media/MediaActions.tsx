@@ -14,14 +14,14 @@ import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime
 import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
 import type { ContextMenuItem, ContextMenuSource } from "../../localApiTypes";
 import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react";
+import { useMessages, msg } from "gt-react";
 import { useRef, useState, type ReactElement } from "react";
 
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { readLocalApi } from "../../localApi";
 import { assetEnvironment } from "../../state/assets";
 import { readPreparedConnection } from "../../state/session";
-import { m } from "../../i18n/messages";
+
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -45,6 +45,7 @@ function mediaFileName(source: MediaActionSource): string {
 }
 
 export function useMediaActions(source: MediaActionSource) {
+  const m = useMessages();
   // Coder: the workspace owner always holds the filesystem read scope.
   const canReadMedia = true;
   const assertCanReadMedia = () => {};
@@ -107,6 +108,7 @@ export function MediaActions({
   children: ReactElement;
   showTooltip?: boolean;
 }) {
+  const m = useMessages();
   const { save, copyImage, canReadMedia, assertCanReadMedia } = useMediaActions(source);
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const menuOpen = useRef(false);

@@ -4,13 +4,12 @@ import type {
   ContextMenuSource,
   LocalApi,
 } from "./localApiTypes";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 
 import { isWebUrl } from "./browser/webUrl";
 import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
-import { m } from "./i18n/messages";
 
 let cachedApi: LocalApi | undefined;
 
@@ -19,6 +18,7 @@ export function createLocalApi(): LocalApi {
     shell: {
       // Coder: no desktop bridge; every link opens in a new browser tab.
       openExternal: async (url) => {
+        const m = await getMessages();
         if (!isWebUrl(url)) throw new Error(m(msg("Unable to open link.")));
         // `noopener` makes open() return null even on success, so open a blank tab to detect a
         // blocked pop-up, then navigate it through a `noreferrer` link to keep our origin private.
@@ -43,7 +43,8 @@ export function createLocalApi(): LocalApi {
         position?: { x: number; y: number },
         source?: ContextMenuSource,
       ): Promise<T | null> => {
-        return showContextMenuFallback(items, position, source);
+        const m = await getMessages();
+        return showContextMenuFallback(items, position, source, m);
       },
       // Unlike native menus, the DOM fallback needs dismissal when underlying state disappears.
       close: async () => {

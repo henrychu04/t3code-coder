@@ -204,7 +204,7 @@ const harness = (
           }),
       }),
       WorktreeSetupTracker.layer,
-      Workflows.layerDisabled,
+      Layer.succeed(Workflows.Workflows, Workflows.disabled),
       stub(WorkflowRuntime.WorkflowDefinitions),
       stub(LayoutCommandApprovalWrites.LayoutCommandApprovalWrites),
       stub(SourceControlDiscovery.SourceControlDiscovery),

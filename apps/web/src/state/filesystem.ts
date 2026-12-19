@@ -3,15 +3,18 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { m, type MessageResolver } from "../i18n/messages";
+import { useMessages } from "gt-react";
+import type { MessageResolver } from "../i18n/messages";
 
 export const filesystemEnvironment = createFilesystemEnvironmentAtoms(connectionAtomRuntime);
 
 // Coder: the workspace owner always holds the filesystem read scope (see `useEnvironmentScope`).
 export function useFilesystemReadAccess(
   environmentId: EnvironmentId | null,
-  resolve: MessageResolver = m,
+  providedResolve?: MessageResolver,
 ) {
+  const currentMessages = useMessages();
+  const resolve = providedResolve ?? currentMessages;
   return environmentId === null
     ? {
         canReadFiles: false,

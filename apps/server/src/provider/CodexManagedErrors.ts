@@ -1,5 +1,5 @@
 // Coder: ChatGPT sharing (managed Codex) is not carried, so of upstream's table only Codex's own
-// encrypted-history rejection (#36643) is classified, for CodexAdapterV2's failure rewrite and
+// encrypted-history rejection (#36643) is classified, for CodexAdapter's failure rewrite and
 // ProviderTurnStartService's recovery; `usageLimit` is always false.
 const failures = {
   invalid_encrypted_content: {

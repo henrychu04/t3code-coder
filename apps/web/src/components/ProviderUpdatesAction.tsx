@@ -1,7 +1,7 @@
 import { AuthProvidersManageScope, PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { useRef, useState } from "react";
-import { T } from "gt-react";
+import { T, useMessages } from "gt-react";
 
 import { useEnvironmentProviders, useEnvironments } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
@@ -22,6 +22,7 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
  * everything" flow reads.
  */
 export function useProviderUpdates() {
+  const m = useMessages();
   const { environments } = useEnvironments();
   const manageableIds = useEnvironmentsWithScope(environments, AuthProvidersManageScope);
   const providersByEnvironment = useEnvironmentProviders();
@@ -58,7 +59,7 @@ export function useProviderUpdates() {
         })),
       ),
     );
-    const view = getProviderUpdateRunToastView(runs);
+    const view = getProviderUpdateRunToastView(runs, m);
     if (view) {
       toastManager.add(
         stackedThreadToast({

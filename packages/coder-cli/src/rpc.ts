@@ -1,5 +1,6 @@
 import {
   AuthMcpClientAccess,
+  CODER_RPC_FRAME_MAX_BYTES,
   EnvironmentId,
   OrchestrationV2LinkedSender,
   OrchestratorMcpFailure,
@@ -30,8 +31,7 @@ export const CODER_HUB_INVOKE_METHOD = "coder.hub.invoke";
 export const CODER_HUB_TRANSFER_READ_METHOD = "coder.hub.transferRead";
 export const CODER_HUB_RECEIVE_METHOD = "coder.hub.receive";
 
-/** One RPC frame between browser, gateway and helper; bounds per-message buffering at each hop. */
-export const CODER_RPC_FRAME_MAX_BYTES = 8 * 1024 * 1024;
+export { CODER_RPC_FRAME_MAX_BYTES };
 
 /** The largest hub transfer: the largest file the target mints an upload URL for. */
 export const CODER_HUB_TRANSFER_MAX_BYTES = PROVIDER_SEND_TURN_MAX_FILE_BYTES;
