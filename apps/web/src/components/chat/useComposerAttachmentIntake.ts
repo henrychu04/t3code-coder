@@ -57,7 +57,6 @@ import { requestConfirmDialog } from "~/confirmDialog";
 import { toastManager } from "../ui/toast";
 import type { RefObject } from "react";
 import { serializeComposerImages } from "./composerImagePersistence";
-import { pendingDraftWork } from "./pendingDraftWork";
 import {
   addPreparingComposerImages,
   getPreparingComposerImages,

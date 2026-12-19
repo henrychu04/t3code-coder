@@ -313,7 +313,6 @@ import { useComposerAttachmentIntake } from "./useComposerAttachmentIntake";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./queuedMessageEdit";
 import {
   cancelHeldComposerSend,
-  composerAttachmentCancelGeneration,
   countPreparingComposerImages,
   invalidatePendingSubmit,
   useComposerSendHeld,

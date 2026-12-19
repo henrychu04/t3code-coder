@@ -677,7 +677,7 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
   const sortMenu =
     chains.length > 1 ? (
       <PullRequestCompactFilterMenu
-        label={gt`Sort pull requests`}
+        label={gt`Sort merge requests`}
         triggerIcon={<ArrowDownUpIcon aria-hidden className="size-3.5" />}
         triggerLabel={gt({ context: "verb, sort a list" })`Sort`}
         outlined
