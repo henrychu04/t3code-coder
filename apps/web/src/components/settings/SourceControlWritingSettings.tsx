@@ -552,7 +552,7 @@ export function SourceControlWritingSettingsSection() {
           serverScoped
           settingKeys={["sourceControlWriterModelSelection"]}
           {...setting("source-control-writer-model")}
-          description={gt`Model for commit messages, pull request text, and branch or bookmark names. When disabled, use the text generation model configured for this environment.`}
+          description={gt`Model for commit messages, merge request text, and branch or bookmark names. When disabled, use the text generation model configured for this environment.`}
           control={
             !hasServerTargets ? (
               <span className="text-sm text-muted-foreground">

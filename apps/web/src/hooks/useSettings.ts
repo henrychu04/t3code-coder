@@ -660,7 +660,7 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
   };
   const updateSettings = (
     patch: UnifiedSettingsPatch,
-    options?: { readonly onFailed?: () => void },
+    options?: { readonly onFailed?: () => void; readonly onSaved?: () => void },
   ) => {
     const { serverPatch, clientPatch } = splitPatch(patch);
 
@@ -685,7 +685,9 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
         void persistServerSettings(
           { environmentId, input: { patch: serverPatch } },
           options?.onFailed,
-        );
+        ).then((result) => {
+          if (result._tag === "Success") options?.onSaved?.();
+        });
       } else {
         // Dropping the write silently leaves the control looking saved.
         options?.onFailed?.();

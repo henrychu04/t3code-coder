@@ -777,7 +777,7 @@ export function resolveThreadStatusPresentation(
                   ? {
                       label: gt({ context: "thread status: woke from snooze" })`Woke`,
                       icon: "woke" as const,
-                      className: "text-warning-foreground",
+                      className: "text-info-foreground",
                     }
                   : input.unread
                     ? {

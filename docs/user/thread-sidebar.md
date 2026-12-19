@@ -41,9 +41,9 @@ If a turn fails because its workspace folder is missing, T3 Coder pauses sending
 
 ### Working section (beta)
 
-Enabled by default (**Settings → General → Working section**, per browser). Unpinned threads that are actively running or waiting on subagents, watched merge requests, or monitors move into a **Working** section below **Active**. They return to **Active** when they finish, fail, or need input.
+Enabled by default (**Settings → General → Working section**, per browser). Unpinned threads that are actively running—or waiting on subagents, watched merge requests, or monitors—collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
 
-Drag a thread in **Active** to change its position. When a thread returns from **Working**, it rejoins its group or goes to the top of **Active** if it has no group. The other threads keep their order.
+Drag a thread in **Active** to change its position. When a thread returns from **Working**, it goes to the top of **Active**. The other threads keep their order.
 
 ### Thread groups (beta)
 

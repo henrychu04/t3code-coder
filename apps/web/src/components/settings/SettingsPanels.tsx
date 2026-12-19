@@ -2217,7 +2217,7 @@ export function AboutSettingsPanel() {
         {/* Coder: T3 Coder collects no usage data, so there is no privacy policy link. */}
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt`Notices for dependencies, assets, and optional tools used by T3 Code.`}
+          description={gt`Notices for dependencies, assets, and optional tools used by T3 Coder.`}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

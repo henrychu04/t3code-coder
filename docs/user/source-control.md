@@ -239,7 +239,7 @@ covers that layer only, and may point out what a lower layer introduced or what 
 
 Choose **Write guide** to have the review guide model from Settings → Source control & issues read the
 change in a temporary checkout in the workspace; without one set, the source control writer model
-is used. Nothing in the checkout is changed, and a large merge request takes a few minutes; you can
+is used, or Codex or Claude Code if that model is another agent's. Nothing in the checkout is changed, and a large merge request takes a few minutes; you can
 go elsewhere in the app, and you are told when the guide is ready. Claude Code and Codex can write
 guides. Claude Code writes them with your user settings, but tool approvals in those settings do
 not apply: it reads files and runs `git diff`, `git log` and `git show`, nothing else. Pi

@@ -6,6 +6,9 @@ import * as Schema from "effect/Schema";
  */
 export const CODER_ASSET_BODY_CHUNK_BYTES = 1024 * 1024;
 
+/** Coder: one RPC frame between browser, gateway and helper; bounds per-message buffering at each hop. */
+export const CODER_RPC_FRAME_MAX_BYTES = 8 * 1024 * 1024;
+
 /** Coder: the longest forwarded Origin; a real one is a scheme, host, and port. */
 export const CODER_ASSET_ORIGIN_MAX_LENGTH = 2048;
 

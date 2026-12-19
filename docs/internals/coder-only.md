@@ -787,10 +787,11 @@ checks that every name here still exists and that every modified upstream file i
   `BackgroundCompactionService.ts`; `coderServer.ts` provides `server.ts`'s
   `layerBackgroundCompactionWorker`. The CLI transport has no SDK `forkSession`, so
   `claudePreparedCompaction.ts`'s `claudeCompactionCopy` writes the copy's transcript as the SDK
-  does: the source's entries up to the cut, of the types the SDK copies, with their `forkedFrom`
-  fields. The copy must exist before the CLI opens it: upstream then detaches a running task's
+  does: the source's messages up to the cut with their `forkedFrom` fields and without team
+  attribution or progress rows, then the session state from the whole transcript. The copy must exist before the CLI opens it: upstream then detaches a running task's
   notification from it (#55950), and the CLI's own `--fork-session` writes that notification as it
-  opens. Everything after the copy is upstream's. Thread forks still use the CLI's fork.
+  opens. `compactCopy` drops a live fork's `forkSession` option, so the CLI resumes the copy
+  itself. Everything after the copy is upstream's. Thread forks still use the CLI's fork.
 - `project/AgentSessionScanner.ts` declares `resolvePiSessionsDir`, with #54179's global
   `sessionDir`, and provider-pi `maintenance.ts` declares `piHome` (#34726, #53846; upstream
   exports both from Pi's uncarried usage reader); `ImportAgentSessionsDialog.tsx`
@@ -1158,11 +1159,11 @@ checks that every name here still exists and that every modified upstream file i
   as upstream's `localEnvironmentIdAtom`, because this computer runs no T3 server.
 - Always-grant scopes (Coder owns authentication): `useEnvironmentScope`, `readEnvironmentScope`,
   and `useFilesystemReadAccess` grant for a known workspace; client-runtime `commandPermissions`
-  authorizes every command and installs the `RpcPermissionGuard`; settings sync writes without grant
-  checks and worktree removal is always offered; `state/terminalSessions.ts` reads terminal scopes
+  authorizes every command and installs the `RpcPermissionGuard`; worktree removal is always offered; `state/terminalSessions.ts` reads terminal scopes
   through `readEnvironmentScope`, and `files/fileSaveSessions.ts` retries a failed save when the
   workspace's connection phase returns to connected, where upstream watches the session's
-  write scope (#56115).
+  write scope (#56115), and refuses a save over `CODER_RPC_FRAME_MAX_BYTES`, which would close the
+  connection and retry on every reconnect.
 - `connection/platform.ts` registers only the configured Coder workspaces through the gateway.
   client-runtime's `connection/driver.ts`, `connection/index.ts`, `connection/wakeups.ts`, and
   `platform/persistence.ts` drop multi-route checks, credential and profile stores, saved targets,
@@ -1192,8 +1193,8 @@ checks that every name here still exists and that every modified upstream file i
   frames, and the split lives on upstream's uncarried `/ws` upgrade.
 - client-runtime's `rpc/protocol.ts` builds its client from `CoderWsRpcGroup`, and `rpc/index.ts`
   exports it without the HTTP client; `client-runtime/environment/index.ts` and
-  `client-runtime/platform/index.ts` export no endpoint, descriptor, capability, or storage document
-  modules.
+  `client-runtime/platform/index.ts` export no endpoint, descriptor, or storage document modules;
+  `platform/capabilities.ts` keeps only `TimelineHistoryGaps`, which `connection/runtime.ts` provides.
 - `lib/runtime.ts` has no primary-environment HTTP client, relay, DPoP, or tracer; `branding.ts`
   fixes the "T3 Coder" name, so `branding.logic.ts` has no hosted-channel or web-stage resolvers
   and `index.html` has no desktop branding script (the gateway CSP allows only the boot script's
@@ -1667,9 +1668,9 @@ checks that every name here still exists and that every modified upstream file i
   merge request commit-URL case); `GitVcsDriverCore.test.ts` expects `ReviewDiffFileTooLargeError`
   with a branded exit code; `ProviderInstanceRegistry.test.ts` runs the Claude one-probe fallback
   against the CLI `query`; `ProviderRegistry.test.ts` runs without the Antigravity and OpenCode
-  layers; `SourceControlProviderRegistry.test.ts`, `SourceControlRepositoryService.test.ts`, and
-  `RepositoryIdentityResolver.test.ts` run upstream's cases on GitLab remotes with the fork's mocks
-  (the resolver's folder checks, #27980, read a FileSystem that reports every path as a folder);
+  layers; `SourceControlProviderRegistry.test.ts` and
+  `SourceControlRepositoryService.test.ts` run upstream's cases on GitLab remotes with the fork's
+  mocks, and `RepositoryIdentityResolver.test.ts` runs them on GitLab remotes with real Git;
   `PullRequestService.test.ts` passes branded GitLab kinds; `chatCanvasLayout.test.ts` and
   `canvasStore.test.ts` carry no preview cases; the ACP Registry replay harness
   (`AcpRegistryAdapter.testkit.ts`, `AcpAdapter.testkit.ts`) runs without registry, Devin,

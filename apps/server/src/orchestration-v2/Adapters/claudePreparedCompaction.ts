@@ -72,15 +72,13 @@ function parseTranscript(text: string, live = false): ReadonlyArray<Entry> | und
   return entries;
 }
 
-// The entries the SDK's `forkSession` copies; the rest is per-process state, such as the prompt queue.
-const COPIED_TYPES: ReadonlySet<unknown> = new Set([
-  ...CHAIN_TYPES,
-  "progress",
-  "history-suppression",
+// Coder: session state the SDK's `forkSession` carries over from the whole transcript, also from
+// after the cut. Other rows are per-process, such as the prompt queue.
+const SESSION_STATE_TYPES: ReadonlySet<unknown> = new Set([
   "content-replacement",
-  "relocated",
   "atis-latch",
   "tools-used",
+  "relocated",
 ]);
 
 /**
@@ -91,18 +89,70 @@ export function claudeCompactionCopy(
   source: string,
   input: { sourceSessionId: string; copySessionId: string; cutPoint: string },
 ): string | undefined {
-  const entries = parseTranscript(source, true);
-  const cut = entries?.findIndex((entry) => uuidOf(entry) === input.cutPoint) ?? -1;
-  if (entries === undefined || cut === -1) return undefined;
-  const sessionId = input.copySessionId;
-  const copied = entries.slice(0, cut + 1).flatMap((entry) => {
-    if (!COPIED_TYPES.has(field(entry, "type")) || field(entry, "isSidechain") === true) return [];
-    const messageUuid = uuidOf(entry);
-    return messageUuid === undefined
-      ? [{ ...entry, sessionId }]
-      : [{ ...entry, sessionId, forkedFrom: { sessionId: input.sourceSessionId, messageUuid } }];
-  });
-  return [...copied, { type: "custom-title", sessionId, customTitle: CLAUDE_COMPACTION_TITLE }]
+  const entries = parseTranscript(source, true) as
+    | ReadonlyArray<Record<string, unknown>>
+    | undefined;
+  if (entries === undefined) return undefined;
+  const { sourceSessionId, copySessionId: sessionId } = input;
+  const messages = entries.filter(
+    (entry) => isChainEntry(entry) || (entry.type === "progress" && entry.isSidechain !== true),
+  );
+  const cut = messages.findIndex((entry) => uuidOf(entry) === input.cutPoint);
+  if (cut === -1) return undefined;
+  const kept = messages.slice(0, cut + 1);
+  const byUuid = new Map<unknown, Record<string, unknown>>(
+    kept.map((entry) => [entry.uuid, entry]),
+  );
+  /** The nearest copied ancestor; progress rows are not copied. */
+  const parentOf = (entry: Record<string, unknown>) => {
+    const seen = new Set<unknown>();
+    let parent = byUuid.get(entry.parentUuid);
+    while (parent?.type === "progress" && !seen.has(parent)) {
+      seen.add(parent);
+      parent = byUuid.get(parent.parentUuid);
+    }
+    return parent === undefined || parent.type === "progress" ? null : parent.uuid;
+  };
+  const suppression = entries.find((entry) => entry.type === "history-suppression");
+  return [
+    ...(suppression === undefined
+      ? []
+      : [
+          {
+            type: "history-suppression",
+            sessionId,
+            cause: "fork_inherit",
+            ts: suppression.ts,
+          },
+        ]),
+    ...kept
+      .filter((entry) => entry.type !== "progress")
+      .map((entry) => ({
+        ...entry,
+        parentUuid: parentOf(entry),
+        sessionId,
+        // Attribution the SDK clears, so a team's messages stay part of the conversation.
+        isSidechain: false,
+        teamName: undefined,
+        agentName: undefined,
+        sessionKind: undefined,
+        slug: undefined,
+        sourceToolAssistantUUID: undefined,
+        summarizedTurnPromptUuids: undefined,
+        droppedPromptUuids: undefined,
+        turnAttributionKey: undefined,
+        ...(entry.subtype === "model_refusal_fallback" ? { neutralizedByFork: true } : {}),
+        // A boundary's record of the sends that were running then belongs to the source.
+        ...(typeof entry.compactMetadata === "object" && entry.compactMetadata !== null
+          ? { compactMetadata: { ...entry.compactMetadata, runningTurnSends: undefined } }
+          : {}),
+        forkedFrom: { sessionId: sourceSessionId, messageUuid: entry.uuid },
+      })),
+    ...entries
+      .filter((entry) => SESSION_STATE_TYPES.has(entry.type) && entry.sessionId === sourceSessionId)
+      .map((entry) => ({ ...entry, sessionId })),
+    { type: "custom-title", sessionId, customTitle: CLAUDE_COMPACTION_TITLE },
+  ]
     .map((entry) => `${JSON.stringify(entry)}\n`)
     .join("");
 }

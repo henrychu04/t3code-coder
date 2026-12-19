@@ -16703,6 +16703,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             sessionId: _sessionId,
             resume: _resume,
             resumeSessionAt: _resumeSessionAt,
+            // Coder: a live native fork's options still ask the CLI to fork.
+            forkSession: _forkSession,
             canUseTool: _canUseTool,
             onUserDialog: _onUserDialog,
             supportedDialogKinds: _supportedDialogKinds,
@@ -16851,6 +16853,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       yield* fileSystem.writeFileString(
                         path.join(path.dirname(source.path), `${forked.sessionId}.jsonl`),
                         copy,
+                        // Private and never over another session, as the SDK creates it.
+                        { flag: "wx", mode: 0o600 },
                       );
                     }),
                   ),

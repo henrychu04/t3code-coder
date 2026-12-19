@@ -15,6 +15,7 @@ import {
   CommandId,
   ProviderDriverKind,
 } from "@t3tools/contracts";
+import { useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -666,7 +667,8 @@ function ImportRowMeta({
   readonly threadCount: number;
   readonly lastActiveAt: string | null;
 }) {
-  const relative = lastActiveAt === null ? null : formatRelativeTime(lastActiveAt);
+  const m = useMessages();
+  const relative = lastActiveAt === null ? null : formatRelativeTime(lastActiveAt, undefined, m);
   // "just now" does not fit the fixed column, so collapse it.
   const age = relative === null ? "" : relative.suffix === null ? "now" : relative.value;
   return (

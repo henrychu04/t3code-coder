@@ -1,11 +1,17 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { AuthFilesystemWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import { thrownErrorMessage, translatableError } from "@t3tools/client-runtime/errors";
+import {
+  AuthFilesystemWriteScope,
+  CODER_RPC_FRAME_MAX_BYTES,
+  type EnvironmentId,
+} from "@t3tools/contracts";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 import { getMessages, msg } from "gt-react";
 import { useEffect } from "react";
 
@@ -171,6 +177,17 @@ function fileSaveKey({ environmentId, cwd, relativePath }: FileSaveTarget): stri
   return `${environmentId}\u0000${cwd}\u0000${relativePath}`;
 }
 
+// Room for the request around the contents: its id, method and file path.
+const RPC_ENVELOPE_BYTES = 64 * 1024;
+
+/**
+ * Coder: the gateway closes the connection on a larger frame, and the reconnect would retry the
+ * same save.
+ */
+const fitsRpcFrame = (contents: string) =>
+  new TextEncoder().encode(JSON.stringify(contents)).byteLength <=
+  CODER_RPC_FRAME_MAX_BYTES - RPC_ENVELOPE_BYTES;
+
 const fileSaveSessions = createFileSaveSessions({
   debounceMs: 500,
   canPersist: ({ environmentId }) => readEnvironmentScope(environmentId, AuthFilesystemWriteScope),
@@ -184,11 +201,13 @@ const fileSaveSessions = createFileSaveSessions({
       writable = next;
     });
   },
-  persist: ({ environmentId, cwd, relativePath }, contents) =>
-    runAtomCommand(appAtomRegistry, projectEnvironment.writeFile, {
-      environmentId,
-      input: { cwd, relativePath, contents },
-    }),
+  persist: async ({ environmentId, cwd, relativePath }, contents) =>
+    fitsRpcFrame(contents)
+      ? runAtomCommand(appAtomRegistry, projectEnvironment.writeFile, {
+          environmentId,
+          input: { cwd, relativePath, contents },
+        })
+      : AsyncResult.failure(Cause.fail(translatableError(msg("This file is too large to save.")))),
   confirm: ({ environmentId, cwd, relativePath }, contents) =>
     confirmProjectFileQueryData(environmentId, cwd, relativePath, contents),
   reportFailure: (_target, result, onDismissed) => {
