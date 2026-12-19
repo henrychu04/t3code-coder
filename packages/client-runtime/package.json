@@ -43,6 +43,10 @@
       "types": "./src/filePreview.ts",
       "default": "./src/filePreview.ts"
     },
+    "./weekday-label": {
+      "types": "./src/weekdayLabel.ts",
+      "default": "./src/weekdayLabel.ts"
+    },
     "./thread-row-layout": {
       "types": "./src/threadRowLayout.ts",
       "default": "./src/threadRowLayout.ts"
@@ -94,6 +98,10 @@
     "./work-log/embedded-scripts": {
       "types": "./src/work-log/embeddedScripts.ts",
       "default": "./src/work-log/embeddedScripts.ts"
+    },
+    "./scheduled-task-send-mode": {
+      "types": "./src/scheduledTaskSendMode.ts",
+      "default": "./src/scheduledTaskSendMode.ts"
     },
     "./scheduled-task-time-zone": {
       "types": "./src/scheduledTaskTimeZone.ts",

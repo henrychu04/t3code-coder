@@ -260,6 +260,8 @@ overrides:
   mdast-util-math: 3.0.0
   micromark-extension-llm-math: 3.1.0
   micromark: 4.0.2
+  micromark-core-commonmark: 2.0.3
+  micromark-extension-gfm-footnote: 2.1.0
   mdast-util-to-hast: 13.2.1
   '@ff-labs/fff-node': 0.11.0
   '@legendapp/list': 3.9.0
@@ -294,10 +296,12 @@ patchedDependencies:
   '@effect/vitest@4.2.0': ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0
   '@ff-labs/fff-node@0.11.0': 3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6
   '@legendapp/list@3.9.0': 3dc242f478d91f79c29691d2ef19f55dc74b0744fa2a56080a9af166ef0f886c
-  '@pierre/diffs@1.7.0-beta.4': 4049ef539b1447c496191f698c811bf1c54112e8a3512d4cc3eadfe3a5158948
+  '@pierre/diffs@1.7.0-beta.4': 4f9a440ef6f079dfe6d42ab9b8f172c5504d228f98583659f422b5efdb35624f
   '@vitest/browser@5.1.2': 92f36cbf5b1f90691fa696db358eaaf7be96c34fb051b218348437998005cf36
   mdast-util-math@3.0.0: afe6b2c89e1eaddfd3c90cf2723f12c9a17d513e65beff51653781486013251c
   mdast-util-to-hast@13.2.1: 57ea46c73aea3c876ab8d351fe0482ddd081dcb4a0610576e399dbe5eb59d2b1
+  micromark-core-commonmark@2.0.3: 994374df12c668885e1550ae4fd1be3c59b67419c196855b63e4dab9d862a1f8
+  micromark-extension-gfm-footnote@2.1.0: 100f6dd7c59d9a24d7ff3547d34c608984e588f86a94a8464e7b1699cdbe71e2
   micromark-extension-gfm-table@2.1.1: 9ad23a530e45d9f83cba1da8654fe16d5af8b59d5c73d5c7a7c91fd25b9be1d8
   micromark-extension-llm-math@3.1.0: 0ac034238b662e56c3a5bda79d499ff8e2a2bf8b6ac33fc78bfa1e367fffaa25
   micromark@4.0.2: cb79edde7eca83bbcaaafb6ceb7b044b81b987314cde4910823b15257ecada67
@@ -550,7 +554,7 @@ importers:
         version: 1.8.0
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
-        version: 1.7.0-beta.4(patch_hash=4049ef539b1447c496191f698c811bf1c54112e8a3512d4cc3eadfe3a5158948)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 1.7.0-beta.4(patch_hash=4f9a440ef6f079dfe6d42ab9b8f172c5504d228f98583659f422b5efdb35624f)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@pierre/trees':
         specifier: 'catalog:'
         version: 1.0.0(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
@@ -776,7 +780,7 @@ importers:
     dependencies:
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
-        version: 1.7.0-beta.4(patch_hash=4049ef539b1447c496191f698c811bf1c54112e8a3512d4cc3eadfe3a5158948)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 1.7.0-beta.4(patch_hash=4f9a440ef6f079dfe6d42ab9b8f172c5504d228f98583659f422b5efdb35624f)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -6037,7 +6041,7 @@ snapshots:
 
   '@oxlint/plugins@1.96.0': {}
 
-  '@pierre/diffs@1.7.0-beta.4(patch_hash=4049ef539b1447c496191f698c811bf1c54112e8a3512d4cc3eadfe3a5158948)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@pierre/diffs@1.7.0-beta.4(patch_hash=4f9a440ef6f079dfe6d42ab9b8f172c5504d228f98583659f422b5efdb35624f)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@pierre/highlights': 0.5.1
       '@pierre/patches': 0.0.1
@@ -7804,7 +7808,7 @@ snapshots:
 
   mdn-data@2.27.1: {}
 
-  micromark-core-commonmark@2.0.3:
+  micromark-core-commonmark@2.0.3(patch_hash=994374df12c668885e1550ae4fd1be3c59b67419c196855b63e4dab9d862a1f8):
     dependencies:
       decode-named-character-reference: 1.3.0
       devlop: 1.1.0
@@ -7872,10 +7876,10 @@ snapshots:
       micromark-util-symbol: 2.0.1
       micromark-util-types: 2.0.2
 
-  micromark-extension-gfm-footnote@2.1.0:
+  micromark-extension-gfm-footnote@2.1.0(patch_hash=100f6dd7c59d9a24d7ff3547d34c608984e588f86a94a8464e7b1699cdbe71e2):
     dependencies:
       devlop: 1.1.0
-      micromark-core-commonmark: 2.0.3
+      micromark-core-commonmark: 2.0.3(patch_hash=994374df12c668885e1550ae4fd1be3c59b67419c196855b63e4dab9d862a1f8)
       micromark-factory-space: 2.0.1
       micromark-util-character: 2.1.1
       micromark-util-normalize-identifier: 2.0.1
@@ -7915,7 +7919,7 @@ snapshots:
   micromark-extension-gfm@3.0.0:
     dependencies:
       micromark-extension-gfm-autolink-literal: 2.1.0
-      micromark-extension-gfm-footnote: 2.1.0
+      micromark-extension-gfm-footnote: 2.1.0(patch_hash=100f6dd7c59d9a24d7ff3547d34c608984e588f86a94a8464e7b1699cdbe71e2)
       micromark-extension-gfm-strikethrough: 2.1.0
       micromark-extension-gfm-table: 2.1.1(patch_hash=9ad23a530e45d9f83cba1da8654fe16d5af8b59d5c73d5c7a7c91fd25b9be1d8)
       micromark-extension-gfm-tagfilter: 2.0.0
@@ -8031,7 +8035,7 @@ snapshots:
       debug: 4.4.3
       decode-named-character-reference: 1.3.0
       devlop: 1.1.0
-      micromark-core-commonmark: 2.0.3
+      micromark-core-commonmark: 2.0.3(patch_hash=994374df12c668885e1550ae4fd1be3c59b67419c196855b63e4dab9d862a1f8)
       micromark-factory-space: 2.0.1
       micromark-util-character: 2.1.1
       micromark-util-chunked: 2.0.1

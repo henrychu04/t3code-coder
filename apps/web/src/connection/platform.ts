@@ -8,7 +8,6 @@ import {
   Connectivity,
   Wakeups,
 } from "@t3tools/client-runtime/connection";
-import { EnvironmentRpcRequestObserver } from "@t3tools/client-runtime/rpc";
 import { clearIssueCommentDraftsEnvironment } from "@t3tools/client-runtime/state/issues";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -23,11 +22,8 @@ import {
   subscribeCoderWorkspaceEnvironments,
 } from "../coder/environmentStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { acknowledgeRpcRequest, trackRpcRequestSent } from "../rpc/requestLatencyState";
 import { connectionStorageLayer } from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
-
-let nextObservedRpcRequestId = 0;
 
 const connectivityLayer = Connectivity.layer({
   status: Effect.succeed("online"),
@@ -117,30 +113,12 @@ const environmentOwnedDataCleanupLayer = Layer.succeed(
   }),
 );
 
-const rpcRequestObserverLayer = Layer.succeed(
-  EnvironmentRpcRequestObserver,
-  EnvironmentRpcRequestObserver.of({
-    // Every RPC passes through this observer; the request owns its span.
-    observe: Effect.fnUntraced(function* ({ environmentId, environmentLabel, method }) {
-      return yield* Effect.sync(() => {
-        nextObservedRpcRequestId += 1;
-        const requestId = `${environmentId}:${nextObservedRpcRequestId}`;
-        trackRpcRequestSent(requestId, method, `${method} · ${environmentLabel}`);
-        return Effect.sync(() => {
-          acknowledgeRpcRequest(requestId);
-        });
-      });
-    }),
-  }),
-);
-
 type ConnectionPlatformLayerSource =
   | typeof connectionStorageLayer
   | typeof connectivityLayer
   | typeof wakeupsLayer
   | typeof platformConnectionSourceLayer
-  | typeof environmentOwnedDataCleanupLayer
-  | typeof rpcRequestObserverLayer;
+  | typeof environmentOwnedDataCleanupLayer;
 
 export const connectionPlatformLayer: Layer.Layer<
   Layer.Success<ConnectionPlatformLayerSource>,
@@ -152,5 +130,4 @@ export const connectionPlatformLayer: Layer.Layer<
   wakeupsLayer,
   platformConnectionSourceLayer,
   environmentOwnedDataCleanupLayer,
-  rpcRequestObserverLayer,
 );

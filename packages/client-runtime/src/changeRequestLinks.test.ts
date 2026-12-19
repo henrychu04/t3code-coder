@@ -9,6 +9,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   findProjectOnChangeRequestHost,
   projectChangeRequestUrl,
+  pullRequestReferenceHostTarget,
   resolveChangeRequestLinkTarget,
   resolvePullRequestPreviewTarget,
 } from "./changeRequestLinks.ts";
@@ -159,5 +160,29 @@ describe("projectChangeRequestUrl", () => {
     expect(projectChangeRequestUrl(identity("gitlab"), "acme/other", 42)).toBe(
       "https://gitlab.com/acme/other/-/merge_requests/42",
     );
+  });
+});
+
+describe("pullRequestReferenceHostTarget", () => {
+  // Coder: GitLab is the only host definition, so upstream's TanStack Source and GitHub cases are
+  // not carried.
+  it("keeps a self-hosted reference on the project's host", () => {
+    const pr = { number: 49038 };
+    // A self-hosted host has no public definition and stays the project's.
+    const gitlab = {
+      canonicalKey: "gitlab.acme.dev/team/web",
+      locator: {
+        source: "git-remote",
+        remoteName: "origin",
+        remoteUrl: "https://gitlab.acme.dev/team/web.git",
+      },
+      provider: SourceControlProviderKind.make("gitlab"),
+    } as const;
+    expect(
+      pullRequestReferenceHostTarget(
+        { ...pr, repository: "team/web", host: "gitlab.acme.dev" },
+        gitlab,
+      ).provider,
+    ).toBe("gitlab");
   });
 });

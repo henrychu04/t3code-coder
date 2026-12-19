@@ -1,4 +1,4 @@
-import { useGT, useLocale, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import type { ReactNode } from "react";
 
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
@@ -25,15 +25,15 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
       ? Math.round(Math.max(0, Math.min(100, usage.usedPercentage)))
       : null;
   const threshold = usage.autoCompactThreshold ?? null;
+  const { inputTokens = null, cachedInputTokens = null, outputTokens = null } = usage;
   const tick =
     maxTokens !== null && threshold !== null && threshold > 0 && threshold < maxTokens
       ? (threshold / maxTokens) * 100
       : null;
   const gt = useGT();
   const m = useMessages();
-  const locale = useLocale();
-  const formattingLocale = useFormattingLocale();
-  const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
+  const locale = useFormattingLocale();
+  const usedTokens = formatContextWindowTokens(usage.usedTokens, locale);
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"
@@ -50,7 +50,7 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
           muted
           value={
             maxTokens !== null
-              ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, formattingLocale)}`
+              ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, locale)}`
               : usedTokens
           }
           ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
@@ -66,9 +66,21 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
                   {gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}
                 </span>
               ) : null}
+              {inputTokens !== null ? (
+                <span className="text-muted-foreground">
+                  {cachedInputTokens !== null && cachedInputTokens > 0
+                    ? gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}, ${{ cached: cachedInputTokens.toLocaleString(locale) }} cached`
+                    : gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}`}
+                </span>
+              ) : null}
+              {outputTokens !== null ? (
+                <span className="text-muted-foreground">
+                  {gt`Output: ${{ tokens: outputTokens.toLocaleString(locale) }}`}
+                </span>
+              ) : null}
               {threshold !== null && threshold > 0 ? (
                 <span className="text-muted-foreground">
-                  {formatContextWindowCompactionMessage(threshold, m)}
+                  {formatContextWindowCompactionMessage(threshold, m, locale)}
                 </span>
               ) : null}
             </>
@@ -115,11 +127,12 @@ function UsageRow({
       >
         <span className="max-w-28 truncate text-muted-foreground">{label}</span>
         {fill !== null ? (
-          <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20">
+          <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">
             {fill > 0 ? (
               <span
                 className={cn(
                   "absolute inset-y-0 left-0 rounded-full",
+                  "forced-colors:bg-[Highlight]",
                   tone === "error"
                     ? "bg-error"
                     : tone === "warning"

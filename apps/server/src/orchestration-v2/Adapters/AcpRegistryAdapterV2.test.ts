@@ -1,12 +1,7 @@
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as Option from "effect/Option";
-import type { AcpRegistryAvailableCommands } from "@t3tools/provider-acp-registry/testing";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
   EnvironmentId,
   MessageId,
-  type ModelSelection,
   NodeId,
   ProjectId,
   ProviderInstanceId,
@@ -14,53 +9,52 @@ import {
   RunAttemptId,
   RunId,
   ThreadId,
+  type ModelSelection,
+  type ProviderUserInputAnswers,
+  type RuntimeMode,
 } from "@t3tools/contracts";
+import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
+import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
+import { AcpRegistryDriver } from "@t3tools/provider-acp-registry/server";
+import {
+  ACP_REGISTRY_PROVIDER,
+  makeAcpRegistryAdapterV2,
+  type AcpRegistryAvailableCommands,
+  type AcpRegistryLiveConfiguration,
+} from "@t3tools/provider-acp-registry/testing";
+import * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
+import { ACP_SESSION_MODE_OPTION_ID } from "@t3tools/provider-acp/server/sessionConfig";
+import {
+  defaultAcpInitializeResult,
+  makeFakeAcpRuntime,
+  type FakeAcpRuntimeAttachment,
+  type FakeAcpRuntimeController,
+  type FakeAcpRuntimeOptions,
+} from "@t3tools/provider-acp/testing";
+import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ProviderContinuationRequest } from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
-import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as EffectAcpErrors from "effect-acp/errors";
+import type * as EffectAcpSchema from "effect-acp/compat";
 import type * as EffectAcpProtocol from "effect-acp/protocol";
 
-import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
-import type { ProviderReplayGate } from "@t3tools/provider-testing/replayGate";
-import type { ProviderContinuationRequest } from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as ServerSettings from "../../serverSettings.ts";
-import type { AcpRegistryLiveConfiguration } from "@t3tools/provider-acp-registry/testing";
-import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
-import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
-import { ACP_SESSION_MODE_OPTION_ID } from "@t3tools/provider-acp/server/sessionConfig";
-import * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import {
-  decodeAcpReplayTranscript,
-  makeAcpReplayCompletenessAssertion,
-  makeAcpReplayRuntime,
-  makeTurnInput,
-} from "./AcpAdapterV2.testkit.ts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { BUILT_IN_DRIVERS } from "../../provider/builtInDrivers.ts";
-import { AcpRegistryAdapterV2Driver } from "@t3tools/provider-acp-registry/server";
-import {
-  ACP_REGISTRY_PROVIDER,
-  makeAcpRegistryAdapterV2,
-} from "@t3tools/provider-acp-registry/testing";
+import * as DocumentText from "../../provider/DocumentText.ts";
 
-const decodeAcpRegistryAdapterSettings = Schema.decodeUnknownEffect(
-  AcpRegistryAdapterV2Driver.configSchema,
-);
-
-const layerHost = TestProviderHost.layer().pipe(
-  Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-);
+const decodeRegistrySettings = Schema.decodeUnknownEffect(AcpRegistryDriver.configSchema);
+const layerTest = DocumentText.layer.pipe(Layer.provideMerge(AdapterHarness.testLayer()));
 
 const decodeUnknownJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
@@ -75,141 +69,226 @@ function rawProtocolRequest(
   return undefined;
 }
 
-const layerInjectedRuntimeCatalog = Layer.mock(AcpRegistrySupport.AcpRegistryCatalog)({
-  resolve: () => Effect.die("the runtime is injected"),
+const makeTestRegistryCatalog = (
+  resolve: AcpRegistrySupport.AcpRegistryCatalog["Service"]["resolve"],
+): Layer.Layer<AcpRegistrySupport.AcpRegistryCatalog> =>
+  Layer.succeed(
+    AcpRegistrySupport.AcpRegistryCatalog,
+    AcpRegistrySupport.AcpRegistryCatalog.of({
+      inspect: () => Effect.die("unexpected catalog.inspect"),
+      resolve,
+    }),
+  );
+
+const layerInjectedCatalog = makeTestRegistryCatalog(() => Effect.die("the runtime is injected"));
+const ROOT = "claude-session";
+const END_TURN = { stopReason: "end_turn" as const };
+const CLAUDE_V2_INIT = defaultAcpInitializeResult({
+  protocolVersion: 2,
+  agentInfo: { name: "@agentclientprotocol/claude-agent-acp", version: "0.90.0" },
+  agentCapabilities: { loadSession: true },
 });
 
-const layerTest = Layer.mergeAll(
-  NodeServices.layer,
-  NodeCrypto.layer,
-  IdAllocator.layer,
-  McpProviderSessions.layer,
-  layerHost,
-  ServerSettings.layerTest(),
-);
+const selectOpt = (
+  id: string,
+  category: string,
+  currentValue: string,
+  values: ReadonlyArray<string>,
+): EffectAcpSchema.SessionConfigOption => ({
+  id,
+  name: id,
+  category,
+  type: "select",
+  currentValue,
+  options: values.map((value) => ({ value, name: value })),
+});
 
-const CLAUDE_ROOT_SESSION = "claude-session";
+const toSessionUpdate = (update: Record<string, unknown>): EffectAcpSchema.SessionUpdate =>
+  (update.sessionUpdate === "subagent_update" || update.sessionUpdate === "session_message"
+    ? { sessionUpdate: "_t3_unknown", originalSessionUpdate: update.sessionUpdate, raw: update }
+    : update) as unknown as EffectAcpSchema.SessionUpdate;
 
-/** Replay frames of Claude Agent (claude-agent-acp 0.90.0) on ACP v2. */
-const claudeFrames = {
-  open: [
-    { type: "expect_outbound", frame: { kind: "request", method: "initialize", params: "<any>" } },
-    {
-      type: "emit_inbound",
-      frame: {
-        kind: "response",
-        method: "initialize",
-        result: {
-          protocolVersion: 2,
-          info: { name: "@agentclientprotocol/claude-agent-acp", version: "0.90.0" },
-          capabilities: { session: {} },
-          authMethods: [],
-        },
-      },
-    },
-    { type: "expect_outbound", frame: { kind: "request", method: "session/new", params: "<any>" } },
-    {
-      type: "emit_inbound",
-      frame: {
-        kind: "response",
-        method: "session/new",
-        result: { sessionId: CLAUDE_ROOT_SESSION },
-      },
-    },
-  ],
-  update: (sessionId: string, sessionUpdate: Record<string, unknown>) => ({
-    type: "emit_inbound",
-    frame: {
-      kind: "notification",
-      method: "session/update",
-      params: { sessionId, update: sessionUpdate },
-    },
+const u = {
+  chunk: (text: string, messageId?: string) => ({
+    sessionUpdate: "agent_message_chunk",
+    ...(messageId ? { messageId } : {}),
+    content: { type: "text", text },
   }),
-  childState: (parent: string, child: string, state: string) =>
-    claudeFrames.update(parent, {
-      sessionUpdate: "subagent_update",
-      sessionId: child,
-      state: { state },
-    }),
-  /** A prompt Claude takes in and works on. */
-  prompt: (ordinal: number) => [
-    {
-      type: "expect_outbound",
-      frame: { kind: "request", method: "session/prompt", params: "<any>" },
-    },
-    claudeFrames.update(CLAUDE_ROOT_SESSION, {
-      sessionUpdate: "user_message",
-      messageId: `user-${ordinal}`,
-      content: [{ type: "text", text: "test prompt" }],
-    }),
-    {
-      type: "emit_inbound",
-      frame: {
-        kind: "response",
-        method: "session/prompt",
-        result: { messageId: `user-${ordinal}` },
-      },
-    },
-    claudeFrames.update(CLAUDE_ROOT_SESSION, { sessionUpdate: "state_update", state: "running" }),
-  ],
-  idle: (stopReason: string) =>
-    claudeFrames.update(CLAUDE_ROOT_SESSION, {
-      sessionUpdate: "state_update",
-      state: "idle",
-      stopReason,
-    }),
-  closeRequest: {
-    type: "expect_outbound",
-    frame: {
-      kind: "request",
-      method: "session/close",
-      params: { sessionId: CLAUDE_ROOT_SESSION },
-    },
-  },
-  closed: {
-    type: "emit_inbound",
-    frame: { kind: "response", method: "session/close", result: {} },
-  },
+  user: (messageId: string, text: string) => ({
+    sessionUpdate: "user_message",
+    messageId,
+    content: [{ type: "text", text }],
+  }),
+  tool: (toolCallId: string, fields: Record<string, unknown>) => ({
+    sessionUpdate: "tool_call_update",
+    toolCallId,
+    ...fields,
+  }),
+  toolCall: (toolCallId: string, fields: Record<string, unknown>) => ({
+    sessionUpdate: "tool_call",
+    toolCallId,
+    ...fields,
+  }),
+  toolChunk: (toolCallId: string, text: string) => ({
+    sessionUpdate: "tool_call_content_chunk",
+    toolCallId,
+    content: { type: "content", content: { type: "text", text } },
+  }),
+  bash: (id: string, command: string, extra?: Record<string, unknown>) => ({
+    sessionUpdate: "tool_call_update",
+    toolCallId: id,
+    name: "Bash",
+    title: command,
+    kind: "execute",
+    status: "in_progress",
+    rawInput: { command },
+    ...extra,
+  }),
+  read: (id: string, filePath = "package.json", status = "in_progress") => ({
+    sessionUpdate: "tool_call_update",
+    toolCallId: id,
+    name: "Read",
+    title: `Read ${filePath}`,
+    kind: "read",
+    status,
+    rawInput: { file_path: filePath },
+  }),
+  child: (
+    sessionId: string,
+    state?: string | Record<string, unknown>,
+    extra?: Record<string, unknown>,
+  ) => ({
+    sessionUpdate: "subagent_update",
+    sessionId,
+    ...(typeof state === "string" ? { state: { state } } : state ? { state } : {}),
+    ...extra,
+  }),
+  msg: (id: string, sender: string, recipient: string, text = id) => ({
+    sessionUpdate: "session_message",
+    messageId: id,
+    senderSessionId: sender,
+    recipientSessionId: recipient,
+    content: [{ type: "text", text }],
+  }),
+  state: (state: string, extra?: Record<string, unknown>) => ({
+    sessionUpdate: "state_update",
+    state,
+    ...extra,
+  }),
+  idle: (stopReason = "end_turn", extra?: Record<string, unknown>) => ({
+    sessionUpdate: "state_update",
+    state: "idle",
+    stopReason,
+    ...extra,
+  }),
+  info: (title: string, extra?: Record<string, unknown>) => ({
+    sessionUpdate: "session_info_update",
+    title,
+    ...extra,
+  }),
+  usage: (
+    used: number,
+    size: number,
+    cost?: { readonly amount: number; readonly currency: string },
+  ) => ({
+    sessionUpdate: "usage_update",
+    used,
+    size,
+    ...(cost ? { cost } : {}),
+  }),
+  term: (terminalId: string, fields: Record<string, unknown>) => ({
+    sessionUpdate: "terminal_update",
+    terminalId,
+    ...fields,
+  }),
+  termChunk: (terminalId: string, text: string) => ({
+    sessionUpdate: "terminal_output_chunk",
+    terminalId,
+    data: Buffer.from(text).toString("base64"),
+  }),
 };
 
-const openClaudeReplaySession = Effect.fn("openClaudeReplaySession")(function* (
-  entries: ReadonlyArray<unknown>,
-  replayGate?: ProviderReplayGate,
-  continuationEnabled = true,
-  agentId: string | Record<string, unknown> = "claude-acp",
-  replacementEntries?: ReadonlyArray<unknown>,
-  runtimeMode: "approval-required" | "full-access" = "approval-required",
+type TargetedUpdate = readonly [string, Record<string, unknown>];
+type EmitItem = Record<string, unknown> | TargetedUpdate;
+const isTargeted = (item: EmitItem): item is TargetedUpdate => Array.isArray(item);
+
+const emit = (ctrl: FakeAcpRuntimeController, ...items: ReadonlyArray<EmitItem>) =>
+  Effect.forEach(
+    items,
+    (item) =>
+      isTargeted(item)
+        ? ctrl.emitSessionUpdate(toSessionUpdate(item[1]), item[0])
+        : ctrl.emitSessionUpdate(toSessionUpdate(item)),
+    { discard: true },
+  );
+
+const emitPrompt =
+  (...items: ReadonlyArray<EmitItem>) =>
+  (_p: unknown, _o: unknown, ctrl: FakeAcpRuntimeController) =>
+    emit(ctrl, ...items).pipe(Effect.as(END_TURN));
+
+const claudeAccept = (n: number): ReadonlyArray<EmitItem> => [
+  u.user(`user-${n}`, "test prompt"),
+  u.state("running"),
+];
+
+const claudeChild = (isAsync = true): ReadonlyArray<EmitItem> => [
+  u.tool("agent-1", {
+    name: "Agent",
+    title: "Review",
+    kind: "think",
+    status: "in_progress",
+    rawInput: {
+      prompt: "Review the code",
+      description: "Review",
+      ...(isAsync ? { run_in_background: true } : {}),
+    },
+  }),
+  u.child("child-1", "running"),
+  ["child-1", u.msg("agent-1", ROOT, "child-1", "Review the code")],
+  ...(isAsync
+    ? [
+        u.tool("agent-1", {
+          status: "completed",
+          _meta: { claudeCode: { toolResponse: { isAsync: true } } },
+        }),
+      ]
+    : []),
+];
+
+interface OpenRegistryHarnessOptions {
+  readonly settings?: string | Record<string, unknown>;
+  readonly environment?: NodeJS.ProcessEnv;
+  readonly runtime?:
+    | FakeAcpRuntimeOptions
+    | ((index: number, input: FakeAcpRuntimeAttachment) => FakeAcpRuntimeOptions);
+  readonly continuationEnabled?: boolean;
+  readonly runtimeMode?: RuntimeMode;
+  readonly modelSelection?: ModelSelection;
+  readonly storedModel?: string;
+  readonly storedOptions?: ReadonlyArray<{ readonly id: string; readonly value: string }>;
+  readonly liveConfiguration?: AcpRegistryLiveConfiguration;
+  readonly instanceId?: ProviderInstanceId;
+  readonly threadId?: ThreadId;
+  readonly cwd?: string;
+  readonly ensureThread?: boolean;
+}
+
+const openRegistryHarness = Effect.fn("openRegistryHarness")(function* (
+  options: OpenRegistryHarnessOptions = {},
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const replayDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-lifecycle-" });
-  const scriptPath = yield* path.fromFileUrl(
-    new URL("../../../scripts/acp-replay-agent.ts", import.meta.url),
+  const cwd = options.cwd ?? (yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-acp-reg-" }));
+  const instanceId = options.instanceId ?? ProviderInstanceId.make("acp-registry-test");
+  const threadId = options.threadId ?? ThreadId.make("thread-acp-registry-test");
+  const settings = yield* decodeRegistrySettings(
+    options.settings === undefined
+      ? { agentId: "claude-acp" }
+      : typeof options.settings === "string"
+        ? { agentId: options.settings }
+        : options.settings,
   );
-  const makeReplay = Effect.fn("openClaudeReplaySession.makeReplay")(function* (
-    entries: ReadonlyArray<unknown>,
-    name: string,
-  ) {
-    const transcript = yield* decodeAcpReplayTranscript(
-      {
-        provider: ACP_REGISTRY_PROVIDER,
-        protocol: "acp.ndjson-jsonrpc",
-        version: "1",
-        scenario: name,
-        entries: entries as never,
-      },
-      ACP_REGISTRY_PROVIDER,
-    );
-    return makeAcpReplayRuntime({
-      transcript,
-      statusPath: path.join(replayDir, `${name}.json`),
-      scriptPath,
-      childProcessSpawner,
-      fileSystem,
-      ...(replayGate === undefined ? {} : { replayGate }),
-    });
-  });
+
   const offers: Array<ProviderContinuationRequest> = [];
   const offered = yield* Queue.unbounded<void>();
   const continuationRequests = {
@@ -218,718 +297,121 @@ const openClaudeReplaySession = Effect.fn("openClaudeReplaySession")(function* (
         offers.push(request);
       }).pipe(Effect.andThen(Queue.offer(offered, undefined)), Effect.asVoid),
   };
-  const instanceId = ProviderInstanceId.make("claude-lifecycle");
-  const outgoing = yield* Queue.unbounded<unknown>();
-  let onTermination: NonNullable<
-    AcpSessionRuntime.AcpSessionRuntimeOptions["onTermination"]
-  > = () => Effect.die("Runtime has not started");
-  const replayRuntime = yield* makeReplay(entries, "claude-lifecycle");
-  const replacementRuntime =
-    replacementEntries === undefined
-      ? replayRuntime
-      : yield* makeReplay(replacementEntries, "replacement");
-  let started = false;
-  let retiredRuntimes = 0;
-  const adapterOptions = {
-    instanceId,
-    settings: yield* decodeAcpRegistryAdapterSettings(
-      typeof agentId === "string" ? { agentId } : agentId,
-    ),
-    environment: {},
-    ...(continuationEnabled ? { continuationRequests } : {}),
-    makeRuntime: (runtimeInput: Parameters<typeof replayRuntime>[0]) => {
-      onTermination = runtimeInput.onTermination;
-      const replay = started ? replacementRuntime : replayRuntime;
-      started = true;
-      return replay({
-        ...runtimeInput,
-        protocolLogging: {
-          logIncoming: false,
-          logOutgoing: true,
-          logger: (event) =>
-            event.stage === "raw" && typeof event.payload === "string"
-              ? Queue.offer(outgoing, JSON.parse(event.payload)).pipe(Effect.asVoid)
-              : Effect.void,
-        },
-      }).pipe(
-        Effect.tap(() =>
-          Effect.addFinalizer(() =>
-            Effect.sync(() => {
-              retiredRuntimes += 1;
-            }),
-          ),
-        ),
-      );
-    },
-  };
-  const adapter = yield* makeAcpRegistryAdapterV2(adapterOptions).pipe(
-    Effect.provide(layerInjectedRuntimeCatalog),
-  );
-  const threadId = ThreadId.make("thread-claude-lifecycle");
-  const modelSelection = { instanceId, model: "default" } as const;
-  const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
-    runtimeMode,
-    interactionMode: "default",
-    cwd: replayDir,
-  });
-  const runtime = yield* adapter.openSession({
-    threadId,
-    providerSessionId: ProviderSessionId.make("session-claude-lifecycle"),
-    modelSelection,
-    runtimePolicy,
-  });
-  yield* Effect.addFinalizer(() => Effect.sync(() => replayGate?.releaseAll()));
-  if (continuationEnabled && agentId === "claude-acp") {
-    assert.isDefined(
-      runtime.hasPendingBackgroundWork,
-      "Claude ACP v2 must report background work after foreground idle",
-    );
-  }
-  const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
-  yield* runtime.events.pipe(
-    Stream.runForEach((event) => Queue.offer(events, event)),
-    Effect.forkScoped,
-  );
-  const providerThread = yield* runtime.ensureThread({ threadId, modelSelection, runtimePolicy });
-  const now = yield* DateTime.now;
-  const turnInput = (
-    ordinal: number,
-    options: { readonly continuation?: boolean } = {},
-  ): ProviderAdapter.ProviderAdapterV2TurnInput => ({
-    appThread: {
-      createdBy: "user",
-      creationSource: "web",
-      id: threadId,
-      projectId: ProjectId.make(`project-claude-lifecycle`),
-      title: "Claude Agent",
-      providerInstanceId: instanceId,
-      modelSelection,
-      runtimeMode,
-      interactionMode: "default",
-      branch: null,
-      worktreePath: null,
-      activeProviderThreadId: providerThread.id,
-      lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
-      forkedFrom: null,
-      createdAt: now,
-      updatedAt: now,
-      archivedAt: null,
-      settledOverride: null,
-      settledAt: null,
-      lastVisitedAt: null,
-      deletedAt: null,
-    },
-    threadId,
-    runId: RunId.make(`run-claude-lifecycle-${ordinal}`),
-    runOrdinal: ordinal,
-    providerTurnOrdinal: ordinal,
-    attemptId: RunAttemptId.make(`attempt-claude-lifecycle-${ordinal}`),
-    rootNodeId: NodeId.make(`node-claude-lifecycle-${ordinal}`),
-    providerThread,
-    message: {
-      ...(options.continuation === true
-        ? { createdBy: "agent" as const, creationSource: "provider" as const }
-        : { createdBy: "user" as const, creationSource: "web" as const }),
-      messageId: MessageId.make(`message-claude-lifecycle-${ordinal}`),
-      text: "test prompt",
-      attachments: [],
-    },
-    modelSelection,
-    runtimePolicy,
-  });
-  const until = (predicate: (event: ProviderAdapter.ProviderAdapterV2Event) => boolean) =>
+
+  let published: AcpRegistryLiveConfiguration | undefined;
+  const coordinatorLayer = Layer.effect(
+    AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator,
     Effect.gen(function* () {
-      const seen: Array<ProviderAdapter.ProviderAdapterV2Event> = [];
-      while (true) {
-        const event = yield* Queue.take(events);
-        seen.push(event);
-        if (predicate(event)) return seen;
+      const base = yield* AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator;
+      if (options.liveConfiguration !== undefined) {
+        yield* base.publishLiveConfiguration(instanceId, options.liveConfiguration);
       }
-    });
-  const throughMarker = (title: string) =>
-    until(
-      (event) =>
-        event.type === "provider_thread.updated" &&
-        event.providerThread.nativeMetadata?.title === title,
-    );
-  const terminal = until((event) => event.type === "turn.terminal").pipe(
-    Effect.map((seen) => {
-      const event = seen.at(-1)!;
-      if (event.type !== "turn.terminal") throw new Error("Missing terminal");
-      return event;
+      return AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator.of({
+        ...base,
+        publishLiveConfiguration: (targetId, config) =>
+          base.publishLiveConfiguration(targetId, config).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                published = config;
+              }),
+            ),
+          ),
+      });
     }),
-  );
+  ).pipe(Layer.provide(AcpRegistryRuntimeCoordinator.layer));
+
+  const controllers: Array<FakeAcpRuntimeController> = [];
+  let retiredRuntimes = 0;
+  let spawnCount = 0;
+
+  const adapter = yield* makeAcpRegistryAdapterV2({
+    instanceId,
+    settings,
+    environment: options.environment ?? {},
+    ...(options.continuationEnabled === false ? {} : { continuationRequests }),
+    makeRuntime: (runtimeInput) =>
+      Effect.gen(function* () {
+        const index = spawnCount++;
+        const opts =
+          typeof options.runtime === "function"
+            ? options.runtime(index, runtimeInput)
+            : (options.runtime ?? {});
+        const fake = yield* makeFakeAcpRuntime({
+          sessionId: ROOT,
+          initializeResult: CLAUDE_V2_INIT,
+          ...opts,
+        });
+        controllers.push(fake.controller);
+        yield* Effect.addFinalizer(() =>
+          fake.controller.close().pipe(
+            Effect.andThen(
+              Effect.sync(() => {
+                retiredRuntimes += 1;
+              }),
+            ),
+          ),
+        );
+        return fake.attach(runtimeInput);
+      }),
+  }).pipe(Effect.provide(Layer.mergeAll(layerInjectedCatalog, coordinatorLayer)));
+
+  const modelSelection: ModelSelection = options.modelSelection ?? {
+    instanceId,
+    model: options.storedModel ?? "default",
+    ...(options.storedOptions === undefined ? {} : { options: options.storedOptions }),
+  };
+
+  const harness = yield* AdapterHarness.open(adapter, {
+    threadId,
+    providerSessionId: ProviderSessionId.make("session-acp-registry-test"),
+    modelSelection,
+    runtimeMode: options.runtimeMode ?? "approval-required",
+    cwd,
+  });
+  const thread = options.ensureThread === false ? undefined : yield* harness.ensureThread();
+
+  const awaitMarker = (title: string, target?: FakeAcpRuntimeController) =>
+    emit(target ?? controllers.at(-1)!, u.info(title)).pipe(
+      Effect.andThen(
+        harness.awaitEventOf(
+          "provider_thread.updated",
+          (e) => e.providerThread.nativeMetadata?.title === title,
+          `marker ${title}`,
+        ),
+      ),
+    );
+
   return {
-    runtime,
-    providerThread,
-    turnInput,
-    until,
-    throughMarker,
-    terminal,
+    adapter,
+    harness,
+    thread: thread!,
+    cwd,
+    instanceId,
+    threadId,
+    modelSelection,
+    controller: () => controllers.at(-1)!,
+    spawnCount: () => spawnCount,
+    retiredRuntimes: () => retiredRuntimes,
     offers,
     offered,
-    outgoing,
-    retiredRuntimes: () => retiredRuntimes,
-    terminate: () =>
-      onTermination(
-        new EffectAcpErrors.AcpTransportError({
-          detail: "Injected fixture process exit",
-          cause: "test",
-        }),
-      ),
+    latestPublished: () => published,
+    awaitMarker,
+    continuation: { createdBy: "agent" as const, creationSource: "provider" as const },
   };
 });
 
-const claudeChild = [
-  claudeFrames.update(CLAUDE_ROOT_SESSION, {
-    sessionUpdate: "tool_call_update",
-    toolCallId: "agent-1",
-    name: "Agent",
-    title: "Review",
-    kind: "think",
-    status: "in_progress",
-    rawInput: { prompt: "Review the code", description: "Review", run_in_background: true },
-  }),
-  claudeFrames.childState(CLAUDE_ROOT_SESSION, "child-1", "running"),
-  claudeFrames.update("child-1", {
-    sessionUpdate: "session_message",
-    messageId: "agent-1",
-    senderSessionId: CLAUDE_ROOT_SESSION,
-    recipientSessionId: "child-1",
-    content: [{ type: "text", text: "Review the code" }],
-  }),
-  claudeFrames.update(CLAUDE_ROOT_SESSION, {
-    sessionUpdate: "tool_call_update",
-    toolCallId: "agent-1",
-    status: "completed",
-    _meta: { claudeCode: { toolResponse: { isAsync: true } } },
-  }),
-];
-
+// Coder: the agent-specific cases (agy, Hermes, Copilot, Claude, Devin) and the MCP transport case are
+// not carried: Kilo Code is the only ACP agent, and T3 tools reach it over the file bridge.
 describe("AcpRegistryAdapterV2", () => {
   it("is registered as the Kilo Code driver with schema defaults", () => {
     assert.isTrue(BUILT_IN_DRIVERS.some((driver) => driver.driverKind === ACP_REGISTRY_PROVIDER));
-    assert.equal(AcpRegistryAdapterV2Driver.driverKind, ACP_REGISTRY_PROVIDER);
-    assert.deepEqual(AcpRegistryAdapterV2Driver.defaultConfig(), {
+    assert.equal(AcpRegistryDriver.driverKind, ACP_REGISTRY_PROVIDER);
+    assert.deepEqual(AcpRegistryDriver.defaultConfig(), {
       commandArgs: ["acp"],
       enabled: false,
       commandPath: "kilo",
       customModels: [],
     });
-  });
-
-  describe("the agent's own pickers", () => {
-    type Frame = Record<string, unknown>;
-    const outbound = (method: string, params: unknown = "<any>"): Frame => ({
-      type: "expect_outbound",
-      frame: { kind: "request", method, params },
-    });
-    const answer = (method: string, result: unknown): Frame => ({
-      type: "emit_inbound",
-      frame: { kind: "response", method, result },
-    });
-    const permissionModeOption = (currentValue: string) => ({
-      id: "permission-mode",
-      name: "Permission mode",
-      category: "mode",
-      type: "select",
-      currentValue,
-      options: ["ask", "auto"].map((value) => ({ value, name: value })),
-    });
-
-    const openWithStoredPicks = Effect.fn("openWithStoredPicks")(function* (input: {
-      readonly setup: unknown;
-      readonly pickFrames: ReadonlyArray<Frame>;
-      readonly customModels?: ReadonlyArray<string>;
-      readonly storedModel?: string;
-      readonly storedModePick?: string;
-      readonly turnModels?: ReadonlyArray<string>;
-      readonly rejectedModel?: string;
-      readonly storedOptions?: ReadonlyArray<{ readonly id: string; readonly value: string }>;
-      readonly failsConfiguration?: boolean;
-      readonly liveConfiguration?: AcpRegistryLiveConfiguration;
-    }) {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      // Scope release gives the replay agent at most a second to exit, so the status
-      // read below waits for the agent itself instead of racing its last write.
-      const agentExits: Array<Effect.Effect<void>> = [];
-      const childProcessSpawner = ChildProcessSpawner.make((command) =>
-        spawner
-          .spawn(command)
-          .pipe(
-            Effect.tap((handle) =>
-              Effect.sync(() => agentExits.push(Effect.ignore(handle.exitCode))),
-            ),
-          ),
-      );
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const replayDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-acp-registry-stored-picks-",
-      });
-      const statusPath = path.join(replayDir, "status.json");
-      const transcript = yield* decodeAcpReplayTranscript(
-        {
-          provider: ACP_REGISTRY_PROVIDER,
-          protocol: "acp.ndjson-jsonrpc",
-          version: "1",
-          scenario: "stored-picks",
-          entries: [
-            outbound("initialize"),
-            answer("initialize", {
-              protocolVersion: 1,
-              agentCapabilities: { loadSession: false },
-              authMethods: [{ id: "test", name: "Test" }],
-            }),
-            outbound("session/new"),
-            answer("session/new", { sessionId: "agent-session", ...(input.setup as object) }),
-            ...input.pickFrames,
-          ] as never,
-        },
-        ACP_REGISTRY_PROVIDER,
-      );
-      const instanceId = ProviderInstanceId.make("acp-registry-stored-picks");
-      let published: AcpRegistryLiveConfiguration | undefined;
-      const adapter = yield* makeAcpRegistryAdapterV2({
-        instanceId,
-        settings: yield* decodeAcpRegistryAdapterSettings({
-          customModels: input.customModels ?? [],
-        }),
-        environment: {},
-        makeRuntime: makeAcpReplayRuntime({
-          customModels: input.customModels,
-          transcript,
-          statusPath,
-          scriptPath: yield* path.fromFileUrl(
-            new URL("../../../scripts/acp-replay-agent.ts", import.meta.url),
-          ),
-          childProcessSpawner,
-          fileSystem,
-        }),
-      }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            layerInjectedRuntimeCatalog,
-            Layer.mock(AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator)({
-              withForegroundStartup: (_startupKey, effect) => effect,
-              getLiveConfiguration: () =>
-                Effect.sync(() => Option.fromUndefinedOr(published ?? input.liveConfiguration)),
-              publishLiveConfiguration: (_instanceId, configuration) =>
-                Effect.sync(() => {
-                  published = configuration;
-                }),
-            }),
-          ),
-        ),
-      );
-      const threadId = ThreadId.make("thread-acp-registry-stored-picks");
-      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
-        runtimeMode: "approval-required",
-        interactionMode: "default",
-        cwd: replayDir,
-      });
-      const stored: ModelSelection = {
-        instanceId,
-        model: input.storedModel ?? "default",
-        ...(input.storedModePick === undefined
-          ? {}
-          : { options: [{ id: ACP_SESSION_MODE_OPTION_ID, value: input.storedModePick }] }),
-        ...(input.storedOptions === undefined ? {} : { options: input.storedOptions }),
-      };
-      const configurations: Array<AcpRegistryLiveConfiguration | undefined> = [];
-      yield* Effect.gen(function* () {
-        const runtime = yield* adapter.openSession({
-          threadId,
-          providerSessionId: ProviderSessionId.make("provider-session-stored-picks"),
-          modelSelection: stored,
-          runtimePolicy,
-        });
-        configurations.push(published);
-        if (input.turnModels === undefined) return;
-        const providerThread = yield* runtime.ensureThread({
-          threadId,
-          modelSelection: stored,
-          runtimePolicy,
-        });
-        const now = yield* DateTime.now;
-        let current = stored;
-        for (const [index, model] of input.turnModels.entries()) {
-          const target: ModelSelection = { instanceId, model };
-          const plan = yield* adapter.planSelectionTransition({
-            current,
-            target,
-            sessionCapabilities: runtime.providerSession.capabilities,
-          });
-          assert.equal(plan.type, "apply_on_next_turn");
-          yield* runtime.startTurn(
-            makeTurnInput({
-              threadId,
-              providerThread,
-              instanceId,
-              runtimePolicy,
-              now,
-              ordinal: index + 1,
-              modelSelection: target,
-            }),
-          );
-          yield* runtime.events.pipe(
-            Stream.takeUntil((event) => event.type === "turn.terminal"),
-            Stream.runForEach((event) =>
-              Effect.sync(() => {
-                if (event.type === "turn.terminal") {
-                  assert.equal(event.status, "completed", event.failure?.message);
-                }
-              }),
-            ),
-          );
-          configurations.push(published);
-          current = target;
-        }
-      }).pipe(
-        Effect.match({
-          onFailure: (error) => {
-            if (input.failsConfiguration === true) return;
-            assert.isDefined(input.rejectedModel);
-            assert.equal(
-              makeProviderFailure({ cause: error }).message,
-              `The agent did not accept the model "${input.rejectedModel}". Choose another model for this provider, then retry.`,
-            );
-          },
-          onSuccess: () => {
-            assert.isUndefined(input.rejectedModel);
-            assert.notEqual(input.failsConfiguration, true, "configuration should have failed");
-          },
-        }),
-        Effect.scoped,
-      );
-      yield* Effect.all(agentExits, { discard: true });
-      yield* makeAcpReplayCompletenessAssertion(fileSystem, statusPath, transcript);
-      return { configurations };
-    });
-
-    it.effect("switches an agent that only advertises modes with session/set_mode", () =>
-      openWithStoredPicks({
-        setup: {
-          modes: {
-            currentModeId: "default",
-            availableModes: ["default", "autoEdit"].map((id) => ({ id, name: id })),
-          },
-        },
-        pickFrames: [
-          outbound("session/set_mode", { sessionId: "agent-session", modeId: "autoEdit" }),
-          answer("session/set_mode", {}),
-        ],
-        storedModePick: "autoEdit",
-      }).pipe(Effect.provide(layerTest)),
-    );
-
-    it.effect("switches a mode config option under its own id", () =>
-      openWithStoredPicks({
-        setup: { configOptions: [permissionModeOption("ask")] },
-        pickFrames: [
-          outbound("session/set_config_option", {
-            sessionId: "agent-session",
-            configId: "permission-mode",
-            value: "auto",
-          }),
-          answer("session/set_config_option", { configOptions: [permissionModeOption("auto")] }),
-        ],
-        storedModePick: "auto",
-      }).pipe(Effect.provide(layerTest)),
-    );
-
-    // Cline 3.0.76: the model catalog follows the provider option, so a ClinePass
-    // model is offered only after provider=cline-pass is applied.
-    it.effect("applies the selected provider before checking the model it offers", () => {
-      const providerOption = (currentValue: string) => ({
-        id: "provider",
-        name: "Provider",
-        category: "_provider",
-        type: "select",
-        currentValue,
-        options: ["cline", "cline-pass"].map((value) => ({ value, name: value })),
-      });
-      const clineModelOption = (currentValue: string, values: ReadonlyArray<string>) => ({
-        id: "model",
-        name: "Model",
-        category: "model",
-        type: "select",
-        currentValue,
-        options: values.map((value) => ({ value, name: value })),
-      });
-      const passModel = "cline-pass/deepseek-v4.1-flash-1017";
-      const freeModel = "cline-free/nemotron-3.5-super-vl";
-      const passCatalog = [passModel, freeModel];
-      return openWithStoredPicks({
-        setup: {
-          configOptions: [providerOption("cline"), clineModelOption(freeModel, [freeModel])],
-        },
-        storedModel: passModel,
-        storedOptions: [{ id: "provider", value: "cline-pass" }],
-        pickFrames: [
-          outbound("session/set_config_option", {
-            sessionId: "agent-session",
-            configId: "provider",
-            value: "cline-pass",
-          }),
-          answer("session/set_config_option", {
-            configOptions: [providerOption("cline-pass"), clineModelOption(freeModel, passCatalog)],
-          }),
-          outbound("session/set_config_option", {
-            sessionId: "agent-session",
-            configId: "model",
-            value: passModel,
-          }),
-          answer("session/set_config_option", {
-            configOptions: [providerOption("cline-pass"), clineModelOption(passModel, passCatalog)],
-          }),
-        ],
-      }).pipe(Effect.provide(layerTest));
-    });
-
-    const modelOption = (id: string, currentValue: string, grouped = false) => ({
-      id,
-      name: "Model",
-      category: "model",
-      type: "select",
-      currentValue,
-      options: grouped
-        ? [{ group: "models", name: "Models", options: [{ value: "default", name: "Default" }] }]
-        : [{ value: "auto", name: "Auto" }],
-    });
-    const configOptionUpdate = (configOptions: ReadonlyArray<unknown>): Frame => ({
-      type: "emit_inbound",
-      frame: {
-        kind: "notification",
-        method: "session/update",
-        params: {
-          sessionId: "agent-session",
-          update: { sessionUpdate: "config_option_update", configOptions },
-        },
-      },
-    });
-    const prompt = (...updates: ReadonlyArray<Frame>): ReadonlyArray<Frame> => [
-      outbound("session/prompt"),
-      ...updates,
-      answer("session/prompt", { stopReason: "end_turn" }),
-    ];
-    const setModel = (modelId: string): ReadonlyArray<Frame> => [
-      outbound("session/set_model", { sessionId: "agent-session", modelId }),
-      answer("session/set_model", {}),
-    ];
-
-    it.effect(
-      "discovers session models and switches through live model configuration changes",
-      () =>
-        Effect.gen(function* () {
-          const flatOption = (current: string) => modelOption("live-model", current);
-          const groupedOption = (current: string) =>
-            modelOption("replacement-model", current, true);
-          const { configurations } = yield* openWithStoredPicks({
-            setup: {
-              models: {
-                currentModelId: "hermes",
-                availableModels: ["hermes", "auto", "default"].map((modelId) => ({
-                  modelId,
-                  name: modelId,
-                })),
-              },
-            },
-            customModels: ["custom-model"],
-            storedModel: "default",
-            turnModels: [
-              "hermes",
-              "custom-model",
-              "auto",
-              "default",
-              "hermes",
-              "custom-model",
-              "auto",
-              "custom-model",
-              "default",
-              "hermes",
-            ],
-            pickFrames: [
-              ...setModel("default"),
-              ...setModel("hermes"),
-              ...prompt(),
-              ...setModel("custom-model"),
-              ...prompt(),
-              ...setModel("auto"),
-              ...prompt(),
-              ...setModel("default"),
-              ...prompt(),
-              ...setModel("hermes"),
-              ...prompt(configOptionUpdate([flatOption("hermes")])),
-              outbound("session/set_config_option", {
-                sessionId: "agent-session",
-                configId: "live-model",
-                value: "custom-model",
-              }),
-              answer("session/set_config_option", { configOptions: [flatOption("custom-model")] }),
-              ...prompt(),
-              outbound("session/set_config_option", {
-                sessionId: "agent-session",
-                configId: "live-model",
-                value: "auto",
-              }),
-              answer("session/set_config_option", { configOptions: [flatOption("auto")] }),
-              ...prompt(configOptionUpdate([groupedOption("auto")])),
-              outbound("session/set_config_option", {
-                sessionId: "agent-session",
-                configId: "replacement-model",
-                value: "custom-model",
-              }),
-              answer("session/set_config_option", {
-                configOptions: [groupedOption("custom-model")],
-              }),
-              ...prompt(),
-              outbound("session/set_config_option", {
-                sessionId: "agent-session",
-                configId: "replacement-model",
-                value: "default",
-              }),
-              answer("session/set_config_option", { configOptions: [groupedOption("default")] }),
-              ...prompt(configOptionUpdate([])),
-              ...setModel("hermes"),
-              ...prompt(),
-            ],
-          });
-          assert.deepEqual(
-            configurations.map((configuration) => ({
-              models: configuration?.models.map((model) => model.id),
-              current: configuration?.currentModelId,
-            })),
-            [
-              { models: ["hermes", "auto", "default"], current: "default" },
-              { models: [], current: "hermes" },
-              { models: [], current: null },
-              { models: [], current: "auto" },
-              { models: [], current: "default" },
-              { models: ["auto"], current: null },
-              { models: [], current: null },
-              { models: ["default"], current: null },
-              { models: [], current: null },
-              { models: ["hermes", "auto", "default"], current: "default" },
-              { models: [], current: "hermes" },
-            ],
-          );
-        }).pipe(Effect.provide(layerTest)),
-    );
-
-    // Coder: upstream's Copilot case (#35199) is not carried; Copilot's flavor is cut.
-
-    it.effect.each([
-      "config",
-      "legacy",
-      "updated-config",
-      "removed-config",
-      "configuration-update",
-      "unavailable-before-configuration",
-    ] as const)(
-      "rejects an unavailable explicit model in a %s catalog before inference",
-      (catalog) => {
-        const duringTurn = catalog === "updated-config" || catalog === "removed-config";
-        const duringConfiguration = catalog === "configuration-update";
-        const changesOptions =
-          duringConfiguration || catalog === "unavailable-before-configuration";
-        const model = duringTurn || duringConfiguration ? "hermes" : "missing";
-        const restrictedOption = {
-          ...modelOption("model", "other"),
-          options: [{ value: "other", name: "Other" }],
-        };
-        return openWithStoredPicks({
-          setup: {
-            ...(catalog === "legacy" || catalog === "removed-config"
-              ? {
-                  models: {
-                    currentModelId: "other",
-                    availableModels: [{ modelId: "other", name: "Other" }],
-                  },
-                }
-              : {}),
-            configOptions:
-              catalog === "legacy"
-                ? []
-                : [
-                    {
-                      ...modelOption("model", "hermes"),
-                      options: [{ value: "hermes", name: "Hermes" }],
-                    },
-                    ...(changesOptions ? [permissionModeOption("ask")] : []),
-                  ],
-          },
-          storedModel: model,
-          ...(duringTurn ? { turnModels: [model, model] } : {}),
-          ...(changesOptions ? { storedModePick: "auto" } : {}),
-          rejectedModel: model,
-          pickFrames: duringTurn
-            ? prompt(configOptionUpdate(catalog === "removed-config" ? [] : [restrictedOption]))
-            : duringConfiguration
-              ? [
-                  outbound("session/set_config_option", {
-                    sessionId: "agent-session",
-                    configId: "permission-mode",
-                    value: "auto",
-                  }),
-                  answer("session/set_config_option", {
-                    configOptions: [restrictedOption, permissionModeOption("auto")],
-                  }),
-                ]
-              : [],
-        }).pipe(Effect.provide(layerTest));
-      },
-    );
-
-    // regression: #19519 models come from session model state, not a hardcoded list
-    it.effect("keeps unadvertised default and auto selections agent-controlled", () =>
-      Effect.gen(function* () {
-        const { configurations } = yield* openWithStoredPicks({
-          setup: {
-            models: {
-              currentModelId: "hermes",
-              availableModels: ["hermes", "other"].map((modelId) => ({ modelId, name: modelId })),
-            },
-          },
-          storedModel: "default",
-          turnModels: ["auto", "default", "other", "default", "auto", "default", "auto"],
-          pickFrames: [
-            ...prompt(),
-            ...prompt(),
-            ...setModel("other"),
-            ...prompt(
-              configOptionUpdate([
-                {
-                  ...modelOption("live-model", "other"),
-                  options: [{ value: "other", name: "Other" }],
-                },
-              ]),
-            ),
-            ...prompt(),
-            ...prompt(),
-            ...prompt(
-              configOptionUpdate([
-                {
-                  ...modelOption("replacement-model", "other", true),
-                  options: [
-                    {
-                      group: "models",
-                      name: "Models",
-                      options: [{ value: "other", name: "Other" }],
-                    },
-                  ],
-                },
-              ]),
-            ),
-            ...prompt(),
-          ],
-        });
-        assert.deepEqual(
-          configurations.map((configuration) => configuration?.currentModelId),
-          ["hermes", "hermes", "hermes", "other", "other", "other", "other", "other"],
-        );
-      }).pipe(Effect.provide(layerTest)),
-    );
   });
 
   // Coder: Devin's client terminals are not carried; Kilo Code gets neither client fs nor terminals.
@@ -944,7 +426,7 @@ describe("AcpRegistryAdapterV2", () => {
       const instanceId = ProviderInstanceId.make("acp-registry-capabilities");
       const adapter = yield* makeAcpRegistryAdapterV2({
         instanceId,
-        settings: yield* decodeAcpRegistryAdapterSettings({}),
+        settings: yield* decodeRegistrySettings({}),
         environment: {},
         makeRuntime: (input) =>
           Effect.gen(function* () {
@@ -970,7 +452,7 @@ describe("AcpRegistryAdapterV2", () => {
               Effect.provide(context),
             );
           }),
-      }).pipe(Effect.provide(layerInjectedRuntimeCatalog));
+      }).pipe(Effect.provide(layerInjectedCatalog));
       yield* adapter.openSession({
         threadId: ThreadId.make("thread-acp-registry-capabilities"),
         providerSessionId: ProviderSessionId.make("provider-session-capabilities"),
@@ -1024,7 +506,7 @@ describe("AcpRegistryAdapterV2", () => {
       const adapter = yield* withCapturedSpawns(
         makeAcpRegistryAdapterV2({
           instanceId,
-          settings: yield* decodeAcpRegistryAdapterSettings({}),
+          settings: yield* decodeRegistrySettings({}),
           environment: {},
         }).pipe(
           Effect.provide(
@@ -1072,7 +554,7 @@ describe("AcpRegistryAdapterV2", () => {
         new URL("../../../scripts/acp-mock-agent.ts", import.meta.url),
       );
       const resolver = yield* AcpRegistrySupport.makeAcpRegistryCatalog();
-      const settings = yield* decodeAcpRegistryAdapterSettings({
+      const settings = yield* decodeRegistrySettings({
         commandPath: process.execPath,
         commandArgs: [mockAgentPath],
       });
@@ -1202,7 +684,7 @@ describe("AcpRegistryAdapterV2", () => {
       const threadId = ThreadId.make("thread-acp-registry-auth-required");
       const adapter = yield* makeAcpRegistryAdapterV2({
         instanceId,
-        settings: yield* decodeAcpRegistryAdapterSettings({
+        settings: yield* decodeRegistrySettings({
           commandPath: process.execPath,
           commandArgs: [mockAgentPath],
         }),
@@ -1263,7 +745,7 @@ describe("AcpRegistryAdapterV2", () => {
       let mcpServers: ReadonlyArray<unknown> | undefined;
       const adapter = yield* makeAcpRegistryAdapterV2({
         instanceId,
-        settings: yield* decodeAcpRegistryAdapterSettings({}),
+        settings: yield* decodeRegistrySettings({}),
         environment: {},
         makeRuntime: (input) =>
           Effect.gen(function* () {
@@ -1295,7 +777,7 @@ describe("AcpRegistryAdapterV2", () => {
               Effect.provide(context),
             );
           }),
-      }).pipe(Effect.provide(layerInjectedRuntimeCatalog));
+      }).pipe(Effect.provide(layerInjectedCatalog));
       const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
         runtimeMode: "full-access",
         interactionMode: "default",
@@ -1375,8 +857,321 @@ describe("AcpRegistryAdapterV2", () => {
     }).pipe(Effect.provide(layerTest), Effect.scoped),
   );
 
-  // Coder: upstream's Copilot lost-session restart cases (#26651) are not carried; the adapter has
-  // no Copilot flavor.
+  describe("the agent's own pickers", () => {
+    const modelOpt = (
+      id: string,
+      currentValue: string,
+      grouped = false,
+      values: ReadonlyArray<string> = [grouped ? "default" : "auto"],
+    ): EffectAcpSchema.SessionConfigOption => ({
+      id,
+      name: "Model",
+      category: "model",
+      type: "select",
+      currentValue,
+      options: grouped
+        ? [
+            {
+              groupId: "models",
+              name: "Models",
+              options: values.map((v) => ({ value: v, name: v })),
+            },
+          ]
+        : values.map((v) => ({ value: v, name: v })),
+    });
+
+    const openPicks = Effect.fn("openPicks")(function* (input: {
+      readonly agentId?: string;
+      readonly customModels?: ReadonlyArray<string>;
+      readonly runtime?: FakeAcpRuntimeOptions;
+      readonly storedModel?: string;
+      readonly storedModePick?: string;
+      readonly storedOptions?: ReadonlyArray<{ readonly id: string; readonly value: string }>;
+      readonly liveConfiguration?: AcpRegistryLiveConfiguration;
+      readonly turnModels?: ReadonlyArray<string>;
+      readonly rejectedModel?: string;
+    }) {
+      const configurations: Array<AcpRegistryLiveConfiguration | undefined> = [];
+      let controller: FakeAcpRuntimeController | undefined;
+      yield* Effect.gen(function* () {
+        const reg = yield* openRegistryHarness({
+          settings: {
+            agentId: input.agentId ?? "fixture-agent",
+            authMethodId: "test",
+            customModels: input.customModels ?? [],
+          },
+          storedModel: input.storedModel ?? "default",
+          ...(input.storedOptions !== undefined
+            ? { storedOptions: input.storedOptions }
+            : input.storedModePick !== undefined
+              ? { storedOptions: [{ id: ACP_SESSION_MODE_OPTION_ID, value: input.storedModePick }] }
+              : {}),
+          ...(input.liveConfiguration === undefined
+            ? {}
+            : { liveConfiguration: input.liveConfiguration }),
+          runtime: {
+            sessionId: "agent-session",
+            initializeResult: defaultAcpInitializeResult({
+              protocolVersion: 1,
+              agentCapabilities: { loadSession: false },
+              authMethods: [{ id: "test", name: "Test" }],
+            }),
+            onPrompt: () => Effect.succeed(END_TURN),
+            ...input.runtime,
+          },
+          ensureThread: input.turnModels !== undefined,
+        });
+        controller = reg.controller();
+        configurations.push(reg.latestPublished());
+        if (input.turnModels === undefined) return;
+        let current = reg.modelSelection;
+        for (const model of input.turnModels) {
+          const target: ModelSelection = { instanceId: reg.instanceId, model };
+          const plan = yield* reg.adapter.planSelectionTransition({
+            current,
+            target,
+            sessionCapabilities: reg.harness.capabilities,
+          });
+          assert.equal(plan.type, "apply_on_next_turn");
+          const { terminal } = yield* reg.thread.turn("test prompt", { modelSelection: target });
+          assert.equal(terminal.status, "completed", terminal.failure?.message);
+          configurations.push(reg.latestPublished());
+          current = target;
+        }
+      }).pipe(
+        Effect.match({
+          onFailure: (error) => {
+            assert.isDefined(input.rejectedModel, `unexpected failure: ${String(error)}`);
+            assert.equal(
+              makeProviderFailure({ cause: error }).message,
+              `The agent did not accept the model "${input.rejectedModel}". Choose another model for this provider, then retry.`,
+            );
+          },
+          onSuccess: () => assert.isUndefined(input.rejectedModel),
+        }),
+        Effect.scoped,
+      );
+      return { configurations, controller: controller! };
+    });
+
+    it.effect.each([
+      {
+        label: "session/set_mode",
+        runtime: {
+          modes: {
+            currentModeId: "default",
+            availableModes: ["default", "autoEdit"].map((id) => ({ id, name: id })),
+          },
+        },
+        pick: "autoEdit",
+        assertWrites: (c: FakeAcpRuntimeController) =>
+          assert.deepEqual(c.modeWrites(), ["autoEdit"]),
+      },
+      {
+        label: "a mode config option under its own id",
+        runtime: { configOptions: [selectOpt("permission-mode", "mode", "ask", ["ask", "auto"])] },
+        pick: "auto",
+        assertWrites: (c: FakeAcpRuntimeController) =>
+          assert.deepEqual(c.configWrites(), [{ configId: "permission-mode", value: "auto" }]),
+      },
+    ])("switches modes via $label", ({ runtime, pick, assertWrites }) =>
+      openPicks({ runtime, storedModePick: pick }).pipe(
+        Effect.tap(({ controller }) => Effect.sync(() => assertWrites(controller))),
+        Effect.provide(layerTest),
+      ),
+    );
+
+    // Cline 3.0.76: model catalog follows the provider option.
+    it.effect("applies the selected provider before checking the model it offers", () =>
+      Effect.gen(function* () {
+        const provOpt = (v: string) =>
+          selectOpt("provider", "_provider", v, ["cline", "cline-pass"]);
+        const passModel = "cline-pass/deepseek-v4.1-flash-1017";
+        const freeModel = "cline-free/nemotron-3.5-super-vl";
+        const passCatalog = [passModel, freeModel];
+        const { controller } = yield* openPicks({
+          runtime: {
+            configOptions: [provOpt("cline"), selectOpt("model", "model", freeModel, [freeModel])],
+            onSetConfigOption: (configId, value) =>
+              Effect.succeed({
+                configOptions:
+                  configId === "provider"
+                    ? [provOpt(String(value)), selectOpt("model", "model", freeModel, passCatalog)]
+                    : [
+                        provOpt("cline-pass"),
+                        selectOpt("model", "model", String(value), passCatalog),
+                      ],
+              }),
+          },
+          storedModel: passModel,
+          storedOptions: [{ id: "provider", value: "cline-pass" }],
+        });
+        assert.deepEqual(controller.configWrites(), [
+          { configId: "provider", value: "cline-pass" },
+          { configId: "model", value: passModel },
+        ]);
+      }).pipe(Effect.provide(layerTest)),
+    );
+
+    it.effect(
+      "discovers session models and switches through live model configuration changes",
+      () =>
+        Effect.gen(function* () {
+          const flat = (v: string) => modelOpt("live-model", v);
+          const grouped = (v: string) => modelOpt("replacement-model", v, true);
+          let turn = 0;
+          const { configurations, controller } = yield* openPicks({
+            runtime: {
+              models: {
+                currentModelId: "hermes",
+                availableModels: ["hermes", "auto", "default"].map((modelId) => ({
+                  modelId,
+                  name: modelId,
+                })),
+              },
+              onSetConfigOption: (id, value) =>
+                Effect.succeed({
+                  configOptions: [
+                    id === "live-model" ? flat(String(value)) : grouped(String(value)),
+                  ],
+                }),
+              onPrompt: Effect.fn("pickers.onPrompt")(function* (_p, _o, ctrl) {
+                const updates: Record<
+                  number,
+                  ReadonlyArray<EffectAcpSchema.SessionConfigOption>
+                > = {
+                  5: [flat("hermes")],
+                  7: [grouped("auto")],
+                  9: [],
+                };
+                const next = updates[++turn];
+                if (next)
+                  yield* ctrl.emitSessionUpdate({
+                    sessionUpdate: "config_option_update",
+                    configOptions: next,
+                  });
+                return END_TURN;
+              }),
+            },
+            customModels: ["custom-model"],
+            storedModel: "default",
+            turnModels: [
+              "hermes",
+              "custom-model",
+              "auto",
+              "default",
+              "hermes",
+              "custom-model",
+              "auto",
+              "custom-model",
+              "default",
+              "hermes",
+            ],
+          });
+          assert.deepEqual(controller.modelWrites(), [
+            "default",
+            "hermes",
+            "custom-model",
+            "auto",
+            "default",
+            "hermes",
+            "hermes",
+          ]);
+          assert.deepEqual(controller.configWrites(), [
+            { configId: "live-model", value: "custom-model" },
+            { configId: "live-model", value: "auto" },
+            { configId: "replacement-model", value: "custom-model" },
+            { configId: "replacement-model", value: "default" },
+          ]);
+          assert.deepEqual(
+            configurations.map((c) => [c?.models.map((m) => m.id), c?.currentModelId]),
+            [
+              [["hermes", "auto", "default"], "default"],
+              [[], "hermes"],
+              [[], null],
+              [[], "auto"],
+              [[], "default"],
+              [["auto"], null],
+              [[], null],
+              [["default"], null],
+              [[], null],
+              [["hermes", "auto", "default"], "default"],
+              [[], "hermes"],
+            ],
+          );
+        }).pipe(Effect.provide(layerTest)),
+    );
+
+    it.effect.each(["config", "legacy", "updated-config"] as const)(
+      "rejects an unavailable explicit model in a %s catalog before inference",
+      (catalog) => {
+        const duringTurn = catalog === "updated-config";
+        const model = duringTurn ? "hermes" : "missing";
+        return openPicks({
+          runtime: {
+            ...(catalog === "legacy"
+              ? {
+                  models: {
+                    currentModelId: "other",
+                    availableModels: [{ modelId: "other", name: "Other" }],
+                  },
+                }
+              : { configOptions: [modelOpt("model", "hermes", false, ["hermes"])] }),
+            ...(duringTurn
+              ? {
+                  onPrompt: (_p, _o, ctrl) =>
+                    ctrl
+                      .emitSessionUpdate({
+                        sessionUpdate: "config_option_update",
+                        configOptions: [modelOpt("model", "other", false, ["other"])],
+                      })
+                      .pipe(Effect.as(END_TURN)),
+                }
+              : {}),
+          },
+          storedModel: model,
+          ...(duringTurn ? { turnModels: [model, model] } : {}),
+          rejectedModel: model,
+        }).pipe(Effect.provide(layerTest));
+      },
+    );
+
+    // regression: #19519 models come from session model state, not a hardcoded list
+    it.effect("keeps unadvertised default and auto selections agent-controlled", () =>
+      Effect.gen(function* () {
+        let turn = 0;
+        const { configurations, controller } = yield* openPicks({
+          runtime: {
+            models: {
+              currentModelId: "hermes",
+              availableModels: ["hermes", "other"].map((modelId) => ({ modelId, name: modelId })),
+            },
+            onPrompt: Effect.fn("unadvertised.onPrompt")(function* (_p, _o, ctrl) {
+              if (++turn === 3)
+                yield* ctrl.emitSessionUpdate({
+                  sessionUpdate: "config_option_update",
+                  configOptions: [modelOpt("live-model", "other", false, ["other"])],
+                });
+              else if (turn === 6)
+                yield* ctrl.emitSessionUpdate({
+                  sessionUpdate: "config_option_update",
+                  configOptions: [modelOpt("replacement-model", "other", true, ["other"])],
+                });
+              return END_TURN;
+            }),
+          },
+          storedModel: "default",
+          turnModels: ["auto", "default", "other", "default", "auto", "default", "auto"],
+        });
+        assert.deepEqual(controller.modelWrites(), ["other"]);
+        assert.deepEqual(controller.configWrites(), []);
+        assert.deepEqual(
+          configurations.map((c) => c?.currentModelId),
+          ["hermes", "hermes", "hermes", "other", "other", "other", "other", "other"],
+        );
+      }).pipe(Effect.provide(layerTest)),
+    );
+  });
 
   // regression: #52414 standard v2 subagent sessions render whatever the executable is named
   it.effect.each([
@@ -1384,246 +1179,331 @@ describe("AcpRegistryAdapterV2", () => {
     { frames: "only v2 subagent frames", withAgentTool: false },
   ])("shows a subagent a local v2 agent announces with $frames", ({ withAgentTool }) =>
     Effect.gen(function* () {
-      const { update } = claudeFrames;
-      const session = yield* openClaudeReplaySession(
-        [
-          ...claudeFrames.open,
-          ...claudeFrames.prompt(1),
-          ...(withAgentTool ? [claudeChild[0]!] : []),
-          update(CLAUDE_ROOT_SESSION, {
-            sessionUpdate: "subagent_update",
-            sessionId: "child-1",
-            title: "Review",
-            description: "general-purpose",
-            state: { state: "running" },
-          }),
-          update("child-1", {
-            sessionUpdate: "session_message",
-            messageId: "agent-1",
-            senderSessionId: CLAUDE_ROOT_SESSION,
-            recipientSessionId: "child-1",
-            content: [{ type: "text", text: "Review the code" }],
-          }),
-          update(CLAUDE_ROOT_SESSION, {
-            sessionUpdate: "subagent_update",
-            sessionId: "child-1",
-            state: { state: "idle", stopReason: "end_turn" },
-          }),
-          ...(withAgentTool
-            ? [
-                update(CLAUDE_ROOT_SESSION, {
-                  sessionUpdate: "tool_call_update",
-                  toolCallId: "agent-1",
-                  status: "completed",
-                }),
-              ]
-            : []),
-          claudeFrames.idle("end_turn"),
-        ],
-        undefined,
-        true,
-        { source: "local", commandPath: "/opt/bin/qoder-acp" },
-      );
-      yield* session.runtime.startTurn(session.turnInput(1));
-      const events = yield* session.until((event) => event.type === "turn.terminal");
-      const child = events.findLast((event) => event.type === "subagent.updated");
-      if (child?.type !== "subagent.updated") throw new Error("Missing subagent card");
-      assert.equal(child.subagent.status, "completed");
+      const reg = yield* openRegistryHarness({
+        settings: { source: "local", commandPath: "/opt/bin/qoder-acp" },
+        runtime: {
+          onPrompt: emitPrompt(
+            ...claudeAccept(1),
+            ...(withAgentTool ? [claudeChild()[0]!] : []),
+            u.child("child-1", "running", { title: "Review", description: "general-purpose" }),
+            ["child-1", u.msg("agent-1", ROOT, "child-1", "Review the code")],
+            u.child("child-1", { state: "idle", stopReason: "end_turn" }),
+            ...(withAgentTool ? [u.tool("agent-1", { status: "completed" })] : []),
+            u.idle(),
+          ),
+        },
+      });
+      yield* reg.thread.turn("test prompt");
+      assert.equal(reg.harness.subagents().at(-1)?.status, "completed");
     }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect("keeps a v2 child announced without a state in one subagent with its tools", () =>
     Effect.gen(function* () {
-      const { update } = claudeFrames;
-      const session = yield* openClaudeReplaySession(
-        [
-          ...claudeFrames.open,
-          ...claudeFrames.prompt(1),
-          update(CLAUDE_ROOT_SESSION, {
-            sessionUpdate: "subagent_update",
-            sessionId: "child-1",
-            title: "Review",
-          }),
-          update(CLAUDE_ROOT_SESSION, {
-            sessionUpdate: "subagent_update",
-            sessionId: "child-2",
-            title: "Never starts",
-          }),
-          update(CLAUDE_ROOT_SESSION, {
-            sessionUpdate: "session_message",
-            messageId: "outgoing-1",
-            senderSessionId: CLAUDE_ROOT_SESSION,
-            recipientSessionId: "child-1",
-            content: [{ type: "text", text: "Review the code" }],
-          }),
-          update("child-1", {
-            sessionUpdate: "session_message",
-            messageId: "delegate-1",
-            senderSessionId: CLAUDE_ROOT_SESSION,
-            recipientSessionId: "child-1",
-            content: [{ type: "text", text: "Review the code" }],
-          }),
-          update("child-1", {
-            sessionUpdate: "tool_call_update",
-            toolCallId: "read-1",
-            name: "Read",
-            title: "Read package.json",
-            kind: "read",
-            status: "in_progress",
-            rawInput: { file_path: "package.json" },
-          }),
-          update("child-1", {
-            sessionUpdate: "tool_call_update",
-            toolCallId: "read-1",
-            status: "completed",
-          }),
-          update(CLAUDE_ROOT_SESSION, {
-            sessionUpdate: "subagent_update",
-            sessionId: "child-1",
-            state: { state: "idle", stopReason: "end_turn" },
-          }),
-          claudeFrames.idle("end_turn"),
-        ],
-        undefined,
-        true,
-        { source: "local", commandPath: "/opt/bin/qoder-acp" },
-      );
-      yield* session.runtime.startTurn(session.turnInput(1));
-      const events = yield* session.until((event) => event.type === "turn.terminal");
-      const child = events.findLast((event) => event.type === "subagent.updated");
-      if (child?.type !== "subagent.updated") throw new Error("Missing subagent card");
-      assert.equal(child.subagent.status, "completed");
-      assert.equal(child.subagent.title, "Review");
-      const cards = new Set(
-        events.flatMap((event) => (event.type === "subagent.updated" ? [event.subagent.id] : [])),
-      );
-      assert.equal(cards.size, 1);
-      const tool = events.findLast(
-        (event) =>
-          event.type === "turn_item.updated" &&
-          event.turnItem.type === "dynamic_tool" &&
-          event.turnItem.nativeItemRef?.nativeId?.endsWith("read-1") === true,
-      );
-      if (tool?.type !== "turn_item.updated") throw new Error("Missing child tool");
-      assert.equal(tool.turnItem.threadId, child.subagent.childThreadId);
-      assert.isFalse(yield* session.runtime.hasPendingBackgroundWork!);
+      const reg = yield* openRegistryHarness({
+        settings: { source: "local", commandPath: "/opt/bin/qoder-acp" },
+        runtime: {
+          onPrompt: emitPrompt(
+            ...claudeAccept(1),
+            u.child("child-1", undefined, { title: "Review" }),
+            u.child("child-2", undefined, { title: "Never starts" }),
+            u.msg("outgoing-1", ROOT, "child-1", "Review the code"),
+            ["child-1", u.msg("delegate-1", ROOT, "child-1", "Review the code")],
+            ["child-1", u.read("read-1")],
+            ["child-1", u.tool("read-1", { status: "completed" })],
+            u.child("child-1", { state: "idle", stopReason: "end_turn" }),
+            u.idle(),
+          ),
+        },
+      });
+      yield* reg.thread.turn("test prompt");
+      const subagents = reg.harness.subagents();
+      assert.lengthOf(subagents, 1);
+      assert.equal(subagents[0]?.status, "completed");
+      assert.equal(subagents[0]?.title, "Review");
+      const tool = reg.harness
+        .turnItems()
+        .find((i) => i.type === "dynamic_tool" && i.nativeItemRef?.nativeId?.endsWith("read-1"));
+      assert.equal(tool?.threadId, subagents[0]?.childThreadId);
+      assert.isFalse(yield* reg.harness.session.hasPendingBackgroundWork!);
     }).pipe(Effect.provide(layerTest)),
   );
 
   // regression: #52414 claude-agent-acp 0.116 publishes each session_message on both sessions
   it.effect("completes a v2 subagent whose reply is also published on the parent session", () =>
     Effect.gen(function* () {
-      const { update } = claudeFrames;
-      const message = (sessionId: string, messageId: string, from: string, to: string) =>
-        update(sessionId, {
-          sessionUpdate: "session_message",
-          messageId,
-          senderSessionId: from,
-          recipientSessionId: to,
-          content: [{ type: "text", text: messageId }],
-        });
-      const session = yield* openClaudeReplaySession(
-        [
-          ...claudeFrames.open,
-          ...claudeFrames.prompt(1),
-          update(CLAUDE_ROOT_SESSION, {
-            sessionUpdate: "subagent_update",
-            sessionId: "child-1",
-            title: "Read package name",
-            description: "general-purpose",
-            state: { state: "running" },
-          }),
-          update("child-1", { sessionUpdate: "state_update", state: "running" }),
-          message(CLAUDE_ROOT_SESSION, "delegate", CLAUDE_ROOT_SESSION, "child-1"),
-          message("child-1", "delegate", CLAUDE_ROOT_SESSION, "child-1"),
-          update("child-1", {
-            sessionUpdate: "tool_call_update",
-            toolCallId: "read-1",
-            name: "Read",
-            title: "Read package.json",
-            kind: "read",
-            status: "pending",
-            rawInput: { file_path: "package.json" },
-          }),
-          update("child-1", {
-            sessionUpdate: "tool_call_update",
-            toolCallId: "read-1",
-            status: "completed",
-          }),
-          message("child-1", "reply", "child-1", CLAUDE_ROOT_SESSION),
-          message(CLAUDE_ROOT_SESSION, "reply", "child-1", CLAUDE_ROOT_SESSION),
-          claudeFrames.childState(CLAUDE_ROOT_SESSION, "child-1", "idle"),
-          update("child-1", {
-            sessionUpdate: "state_update",
-            state: "idle",
-            stopReason: "end_turn",
-          }),
-          update(CLAUDE_ROOT_SESSION, {
-            sessionUpdate: "agent_message_chunk",
-            messageId: "root-reply",
-            content: { type: "text", text: "Done." },
-          }),
-          claudeFrames.idle("end_turn"),
-        ],
-        undefined,
-        true,
-        { source: "local", commandPath: "/opt/bin/qoder-acp" },
+      const reg = yield* openRegistryHarness({
+        settings: { source: "local", commandPath: "/opt/bin/qoder-acp" },
+        runtime: {
+          onPrompt: emitPrompt(
+            ...claudeAccept(1),
+            u.child("child-1", "running", {
+              title: "Read package name",
+              description: "general-purpose",
+            }),
+            ["child-1", u.state("running")],
+            u.msg("delegate", ROOT, "child-1"),
+            ["child-1", u.msg("delegate", ROOT, "child-1")],
+            ["child-1", u.read("read-1", "package.json", "pending")],
+            ["child-1", u.tool("read-1", { status: "completed" })],
+            ["child-1", u.msg("reply", "child-1", ROOT)],
+            u.msg("reply", "child-1", ROOT),
+            u.child("child-1", "idle"),
+            ["child-1", u.idle()],
+            u.chunk("Done.", "root-reply"),
+            u.idle(),
+          ),
+        },
+      });
+      yield* reg.thread.turn("test prompt");
+      const subagents = reg.harness.subagents();
+      assert.lengthOf(subagents, 1);
+      assert.equal(subagents[0]?.status, "completed");
+      assert.isFalse(yield* reg.harness.session.hasPendingBackgroundWork!);
+      assert.isFalse(
+        reg.harness
+          .turnItems()
+          .some(
+            (i) =>
+              i.type === "dynamic_tool" && i.toolName === "Unsupported ACP update: session_message",
+          ),
       );
-      yield* session.runtime.startTurn(session.turnInput(1));
-      const events = yield* session.until((event) => event.type === "turn.terminal");
-      const terminal = events.at(-1);
-      if (terminal?.type !== "turn.terminal") throw new Error("Missing root terminal");
-      const cards = events.flatMap((event) => (event.type === "subagent.updated" ? [event] : []));
-      assert.deepEqual(new Set(cards.map((event) => event.subagent.id)).size, 1);
-      assert.equal(cards.at(-1)?.subagent.status, "completed");
-      assert.isFalse(yield* session.runtime.hasPendingBackgroundWork!);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  // regression: #54448 ACP v2 lists background work in the state_update `background` snapshot
+  it.effect("keeps a terminal the agent lists as background work pending after idle", () =>
+    Effect.gen(function* () {
+      const listed = [{ type: "terminal", terminalId: "term-1" }];
+      const reg = yield* openRegistryHarness({
+        settings: { source: "local", commandPath: "/opt/bin/local-acp" },
+        runtime: {
+          onPrompt: emitPrompt(
+            ...claudeAccept(1),
+            u.state("running", { background: [] }),
+            u.bash("call-1", "sleep 60", {
+              title: "Run sleep 60",
+              rawInput: { command: "sleep 60", run_in_background: true },
+            }),
+            u.term("term-1", { command: "sleep 60" }),
+            u.tool("call-1", {
+              status: "completed",
+              content: [{ type: "terminal", terminalId: "term-1" }],
+            }),
+            u.state("running", { background: listed }),
+            u.chunk("Launched.", "reply-1"),
+            u.idle("end_turn", { background: listed }),
+          ),
+        },
+      });
+      assert.equal((yield* reg.thread.turn("test prompt")).terminal.status, "completed");
+      assert.isTrue(
+        (reg.harness.eventsOf("provider_thread.updated").at(-1)?.providerThread
+          .pendingBackgroundTasks?.length ?? 0) > 0,
+      );
+      assert.isTrue(yield* reg.harness.session.hasPendingBackgroundWork!);
+      yield* emit(
+        reg.controller(),
+        u.term("term-1", { exitStatus: { exitCode: 0 } }),
+        u.idle("end_turn", { background: [] }),
+      );
+      const cleared = yield* reg.harness.awaitEventOf(
+        "provider_thread.updated",
+        (e) => e.providerThread.pendingBackgroundTasks?.length === 0,
+      );
+      assert.isUndefined(cleared.sessionScoped);
+      assert.equal(cleared.providerThread.status, "idle");
+      assert.isFalse(yield* reg.harness.session.hasPendingBackgroundWork!);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("clears a listed terminal the agent drops right after the turn ends", () =>
+    Effect.gen(function* () {
+      const reg = yield* openRegistryHarness({
+        settings: { source: "local", commandPath: "/opt/bin/local-acp" },
+        runtime: {
+          onPrompt: emitPrompt(
+            ...claudeAccept(1),
+            u.term("term-1", { command: "sleep 60" }),
+            u.idle("end_turn", { background: [{ type: "terminal", terminalId: "term-1" }] }),
+            u.idle("end_turn", { background: [] }),
+          ),
+        },
+      });
+      yield* reg.thread.startTurn("test prompt");
+      yield* reg.harness.awaitEventOf(
+        "provider_thread.updated",
+        (e) => e.providerThread.pendingBackgroundTasks?.length === 0,
+      );
+      const [closing, terminal, cleared] = reg.harness
+        .events()
+        .filter((e) => e.type === "provider_thread.updated" || e.type === "turn.terminal")
+        .slice(-3);
+      assert.deepEqual(
+        closing?.type === "provider_thread.updated"
+          ? closing.providerThread.pendingBackgroundTasks
+          : [],
+        [{ taskId: "term-1", kind: "command", description: "sleep 60" }],
+      );
+      assert.equal(terminal?.type, "turn.terminal");
+      assert.equal(cleared?.type, "provider_thread.updated");
+      if (cleared?.type === "provider_thread.updated") {
+        assert.isUndefined(cleared.sessionScoped);
+        assert.equal(cleared.providerThread.status, "idle");
+      }
+      assert.isFalse(yield* reg.harness.session.hasPendingBackgroundWork!);
     }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect("does not take a nested child's reply on its parent as new work for the parent", () =>
     Effect.gen(function* () {
-      const { update, childState } = claudeFrames;
-      const message = (sessionId: string, messageId: string, from: string, to: string) =>
-        update(sessionId, {
-          sessionUpdate: "session_message",
-          messageId,
-          senderSessionId: from,
-          recipientSessionId: to,
-          content: [{ type: "text", text: messageId }],
-        });
-      const session = yield* openClaudeReplaySession(
-        [
-          ...claudeFrames.open,
-          ...claudeFrames.prompt(1),
-          update(CLAUDE_ROOT_SESSION, {
-            sessionUpdate: "subagent_update",
-            sessionId: "parent",
-            title: "Plan",
-            state: { state: "running" },
-          }),
-          message("parent", "plan-work", CLAUDE_ROOT_SESSION, "parent"),
-          childState("parent", "nested", "running"),
-          message("nested", "nested-work", "parent", "nested"),
-          message("parent", "nested-reply", "nested", "parent"),
-          childState("parent", "nested", "idle"),
-          childState(CLAUDE_ROOT_SESSION, "parent", "idle"),
-          claudeFrames.idle("end_turn"),
-        ],
-        undefined,
-        true,
-        { source: "local", commandPath: "/opt/bin/qoder-acp" },
-      );
-      yield* session.runtime.startTurn(session.turnInput(1));
-      const events = yield* session.until((event) => event.type === "turn.terminal");
-      const card = events.findLast((event) => event.type === "subagent.updated");
-      if (card?.type !== "subagent.updated") throw new Error("Missing subagent card");
-      assert.equal(card.subagent.status, "completed");
+      const reg = yield* openRegistryHarness({
+        settings: { source: "local", commandPath: "/opt/bin/qoder-acp" },
+        runtime: {
+          onPrompt: emitPrompt(
+            ...claudeAccept(1),
+            u.child("parent", "running", { title: "Plan" }),
+            ["parent", u.msg("plan-work", ROOT, "parent")],
+            ["parent", u.child("nested", "running")],
+            ["nested", u.msg("nested-work", "parent", "nested")],
+            ["parent", u.msg("nested-reply", "nested", "parent")],
+            ["parent", u.child("nested", "idle")],
+            u.child("parent", "idle"),
+            u.idle(),
+          ),
+        },
+      });
+      yield* reg.thread.turn("test prompt");
+      assert.equal(reg.harness.subagents().at(-1)?.status, "completed");
       assert.isFalse(
-        events.some(
-          (event) => event.type === "message.updated" && event.message.text === "nested-reply",
-        ),
-        "a reply to the parent is not a prompt for it",
+        reg.harness.eventsOf("message.updated").some((e) => e.message.text === "nested-reply"),
       );
     }).pipe(Effect.provide(layerTest)),
   );
+
+  // regression: #43335 optional skip. Coder: the OMP and Droid form rows are not carried.
+  describe("registry elicitation forms", () => {
+    type FormSchema = Extract<
+      EffectAcpSchema.CreateElicitationRequest,
+      { readonly mode: "form" }
+    >["requestedSchema"];
+    const qOpt = (label: string, value = label, description = label) => ({
+      label,
+      value,
+      description,
+    });
+    it.effect.each([
+      {
+        scenario: "Devin allowOther choice accepts a typed answer",
+        settings: {},
+        meta: { "cognition.ai/allowOther": true },
+        schema: {
+          type: "object",
+          properties: {
+            q0: {
+              type: "string",
+              title: "Fruit",
+              description: "Which fruit?",
+              oneOf: [
+                { const: "Apple", title: "Apple" },
+                { const: "Banana", title: "Banana" },
+              ],
+            },
+          },
+          required: ["q0"],
+        },
+        questions: [
+          {
+            id: "q0",
+            header: "Fruit",
+            question: "Which fruit?",
+            options: [qOpt("Apple"), qOpt("Banana")],
+          },
+        ],
+        answers: { q0: "Mango" } as ProviderUserInputAnswers,
+        expected: { action: "accept", content: { q0: "Mango" } },
+      },
+      {
+        scenario: "reopening a runtime allocates fresh question item and node ids",
+        settings: {},
+        reopenRuntime: true,
+        schema: { type: "object", properties: { name: { type: "string" } } },
+        questions: [
+          {
+            id: "name",
+            header: "Question 1",
+            question: "Your answer?",
+            options: [],
+            required: false,
+          },
+        ],
+        answers: { name: "Ada" } as ProviderUserInputAnswers,
+        expected: { action: "accept", content: { name: "Ada" } },
+      },
+    ])("handles $scenario", (fixture) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+
+        const dir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-reg-elicit-" });
+        const runOnce = (ordinal: number) =>
+          Effect.gen(function* () {
+            let reply: unknown;
+            const reg = yield* openRegistryHarness({
+              settings: fixture.settings,
+              continuationEnabled: false,
+              cwd: dir,
+              runtime: {
+                sessionId: "elicit-session",
+                initializeResult: defaultAcpInitializeResult({
+                  protocolVersion: 1,
+                  agentCapabilities: {},
+                }),
+                onPrompt: Effect.fn("elicit.onPrompt")(function* (_p, _o, ctrl) {
+                  reply = yield* ctrl.requestElicitation({
+                    mode: "form",
+                    sessionId: "elicit-session",
+                    message: "Your answer?",
+                    requestedSchema: fixture.schema as FormSchema,
+                    ...("meta" in fixture ? { _meta: fixture.meta } : {}),
+                  });
+                  return END_TURN;
+                }),
+              },
+            });
+            const turn = yield* reg.thread.startTurn("test prompt", {
+              runOrdinal: ordinal,
+              providerTurnOrdinal: ordinal,
+            });
+            const itemEvent = yield* reg.harness.awaitEventOf(
+              "turn_item.updated",
+              (e) => e.turnItem.type === "user_input_request",
+            );
+            if (itemEvent.turnItem.type !== "user_input_request") return yield* Effect.die("bad");
+            assert.deepEqual(itemEvent.turnItem.questions, fixture.questions);
+            yield* turn.respond({
+              requestId: itemEvent.turnItem.requestId,
+              answers: fixture.answers,
+            });
+            assert.equal((yield* turn.awaitTerminal()).status, "completed");
+            assert.deepEqual(reply, fixture.expected);
+            return {
+              nativeSessionId: reg.thread.currentProviderThread().nativeThreadRef?.nativeId,
+              itemId: itemEvent.turnItem.id,
+              nodeId: itemEvent.turnItem.nodeId,
+            };
+          }).pipe(Effect.scoped);
+
+        const first = yield* runOnce(1);
+        if ("reopenRuntime" in fixture && fixture.reopenRuntime) {
+          const reopened = yield* runOnce(2);
+          assert.deepEqual(
+            [first.nativeSessionId, reopened.nativeSessionId],
+            ["elicit-session", "elicit-session"],
+          );
+          assert.notEqual(reopened.itemId, first.itemId);
+          assert.notEqual(reopened.nodeId, first.nodeId);
+        }
+      }).pipe(Effect.provide(layerTest)),
+    );
+  });
 });

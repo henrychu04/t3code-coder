@@ -6,6 +6,8 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
+import { isWebUrl } from "../../browser/webUrl";
+
 /** An environment variable or header being edited. */
 export interface McpVariableDraft {
   readonly id: number;
@@ -83,7 +85,7 @@ function isHttpUrl(url: string) {
   const filled = url.replace(ENVIRONMENT_REFERENCE, (_, offset: number) =>
     /:\d*$/.test(url.slice(0, offset)) ? "0" : "x",
   );
-  return URL.canParse(filled) && /^https?:$/.test(new URL(filled).protocol);
+  return isWebUrl(filled);
 }
 
 /** The first thing stopping a save, if any. `taken` holds the other servers' names. */

@@ -80,19 +80,12 @@ export const coderHelperStdioLayer = RpcServer.layer(
 
 /**
  * The helper process. Coder: as upstream's `runServerCommand`, a reclaim requested from Settings
- * runs once the runtime has stopped and closed the database, before the process exits. The
- * browser's next connection then starts a fresh helper (see ServerRestart in `coderServer.ts`).
+ * stops the runtime, repairs the closed database, and then exits. The browser's next connection
+ * starts a fresh helper (see ServerRestart in `coderServer.ts`).
  */
 export const coderHelperMain = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
-  return yield* Layer.launch(coderHelperStdioLayer).pipe(
-    // Settings' Reclaim stops the helper; repair once the database is closed, before the restart.
-    Effect.ensuring(
-      DatabaseMaintenance.runRequestedReclaim(config.dbPath).pipe(
-        Effect.provide(DatabaseMaintenance.layer),
-      ),
-    ),
-  );
+  return yield* DatabaseMaintenance.withReclaimOnExit(config, Layer.launch(coderHelperStdioLayer));
 }).pipe(
   Effect.provide(coderServerConfigLayer.pipe(Layer.provideMerge(NodeServices.layer))),
   // Keep Effect logs, including DefectReporter's and the repair's, off stdout, which carries the

@@ -63,6 +63,7 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   sideChats: true,
   inlineMessageContext: true,
   requiredWorktreeBootstrap: true,
+  worktreeLaunchWithoutBaseRef: true,
   threadSettlement: true,
   threadAutoSettlement: true,
   storageCleanup: true,
@@ -72,6 +73,8 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   settledWorktreeCleanup: true,
   threadAutoSettlementScope: true,
   commandOutputStreaming: true,
+  // Settings → Tools turns an agent's own MCP server off or on by name.
+  agentMcpServerUpdates: true,
   projectWorktreeCleanup: true,
   worktreesDirectory: true,
   threadRestartContinuation: true,
@@ -94,6 +97,7 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   issues: true,
   issueLinkedThreads: true,
   linkedThreadRefreshes: true,
+  gitLabIssueSummaries: true,
   serverResolvedCommandContext: true,
   threadStop: true,
   localServerStop: true,
@@ -105,6 +109,7 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   oneTimeSchedules: true,
   freshContext: true,
   scheduledTaskThreadModes: true,
+  scheduledTaskSendMode: true,
   scheduledTaskGateScripts: true,
   vcsBranchStatus: true,
   // Links are the gateway's workspace link rules; calls between workspaces go through its hub.

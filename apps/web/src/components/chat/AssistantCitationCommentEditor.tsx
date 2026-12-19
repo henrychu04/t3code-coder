@@ -4,9 +4,11 @@ import { useImperativeHandle, useRef, useState, type Ref, type RefObject } from 
 import { flushSync } from "react-dom";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { isMacPlatform } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 
 import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { assistantCitationCommentChanged } from "./assistantCitationCommentDismissal";
 
 /**
@@ -62,6 +64,9 @@ export function AssistantCitationCommentEditor({
   };
   useImperativeHandle(editorRef, () => ({ confirmDiscard }));
   const commentTooLong = comment.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH;
+  const saveShortcut = "↵";
+  const sendShortcut = isMacPlatform(navigator.platform) ? "⌘↵" : "Ctrl+↵";
+  const canSend = onSubmitAndSend !== undefined && !commentTooLong;
   const submit = () => {
     if (!commentTooLong) onSubmit(comment);
   };
@@ -148,9 +153,9 @@ export function AssistantCitationCommentEditor({
             </Button>
           </div>
         ) : (
-          <div className="flex gap-2">
+          <div className="flex items-center gap-1.5">
             <Button
-              variant="outline"
+              variant="ghost-muted"
               size="xs"
               // Escape cancels; keep Tab from the comment on Save so Enter cannot discard a new citation.
               tabIndex={-1}
@@ -159,16 +164,50 @@ export function AssistantCitationCommentEditor({
             >
               <T>Cancel</T>
             </Button>
-            <Button
-              size="xs"
+            <SharedTooltipTrigger
               disabled={commentTooLong}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={submit}
+              label={gt`Save to composer (${{ shortcut: saveShortcut }})`}
+              render={
+                <Button
+                  size="xs"
+                  disabled={commentTooLong}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={submit}
+                />
+              }
             >
-              {commentTooLong
-                ? gt`Shorten comment`
-                : gt({ context: "verb, saves the comment" })`Save`}
-            </Button>
+              {commentTooLong ? (
+                gt`Shorten comment`
+              ) : (
+                <>
+                  {gt({ context: "verb, saves the comment" })`Save`}
+                  {canSend ? (
+                    <span aria-hidden="true" className="text-primary-foreground/70">
+                      {saveShortcut}
+                    </span>
+                  ) : null}
+                </>
+              )}
+            </SharedTooltipTrigger>
+            {canSend ? (
+              <SharedTooltipTrigger
+                label={gt`Save and send (${{ shortcut: sendShortcut }})`}
+                render={
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={commentTooLong}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={submitAndSend}
+                  />
+                }
+              >
+                {gt({ context: "verb, saves the citation comment and sends the message" })`Send`}
+                <span aria-hidden="true" className="text-muted-foreground">
+                  {sendShortcut}
+                </span>
+              </SharedTooltipTrigger>
+            ) : null}
           </div>
         )}
       </div>

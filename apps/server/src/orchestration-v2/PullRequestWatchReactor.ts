@@ -1011,12 +1011,15 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
     // Coder: no host change feeds (#33548's `changes` is GitHub's); the sweep, a new watch's
     // first read, and an agent's merge or close are the only passes.
     // A watch's first read is its baseline, so it reads now: CI that finishes before the next
-    // sweep would otherwise be taken as old news and never wake the thread.
+    // sweep would otherwise be taken as old news and never wake the thread. A push or rerun
+    // clears a watch's checks answer, and its queued wakes wait for the read that sets it again.
     yield* forkParked(
       Stream.runForEach(engine.streamDomainEvents, (event) => {
         if (event.type !== "thread.pull-request-synced") return Effect.void;
         const unread = visibleThreadPullRequests(event.payload.pullRequests ?? []).flatMap((link) =>
-          link.watch === undefined || lives.has(lifeKeyOf(event.threadId, link, link.watch))
+          link.watch === undefined ||
+          (lives.has(lifeKeyOf(event.threadId, link, link.watch)) &&
+            link.watch.checksPending !== undefined)
             ? []
             : [threadPullRequestKeyOf(link)],
         );

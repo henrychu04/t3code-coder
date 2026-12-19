@@ -79,8 +79,9 @@ function RootRouteView() {
     <CommandPalette>
       <AppSidebarLayout>
         <Outlet />
-        <ThreadPopoutHost />
       </AppSidebarLayout>
+      {/* Beside the layout, so a pop-out does not read the main window's sidebar state. */}
+      <ThreadPopoutHost />
     </CommandPalette>
   );
 

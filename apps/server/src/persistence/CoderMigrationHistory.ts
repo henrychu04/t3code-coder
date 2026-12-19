@@ -98,6 +98,20 @@ const isHistoryOf = (
   );
 };
 
+/** A pre-adoption ledger as `reconcileCoderMigrationHistory` leaves it; any other one unchanged. */
+export const adoptedHistory = (
+  recorded: ReadonlyArray<{ readonly id: number; readonly name: string }>,
+  upstream: ReadonlyArray<MigrationEntry>,
+) => {
+  const applied = recorded.map(({ id, name }) => ({ migration_id: id, name }));
+  if (isHistoryOf(applied, upstream) || !isHistoryOf(applied, legacyMigrationEntries(upstream))) {
+    return recorded;
+  }
+  return upstream
+    .filter(([id]) => id <= LEGACY_EQUIVALENT_UPSTREAM_ID)
+    .map(([id, name]) => ({ id, name }));
+};
+
 export const reconcileCoderMigrationHistory = Effect.fn("reconcileCoderMigrationHistory")(
   function* (upstream: ReadonlyArray<MigrationEntry>) {
     const sql = yield* SqlClient.SqlClient;

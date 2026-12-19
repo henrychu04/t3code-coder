@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
+import { OwnerWindowContext } from "../lib/ownerWindow";
 import { pullRequestSurface } from "../rightPanelStore";
 import { RightPanelTabs, surfaceShortcutActionForKey } from "./RightPanelTabs";
 
@@ -55,43 +56,45 @@ describe("surface shortcuts", () => {
 describe("RightPanelTabs launcher", () => {
   const render = (overrides: Partial<Parameters<typeof RightPanelTabs>[0]> = {}) =>
     renderToStaticMarkup(
-      <RightPanelTabs
-        mode="inline"
-        keybindings={[]}
-        getShortcutContext={() => ({
-          terminalFocus: false,
-          terminalOpen: false,
-          previewFocus: false,
-          previewOpen: false,
-          isWeb: true,
-          isDesktop: false,
-        })}
-        surfaces={[]}
-        environmentId={null}
-        activeSurfaceId={null}
-        pendingSurfaceIds={new Set()}
-        terminalLabelsById={new Map()}
-        onActivate={() => undefined}
-        onCloseSurface={() => undefined}
-        onCloseSelectedSurfaces={() => undefined}
-        onCloseOtherSurfaces={() => undefined}
-        onCloseSurfacesToRight={() => undefined}
-        onCloseAllSurfaces={() => undefined}
-        onCopyFilePath={() => undefined}
-        onAddTerminal={() => undefined}
-        onAddDiff={() => undefined}
-        onAddFiles={() => undefined}
-        onAddPullRequest={() => undefined}
-        onAddPullRequests={() => undefined}
-        terminalAvailable
-        diffAvailable
-        filesAvailable
-        pullRequestAvailable
-        pullRequestsAvailable
-        {...overrides}
-      >
-        <div>content</div>
-      </RightPanelTabs>,
+      <OwnerWindowContext value={globalThis as unknown as Window}>
+        <RightPanelTabs
+          mode="inline"
+          keybindings={[]}
+          getShortcutContext={() => ({
+            terminalFocus: false,
+            terminalOpen: false,
+            previewFocus: false,
+            previewOpen: false,
+            isWeb: true,
+            isDesktop: false,
+          })}
+          surfaces={[]}
+          environmentId={null}
+          activeSurfaceId={null}
+          pendingSurfaceIds={new Set()}
+          terminalLabelsById={new Map()}
+          onActivate={() => undefined}
+          onCloseSurface={() => undefined}
+          onCloseSelectedSurfaces={() => undefined}
+          onCloseOtherSurfaces={() => undefined}
+          onCloseSurfacesToRight={() => undefined}
+          onCloseAllSurfaces={() => undefined}
+          onCopyFilePath={() => undefined}
+          onAddTerminal={() => undefined}
+          onAddDiff={() => undefined}
+          onAddFiles={() => undefined}
+          onAddPullRequest={() => undefined}
+          onAddPullRequests={() => undefined}
+          terminalAvailable
+          diffAvailable
+          filesAvailable
+          pullRequestAvailable
+          pullRequestsAvailable
+          {...overrides}
+        >
+          <div>content</div>
+        </RightPanelTabs>
+      </OwnerWindowContext>,
     );
 
   it("lists workspace surfaces without browser or device entries", () => {

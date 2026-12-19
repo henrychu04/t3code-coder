@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
   remote: null as unknown,
 }));
 vi.mock(import("../../state/entities"), () => ({
-  useThreadShell: ((ref: { environmentId: string } | null) =>
+  useQuietThreadShell: ((ref: { environmentId: string } | null) =>
     ref?.environmentId === "remote" ? state.remote : null) as never,
   // oxlint-disable-next-line typescript/no-useless-default-assignment -- mirrors the real useThreadRefs(enabled = true), which callers may call with no argument
   useThreadRefs: (enabled = true) =>

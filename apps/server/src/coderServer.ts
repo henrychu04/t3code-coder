@@ -12,12 +12,14 @@ import * as ProjectionMaintenance from "./orchestration-v2/ProjectionMaintenance
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@t3tools/contracts";
+import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as CoderEnvironment from "./coderEnvironment.ts";
@@ -83,6 +85,7 @@ import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.t
 import * as WorkflowForge from "./workflows/WorkflowForge.ts";
 import * as LayoutCommandApprovalWrites from "./workspace/LayoutCommandApprovalWrites.ts";
 import {
+  layerBackgroundCompactionWorker,
   layerCheckpointStore,
   layerGitWorkflow,
   layerIdleCompactionWorker,
@@ -248,6 +251,31 @@ const CoderRuntimeCoreLive = Layer.mergeAll(
   // As upstream: catches project provider overrides left behind by a project deleted before
   // ProjectService.delete cleared them, or by a cleanup write that failed.
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
+  // As upstream: a removed or disabled agent MCP server won't start again to report recovery.
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const settings = yield* ServerSettings.ServerSettingsService;
+      const sessions = yield* McpProviderSessions.McpProviderSessions;
+      const changes = yield* settings.subscribeChanges;
+      let previous = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => undefined));
+      yield* changes.pipe(
+        Stream.runForEach((current) => {
+          const before = previous;
+          previous = current;
+          return sessions.clearStartupFailures(({ name, definedBy, projectId }) => {
+            if (definedBy === "agent") return isAgentMcpServerOff(current, name);
+            if (before === undefined) return false;
+            const config = (value: typeof current) =>
+              projectId === null
+                ? value.mcpServers[name]
+                : value.projectSettingsOverrides[projectId]?.mcpServers?.[name];
+            return JSON.stringify(config(before)) !== JSON.stringify(config(current));
+          });
+        }),
+        Effect.forkScoped,
+      );
+    }),
+  ),
 ).pipe(
   Layer.provideMerge(CoderOrchestrationApplicationLive),
   // One hub, which the feeders above and the workflow store inside the runtime publish to.
@@ -392,12 +420,15 @@ const CoderRuntimeStartupLive = Layer.effect(
     yield* Effect.addFinalizer(() => Fiber.interrupt(effectWorker).pipe(Effect.ignore));
     const automaticFetchInterval = yield* VcsAutomaticFetchInterval.VcsAutomaticFetchInterval;
     const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
-    const autoPullEnabledProjects = projectStore.listShells().pipe(
-      Effect.flatMap((projects) =>
-        settings.getSettings.pipe(
-          Effect.flatMap((value) => ProjectAutoPull.autoPullProjects(projects, value)),
-        ),
-      ),
+    const autoPullRoots: ProjectAutoPull.AutoPullPacing["roots"] = new Map();
+    const autoPullEnabledProjects = Effect.gen(function* () {
+      const projects = yield* projectStore.listShells();
+      const interval = yield* automaticFetchInterval;
+      yield* ProjectAutoPull.autoPullProjects(projects, yield* settings.getSettings, {
+        interval: Duration.isZero(interval) ? DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL : interval,
+        roots: autoPullRoots,
+      });
+    }).pipe(
       Effect.catch((cause) =>
         Effect.logWarning("Failed to load projects for automatic pull", { cause }),
       ),
@@ -437,9 +468,10 @@ const CoderRuntimeStartupLive = Layer.effect(
 );
 
 // Coder: upstream provides this only when its desktop app or background service starts the server
-// again. The helper stops with its normal SIGTERM shutdown (as `coder.helper.shutdown` does) and
-// runs the repair before it exits (`apps/coder-helper/src/helper.ts`); the browser's reconnect
-// then makes the gateway start a fresh helper, as after any helper exit.
+// again. The helper runs this after the repair (`withReclaimOnExit` in
+// `apps/coder-helper/src/helper.ts`) and exits with its normal SIGTERM shutdown, as
+// `coder.helper.shutdown` does; the browser's reconnect then makes the gateway start a fresh
+// helper, as after any helper exit.
 const layerServerRestart = Layer.succeed(
   DatabaseStorage.ServerRestart,
   Effect.sync(() => void process.kill(process.pid, "SIGTERM")),
@@ -452,6 +484,8 @@ export const makeCoderRuntimeLayer = () => {
   // Coder: storage cleanup starts once workspace startup completes, where upstream parks it
   // until server activation.
   const startedRuntime = Layer.mergeAll(
+    // As upstream: discards unused forks before runtime shutdown closes the provider connections.
+    layerBackgroundCompactionWorker,
     StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
     // Background history compaction and space reclaim, as upstream (see DatabaseStorage.ts).
     DatabaseStorage.layer.pipe(

@@ -356,7 +356,10 @@ export interface Query extends AsyncIterable<SDKMessage> {
   setModel(model?: string): Promise<void>;
   setPermissionMode(mode: PermissionMode): Promise<void>;
   setMaxThinkingTokens(maxThinkingTokens: number | null): Promise<void>;
-  getContextUsage(): Promise<SDKControlGetContextUsageResponse>;
+  /** `detail: "summary"` answers from local estimates; by default Claude counts each category. */
+  getContextUsage(options?: {
+    detail?: "summary" | "full";
+  }): Promise<SDKControlGetContextUsageResponse>;
   getSettings(timeoutMs?: number): Promise<Record<string, unknown>>;
   /** Sets session-scoped flag settings, as the SDK's `applyFlagSettings` does. */
   applyFlagSettings(settings: Readonly<Record<string, unknown>>): Promise<void>;
@@ -636,10 +639,13 @@ class ClaudeCliQuery implements Query {
     }).then(() => undefined);
   }
 
-  getContextUsage(): Promise<SDKControlGetContextUsageResponse> {
-    return this.request({ subtype: "get_context_usage" }).then(
-      (response) => response as SDKControlGetContextUsageResponse,
-    );
+  getContextUsage(options?: {
+    detail?: "summary" | "full";
+  }): Promise<SDKControlGetContextUsageResponse> {
+    return this.request({
+      subtype: "get_context_usage",
+      ...(options?.detail === undefined ? {} : { detail: options.detail }),
+    }).then((response) => response as SDKControlGetContextUsageResponse);
   }
 
   getSettings(timeoutMs?: number): Promise<Record<string, unknown>> {

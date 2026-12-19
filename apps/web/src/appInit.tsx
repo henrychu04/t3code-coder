@@ -11,13 +11,15 @@ import { msg, onCurrentMessagesChange } from "gt-react";
 
 import { applyAppearanceContrast } from "./appearanceContrast";
 import { applyAppearanceFontVariables, TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "./appearanceFonts";
-import { retainThreadOverlaysForThread } from "./components/chat/threadOverlayRetention";
+import {
+  dismissChatOverlays,
+  retainThreadOverlaysForThread,
+} from "./components/chat/threadOverlayRetention";
 import { resolveWindowTitleThreadStatus } from "./components/Sidebar.logic";
 import { startBackgroundThreadAnnouncements } from "./components/BackgroundThreadAnnouncer";
 import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
 import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrationToast";
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
-import { startSlowRpcRequestToasts } from "./components/SlowRpcRequestToastCoordinator";
 import { startThreadNotifications } from "./components/ThreadNotificationCoordinator";
 import { startGuideRunNotifications } from "./components/pullRequest/guide/PullRequestGuideRunCoordinator";
 import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
@@ -40,6 +42,7 @@ import { syncBrowserChromeTheme } from "./hooks/useTheme";
 import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
 import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
 import { getRouter, type AppRouter } from "./router";
+import { useThreadPopoutStore } from "./threadPopoutStore";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { environmentProjects } from "./state/projects";
 import { primaryServerConfigAtom } from "./state/server";
@@ -213,9 +216,12 @@ function startBrowserChromeThemeSync(router: AppRouter): void {
   router.subscribe("onResolved", resync);
 }
 
-/** Chat overlays belong to the thread they were opened in, so leaving its route drops them. */
+/**
+ * Chat overlays belong to the thread they were opened in, so they drop when its view goes: the
+ * route leaves the thread, or its pop-out closes.
+ */
 function startThreadOverlayRetention(router: AppRouter): void {
-  router.subscribe("onResolved", () => {
+  const retain = () => {
     const target = resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
     const draftSession =
       target?.kind === "draft"
@@ -228,6 +234,14 @@ function startThreadOverlayRetention(router: AppRouter): void {
           ? scopeThreadRef(draftSession.environmentId, draftSession.threadId)
           : null;
     retainThreadOverlaysForThread(threadRef ? scopedThreadKey(threadRef) : null);
+  };
+  router.subscribe("onResolved", retain);
+  useThreadPopoutStore.subscribe((next, previous) => {
+    if (next.popouts.length >= previous.popouts.length) return;
+    for (const popout of previous.popouts) {
+      if (!next.popouts.includes(popout)) dismissChatOverlays(popout.key);
+    }
+    retain();
   });
 }
 
@@ -274,7 +288,6 @@ export function startAppServices(): AppRouter {
   startThreadVisitedMigration(appAtomRegistry);
 
   startKeybindingsUpdateToasts();
-  startSlowRpcRequestToasts();
   startLegacyThreadMigrationToast();
   startThreadNotifications(appAtomRegistry, router);
   startGuideRunNotifications(appAtomRegistry, router);

@@ -496,10 +496,13 @@ checks that every name here still exists and that every modified upstream file i
 - Settings' **Reclaim freed database space** (#32941): upstream provides `ServerRestart` only
   under its desktop app or background service. `coderServer.ts` provides it to every helper as the
   helper's normal SIGTERM shutdown (what `coder.helper.shutdown` does), and
-  `apps/coder-helper/src/helper.ts`'s `coderHelperMain` runs upstream's
-  `DatabaseMaintenance.runRequestedReclaim` after the runtime's finalizers close the database and
-  before the process exits, as upstream's `runServerCommand` does with `Effect.ensuring`. The helper
-  exits as on any shutdown (130 after SIGTERM, an expected exit); the browser's reconnect then
+  `apps/coder-helper/src/helper.ts`'s `coderHelperMain` wraps the runtime in upstream's
+  `DatabaseMaintenance.withReclaimOnExit`, as upstream's `runServerCommand` does (#54689's replacement
+  for the request file): the request stops the runtime, the repair runs on the closed database, and
+  `ServerRestart` then ends the process. The repair takes no server ownership lock, because
+  `serverOwnership.ts` guards upstream's standalone server; SQLite's exclusive lock still refuses a
+  database another helper holds. The helper exits as on any shutdown (130 after SIGTERM, an expected
+  exit); the browser's reconnect then
   makes the gateway start a fresh helper over the same `coder ssh` launch as **Connect** (see the
   helper lifecycle above), which reads `reclaim-failed` for Settings if the repair failed. No new
   exit code, gateway path, or listener. The repair logs to stderr like the rest of the helper,
@@ -680,6 +683,16 @@ checks that every name here still exists and that every modified upstream file i
   cut, and `MessagesTimeline.tsx`, `TimelineWorkGroupRows.tsx`, and `TimelineWorkEntryRow.tsx`
   drop its provider and hook). The environment toolkit saves a server straight to settings (no
   `McpSignIn`).
+- MCP startup warnings in Settings → Tools (#54291) are carried without sign-in: both adapters report
+  a failed server, `ws.ts` adds the failures to the provider list for every client, and
+  `ToolsSettingsPanel.tsx` offers **Turn off** or **Remove** but no sign-in or sign-out. Contracts'
+  `McpStartupFailure.signIn` stays as upstream's and is never set, and the sidebar's Settings mark
+  (`SidebarChrome.tsx`) is upstream's. **Turn off** for a server the agent's own config defines needs
+  #52997's `disabledAgentMcpServers` server setting, so that setting, its `setAgentMcpServerOff`
+  patch, the `agentMcpServerUpdates` capability, and its enforcement (`resolveAgentTools.ts`, shared
+  `agentTools.ts`, `ProviderSessionManager.ts`, provider-core `mcpSession.ts`, and both adapters) are
+  upstream's; nothing that signs in, holds a token, or runs OAuth comes with it. The panel always
+  sends the per-server patch. `coderServer.ts` runs `server.ts`'s `clearStartupFailures` watcher.
 - provider-core's `server/t3ToolBridgeInstructions.ts` reuses upstream's orchestration sections
   (`t3CodeOrchestrationSections()`), rewriting "`html_preview`, then `html_render`" to
   "`html_render`" and dropping the `preview_*` bullet; its test fails if upstream rewords them.
@@ -768,7 +781,15 @@ checks that every name here still exists and that every modified upstream file i
   `scripts/acp-mock-agent.ts` keeps `T3_ACP_COMMAND_ADVERTISEMENT_DELAY_MS` for the adapter test.
   The user guide is the fork's `docs/user/providers-kilo.md`, adapted from upstream's
   `providers-acp.md` (not carried).
-- `project/AgentSessionScanner.ts` declares `resolvePiSessionsDir` and `piHome` (#34726; upstream
+- Background compaction (#53029 Claude, #52992 Codex, each behind its Labs switch) runs upstream's
+  `BackgroundCompactionService.ts`; `coderServer.ts` provides `server.ts`'s
+  `layerBackgroundCompactionWorker`. The CLI transport has no SDK `forkSession`, so
+  `ClaudeAdapterV2.ts`'s `compactCopy` opens the copy with `--fork-session` and a name (and without
+  the thread's `title`, which would replace that name), and
+  `claudePreparedCompaction.ts`'s `withForkOrigin` adds in memory the `forkedFrom` fields the SDK
+  would have written, which upstream's checks on a copy read.
+- `project/AgentSessionScanner.ts` declares `resolvePiSessionsDir`, with #54179's global
+  `sessionDir`, and provider-pi `maintenance.ts` declares `piHome` (#34726, #53846; upstream
   exports both from Pi's uncarried usage reader); `ImportAgentSessionsDialog.tsx`
   runs the welcome wizard's import step from **Settings → Providers → History**.
 - `ProviderAuthService` reports every sign-in, logout, sign-in method removal (#29280), and
@@ -886,8 +907,8 @@ checks that every name here still exists and that every modified upstream file i
   `learnedModelOptions.ts` keys its cache on `commandPath` and `commandArgs` only, and #42456's
   registry-index refresh is cut (its live-revision supersede is carried; `driver.test.ts` has no
   index-refresh case).
-- `CodexAdapterV2.ts` keeps each MCP startup failure as its message only (no sign-in flag, #39921
-  cut); #45152's once-per-thread notice compares that message.
+- `CodexAdapterV2.ts` reports whether each MCP server failed to start, not whether it needs a
+  sign-in (#39921, cut), to `McpProviderSessions.ts`'s `reportStartup` (#54291).
 - `ClaudeAdapterV2.ts` announces no MCP sign-in (#42263 builds on cut #39921) and asks no push-hook
   approval (#42535, cut). Shared `relaySigning.ts` keeps only `stableStringify`, which provider-core's
   `McpProviderSessions.ts` imports; shared `toolOutput.ts` has no `preview_recording_stop` branch
@@ -1120,7 +1141,8 @@ checks that every name here still exists and that every modified upstream file i
   that stub to `layerPortScanner` too, and `coderServer.ts` provides `VcsAutomaticFetchInterval`
   from server settings (it is a `Context.Reference`, so a missing layer would silently use the
   default interval) and `SpawnWorker.layerServer`. `CoderRuntimeStartupLive` also runs upstream's
-  interval pull of unviewed auto-pull roots (#43077) after the startup pull.
+  interval pull of unviewed auto-pull roots (#43077) after the startup pull, with #54184's back-off
+  (`AutoPullPacing`, ported with `autoPullProjects`).
 - `review/ReviewService.ts` replaces `getDiffFileContents` with chunked file snapshots
   (`openDiffFileContents`, `readDiffFileChunk`) held in bounded helper memory.
 
@@ -1400,6 +1422,17 @@ checks that every name here still exists and that every modified upstream file i
   `ThreadVisitWatermark.tsx` subscribes to no `html_preview` theme (#45877).
   `docs/user/thread-sidebar.md` describes thread groups for workspaces and does not document pop-out
   windows.
+- From the 27a7299ec7 sync: thread pop-outs with their own panels (#51939) stay inert as above, with
+  no `preview.toggle` command, macOS window-button tracking, or `revealWindow` call
+  (`ThreadPopoutHost.tsx`, `threadPopoutStore.ts`, `ThreadHandoffDialog.tsx`,
+  `useSystemComposerBanners.tsx`), and `sideChatPane.ts` has no linked-thread opener.
+  `_chat.index.tsx` has no bounded wait for a primary server (#54910) and prefers a project of a
+  connected workspace. Web `state/server.ts` takes keybindings from the first connected workspace,
+  since no environment runs on this computer (#53884). `ThreadHandoffBanner.tsx` has no switched-off
+  machine check (#54732): workspaces have no off switch. `CommandPalette.tsx` copies thread links
+  with the page's origin (#54976). `scopedSettings.ts` keeps the fork's "does not support this
+  setting" text (#55503 compares app versions, and the gateway installs every helper).
+  `PullRequestRow.tsx` has no private mark (#53307's row).
 
 ### Web state and persistence
 
@@ -1427,6 +1460,10 @@ checks that every name here still exists and that every modified upstream file i
   `discoveryDeltas`. `ws.ts`'s `withConfigDeltas` covers providers only, and
   `serverConfigProjection.ts` applies no `discoveryUpdated` event or usage-limit source stamps
   (see Contracts); the rest of the server side is upstream's.
+- `threads.historyPage` takes #55127's `throughStart` (`rpc.ts`, `coderWs.ts`, client-runtime
+  `threadHistoryHttp.ts`), as upstream's HTTP route does. client-runtime's
+  `connection/supervisor.ts` wakes a failed setup on `isApplicationActiveWakeup` (#54342), since the
+  fork's `wakeups.ts` has no network-changed signal.
 - Mobile's steady thread list (#34596) is not carried: no `state/steadyShells.ts`, its `shell.ts`
   re-export, or `threadCommands.ts`'s `rowActionsAtom`; `threadInbox.ts`'s stale-exit fix is.
 - `state/server.ts` (client-runtime) and the web provider list stay limited to the helper's methods
@@ -1483,7 +1520,8 @@ checks that every name here still exists and that every modified upstream file i
   `hooks/useEnvironmentDisconnectDelay.ts` keeps only `useEnvironmentStateHeldFor`.
 - Scheduled tasks: no "On webhook" option, URL, token rotation, signature, filter, replay, or
   coalesce fields, Deliveries dialog, or "Listening" status (no inbound webhook route); webhook
-  tasks created another way keep their schedule but never run or offer Run now.
+  tasks created another way keep their schedule but never run or offer Run now, and the
+  `schedule_task` tool description (orchestrator `tools.ts`) says so.
 - `useNewProject.ts` suggests no app access after publishing; `state/sourceControlActions.ts`
   neither.
 - From the 99582d429f sync: `useSettingsSectionPrefetch.ts` (#42567) prefetches no peer links for
@@ -1501,7 +1539,10 @@ checks that every name here still exists and that every modified upstream file i
   rewrites the history to upstream's IDs before upstream's migrator runs, reconciling a V2 preview
   ledger first. `migrationEntries` stays exported for those tests; `Migrations.test.ts` omits
   #26288's file-name check. It logs literal messages without the started line, because shared
-  `databaseMigrationLog.ts` serves only the desktop's readiness wait (#35056). New migrations take
+  `databaseMigrationLog.ts` serves only the desktop's readiness wait (#35056). Upstream's refusal of
+  a database from a newer build (#54688, `checkMigrationHistory`) judges a pre-adoption ledger by the
+  history it is rewritten to (`adoptedHistory`), and `databaseMigrationHead.ts` keeps only
+  `missingDatabaseError` (no desktop update preflight). New migrations take
   upstream's next ID; never add a Coder-only ID.
 
 ### Wording
@@ -1766,12 +1807,26 @@ checks that every name here still exists and that every modified upstream file i
   managed-policy, and secret layers; `ProviderSessionManager.test.ts`'s terminal-detach case also
   checks that revoking a credential removes its bridge. The Story suites (`story/`: `Step.ts`,
   `Runner.ts`, `Report.ts`, `Story.ts`) have no `BrowserFocus` step, so
-  `specs/run-execution.story.ts` checks no browser focus. `PullRequestWatchReactor.test.ts` expects
+  `stories/RunExecution.story.ts` checks no browser focus. `PullRequestWatchReactor.test.ts` expects
   `!N` and drops #33548's host-change case; `ProviderTurnStartWorkspace.test.ts` provides no
   managed-policy layer; `ws.test.ts` drops #53454's symlinked-worktree case with the rest of its
   `callOmittableShellWire` cases; `settingsScopeNavigation.test.ts` drops the redirect to the
   cut Settings → Browser page; and `ChatMarkdown.test.tsx`'s file chip cases label the link with
   its file name, since any other label is now a plain link (#53085).
+  From 27a7299ec7: upstream moved the adapter suites onto a shared harness (#54945, #55014), and the
+  fork's are rebuilt from them. `AcpRegistryAdapterV2.test.ts` drops the cases of other agents and
+  keeps the fork's Kilo Code ones; `ClaudeAdapterV2.test.ts` drops Claude in Chrome, gateway sign-in,
+  managed policy, and browser or device subagents (`ClaudeQueryFake.ts` fakes no sign-in calls, and
+  `ClaudeAdapterV2.testkit.ts` keeps the SDK's own types); `CodexAdapterV2.test.ts` drops T3's MCP
+  server and its approvals; `adapterContract.test.ts` runs the ACP contract with Kilo Code.
+  `CodexDriver.test.ts` drops the managed Codex update, `PortScanner.test.ts` and
+  `Manager.test.ts` the Windows FFI reads, `AttachmentFilePreview.browser` the disk image member read
+  (its fixture is a disk image), `CommandPalette.composition` the desktop folder picker, and
+  `scopedSettings.test.ts`, web `state/server.test.ts`, `state/pullRequests.test.ts`,
+  client-runtime `registry.test.ts`, `rpc/session.test.ts`, `providerSkills.test.ts`,
+  `threadPullRequests.test.ts`, and `changeRequestLinks.test.ts` one case each for an uncarried
+  version check, local environment, Azure row, Connect discovery, configurable ping interval, Antigravity
+  command, Cursor Origin link, and TanStack Source host.
 
 ## Cut surfaces
 
@@ -1864,8 +1919,7 @@ them, the file is named here.
   #33153): shared `shell.ts` has no `readUserLoginShell`, `pathSetup`, or `pathSetupCommand`.
   `t3 service` on Windows (#34524) is cut with it (`docs/user/install.md` keeps the fork's text),
   and #26763's CLI ownership check: `persistence/Sqlite.ts` has no `ServerOwnsDatabaseError`,
-  `runMigrationsAsOwner`, or `layerCliConfig` (`Migrations.ts`'s `hasPendingMigrations` is
-  carried because `runMigrations` uses it, #37564).
+  `runMigrationsAsOwner`, or `layerCliConfig`.
 - **Local editors and open targets.** #21661's host-environment Open in (`ChatView.tsx`,
   `ChatView.logic.test.ts`, `FilePreviewPanel.tsx`) is not carried. No `OpenInPicker`, open-in-editor, reveal, file manager, or
   remote open mode (`MarkdownFileLink.logic.ts` has no `canUseMarkdownFileShellActions`). Chat
@@ -1954,7 +2008,7 @@ them, the file is named here.
   the `voiceTranscription` and `cloudVoiceTranscription`
   capabilities (`environment.ts`), the `composer.dictation` command (contracts `keybindings.ts`)
   and its default binding (shared `keybindings.ts`), shared `speech.ts` and `HostProcess.ts`'s
-  `LinuxLibc`, provider-core `textGeneration.ts` and `textGenerationOperations.ts`'s transcript
+  `LinuxLibc` and `GlibcVersion`, provider-core `textGeneration.ts` and `textGenerationOperations.ts`'s transcript
   cleanup, `ui/button.tsx`'s pill sizes (used only by the speech button), and the dictation hunks
   in carried files: `AssistantCitationChip.tsx`, `AssistantCitationCommentEditor.tsx`,
   `issue/IssueCommentComposer.tsx`,
@@ -2387,10 +2441,8 @@ them, the file is named here.
     `usePendingThreadRequests.ts`, `questionAttachments.ts`), the voice composer and settings
     redesign (#52979, #53176, #53099: `AdvancedSettings.tsx`), PCM16 voice uploads (#52990), and
     Read Aloud's alert offsets (#53070: shared `markdownGithubAlerts.ts`).
-  - Turning off an agent's MCP server from its sign-in notice (#52997: `resolveAgentTools.ts`,
-    `CodexAdapterV2.ts`, `ClaudeAdapterV2.ts`, `ProviderSessionManager.ts`, `serverSettings.ts`,
-    provider-core `mcpSession.ts`, and contracts `settings.ts`'s `disabledAgentMcpServers`; its
-    read of a resumed Codex thread's saved cwd is carried), text generator `{ update }` patches
+  - #52997's MCP sign-in notice in chat (its `disabledAgentMcpServers` setting is carried since the
+    27a7299ec7 sync, see Settings → Tools above), text generator `{ update }` patches
     (#52334: contracts `TextGeneratorUpdate`, shared `serverSettings.ts`), custom frontends in the
     palette (#51722), T3 Connect on first run (#53061), the Tailscale Serve output (#53127),
     agent recording clips (#52993), the Browser address bar's search (#53223) and background tabs
@@ -2402,6 +2454,43 @@ them, the file is named here.
   `layerEmpty` (#53528) stubs no secret, update, or usage-limit method. Antigravity's background
   command, worker watchdog, and steering fixes (#53485, #52163, #53525) leave generic hooks in
   provider-acp's `adapter.ts` as upstream's, though no carried driver sets them.
+- From the 27a7299ec7 sync (reverted whole in upstream's context, except where a carried part is
+  named):
+  - Voice input, like the rest of it: dictation in comment editors (#53102), the split microphone and
+    send buttons (#53995), model prewarming (#53103), cleanup tagging (#53104), the missing
+    microphone text (#53894), the device switch (#54148), and recordings as attachments (#55091:
+    `AudioPreview.tsx`, `InlineAudioPreview.tsx`, `ComposerAttachmentStrip.tsx`,
+    `TimelineUserMessageRow.tsx`, `composerContextPresentation.tsx`, `composerContextRecords.ts`,
+    client-runtime `threadTitle.ts` and `userMessage.ts`, provider-core `attachmentPrompt.ts`, and the
+    ACP adapter's audio blocks). MP3 and M4A files still reach Codex (#54619) through `CodexAudio.ts`,
+    which checks the WAV header itself, and `speech/synthesisTimings.ts`, cut to its MP3 frame reader.
+  - Usage and machine state: usage limits in thread details (#55118, #55339, #54608), quota by
+    account (#54605), the sidebar footer's machine warnings (#55047), and agent memory on macOS
+    (#55323: shared `AgentScope.ts`, `process/agentScope.ts`, and each adapter's
+    `trackAgentProcess`).
+  - Telemetry: pull request and wait failure codes (#53661, #47781: pull request `handlers.ts` and
+    `tools.ts`, the orchestrator toolkit's `handlers.ts`), client names on RPC spans (#55202: `ws.ts`),
+    and the older-history read counters (#55675: `CommandOutputHub.ts`, `ContextHandoffService.ts`,
+    `ThreadManagementService.ts`, `OrchestratorMcpService.ts`, and `server.ts`).
+  - Windows FFI reads of processes, environments, and listeners (#55472, #55358, #55430, #55403):
+    agents run in Linux workspaces, and the fork has no `ffi-rs`. `windowsProcessEnvironment.ts`,
+    `windowsTcpListeners.ts`, `PortScanner.ts`, and `terminal/Manager.ts` keep the form from before
+    them.
+  - GitHub's merge queue (#53898: contracts and source-control-core `mergeQueue`,
+    `PullRequestService.ts`, `PullRequestDetailPanel.tsx`, `PullRequestActionsMenu.tsx`, and
+    client-runtime `state/pullRequests.ts`, whose `clearDisabledAutoMerge` clears the merge method
+    only), Claude in Chrome (#52256: `ClaudeAdapterV2.ts`), theme
+    routing for Codex (#53642: `CodexDeveloperInstructions.ts`, provider-core
+    `orchestrationInstructions.ts`), the Browser's spaced addresses (#53865), SSH discovery past
+    tunnels (#55552: shared `HostProcess.ts`), Connect host wake-up (#53817: client-runtime
+    `connection/layer.ts`), the mobile socket resume (#54292), desktop wake and update notices
+    (#55415, #54700, #55313), the mobile Issues project filter (#52120: client-runtime
+    `issueList.ts`), and upstream's startup chunk budget (#54937).
+  - The load balancer's offline move (#55121: `useDraftEnvironmentRouting.ts`) and the startup
+    welcome thread lookup (#55567: `serverRuntimeStartup.ts`).
+  - Generic hooks that only uncarried providers and hosts set stay as upstream's: Antigravity's
+    steering and questions (#53768, #55295), OpenCode's shell output (#54630), and the GitHub,
+    Cursor Origin, and TanStack Source list fixes (#55316, #55622, #45657, #55389).
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
