@@ -200,7 +200,7 @@ function toSdkQuery(cli: Cli.Query): Sdk.Query {
     supportedModels: () => initialization().then((result) => result.models),
     supportedAgents: () => initialization().then((result) => result.agents),
     accountInfo: () => initialization().then((result) => result.account),
-    getContextUsage: () => cli.getContextUsage(),
+    getContextUsage: (options) => cli.getContextUsage(options),
     stopTask: (taskId) => cli.stopTask(taskId),
     usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: (options) =>
       cli.getUsage(options) as unknown as ReturnType<

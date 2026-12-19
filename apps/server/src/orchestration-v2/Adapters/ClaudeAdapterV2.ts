@@ -16725,6 +16725,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             onElicitation: _onElicitation,
             hooks: _hooks,
             effort: _effort,
+            // Coder: the CLI makes the copy as it opens it, so this title would replace the name
+            // below, by which `isUnusedClaudeCompaction` knows the copy.
+            title: _title,
             ...shared
           } = live.options;
           const query = yield* Effect.acquireRelease(

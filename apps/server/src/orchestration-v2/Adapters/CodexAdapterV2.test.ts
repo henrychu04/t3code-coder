@@ -1916,6 +1916,7 @@ describe("CodexAdapterV2 compaction, hooks, audio, effort & thread resume", () =
       Effect.gen(function* () {
         const wireOrder: Array<string> = [];
         const restoreRequested = yield* Deferred.make<void>();
+        const TOOL_COMMAND = "/nix/store/node/bin/node /tmp/t3-tools-codex/t3.mjs";
         const modelSelection = {
           ...CODEX_TEST_MODEL_SELECTION,
           options: [{ id: "cyberAccessProgram", value: "standard" }],
@@ -1977,13 +1978,26 @@ describe("CodexAdapterV2 compaction, hooks, audio, effort & thread resume", () =
           authorizationHeader: "Bearer test",
           browserToolsAvailable: true,
           // Coder: T3 context is attached only when the session has a bridge command.
-          toolCommand: "/nix/store/node/bin/node /tmp/t3-tools-codex/t3.mjs",
+          toolCommand: TOOL_COMMAND,
         });
         const { terminal } = yield* thread.turn("work", { modelSelection });
         assert.equal(terminal.status, "completed");
         if (restores) {
           yield* Deferred.await(restoreRequested);
           assert.deepEqual(wireOrder, ["item/completed", "turn/completed", "thread/inject_items"]);
+          // Coder: the bridge command's own section comes first, and compaction restores it whole.
+          const sent = (method: string) =>
+            controller.requests().find((request) => request.method === method)?.params as {
+              readonly additionalContext?: Record<string, { readonly value: string }>;
+              readonly items?: ReadonlyArray<{ readonly content: ReadonlyArray<{ text: string }> }>;
+            };
+          const context = sent("turn/start").additionalContext ?? {};
+          assert.include(context.t3_code_orchestration_01?.value ?? "", TOOL_COMMAND);
+          assert.include(context.t3_code_orchestration_02?.value ?? "", "delegate_task");
+          assert.deepEqual(
+            sent("thread/inject_items").items?.map((item) => item.content[0]?.text),
+            Object.entries(context).map(([key, entry]) => `<${key}>${entry.value}</${key}>`),
+          );
         } else {
           assert.isFalse(
             controller.requests().some((request) => request.method === "thread/inject_items"),

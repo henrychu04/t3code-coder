@@ -784,7 +784,8 @@ checks that every name here still exists and that every modified upstream file i
 - Background compaction (#53029 Claude, #52992 Codex, each behind its Labs switch) runs upstream's
   `BackgroundCompactionService.ts`; `coderServer.ts` provides `server.ts`'s
   `layerBackgroundCompactionWorker`. The CLI transport has no SDK `forkSession`, so
-  `ClaudeAdapterV2.ts`'s `compactCopy` opens the copy with `--fork-session` and a name, and
+  `ClaudeAdapterV2.ts`'s `compactCopy` opens the copy with `--fork-session` and a name (and without
+  the thread's `title`, which would replace that name), and
   `claudePreparedCompaction.ts`'s `withForkOrigin` adds in memory the `forkedFrom` fields the SDK
   would have written, which upstream's checks on a copy read.
 - `project/AgentSessionScanner.ts` declares `resolvePiSessionsDir`, with #54179's global
@@ -1519,7 +1520,8 @@ checks that every name here still exists and that every modified upstream file i
   `hooks/useEnvironmentDisconnectDelay.ts` keeps only `useEnvironmentStateHeldFor`.
 - Scheduled tasks: no "On webhook" option, URL, token rotation, signature, filter, replay, or
   coalesce fields, Deliveries dialog, or "Listening" status (no inbound webhook route); webhook
-  tasks created another way keep their schedule but never run or offer Run now.
+  tasks created another way keep their schedule but never run or offer Run now, and the
+  `schedule_task` tool description (orchestrator `tools.ts`) says so.
 - `useNewProject.ts` suggests no app access after publishing; `state/sourceControlActions.ts`
   neither.
 - From the 99582d429f sync: `useSettingsSectionPrefetch.ts` (#42567) prefetches no peer links for
@@ -2006,7 +2008,7 @@ them, the file is named here.
   the `voiceTranscription` and `cloudVoiceTranscription`
   capabilities (`environment.ts`), the `composer.dictation` command (contracts `keybindings.ts`)
   and its default binding (shared `keybindings.ts`), shared `speech.ts` and `HostProcess.ts`'s
-  `LinuxLibc`, provider-core `textGeneration.ts` and `textGenerationOperations.ts`'s transcript
+  `LinuxLibc` and `GlibcVersion`, provider-core `textGeneration.ts` and `textGenerationOperations.ts`'s transcript
   cleanup, `ui/button.tsx`'s pill sizes (used only by the speech button), and the dictation hunks
   in carried files: `AssistantCitationChip.tsx`, `AssistantCitationCommentEditor.tsx`,
   `issue/IssueCommentComposer.tsx`,
@@ -2476,7 +2478,8 @@ them, the file is named here.
     them.
   - GitHub's merge queue (#53898: contracts and source-control-core `mergeQueue`,
     `PullRequestService.ts`, `PullRequestDetailPanel.tsx`, `PullRequestActionsMenu.tsx`, and
-    client-runtime `state/pullRequests.ts`), Claude in Chrome (#52256: `ClaudeAdapterV2.ts`), theme
+    client-runtime `state/pullRequests.ts`, whose `clearDisabledAutoMerge` clears the merge method
+    only), Claude in Chrome (#52256: `ClaudeAdapterV2.ts`), theme
     routing for Codex (#53642: `CodexDeveloperInstructions.ts`, provider-core
     `orchestrationInstructions.ts`), the Browser's spaced addresses (#53865), SSH discovery past
     tunnels (#55552: shared `HostProcess.ts`), Connect host wake-up (#53817: client-runtime
