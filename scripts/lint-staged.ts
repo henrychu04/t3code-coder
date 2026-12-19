@@ -12,6 +12,8 @@ const result = NodeChildProcess.spawnSync(
   process.execPath,
   [
     NodePath.join(root, "node_modules/@effect/tsgo/dist/effect-tsgo.cjs"),
+    // Coder: lint with the linter inside @effect/tsgo; the tsrs package is not installed.
+    "--tsrs-lint",
     "vp",
     "lint",
     "--no-error-on-unmatched-pattern",

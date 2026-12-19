@@ -370,6 +370,9 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
 - `package.json` export maps: when both sides add an entry near the same place, the merge can keep
   it twice. JSON parsing silently keeps the last copy, so check changed manifests for duplicate
   keys (`vp fmt` drops them, as does a `json.load(..., object_pairs_hook=...)` check).
+- `vite-plus` bumps: rebase the fork's `patches/vite-plus@*.patch` onto the new version, and check
+  that `pnpm-lock.yaml` has no `tsrs@` package. Keep the fork's stable `typescript` pin and
+  confirm `pnpm exec tsc --version` matches it.
 - Patch files under `patches/`: when upstream bumps a patched package, the fork's patch for the
   old version arrives as modify/delete. Check whether the new version still needs the fork's
   hunks, and append them to upstream's new patch by hand; `pnpm patch-commit` rewrites the whole
@@ -549,7 +552,7 @@ result. Read every line it prints; it changes nothing. Its checks (`--only <name
 - `both-sides`: lines both `$PREV` and `$SHA` have that the result lacks. Neither side deleted
   them, so each is a merge loss unless the line moved (7df7cb9999 lost `projectScriptEditor.tsx`'s
   run-on-settle switch this way; `lost` misses it because the line predates `$MB`).
-- `unused-locals`: unused imports and locals (`effect-tsgo tsrs --noUnusedLocals` over every
+- `unused-locals`: unused imports and locals (`tsc --noUnusedLocals` over every
   package, about a minute). Knip does not see them, and cutting a surface or replaying the fork's
   delta into upstream's split modules leaves them behind (688ee52f0e left about 50, including a
   dead Claude worker). A name that upstream's own file has as often is upstream's and is skipped.
