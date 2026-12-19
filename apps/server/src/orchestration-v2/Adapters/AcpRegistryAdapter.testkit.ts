@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
@@ -27,10 +28,10 @@ import {
 } from "@t3tools/provider-acp-registry/testing";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
 
+const unusedCatalogMethod = () => Effect.die("ACP registry catalog must not run during replay");
+
 // Coder: the replay runtime replaces the local Kilo command, so the defaults serve.
 const REPLAY_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({});
-
-const unusedCatalogMethod = () => Effect.die("ACP registry catalog must not run during replay");
 
 export function layerAcpRegistryProviderAdapterRegistryReplay(
   transcript: AcpReplayTranscript,

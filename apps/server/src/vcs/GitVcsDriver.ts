@@ -74,6 +74,10 @@ export interface ExecuteGitInput {
   readonly progress?: ExecuteGitProgress;
   /** Writes .git/config, which every worktree shares and Git locks without waiting. */
   readonly writesSharedConfig?: boolean;
+  /** A push, whose failure detail names the pre-push hook that stopped it. */
+  readonly pushes?: boolean;
+  /** Background work the server could skip: on Linux the OOM killer takes it before agents. */
+  readonly raisesOomScore?: boolean;
 }
 
 export interface ExecuteGitResult {
@@ -103,6 +107,7 @@ export interface GitStatusDetails {
   hasOriginRemote: boolean;
   isDefaultBranch: boolean;
   branch: string | null;
+  headSha?: string;
   upstreamRef: string | null;
   hasWorkingTreeChanges: boolean;
   workingTree: VcsStatusResult["workingTree"];
@@ -146,6 +151,8 @@ export interface ExecuteGitProgress {
     hookName: string;
     exitCode: number | null;
     durationMs: number | null;
+    /** Run by a Git that one of this command's hooks started, not by the command itself. */
+    nested: boolean;
   }) => Effect.Effect<void, never>;
 }
 

@@ -33,6 +33,7 @@ import { type MessageResolver } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
+import { textDirection } from "~/textDirection";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 import { ScrollArea } from "~/components/ui/scroll-area";
@@ -399,7 +400,11 @@ export function AttachmentFilePreview(props: {
       </Suspense>
     ) : kind === "markdown" && rendered ? (
       <RenderedMarkdownFind fileKey={url} content={content.text} rowCount={1}>
-        <ScrollArea className="min-h-0 flex-1" onKeyDown={selectRenderedContentOnSelectAll}>
+        <ScrollArea
+          className="min-h-0 flex-1"
+          aria-keyshortcuts="Space Shift+Space"
+          onKeyDown={selectRenderedContentOnSelectAll}
+        >
           <div data-markdown-find-row={0}>
             <ChatMarkdown
               text={maskMarkdownFrontmatter(content.text)}
@@ -501,7 +506,11 @@ export function AttachmentFilePreview(props: {
         {props.origin ?? gt`Attachment`}
       </span>
       <ChevronRightIcon className="mx-1 size-3.5 shrink-0 text-muted-foreground/60" />
-      <span aria-current="page" className="min-w-0 truncate px-0.5 font-medium text-foreground">
+      <span
+        aria-current="page"
+        dir={textDirection(props.name)}
+        className="min-w-0 truncate px-0.5 font-medium text-foreground"
+      >
         {props.name}
       </span>
       {props.sizeBytes > 0 ? (

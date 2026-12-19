@@ -11,8 +11,24 @@ const state = vi.hoisted(() => ({
   reply: null as unknown,
   remote: null as unknown,
 }));
+vi.mock(import("../../state/threads"), async () => {
+  const { Atom: EffectAtom } = await import("effect/reactivity");
+  const byEnvironment = new Map<string, Atom.Atom<unknown>>();
+  return {
+    environmentThreadShells: {
+      quietThreadShellAtom: (ref: { environmentId: string }) => {
+        let atom = byEnvironment.get(ref.environmentId);
+        if (atom === undefined) {
+          atom = EffectAtom.make(() => (ref.environmentId === "remote" ? state.remote : null));
+          byEnvironment.set(ref.environmentId, atom);
+        }
+        return atom;
+      },
+    } as never,
+  };
+});
 vi.mock(import("../../state/entities"), () => ({
-  useQuietThreadShell: ((ref: { environmentId: string } | null) =>
+  readThreadShell: ((ref: { environmentId: string } | null) =>
     ref?.environmentId === "remote" ? state.remote : null) as never,
   // oxlint-disable-next-line typescript/no-useless-default-assignment -- mirrors the real useThreadRefs(enabled = true), which callers may call with no argument
   useThreadRefs: (enabled = true) =>

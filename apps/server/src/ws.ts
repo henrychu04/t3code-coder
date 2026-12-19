@@ -3109,6 +3109,8 @@ const layerWsRpc = () =>
             sourceControlRepositories.lookupRepository(input),
           [WS_METHODS.sourceControlCloneRepository]: (input) =>
             sourceControlRepositories.cloneRepository(input),
+          [WS_METHODS.sourceControlPublishHost]: (input) =>
+            sourceControlRepositories.publishHost(input),
           // Coder: no GitHub app sign-in or app access; GitLab uses the workspace's `glab` login.
           [WS_METHODS.projectCloneStart]: (input) =>
             projectCloneTracker.start(input, {

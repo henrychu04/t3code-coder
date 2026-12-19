@@ -46,7 +46,6 @@ export function createLocalApi(): LocalApi {
         const m = await getMessages();
         return showContextMenuFallback(items, position, source, m);
       },
-      // Unlike native menus, the DOM fallback needs dismissal when underlying state disappears.
       close: async () => {
         dismissContextMenu();
       },

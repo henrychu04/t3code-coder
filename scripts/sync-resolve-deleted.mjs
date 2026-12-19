@@ -1402,7 +1402,8 @@ const importersOf = (path) => {
 const keep = [];
 const removable = [];
 for (const path of added) {
-  const importers = importersOf(path);
+  // Nothing imports files outside `apps` and `packages`, and ca9acf868e added 5,345 under `.repos`.
+  const importers = /^(?:apps|packages)\//.test(path) ? importersOf(path) : [];
   if (importers.length > 0) keep.push({ path, importers });
   else removable.push(path);
 }

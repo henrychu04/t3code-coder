@@ -24,6 +24,7 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
+import * as BackgroundPolicy from "../../../background/BackgroundPolicy.ts";
 import * as GitWorkflowService from "../../../git/GitWorkflowService.ts";
 import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
@@ -54,23 +55,6 @@ const belowFullAccess: ReadonlyArray<Modes> = [
   { runtimeMode: "auto", interactionMode: "default" },
   { runtimeMode: "full-access", interactionMode: "plan" },
 ];
-
-const layerUnusedVcsStatusBroadcaster = Layer.succeed(
-  VcsStatusBroadcaster.VcsStatusBroadcaster,
-  VcsStatusBroadcaster.VcsStatusBroadcaster.of({
-    streamBranchStatus: () => Stream.empty,
-    // Coder: the fork's ref status stream.
-    streamRefStatus: () => Stream.empty,
-    refreshBranchStatus: () => Effect.die("unused"),
-    streamBranchChanges: Stream.empty,
-    getStatus: () => Effect.die("unused"),
-    refreshLocalStatus: () => Effect.die("unused"),
-    refreshAfterCheckout: () => Effect.void,
-    refreshStatus: () => Effect.die("unused"),
-    refreshPullRequestStatus: () => Effect.die("unused"),
-    streamStatus: () => Stream.empty,
-  }),
-);
 
 type HandoffServices =
   | McpInvocationContext.McpInvocationContext
@@ -175,8 +159,12 @@ const handoffFrom = <A, E>(
       ),
     ).pipe(Layer.provide(layerTaskFolders)),
   );
+  const layerVcsStatusBroadcaster = VcsStatusBroadcaster.layer.pipe(
+    Layer.provide(BackgroundPolicy.layer),
+    Layer.provide(layerWithSetupRecorder),
+  );
   const layerWorktree = WorktreeMcpService.layer.pipe(
-    Layer.provideMerge(layerUnusedVcsStatusBroadcaster),
+    Layer.provideMerge(layerVcsStatusBroadcaster),
     Layer.provideMerge(layerWithSetupRecorder),
     Layer.provideMerge(Layer.succeed(McpInvocationContext.McpInvocationContext, scope)),
   );

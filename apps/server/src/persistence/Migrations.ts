@@ -139,6 +139,7 @@ import Migration0143 from "./Migrations/143_IssueThreadIndex.ts";
 import Migration0144 from "./Migrations/144_ScheduledTaskSendMode.ts";
 import Migration0145 from "./Migrations/145_SubagentResultTransferIndex.ts";
 import Migration0146 from "./Migrations/146_EffectOutboxPruneIndex.ts";
+import Migration0147 from "./Migrations/147_WorkflowStepThreadIndex.ts";
 
 // Coder: T3 Coder has no auth sessions or pairing. Upstream's auth migrations keep
 // their IDs so later upstream migrations stay aligned, but they create nothing.
@@ -151,6 +152,9 @@ const omittedIssueTrackerBindingsMigration = Effect.void;
 // Coder: agent feedback (#35871, #46222) is not carried; migrations 108 and 121 keep their IDs and
 // create nothing.
 const omittedAgentFeedbackMigration = Effect.void;
+// Coder: Home Screen widgets (#56206, #56238, #56597) are not carried; migrations 148 and 149 keep
+// their IDs and create nothing.
+const omittedHomeWidgetMigration = Effect.void;
 
 // Coder: exported for the fork's legacy-history migration tests.
 export const migrationEntries = [
@@ -301,6 +305,9 @@ export const migrationEntries = [
   [144, "ScheduledTaskSendMode", Migration0144],
   [145, "SubagentResultTransferIndex", Migration0145],
   [146, "EffectOutboxPruneIndex", Migration0146],
+  [147, "WorkflowStepThreadIndex", Migration0147],
+  [148, "HomeWidgets", omittedHomeWidgetMigration],
+  [149, "HomeWidgetInlineWorkOutput", omittedHomeWidgetMigration],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
