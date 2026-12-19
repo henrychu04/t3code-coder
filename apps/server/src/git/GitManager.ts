@@ -2938,7 +2938,7 @@ export const make = Effect.gen(function* () {
         return yield* new GitManagerError({
           operation: "runPrStep",
           cwd,
-          detail: "Could not verify the remote branch for the pull request.",
+          detail: "Could not verify the remote branch for the merge request.",
         });
       }
       // Git can also return refs with the same suffix. Only the exact branch is the PR head.
@@ -2958,7 +2958,7 @@ export const make = Effect.gen(function* () {
           cwd,
           reason: "unpushed-commits",
           detail:
-            "The remote branch points to a different commit. Push before opening the pull request.",
+            "The remote branch points to a different commit. Push before opening the merge request.",
         });
       }
     }
@@ -2967,7 +2967,7 @@ export const make = Effect.gen(function* () {
       operation: "runPrStep",
       cwd,
       reason: "not-pushed",
-      detail: "Current branch has not been pushed. Push before creating a PR.",
+      detail: "Current branch has not been pushed. Push before creating an MR.",
     });
   });
 

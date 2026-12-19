@@ -1505,7 +1505,7 @@ export function ThreadSearchPullRequestNumber({
   // Only stacks omit the number in their accessible label.
   const label =
     number !== undefined && inGroup && badge?.kind === "stack"
-      ? `#${number}, ${presentation.label}`
+      ? `!${number}, ${presentation.label}`
       : presentation.label;
   const state =
     badge && presentation.more > 0
@@ -1530,7 +1530,7 @@ export function ThreadSearchPullRequestNumber({
     >
       {number !== undefined ? (
         <>
-          <span className="font-mono">#{number}</span>
+          <span className="font-mono">!{number}</span>
           {presentation.more > 0 ? <span className="opacity-60">+{presentation.more}</span> : null}
         </>
       ) : (

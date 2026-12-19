@@ -764,7 +764,7 @@ function RightPanelTabContent(props: {
             </span>
           </button>
         }
-        label={title}
+        label={sideChatShell === null ? title : <div dir={textDirection(title)}>{title}</div>}
       />
     </>
   );
