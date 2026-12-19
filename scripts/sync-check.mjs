@@ -16,7 +16,6 @@
 //   upstream's own file has as often is upstream's and is skipped.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import * as NodePath from "node:path";
 
 const args = process.argv.slice(2);
@@ -159,12 +158,7 @@ const checks = {
   },
 
   "unused-locals"() {
-    // Upstream typechecks through @effect/tsgo (#31028); its CLI runs the bundled tsrs.
-    const require = createRequire(import.meta.url);
-    const tsgo = NodePath.join(
-      NodePath.dirname(require.resolve("@effect/tsgo/package.json")),
-      "dist/effect-tsgo.cjs",
-    );
+    const tsc = NodePath.join(import.meta.dirname, "../node_modules/typescript/bin/tsc");
     const projects = ["apps/web", "apps/server", "apps/coder-gateway"];
     for (const entry of readdirSync("packages")) projects.push(`packages/${entry}`);
     const diagnostics = new Set();
@@ -175,7 +169,7 @@ const checks = {
       try {
         output = execFileSync(
           process.execPath,
-          [tsgo, "tsrs", "--noEmit", "-p", config, "--noUnusedLocals"],
+          [tsc, "--noEmit", "-p", config, "--noUnusedLocals"],
           {
             encoding: "utf8",
             maxBuffer: 1 << 28,

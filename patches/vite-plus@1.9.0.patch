@@ -1,0 +1,13 @@
+diff --git a/dist/bin.js b/dist/bin.js
+index 18eb01f..47609b5 100644
+--- a/dist/bin.js
++++ b/dist/bin.js
+@@ -1698,7 +1698,7 @@ async function lint() {
+ 	const oxlintMainPath = resolve$1("oxlint");
+ 	const oxlintPackageRoot = dirname(dirname(oxlintMainPath));
+ 	const binPath = join(oxlintPackageRoot, "bin", "oxlint");
+-	const tsrsLintPath = resolveLintBackendExecutable(join(dirname(resolveBundled("tsrs/package.json")), "bin", "tsrs-lint"), import.meta.url);
++	const tsrsLintPath = process.env.EFFECT_TSGO_TSGOLINT_PATH ?? resolveLintBackendExecutable(join(dirname(resolveBundled("tsrs/package.json")), "bin", "tsrs-lint"), import.meta.url);
+ 	return {
+ 		binPath,
+ 		envs: {
