@@ -556,6 +556,11 @@ result. Read every line it prints; it changes nothing. Its checks (`--only <name
   Remove each listed name, then rerun with `--only unused-locals` until it prints nothing:
   removing a declaration can leave its imports unused in turn.
 
+Then list the fork's new delta: per carried non-test file, the lines of `git diff "$SHA" HEAD`
+that `git diff "$MB" "$PREV"` did not have. A fork line belongs there only for a commit this sync
+cut or a seam it adapted; anything else is a merge loss or a needless revert (27a7299ec7 reverted a
+carried tooltip and a tool description this way, and `lost` buried both among the cut commits).
+
 Then run `node scripts/seams-check.mjs "$SHA"`. It fails when a backticked name in the seams doc's
 "Upstream seams" or "Cut surfaces" section exists in neither the result nor `$SHA` (a stale
 entry), or when an upstream file the fork modified, outside tests and docs, has no `Coder:`
