@@ -1,8 +1,7 @@
 // Coder: the browser-only context menu types; no "user-plus" icon, since guest sharing is cut.
 import type { ContextMenuItem, ContextMenuSource } from "./localApiTypes";
-import { msg } from "gt-react";
+import { type M, mSource, msg } from "gt-react";
 
-import { m } from "./i18n/messages";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -274,6 +273,7 @@ export function showContextMenuFallback<T extends string>(
   items: readonly ContextMenuItem<T>[],
   position?: { x: number; y: number },
   source?: ContextMenuSource,
+  m: M = mSource,
 ): Promise<T | null> {
   dismissContextMenu();
   return new Promise<T | null>((resolve) => {

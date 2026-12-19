@@ -1,9 +1,8 @@
 import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { isWildcardHost } from "@t3tools/shared/hostClassification";
 import { isLoopbackHost } from "@t3tools/shared/preview";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
-import { m } from "~/i18n/messages";
 import { readLocalApi } from "~/localApi";
 import { useEnvironment } from "~/state/environments";
 import { useEnvironmentScope } from "~/state/session";
@@ -39,6 +38,7 @@ export function loopbackWebPort(url: string): number | null {
 export function useOpenInSystemBrowser(
   environmentId: EnvironmentId | null,
 ): (url: string) => Promise<void> {
+  const m = useMessages();
   const environment = useEnvironment(environmentId);
   const coder = useOptionalCoderForwards();
   const forwardable =

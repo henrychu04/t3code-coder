@@ -1,6 +1,5 @@
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 
-import { m } from "../i18n/messages";
 import { subscribeAtomChanges } from "../rpc/atomRegistry";
 import { primaryServerConfigEventAtom } from "../state/server";
 import { createKeybindingsUpdateToastController } from "./KeybindingsUpdateToast.logic";
@@ -8,7 +7,7 @@ import { stackedThreadToast, toastManager } from "./ui/toast";
 
 export function startKeybindingsUpdateToasts(): () => void {
   const controller = createKeybindingsUpdateToastController({});
-  return subscribeAtomChanges(primaryServerConfigEventAtom, (event) => {
+  return subscribeAtomChanges(primaryServerConfigEventAtom, async (event) => {
     const decision = controller.handle(event);
     if (!decision) return;
 
@@ -18,7 +17,7 @@ export function startKeybindingsUpdateToasts(): () => void {
     toastManager.add(
       stackedThreadToast({
         type: "warning",
-        title: m(msg("Invalid keybindings configuration")),
+        title: (await getMessages())(msg("Invalid keybindings configuration")),
         description: decision.message,
       }),
     );

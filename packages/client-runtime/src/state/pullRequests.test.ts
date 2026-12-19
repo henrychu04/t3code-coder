@@ -10,6 +10,7 @@ import {
   type PullRequestRefreshSignal,
 } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Deferred from "effect/Deferred";
@@ -472,6 +473,46 @@ it.effect("shares one refresh stream between independently created pull request 
     yield* SubscriptionRef.update(revision, (value) => value + 1);
     for (const { ready } of changed) yield* ready.await;
     expect(subscriptions).toBe(1);
+  }),
+);
+
+it.effect("shows an open detail a description edited on the host, of a merged PR too", () =>
+  Effect.gen(function* () {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+    let body = "Old description";
+    let reads = 0;
+    const client = {
+      [WS_METHODS.pullRequestsSubscribeRefreshes]: () => Stream.never,
+      [WS_METHODS.pullRequestsDetail]: () =>
+        Effect.sync(() => {
+          reads++;
+          return { body, state: "merged" };
+        }),
+    } as unknown as WsRpcProtocolClient;
+    const { atoms, registry } = yield* makeTestRuntime(client);
+    const detail = atoms.detail({
+      environmentId: TARGET.environmentId,
+      input: { projectId: ProjectId.make("project-1"), repository: "acme/web", number: 1 },
+    });
+    const unmount = registry.mount(detail);
+    yield* Effect.addFinalizer(() => Effect.sync(unmount));
+    expect((yield* AtomRegistry.getResult(registry, detail)).body).toBe("Old description");
+
+    const changed = Latch.makeUnsafe();
+    const stop = registry.subscribe(detail, (result) => {
+      if (AsyncResult.isSuccess(result) && result.value.body === "New description") {
+        changed.openUnsafe();
+      }
+    });
+    yield* Effect.addFinalizer(() => Effect.sync(stop));
+    body = "New description";
+    // Not at 60 s, where the re-read would race the server's detail cache expiring.
+    vi.advanceTimersByTime(60_000);
+    expect(reads).toBe(1);
+    vi.advanceTimersByTime(5_000);
+    yield* changed.await;
+    expect(reads).toBe(2);
   }),
 );
 

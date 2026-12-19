@@ -1,6 +1,6 @@
-import { msg, useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
+
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { type EnvironmentId } from "@t3tools/contracts";
 import { type EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
@@ -37,6 +37,7 @@ interface SystemComposerBannersInput {
 export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   const { activeEnvironment, activeEnvironmentUnavailableState } = input;
   const gt = useGT();
+  const messages = useMessages();
   const retryEnvironment = useAtomCommand(environmentCatalog.retryNow, { reportFailure: false });
   const activeEnvironmentConnectionPhase = activeEnvironment?.connection.phase ?? "available";
   const activeReconnectingEnvironmentId =
@@ -58,8 +59,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Could not reconnect environment")),
-          description: thrownErrorMessage(error, m) ?? m(msg("Failed to reconnect.")),
+          title: messages(msg("Could not reconnect environment")),
+          description: thrownErrorMessage(error, messages) ?? messages(msg("Failed to reconnect.")),
         }),
       );
     }

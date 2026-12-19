@@ -3,6 +3,7 @@ import { SourceControlProviderKind } from "@t3tools/contracts";
 import { PullRequestFilesViewedRepository } from "../persistence/PullRequestFilesViewed.ts";
 import * as PullRequestReadCache from "./PullRequestReadCache.ts";
 import { expect, it, vi } from "@effect/vitest";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -134,41 +135,45 @@ const provider: PullRequestProviderApi = {
   setReviewerRequest: () => Effect.void,
 };
 
-const service = PullRequestService.make.pipe(
-  Effect.provideService(PullRequestReadCache.PullRequestReadCache, {
-    get: (_key, lookup) => lookup,
-    invalidate: () => Effect.void,
+const layerDependencies = Layer.mergeAll(
+  Layer.succeed(PullRequestProviderRegistry, fromProviders([provider])),
+  Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
+    resolveLink: () => Effect.undefined,
+    resolveHandle: () => Effect.die("Unexpected provider refinement"),
+    // GitLab names no SSH-alias web host, as upstream's harness answers for most hosts.
+    get: () => Effect.succeed({} as SourceControlProvider["Service"]),
   }),
-  Effect.provide(
-    Layer.mergeAll(
-      Layer.succeed(PullRequestProviderRegistry, fromProviders([provider])),
-      Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-        resolveLink: () => Effect.undefined,
-        resolveHandle: () => Effect.die("Unexpected provider refinement"),
-        // GitLab names no SSH-alias web host, as upstream's harness answers for most hosts.
-        get: () => Effect.succeed({} as SourceControlProvider["Service"]),
-      }),
-      Layer.mock(ProjectService.ProjectService)({
-        listShells: (options) =>
-          Effect.succeed(
-            options?.projectIds === undefined || options.projectIds.includes(project.id)
-              ? [project]
-              : [],
-          ),
-        getShell: (projectId) =>
-          Effect.succeed(projectId === project.id ? Option.some(project) : Option.none()),
-        topologyRevision: Effect.succeed(0),
-      }),
-      Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
-        resolve: () => Effect.succeed(null),
-      }),
-      Layer.mock(PullRequestFilesViewedRepository)({}),
-      SourceControlRateLimit.layer,
-      ServerSettings.layerTest(),
-      NodeCrypto.layer,
-    ),
-  ),
+  Layer.mock(ProjectService.ProjectService)({
+    listShells: (options) =>
+      Effect.succeed(
+        options?.projectIds === undefined || options.projectIds.includes(project.id)
+          ? [project]
+          : [],
+      ),
+    getShell: (projectId) =>
+      Effect.succeed(projectId === project.id ? Option.some(project) : Option.none()),
+    topologyRevision: Effect.succeed(0),
+  }),
+  Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
+    resolve: () => Effect.succeed(null),
+  }),
+  Layer.mock(PullRequestFilesViewedRepository)({}),
+  SourceControlRateLimit.layer,
+  ServerSettings.layerTest(),
+  NodeCrypto.layer,
 );
+
+const service = Layer.build(
+  PullRequestService.layer.pipe(
+    Layer.provide(
+      Layer.succeed(PullRequestReadCache.PullRequestReadCache, {
+        get: (_key, lookup) => lookup,
+        invalidate: () => Effect.void,
+      }),
+    ),
+    Layer.provide(layerDependencies),
+  ),
+).pipe(Effect.map(Context.get(PullRequestService.PullRequestService)));
 
 it.effect("publishes a refresh revision after a provider turn", () =>
   Effect.gen(function* () {

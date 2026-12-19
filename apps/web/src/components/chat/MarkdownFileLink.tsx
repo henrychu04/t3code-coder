@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useFileMetadata } from "../../hooks/useFileMetadata";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import {
@@ -7,7 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { memo, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
 import type { ContextMenuSource } from "../../localApiTypes";
@@ -86,6 +87,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   resolveCopyPaths,
   children,
 }: MarkdownFileLinkProps) {
+  const m = useMessages();
   const gt = useGT();
   const isDirectory = useFileMetadata(environmentId, iconPath)?.kind === "directory";
   const handleOpenInEditor = () => {
@@ -238,7 +240,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
         stackedThreadToast({
           type: "error",
           title: failureTitle,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
+          description:
+            error instanceof Error
+              ? (thrownErrorMessage(error, m) ?? error.message)
+              : gt`An error occurred.`,
         }),
       );
     });
@@ -252,7 +257,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     if (!api) return;
 
     try {
-      const copyItems = markdownFileCopyMenuItems({ targetPath, workspaceRelativePath });
+      const copyItems = markdownFileCopyMenuItems({ targetPath, workspaceRelativePath }, m);
       const openInDiff = resolveOpenInDiff?.() ?? null;
       const clicked = await api.contextMenu.show(
         [

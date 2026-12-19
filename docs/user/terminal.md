@@ -12,12 +12,13 @@ The T3 Coder helper reads the variable when it starts, so disconnect and reconne
 
 Each terminal retains up to **5,000 lines** and **8 MiB** of scrollback in its workspace. The browser can show less scrollback than the workspace keeps. After a short disconnect, the terminal resumes from the output it missed instead of reloading its history.
 
-| Action                     | macOS                              | Windows / Linux                            |
-| -------------------------- | ---------------------------------- | ------------------------------------------ |
-| Scroll page up/down        | `Shift+PageUp` / `Shift+PageDown`  | `Shift+PageUp` / `Shift+PageDown`          |
-| Jump to start / latest     | `Cmd+Shift+Home` / `Cmd+Shift+End` | `Ctrl+Shift+Home` / `Ctrl+Shift+End`       |
-| Select all retained output | `Cmd+A`                            | `Ctrl+Shift+A` (`Ctrl+A` stays shell home) |
-| Next / previous terminal   | `Cmd+Shift+]` / `Cmd+Shift+[`      | `Ctrl+Alt+]` / `Ctrl+Alt+[`                |
+| Action                     | macOS                              | Windows / Linux                              |
+| -------------------------- | ---------------------------------- | -------------------------------------------- |
+| Scroll page up/down        | `Shift+PageUp` / `Shift+PageDown`  | `Shift+PageUp` / `Shift+PageDown`            |
+| Jump to start / latest     | `Cmd+Shift+Home` / `Cmd+Shift+End` | `Ctrl+Shift+Home` / `Ctrl+Shift+End`         |
+| Select all retained output | `Cmd+A`                            | `Ctrl+Shift+A` (`Ctrl+A` stays shell home)   |
+| Paste                      | `Cmd+V`                            | `Ctrl+V` on Windows, `Ctrl+Shift+V` on Linux |
+| Next / previous terminal   | `Cmd+Shift+]` / `Cmd+Shift+[`      | `Ctrl+Alt+]` / `Ctrl+Alt+[`                  |
 
 ## Links
 

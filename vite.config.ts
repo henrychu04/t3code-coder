@@ -285,6 +285,7 @@ export default defineConfig({
         new URL("./packages/shared/src/testing/providerEnv.ts", import.meta.url),
       ),
       NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/gitEnv.ts", import.meta.url)),
+      NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/i18n.ts", import.meta.url)),
     ],
   },
   staged: {
@@ -441,7 +442,7 @@ export default defineConfig({
       {
         files: [
           "**/*.{test,spec,testkit}.{ts,tsx}",
-          "**/{test,tests,testkit,testing,fixtures,integration}/**",
+          "**/{test,tests,testkit,testing,fixtures}/**",
           "packages/provider-testing/**",
         ],
         rules: { "effecttsgo/effect-fn-opportunity": "off" },

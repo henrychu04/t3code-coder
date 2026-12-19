@@ -1,5 +1,5 @@
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useMessages } from "gt-react";
+
 import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -66,6 +66,7 @@ function worktreeBase(draft: DraftSessionState) {
  * project on the target machine. Coder: there is no automatic load balancing across machines.
  */
 export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) {
+  const m = useMessages();
   const {
     draftId,
     envLocked,

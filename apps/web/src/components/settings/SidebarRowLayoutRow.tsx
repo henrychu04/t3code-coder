@@ -108,6 +108,7 @@ import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 function saveLayout(layout: SidebarRowLayout) {
+  // Coder: no `sidebarRowLayoutSetAt`; the agent theme tools that could set a newer layout are cut.
   updateClientSettings({ sidebarRowLayout: storedSidebarRowLayout(layout) });
 }
 

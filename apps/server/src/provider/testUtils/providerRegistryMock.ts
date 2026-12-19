@@ -1,0 +1,29 @@
+import * as ProviderRegistry from "../ProviderRegistry.ts";
+import type { ServerProvider } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
+
+// Coder: without upstream's secret-reference, update-preparation and usage-limit refresh calls.
+const makeProviderRegistryMock = (
+  providers: ReadonlyArray<ServerProvider> = [],
+): ProviderRegistry.ProviderRegistry["Service"] => ({
+  getProviders: Effect.succeed(providers),
+  refresh: () => Effect.succeed(providers),
+  refreshInstance: () => Effect.succeed(providers),
+  reloadSecretsAndRefresh: () => Effect.succeed(providers),
+  rebuildMissingAndRefresh: Effect.succeed(providers),
+  refreshAfterUpdate: () => Effect.succeed(providers),
+  refreshWorkspaceSnapshot: () => Effect.succeed(providers),
+  runtimeModeLimits: () => Effect.succeed([]),
+  invalidateModelCaches: () => Effect.void,
+  refreshModelCatalog: Effect.void,
+  getProviderMaintenanceCapabilitiesForInstance: (_instanceId, provider) =>
+    Effect.succeed(makeManualOnlyProviderMaintenanceCapabilities({ provider, packageName: null })),
+  setProviderMaintenanceActionState: () => Effect.succeed(providers),
+  streamChanges: Stream.empty,
+});
+
+export const layer = (providers: ReadonlyArray<ServerProvider> = []) =>
+  Layer.succeed(ProviderRegistry.ProviderRegistry, makeProviderRegistryMock(providers));

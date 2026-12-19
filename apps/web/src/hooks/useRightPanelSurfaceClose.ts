@@ -9,7 +9,8 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useClosedViewStore } from "../closedViewStore";
 import { useThreadTerminalActions } from "../components/terminal/useThreadTerminalActions";
-import { m } from "../i18n/messages";
+import { useMessages } from "gt-react";
+
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { confirmTerminalClose } from "../lib/terminalCloseConfirm";
 import { focusPanelTerminalAfterClose } from "../lib/terminalFocus";
@@ -33,6 +34,7 @@ export function useRightPanelSurfaceClose(input: {
   readonly threadRef: ScopedThreadRef | null;
   readonly terminalLabelsById: ReadonlyMap<string, string>;
 }) {
+  const m = useMessages();
   const { threadRef, terminalLabelsById } = input;
   const view = useOwnerWindow();
   const deleteThread = useAtomCommand(threadEnvironment.delete, "side chat delete");

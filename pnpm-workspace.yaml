@@ -213,11 +213,11 @@ minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.9.0"
   - "@voidzero-dev/vite-plus-win32-x64-msvc@1.9.0"
   - vite-plus@1.9.0
-  - "@generaltranslation/api@0.7.0-samsara.4"
-  - "@generaltranslation/compiler@2.0.0-samsara.14"
-  - "@generaltranslation/format@1.0.0-samsara.13"
-  - "@generaltranslation/icu@1.0.0-samsara.11"
-  - "@generaltranslation/react-core@12.0.0-samsara.15"
-  - generaltranslation@10.0.0-samsara.14
-  - gt-i18n@2.0.0-samsara.15
-  - gt-react@12.0.0-samsara.15
+  - "@generaltranslation/api@12.0.0-samsara.21"
+  - "@generaltranslation/compiler@12.0.0-samsara.21"
+  - "@generaltranslation/format@12.0.0-samsara.21"
+  - "@generaltranslation/icu@12.0.0-samsara.21"
+  - "@generaltranslation/react-core@12.0.0-samsara.21"
+  - generaltranslation@12.0.0-samsara.21
+  - gt-i18n@12.0.0-samsara.21
+  - gt-react@12.0.0-samsara.21

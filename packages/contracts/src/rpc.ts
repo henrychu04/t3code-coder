@@ -2761,6 +2761,7 @@ const WsOrchestrationGetThreadBoundedSnapshotRpc = Rpc.make(
     payload: Schema.Struct({
       threadId: ThreadId,
       deferWork: Schema.optionalKey(Schema.Boolean),
+      historyGap: Schema.optionalKey(Schema.Boolean),
     }),
     success: OrchestrationV2ThreadBoundedSnapshot,
     error: OrchestrationV2GetThreadProjectionError,

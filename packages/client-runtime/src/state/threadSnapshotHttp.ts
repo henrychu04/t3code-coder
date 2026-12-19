@@ -15,6 +15,7 @@ export type ThreadSnapshotHistoryMeta = {
   readonly historyCursor: string | null;
   readonly hasMoreHistory: boolean;
   readonly latestLocalTurnOrdinal?: number | null;
+  readonly historyGapCursor?: string;
 };
 
 export type ThreadSnapshotLoadResult =
@@ -28,6 +29,8 @@ export type ThreadSnapshotLoadResult =
 
 export type ThreadSnapshotLoadOptions = {
   readonly deferTurns?: boolean;
+  /** Ask for `historyGapCursor`; see `TimelineHistoryGaps`. */
+  readonly historyGap?: boolean;
 };
 
 export class ThreadSnapshotLoader extends Context.Service<
@@ -50,12 +53,13 @@ export function makeThreadSnapshotLoader(
   supervisor: EnvironmentSupervisor.EnvironmentSupervisor["Service"],
 ): ThreadSnapshotLoader["Service"] {
   return ThreadSnapshotLoader.of({
-    load: Effect.fn("ThreadSnapshotLoader.load")(function* (_prepared, threadId) {
+    load: Effect.fn("ThreadSnapshotLoader.load")(function* (_prepared, threadId, options) {
       const session = yield* SubscriptionRef.get(supervisor.session);
       if (Option.isNone(session)) return { _tag: "unavailable" } as const;
       return yield* session.value.client[WS_METHODS.orchestrationGetThreadBoundedSnapshot]({
         threadId,
         deferWork: true,
+        ...(options?.historyGap === undefined ? {} : { historyGap: options.historyGap }),
       }).pipe(
         Effect.map((bounded): ThreadSnapshotLoadResult => ({
           _tag: "present",
@@ -68,6 +72,9 @@ export function makeThreadSnapshotLoader(
             historyCursor: bounded.historyCursor,
             hasMoreHistory: bounded.hasMoreHistory,
             latestLocalTurnOrdinal: bounded.latestLocalTurnOrdinal,
+            ...(bounded.historyGapCursor === undefined
+              ? {}
+              : { historyGapCursor: bounded.historyGapCursor }),
           },
         })),
         Effect.catchCause(() => Effect.succeed({ _tag: "unavailable" } as const)),

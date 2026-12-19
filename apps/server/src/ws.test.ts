@@ -1,64 +1,122 @@
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import {
+  defaultProviderContinuationIdentity,
+  type ProviderInstance,
+} from "@t3tools/provider-core/server/driver";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
+import { fromRunner } from "@t3tools/provider-core/server/textGenerationOperations";
 import { assert, it } from "@effect/vitest";
 import {
+  CheckpointId,
+  CheckpointRef,
+  CheckpointScopeId,
+  NodeId,
+  ORCHESTRATION_V2_WS_METHODS,
+  OrchestrationV2ThreadFamily,
   EventId,
-  isListedThreadLineage,
+  GitManagerError,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ThreadId,
   TurnItemId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ProviderSessionId,
+  RunId,
+  WS_METHODS,
+  CoderWsRpcGroup,
+  WsServerRefreshProvidersRpc,
+  WsSubscribeServerConfigRpc,
+  isListedThreadLineage,
+  OrchestrationV2ThreadStreamItem,
+  SERVER_SETTINGS_DEFAULTS_DIGEST,
+  ServerConfigStreamEvent,
+  ServerSettingsUpdateResult,
+  applyServerProviderDeltas,
+  applyServerSettingsWirePatch,
+  expandCompactServerConfig,
+  expandProviderModelCapabilities,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2Checkpoint,
+  type OrchestrationV2CheckpointScope,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2ProviderSession,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2StoredEvent,
+  type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
-  OrchestrationV2ThreadStreamItem,
   type OrchestrationV2ThreadShell,
   type OrchestrationProjectShell,
+  type ProviderOptionDescriptor,
   type ServerProvider,
 } from "@t3tools/contracts";
+import {
+  DEFAULT_RESOLVED_KEYBINDINGS,
+  KEYBINDINGS_DEFAULTS_DIGEST,
+  mergeWithDefaultKeybindings,
+} from "@t3tools/shared/keybindings";
 import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
 import * as Cause from "effect/Cause";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
+import { Headers } from "effect/http";
+import * as Context from "effect/Context";
+import * as Ws from "./ws.ts";
+import { type Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
+import * as RpcTest from "effect/rpc/RpcTest";
 import * as SqlClient from "effect/sql/SqlClient";
 import {
   applyShellStreamEvents,
   mergeShellSnapshotProjects,
 } from "../../../packages/client-runtime/src/state/shellReducer.ts";
 import * as Statement from "effect/sql/Statement";
+
 import { boundedSnapshotProjection } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
 import {
   applyOrchestrationV2ProjectionEvent,
   applyOrchestrationV2ThreadTextDelta,
 } from "../../../packages/client-runtime/src/state/orchestrationV2Projection.ts";
-import { vi } from "vite-plus/test";
+import * as EnvironmentTheme from "./environmentTheme.ts";
+import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
+import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
+import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
+import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
+import * as Keybindings from "./keybindings.ts";
 
-import { exceedsHelperStdioFrame } from "./coderWs.ts";
+import { CodexProviderCapabilities } from "./orchestration-v2/Adapters/CodexAdapter.ts";
+import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
+import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
+import * as EventSink from "./orchestration-v2/EventSink.ts";
 import { projectIdentitiesDigest } from "./orchestration-v2/ShellStream.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
-import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
+import { exceedsHelperStdioFrame } from "./coderWs.ts";
+import { makeMcpTestBaseLayer } from "../testkit/McpToolkitSupport.ts";
 import {
   sameProvidersIgnoringCheckedAt,
   subscribeOrchestrationV2Shell,
   subscribeOrchestrationV2Thread,
+  WS_RPC_SERVER_OPTIONS,
 } from "./ws.ts";
 
 it("Coder: rejects snapshots that cannot fit one helper stdio frame", () => {
   assert.isFalse(exceedsHelperStdioFrame({ text: "x".repeat(1024) }));
   assert.isTrue(exceedsHelperStdioFrame({ text: "x".repeat(8 * 1024 * 1024) }));
 });
+
+// Coder: upstream's WebSocket compression, editor and endpoint discovery, and auth-access cases are
+// not carried: the helper has no WebSocket route, discovery, or sessions.
 
 it("sameProvidersIgnoringCheckedAt ignores volatile check stamps but catches real and legacy snapshot changes", () => {
   const base: ServerProvider = {
@@ -142,9 +200,212 @@ it("sameProvidersIgnoringCheckedAt ignores volatile check stamps but catches rea
     ),
   );
 });
-const ReplayTestLayer = OrchestrationEventStore.layer.pipe(
-  Layer.provideMerge(SqlitePersistence.layerMemory),
+const TEST_DEFAULT_ISO = "2026-10-27T00:00:00.000Z";
+const TEST_DEFAULT_DATE = DateTime.makeUnsafe(TEST_DEFAULT_ISO);
+
+const makeTestThreadShell = (
+  overrides: Partial<OrchestrationV2ThreadShell> & { readonly id: ThreadId },
+): OrchestrationV2ThreadShell => {
+  const instanceId = overrides.providerInstanceId ?? ProviderInstanceId.make("codex");
+  return {
+    createdBy: "user",
+    creationSource: "web",
+    projectId: ProjectId.make("project:test"),
+    title: overrides.id,
+    providerInstanceId: instanceId,
+    modelSelection: { instanceId, model: "default" },
+    runtimeMode: "approval-required",
+    interactionMode: "default",
+    branch: null,
+    worktreePath: null,
+    lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: overrides.id },
+    forkedFrom: null,
+    activeProviderThreadId: null,
+    latestRunId: null,
+    activeRunId: null,
+    status: "completed",
+    pendingRuntimeRequest: null,
+    latestVisibleMessage: null,
+    latestUserMessageAt: null,
+    hasActionableProposedPlan: false,
+    pendingBackgroundTasks: [],
+    providerInstanceHistory: [],
+    itemCount: 0,
+    visibleItemCount: 0,
+    createdAt: TEST_DEFAULT_DATE,
+    updatedAt: TEST_DEFAULT_DATE,
+    archivedAt: null,
+    settledOverride: null,
+    settledAt: null,
+    deletedAt: null,
+    ...overrides,
+  };
+};
+
+const makeTestProjectShell = (
+  overrides: Partial<OrchestrationProjectShell> & { readonly id: ProjectId },
+): OrchestrationProjectShell => ({
+  title: overrides.id,
+  workspaceRoot: `/tmp/${overrides.id}`,
+  defaultModelSelection: null,
+  scripts: [],
+  createdAt: TEST_DEFAULT_ISO,
+  updatedAt: TEST_DEFAULT_ISO,
+  ...overrides,
+});
+
+const makeEmptyThreadProjection = (
+  thread: OrchestrationV2AppThread,
+): OrchestrationV2ThreadProjection => ({
+  thread,
+  runs: [],
+  attempts: [],
+  nodes: [],
+  messages: [],
+  turnItems: [],
+  visibleTurnItems: [],
+  checkpointScopes: [],
+  checkpoints: [],
+  plans: [],
+  subagents: [],
+  runtimeRequests: [],
+  contextHandoffs: [],
+  contextTransfers: [],
+  providerSessions: [],
+  providerThreads: [],
+  providerTurns: [],
+  updatedAt: thread.updatedAt,
+});
+
+const makeTestServerProvider = (overrides: Partial<ServerProvider> = {}): ServerProvider => ({
+  instanceId: ProviderInstanceId.make("codex"),
+  driver: ProviderDriverKind.make("codex"),
+  enabled: true,
+  installed: true,
+  version: "1.0.0",
+  status: "ready",
+  auth: { status: "authenticated" },
+  checkedAt: TEST_DEFAULT_ISO,
+  models: [],
+  slashCommands: [],
+  skills: [],
+  ...overrides,
+});
+
+const makeTestProviderInstance = (overrides: Partial<ProviderInstance> = {}): ProviderInstance => {
+  const instanceId = overrides.instanceId ?? ProviderInstanceId.make("codex");
+  const driverKind = overrides.driverKind ?? ProviderDriverKind.make("codex");
+  const provider = makeTestServerProvider({ instanceId, driver: driverKind });
+  return {
+    instanceId,
+    driverKind,
+    continuationIdentity: defaultProviderContinuationIdentity({ driverKind, instanceId }),
+    displayName: undefined,
+    enabled: true,
+    snapshot: {
+      resolveMaintenance: () =>
+        Effect.succeed(
+          makeManualOnlyProviderMaintenanceCapabilities({
+            provider: driverKind,
+            packageName: null,
+          }),
+        ),
+      getSnapshot: Effect.succeed(provider),
+      refresh: Effect.succeed(provider),
+      streamChanges: Stream.empty,
+      applyUsageLimits: () => Effect.void,
+    },
+    orchestrationAdapter: {
+      instanceId,
+      driver: driverKind,
+      getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+      planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
+      openSession: () => Effect.die("openSession is not exercised by ws tests"),
+    },
+    textGeneration: fromRunner("ws-test", () =>
+      Effect.die("textGeneration is not exercised by ws tests"),
+    ),
+    ...overrides,
+  };
+};
+
+const makeTestAppThread = (
+  overrides: Partial<OrchestrationV2AppThread> & { readonly id: ThreadId },
+): OrchestrationV2AppThread => {
+  const instanceId = overrides.providerInstanceId ?? ProviderInstanceId.make("codex");
+  return {
+    createdBy: "user",
+    creationSource: "web",
+    projectId: ProjectId.make("project:test"),
+    title: overrides.id,
+    providerInstanceId: instanceId,
+    modelSelection: { instanceId, model: "default" },
+    runtimeMode: "approval-required",
+    interactionMode: "default",
+    branch: null,
+    worktreePath: null,
+    activeProviderThreadId: null,
+    lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: overrides.id },
+    forkedFrom: null,
+    createdAt: TEST_DEFAULT_DATE,
+    updatedAt: TEST_DEFAULT_DATE,
+    archivedAt: null,
+    deletedAt: null,
+    settledOverride: null,
+    settledAt: null,
+    lastVisitedAt: null,
+    ...overrides,
+  };
+};
+
+// Coder: the helper serves `CoderWsRpcGroup`, without scopes.
+type CoderWsRpcTag = RpcGroup.Rpcs<typeof CoderWsRpcGroup>["_tag"];
+const pickWsRpcs = <const Tags extends ReadonlyArray<CoderWsRpcTag>>(tags: Tags) =>
+  CoderWsRpcGroup.omit(
+    ...[...CoderWsRpcGroup.requests.keys()].filter(
+      (tag): tag is Exclude<CoderWsRpcTag, Tags[number]> =>
+        !(tags as ReadonlyArray<string>).includes(tag),
+    ),
+  );
+
+const overrideService = <Id, S extends object>(
+  tag: Context.Service<Id, S>,
+  overrides: Partial<S>,
+) =>
+  Layer.effect(
+    tag,
+    Effect.map(tag, (base) => tag.of({ ...base, ...overrides })),
+  );
+
+const provideServiceOverride =
+  <Id, S extends object>(tag: Context.Service<Id, S>, overrides: Partial<S>) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.flatMap(tag, (base) =>
+      Effect.provideService(effect, tag, tag.of({ ...base, ...overrides })),
+    );
+
+// Coder: the helper's config layer takes no session, and reads none of upstream's auth, feature
+// flag, discovery, usage-limit, host-resource, event-loop, or secret-resolver services.
+const layerConfigSources = overrideService(ManagedProjectFolders.ManagedProjectFolders, {
+  scratchRoot: Effect.succeedNone,
+  settledScratchRoot: Effect.succeedNone,
+  namedProjectsRoot: process.cwd(),
+}).pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(
+      McpProviderSessions.layer,
+      Keybindings.layer,
+      EnvironmentTheme.layer,
+      ProviderInstanceRegistry.layerEmpty,
+    ).pipe(Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "t3-ws-config-" }))),
+  ),
 );
+
+const ReplayTestLayer = Layer.mergeAll(
+  OrchestrationEventStore.layer,
+  ThreadViewers.layer,
+  CommandOutputHub.layer,
+).pipe(Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "t3-ws-replay-" })));
 
 const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
   Effect.gen(function* () {
@@ -153,15 +414,13 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
     const now = "2026-01-05T00:00:00.000Z";
     const threadId = ThreadId.make("thread:replay");
     const projectId = ProjectId.make("project:replay");
-    const project = {
+    const project = makeTestProjectShell({
       id: projectId,
       title: "Replay",
       workspaceRoot: "/tmp/replay",
-      defaultModelSelection: null,
-      scripts: [],
       createdAt: now,
       updatedAt: now,
-    } satisfies OrchestrationProjectShell;
+    });
     const insert = (version: number, unknown = false) => sql<{ sequence: number }>`
         INSERT INTO orchestration_events (
           event_id, aggregate_kind, stream_id, stream_version, event_type,
@@ -181,7 +440,7 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
     yield* insert(1, true);
     const [after] = yield* insert(2);
     const [highWater] = yield* insert(3, true);
-    const updates = yield* PubSub.unbounded();
+    const updates = yield* PubSub.unbounded<ProjectEnrichment.ProjectEnrichmentChange>();
     let liveSequence = 0;
     const consume = <A extends { readonly kind: string; readonly sequence?: number }, E, R>(
       stream: Stream.Stream<A, E, R>,
@@ -222,30 +481,27 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
           }).pipe(Effect.flatMap(consume));
     });
     const items = yield* subscription.pipe(
-      Effect.provideService(ThreadManagement.ThreadManagementService, {
+      provideServiceOverride(ThreadManagement.ThreadManagementService, {
         ensureLegacyTranscript: () => Effect.void,
         getShellSnapshot: () => Effect.die("shell resume must not load a full snapshot"),
         listActiveSubagentThreadIds: () => Effect.succeed([]),
-        streamStoredEventsFrom: (
-          input: Parameters<
-            ThreadManagement.ThreadManagementService["Service"]["streamStoredEventsFrom"]
-          >[0],
-        ) => {
+        streamStoredEventsFrom: (input) => {
           assert.equal(input?.afterSequence, highWater!.sequence);
-          return store
-            .streamApplicationEvents({ afterSequence: input?.afterSequence ?? 0 })
-            .pipe(Stream.filter((event): event is OrchestrationV2StoredEvent => "event" in event));
+          return store.streamApplicationEvents({ afterSequence: input?.afterSequence ?? 0 }).pipe(
+            Stream.filter((event): event is OrchestrationV2StoredEvent => "event" in event),
+            Stream.orDie,
+          );
         },
-      } as unknown as ThreadManagement.ThreadManagementService["Service"]),
-      Effect.provideService(ProjectStore.ProjectStoreV2, {
+      }),
+      provideServiceOverride(ProjectStore.ProjectStoreV2, {
         listShells: () => Effect.succeed([]),
-      } as unknown as ProjectStore.ProjectStoreV2["Service"]),
-      Effect.provideService(ProjectService.ProjectService, {
+      }),
+      provideServiceOverride(ProjectService.ProjectService, {
         getShell: () => Effect.succeedSome(project),
-      } as unknown as ProjectService.ProjectService["Service"]),
-      Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
+      }),
+      provideServiceOverride(ProjectEnrichment.ProjectEnrichmentService, {
         subscribeChanges: PubSub.subscribe(updates),
-      } as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+      }),
     );
     assert.deepEqual(
       items.map((item) => item.kind),
@@ -312,7 +568,7 @@ it.effect("coalesces streaming replay before synchronization and the live tail",
       requestCompletionMarker: true,
     }).pipe(
       Effect.flatMap(Stream.runCollect),
-      Effect.provideService(ThreadManagement.ThreadManagementService, {
+      provideServiceOverride(ThreadManagement.ThreadManagementService, {
         ensureLegacyTranscript: () => Effect.void,
         streamStoredEventsFrom: () =>
           Stream.unwrap(
@@ -321,8 +577,8 @@ it.effect("coalesces streaming replay before synchronization and the live tail",
                 store.readAgentEvents({ threadId, afterSequence: completed!.sequence }),
               ),
             ),
-          ),
-      } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+          ).pipe(Stream.orDie),
+      }),
     );
     assert.deepEqual(
       items.map((item) =>
@@ -359,11 +615,10 @@ it.effect("shell groups read distinct threads once and keep each event's own seq
         )}, '{}', 2
       ) RETURNING sequence
     `.pipe(Effect.map(([row]) => row!.sequence));
-    const shell = (id: string, archivedAt: string | null = null) =>
-      ({ id: ThreadId.make(id), archivedAt }) as unknown as OrchestrationV2ThreadShell;
-    const project = {
-      id: ProjectId.make("project:group"),
-    } as unknown as OrchestrationProjectShell;
+    const archivedDate = DateTime.makeUnsafe(now);
+    const shell = (id: string, archivedAt: DateTime.Utc | null = null) =>
+      makeTestThreadShell({ id: ThreadId.make(id), archivedAt });
+    const project = makeTestProjectShell({ id: ProjectId.make("project:group") });
 
     const after = yield* insert("project", "project:before", 0);
     yield* insert("thread", "thread:active", 0);
@@ -382,45 +637,49 @@ it.effect("shell groups read distinct threads once and keep each event's own seq
             Stream.runCollect,
           ),
         ),
-        Effect.provideService(ThreadManagement.ThreadManagementService, {
+        provideServiceOverride(ThreadManagement.ThreadManagementService, {
           listActiveSubagentThreadIds: () => Effect.succeed([]),
-          getShellSnapshot: (options?: { readonly threadIds?: ReadonlyArray<string> }) =>
+          getShellSnapshot: (options) =>
             Effect.suspend(() => {
               shellReads.push(options?.threadIds);
               return batchFails
-                ? Effect.fail("batch failed")
+                ? Effect.fail(
+                    new Orchestrator.OrchestratorProjectionError({
+                      threadId: ThreadId.make("thread:shell"),
+                      cause: "batch failed",
+                    }),
+                  )
                 : Effect.succeed({
                     schemaVersion: 1,
                     snapshotSequence: Number.MAX_SAFE_INTEGER,
                     threads: [shell("thread:active")],
-                    archivedThreads: [shell("thread:archived", now)],
+                    archivedThreads: [shell("thread:archived", archivedDate)],
                   });
             }),
-          getThreadShell: (threadId: string) =>
+          getThreadShell: (threadId) =>
             Effect.sync(() => {
               shellReads.push([`scalar:${threadId}`]);
               return threadId === "thread:missing"
                 ? null
-                : shell(threadId, threadId === "thread:archived" ? now : null);
+                : shell(threadId, threadId === "thread:archived" ? archivedDate : null);
             }),
-        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
-        Effect.provideService(ProjectStore.ProjectStoreV2, {
+        }),
+        provideServiceOverride(ProjectStore.ProjectStoreV2, {
           listShells: () => Effect.succeed([]),
-        } as unknown as ProjectStore.ProjectStoreV2["Service"]),
-        Effect.provideService(ProjectService.ProjectService, {
+        }),
+        provideServiceOverride(ProjectService.ProjectService, {
           getShell: () => Effect.succeedSome(project),
-        } as unknown as ProjectService.ProjectService["Service"]),
-        Effect.provideServiceEffect(
-          ProjectEnrichment.ProjectEnrichmentService,
-          PubSub.unbounded().pipe(
-            Effect.map(
-              (changes) =>
-                ({
+        }),
+        (effect) =>
+          PubSub.unbounded<ProjectEnrichment.ProjectEnrichmentChange>().pipe(
+            Effect.flatMap((changes) =>
+              effect.pipe(
+                provideServiceOverride(ProjectEnrichment.ProjectEnrichmentService, {
                   subscribeChanges: PubSub.subscribe(changes),
-                }) as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"],
+                }),
+              ),
             ),
           ),
-        ),
       );
 
     const collectSummary = (afterSequence: number) =>
@@ -508,15 +767,13 @@ it.effect(
       const now = "2026-10-27T00:00:00.000Z";
       const subagentId = ThreadId.make("thread:filtered-subagent");
       const projectId = ProjectId.make("project:filtered-replay");
-      const project = {
+      const project = makeTestProjectShell({
         id: projectId,
         title: "Filtered",
         workspaceRoot: "/tmp/filtered",
-        defaultModelSelection: null,
-        scripts: [],
         createdAt: now,
         updatedAt: now,
-      } satisfies OrchestrationProjectShell;
+      });
       let nextVersion = 0;
       const insertProject = (sequence?: number) =>
         sequence === undefined
@@ -589,7 +846,7 @@ it.effect(
         subscribeOrchestrationV2Shell(input).pipe(
           Effect.flatMap(Stream.runCollect),
           Effect.provideService(OrchestrationEventStore.OrchestrationEventStore, eventStore),
-          Effect.provideService(ThreadManagement.ThreadManagementService, {
+          provideServiceOverride(ThreadManagement.ThreadManagementService, {
             listActiveSubagentThreadIds: () => Effect.succeed([subagentId]),
             listActiveShellIndex: () => Effect.succeed([]),
             readShellSnapshot: () =>
@@ -601,25 +858,24 @@ it.effect(
                   archivedThreads: [],
                 }),
               ),
-          } as unknown as ThreadManagement.ThreadManagementService["Service"]),
-          Effect.provideService(ProjectStore.ProjectStoreV2, {
+          }),
+          provideServiceOverride(ProjectStore.ProjectStoreV2, {
             listShells: () => Effect.succeed([]),
-          } as unknown as ProjectStore.ProjectStoreV2["Service"]),
-          Effect.provideService(ProjectService.ProjectService, {
+          }),
+          provideServiceOverride(ProjectService.ProjectService, {
             getShell: () => Effect.succeedSome(project),
-          } as unknown as ProjectService.ProjectService["Service"]),
-          Effect.provideServiceEffect(
-            ProjectEnrichment.ProjectEnrichmentService,
-            PubSub.unbounded().pipe(
+          }),
+          (effect) =>
+            PubSub.unbounded<ProjectEnrichment.ProjectEnrichmentChange>().pipe(
               Effect.tap(PubSub.shutdown),
-              Effect.map(
-                (changes) =>
-                  ({
+              Effect.flatMap((changes) =>
+                effect.pipe(
+                  provideServiceOverride(ProjectEnrichment.ProjectEnrichmentService, {
                     subscribeChanges: PubSub.subscribe(changes),
-                  }) as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"],
+                  }),
+                ),
               ),
             ),
-          ),
         );
 
       // 1. 900 filtered subagent events emit only a verified synchronized marker at 10,900.
@@ -718,26 +974,31 @@ it.effect(
               ...store,
               streamProjectedApplicationEvents: () => Stream.empty,
             }),
-            Effect.provideService(ThreadManagement.ThreadManagementService, {
+            provideServiceOverride(ThreadManagement.ThreadManagementService, {
               listActiveSubagentThreadIds: () => Effect.succeed([subagentId]),
-            } as unknown as ThreadManagement.ThreadManagementService["Service"]),
-            Effect.provideService(ProjectStore.ProjectStoreV2, {
+            }),
+            provideServiceOverride(ProjectStore.ProjectStoreV2, {
               listShells: () => Effect.succeed([]),
-            } as unknown as ProjectStore.ProjectStoreV2["Service"]),
-            Effect.provideService(ProjectService.ProjectService, {
-              getShell: () => Effect.fail("project read failed"),
-            } as unknown as ProjectService.ProjectService["Service"]),
-            Effect.provideServiceEffect(
-              ProjectEnrichment.ProjectEnrichmentService,
-              PubSub.unbounded().pipe(
-                Effect.map(
-                  (changes) =>
-                    ({
+            }),
+            provideServiceOverride(ProjectService.ProjectService, {
+              getShell: () =>
+                Effect.fail(
+                  new ProjectService.ProjectOperationError({
+                    operation: "read-project",
+                    cause: "project read failed",
+                  }),
+                ),
+            }),
+            (effect) =>
+              PubSub.unbounded<ProjectEnrichment.ProjectEnrichmentChange>().pipe(
+                Effect.flatMap((changes) =>
+                  effect.pipe(
+                    provideServiceOverride(ProjectEnrichment.ProjectEnrichmentService, {
                       subscribeChanges: PubSub.subscribe(changes),
-                    }) as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"],
+                    }),
+                  ),
                 ),
               ),
-            ),
             Effect.exit,
           );
           assert.isTrue(Exit.isFailure(exit));
@@ -920,7 +1181,7 @@ it.live.each(["events", "changes", "live", "live-compact-deltas"] as const)(
           );
         });
       const shell = (id: string, parent: string | null, title: string | null = null) =>
-        ({
+        makeTestThreadShell({
           id: ThreadId.make(id),
           projectId: ProjectId.make("project:wake"),
           title: title ?? id,
@@ -938,7 +1199,7 @@ it.live.each(["events", "changes", "live", "live-compact-deltas"] as const)(
           activityRunStatus: title === null ? null : "running",
           pendingRuntimeRequest: null,
           pendingBackgroundTasks: [],
-        }) as unknown as OrchestrationV2ThreadShell;
+        });
       const root = shell("thread:root", null);
       const middle = shell("thread:middle", "thread:root");
       let child = shell("thread:child", "thread:middle");
@@ -989,11 +1250,11 @@ it.live.each(["events", "changes", "live", "live-compact-deltas"] as const)(
             Stream.runCollect,
           ),
         ),
-        Effect.provideService(ThreadManagement.ThreadManagementService, {
+        provideServiceOverride(ThreadManagement.ThreadManagementService, {
           listActiveSubagentThreadIds: () => Effect.succeed([middle.id, child.id]),
-          getThreadShell: (threadId: string) =>
+          getThreadShell: (threadId) =>
             Effect.sync(() => rows().find((row) => row.id === threadId) ?? null),
-          getShellSnapshot: (options?: { readonly threadIds?: ReadonlyArray<string> }) =>
+          getShellSnapshot: (options) =>
             Effect.sync(() => ({
               schemaVersion: 1,
               snapshotSequence: 0,
@@ -1008,34 +1269,29 @@ it.live.each(["events", "changes", "live", "live-compact-deltas"] as const)(
                 hasRemoteTasks: false,
               })),
             ),
-          readShellSnapshot: (options: { readonly threadIds?: ReadonlyArray<string> }) =>
+          readShellSnapshot: (options) =>
             Effect.succeed(
               Effect.sync(() => ({
                 schemaVersion: 1,
                 snapshotSequence: 0,
-                threads: rows().filter((row) => options.threadIds?.includes(row.id) ?? true),
+                threads: rows().filter((row) => options?.threadIds?.includes(row.id) ?? true),
                 archivedThreads: [],
               })),
             ),
-        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
-        Effect.provideService(ProjectStore.ProjectStoreV2, {
+        }),
+        provideServiceOverride(ProjectStore.ProjectStoreV2, {
           listShells: () => Effect.succeed([]),
-        } as unknown as ProjectStore.ProjectStoreV2["Service"]),
-        Effect.provideService(
-          ProjectService.ProjectService,
-          {} as unknown as ProjectService.ProjectService["Service"],
-        ),
-        Effect.provideServiceEffect(
-          ProjectEnrichment.ProjectEnrichmentService,
-          PubSub.unbounded().pipe(
-            Effect.map(
-              (changes) =>
-                ({
+        }),
+        (effect) =>
+          PubSub.unbounded<ProjectEnrichment.ProjectEnrichmentChange>().pipe(
+            Effect.flatMap((changes) =>
+              effect.pipe(
+                provideServiceOverride(ProjectEnrichment.ProjectEnrichmentService, {
                   subscribeChanges: PubSub.subscribe(changes),
-                }) as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"],
+                }),
+              ),
             ),
           ),
-        ),
       );
 
       // The client's reducer commits a cursor after each item, and the completion marker moves it
@@ -1117,7 +1373,8 @@ it.effect("shares each live event item across subscribers and dedupes bodies per
       }
       return value;
     };
-    const live: ReadonlyArray<OrchestrationV2StoredEvent> = freeze([
+    let serializedEvents = 0;
+    const rawLive: ReadonlyArray<OrchestrationV2StoredEvent> = [
       {
         sequence: 1,
         commandId: null,
@@ -1165,20 +1422,25 @@ it.effect("shares each live event item across subscribers and dedupes bodies per
           },
         },
       },
-    ] as ReadonlyArray<OrchestrationV2StoredEvent>);
-    const stringify = yield* Effect.acquireRelease(
-      Effect.sync(() => vi.spyOn(JSON, "stringify")),
-      (spy) => Effect.sync(() => spy.mockRestore()),
-    );
+    ];
+    for (const entry of rawLive) {
+      Object.defineProperty(entry.event, "toJSON", {
+        value() {
+          serializedEvents += 1;
+          return { ...entry.event };
+        },
+      });
+    }
+    const live = freeze(rawLive);
     // The EventSink hands every subscriber the same projected objects.
     const subscribe = (acceptDedupedBodies: boolean) =>
       subscribeOrchestrationV2Thread({ threadId, afterSequence: 0, acceptDedupedBodies }).pipe(
         Effect.flatMap(Stream.runCollect),
         Effect.map((items) => Array.from(items)),
-        Effect.provideService(ThreadManagement.ThreadManagementService, {
+        provideServiceOverride(ThreadManagement.ThreadManagementService, {
           ensureLegacyTranscript: () => Effect.void,
           streamStoredEventsFrom: () => Stream.fromIterable(live),
-        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+        }),
       );
     const [deduped, first, second] = yield* Effect.forEach([true, false, false], subscribe);
 
@@ -1194,10 +1456,7 @@ it.effect("shares each live event item across subscribers and dedupes bodies per
       textOmitted: true,
     });
     // The live buffer sizes each shared item once, not once per subscriber.
-    assert.lengthOf(
-      stringify.mock.calls.filter(([value]) => value?.kind === "event"),
-      live.length,
-    );
+    assert.equal(serializedEvents, live.length);
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
@@ -1244,9 +1503,9 @@ it.effect("shell enrichment loads only projects at refreshed workspace roots", (
       afterSequence: 0,
       requestCompletionMarker: true,
     }).pipe(
-      Effect.provideService(ThreadManagement.ThreadManagementService, {
+      provideServiceOverride(ThreadManagement.ThreadManagementService, {
         listActiveSubagentThreadIds: () => Effect.succeed([]),
-      } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+      }),
       Effect.provideService(ProjectStore.ProjectStoreV2, {
         ...projects,
         listShells: (options) =>
@@ -1254,14 +1513,10 @@ it.effect("shell enrichment loads only projects at refreshed workspace roots", (
             .listShells(options)
             .pipe(Effect.tap((rows) => Effect.sync(() => rowsRead.push(rows.length)))),
       }),
-      Effect.provideService(
-        ProjectService.ProjectService,
-        {} as ProjectService.ProjectService["Service"],
-      ),
-      Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
+      provideServiceOverride(ProjectEnrichment.ProjectEnrichmentService, {
         subscribeChanges: PubSub.subscribe(changes),
         getAvailable: () => Effect.succeed(unresolved),
-      } as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+      }),
     );
     const [refresh] = yield* stream.pipe(
       Stream.tap((item) =>
@@ -1287,159 +1542,559 @@ it.effect("shell enrichment loads only projects at refreshed workspace roots", (
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
-it.effect("shell snapshots omit idle children and older settled threads only on request", () =>
+it.effect("on-demand clients get provider config without workspace snapshots", () =>
   Effect.gen(function* () {
-    const shell = (
-      id: string,
-      parent: string | null,
-      activityRunStatus: "running" | null,
-      settledDaysAgo: number | null = null,
-      root = parent ?? id,
-    ) =>
-      ({
-        id: ThreadId.make(id),
-        projectId: "project",
-        archivedAt: null,
-        status: activityRunStatus ?? "completed",
-        activityRunStatus,
-        pendingRuntimeRequest: null,
-        pendingBackgroundTasks: [],
-        settledOverride: settledDaysAgo === null ? null : "settled",
-        settledAt:
-          settledDaysAgo === null ? null : DateTime.makeUnsafe(-settledDaysAgo * 86_400_000),
-        lineage: {
-          parentThreadId: parent === null ? null : ThreadId.make(parent),
-          relationshipToParent: parent === null ? null : "subagent",
-          rootThreadId: ThreadId.make(root),
+    const instanceId = ProviderInstanceId.make("claudeAgent");
+    const snapshotFor = (cwd: string, checkedAt: string) => ({
+      cwd,
+      checkedAt,
+      slashCommands: [{ name: `${cwd.slice(1)}-command` }],
+      skills: [],
+    });
+    const provider: ServerProvider = {
+      instanceId,
+      driver: ProviderDriverKind.make("claudeAgent"),
+      enabled: true,
+      installed: true,
+      version: "1.0.0",
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-10-25T00:00:00.000Z",
+      models: [],
+      slashCommands: [{ name: "machine-command", description: "A machine command" }],
+      skills: [
+        {
+          name: "machine-skill",
+          description: "Machine skill",
+          path: "/skills/machine-skill",
+          enabled: true,
         },
-      }) as unknown as OrchestrationV2ThreadShell;
-    const threads = [
-      shell("parent", null, null),
-      shell("idle", "parent", null),
-      shell("live", "parent", "running"),
-      ...Array.from({ length: 25 }, (_, index) => shell(`recent-${index}`, null, null, 1)),
-      shell("old", null, null, 30),
-      shell("remote-parent", null, null, 40),
-      shell("remote-child-parent", "parent", null),
-      // A live grandchild keeps the idle subagent between it and its root.
-      shell("chain-middle", "parent", null),
-      shell("chain-leaf", "chain-middle", "running", null, "parent"),
-      // A dormant chain is left out, but its older settled root stays listed.
-      shell("nested-root", null, null, 50),
-      shell("nested-middle", "nested-root", null),
-      shell("nested-leaf", "nested-middle", null, null, "nested-root"),
-    ];
-    const firstSnapshot = (input: {
-      readonly omitIdleSubagents?: boolean;
-      readonly omitOlderSettled?: boolean;
-    }) =>
-      subscribeOrchestrationV2Shell(input).pipe(
-        Effect.flatMap((stream) => stream.pipe(Stream.take(1), Stream.runCollect)),
-        Effect.map(([item]) => (item?.kind === "snapshot" ? item.snapshot : null)),
-        Effect.provideService(ThreadManagement.ThreadManagementService, {
-          listActiveShellIndex: () =>
-            Effect.succeed(
-              threads.map((thread) => ({
-                ...thread,
-                pinnedAt: null,
-                snoozedUntil: null,
-                mayBeLive: thread.activityRunStatus !== null,
-                hasRemoteTasks: thread.id.startsWith("remote-"),
-              })),
-            ),
-          readShellSnapshot: (options?: { readonly threadIds?: ReadonlyArray<string> }) =>
-            Effect.succeed(
-              Effect.succeed({
-                schemaVersion: 1,
-                snapshotSequence: 0,
-                threads: threads.filter(
-                  (thread) => options?.threadIds?.includes(thread.id) ?? true,
-                ),
-                archivedThreads: [],
-              }),
-            ),
-        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
-        Effect.provideService(ProjectStore.ProjectStoreV2, {
-          listShells: () => Effect.succeed([]),
-        } as unknown as ProjectStore.ProjectStoreV2["Service"]),
-        Effect.provideService(ProjectService.ProjectService, {
-          getShell: () => Effect.succeedNone,
-        } as unknown as ProjectService.ProjectService["Service"]),
-        Effect.provideServiceEffect(
-          ProjectEnrichment.ProjectEnrichmentService,
-          PubSub.unbounded().pipe(
-            Effect.map(
-              (changes) =>
-                ({
-                  subscribeChanges: PubSub.subscribe(changes),
-                }) as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"],
-            ),
-          ),
+      ],
+      workspaceSnapshots: [
+        snapshotFor("/a", "2026-10-25T00:00:00.000Z"),
+        snapshotFor("/b", "2026-10-25T00:00:00.000Z"),
+      ],
+    };
+    let scansCwd = true;
+    let registryProviders: ReadonlyArray<ServerProvider> = [provider];
+    const providerChanges = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
+    const pulled = yield* Queue.unbounded<void>();
+    const responses = yield* Queue.unbounded<unknown>();
+    const makeOnDemandInstance = () =>
+      makeTestProviderInstance({
+        instanceId,
+        driverKind: ProviderDriverKind.make("claudeAgent"),
+        ...(scansCwd
+          ? { snapshotForCwd: () => Effect.die("snapshotForCwd is not called in this test") }
+          : {}),
+      });
+    const configRpcServices = Layer.mergeAll(
+      overrideService(ProviderRegistry.ProviderRegistry, {
+        getProviders: Effect.sync(() => registryProviders),
+        streamChanges: Stream.fromQueue(providerChanges).pipe(
+          Stream.tap(() => Queue.offer(pulled, undefined)),
         ),
-      );
-
-    const recent = threads.slice(3, 28).map((thread) => thread.id);
-    const full = yield* firstSnapshot({});
-    assert.deepEqual(
-      full?.threads.map((thread) => thread.id),
-      threads.map((thread) => thread.id),
+        refresh: () => Effect.sync(() => registryProviders),
+        refreshWorkspaceSnapshot: () => Effect.sync(() => registryProviders),
+      }),
+      overrideService(ProjectService.ProjectService, {
+        workspaceScanDirectory: (cwd) => Effect.succeed(cwd),
+      }),
+      overrideService(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+        listInstances: Effect.sync(() => [makeOnDemandInstance()]),
+        getInstance: () => Effect.sync(() => makeOnDemandInstance()),
+      }),
     );
-    assert.isUndefined(full?.olderSettled);
-    const withoutChildren = yield* firstSnapshot({ omitIdleSubagents: true });
-    assert.deepEqual(
-      withoutChildren?.threads.map((thread) => thread.id),
-      [
-        "parent",
-        "live",
-        ...recent,
-        "old",
-        "remote-parent",
-        "remote-child-parent",
-        "chain-middle",
-        "chain-leaf",
-        "nested-root",
-      ],
-    );
-    // A linked environment's clients nest its task under its parent, so that parent stays: an
-    // older settled thread or an idle subagent.
-    const withoutOld = yield* firstSnapshot({ omitIdleSubagents: true, omitOlderSettled: true });
-    assert.deepEqual(
-      withoutOld?.threads.map((thread) => thread.id),
-      [
-        "parent",
-        "live",
-        ...recent,
-        "remote-parent",
-        "remote-child-parent",
-        "chain-middle",
-        "chain-leaf",
-        "nested-root",
-      ],
-    );
-    assert.deepEqual(withoutOld?.olderSettled?.counts, [
-      { projectId: ProjectId.make("project"), count: 3 },
+    const server = yield* RpcServer.makeNoSerialization(
+      RpcGroup.make(WsSubscribeServerConfigRpc, WsServerRefreshProvidersRpc),
+      {
+        ...WS_RPC_SERVER_OPTIONS,
+        onFromServer: (response) =>
+          response._tag === "Chunk"
+            ? Effect.forEach(response.values, (value) => Queue.offer(responses, value), {
+                discard: true,
+              })
+            : response._tag === "Exit" && response.exit._tag === "Success"
+              ? Queue.offer(responses, response.exit.value)
+              : Effect.void,
+      },
+    ).pipe(Effect.provide(Ws.layerServerConfigWsRpc.pipe(Layer.provide(configRpcServices))));
+    const configRequest = RpcMessage.RequestId("config");
+    yield* server.write(0, {
+      _tag: "Request",
+      id: configRequest,
+      tag: WS_METHODS.subscribeServerConfig,
+      payload: { workspaceSnapshotsOnDemand: true, providerCatalogsOnDemand: true },
+      headers: Headers.empty,
+    });
+    const snapshot = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+    if (snapshot.type !== "snapshot") return yield* Effect.die("Missing initial snapshot");
+    assert.isUndefined(snapshot.config.providers[0]?.workspaceSnapshots);
+    // The cwd snapshot the client fetches carries the catalog, so only command names are sent.
+    assert.deepEqual(snapshot.config.providers[0]?.slashCommands, [{ name: "machine-command" }]);
+    assert.deepEqual(snapshot.config.providers[0]?.skills, [
+      { name: "machine-skill", path: "/skills/machine-skill", enabled: true },
     ]);
-  }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+    yield* server.write(0, { _tag: "Ack", requestId: configRequest });
+
+    // A rescan that only touches a snapshot sends nothing; the next real change does.
+    yield* Queue.offer(providerChanges, [
+      { ...provider, workspaceSnapshots: [snapshotFor("/a", "2026-10-25T00:05:00.000Z")] },
+    ]);
+    yield* Queue.take(pulled);
+    yield* TestClock.adjust("1 second");
+    // Coder: no `/usage-limits` (API usage only); any late command stands in.
+    // Late command discovery still reaches the client, so it refetches its cwd snapshot.
+    yield* Queue.offer(providerChanges, [
+      {
+        ...provider,
+        status: "warning",
+        slashCommands: [...provider.slashCommands, { name: "late-command" }],
+      },
+    ]);
+    yield* Queue.take(pulled);
+    yield* TestClock.adjust("1 second");
+    const update = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+    if (update.type !== "providerStatuses") return yield* Effect.die("Expected provider update");
+    assert.equal(update.payload.providers[0]?.status, "warning");
+    assert.isUndefined(update.payload.providers[0]?.workspaceSnapshots);
+    assert.deepEqual(update.payload.providers[0]?.slashCommands, [
+      { name: "machine-command" },
+      { name: "late-command" },
+    ]);
+    yield* server.write(0, { _tag: "Ack", requestId: configRequest });
+    // A replacement that cannot scan a cwd sends its full machine catalog.
+    scansCwd = false;
+    yield* Queue.offer(providerChanges, [{ ...provider, status: "warning" }]);
+    yield* Queue.take(pulled);
+    yield* TestClock.adjust("1 second");
+    const replaced = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+    if (replaced.type !== "providerStatuses") return yield* Effect.die("Expected provider update");
+    assert.deepEqual(replaced.payload.providers[0]?.slashCommands, provider.slashCommands);
+    assert.deepEqual(replaced.payload.providers[0]?.skills, provider.skills);
+
+    yield* server.write(0, {
+      _tag: "Request",
+      id: RpcMessage.RequestId("refresh"),
+      tag: WS_METHODS.serverRefreshProviders,
+      payload: { instanceId, cwd: "/b", workspaceSnapshotsOnDemand: true },
+      headers: Headers.empty,
+    });
+    const refreshed = (yield* Queue.take(responses)) as {
+      readonly providers: ReadonlyArray<ServerProvider>;
+    };
+    assert.deepEqual(
+      refreshed.providers.map((entry) => [entry.workspaceSnapshots, entry.slashCommands]),
+      [[[snapshotFor("/b", "2026-10-25T00:00:00.000Z")], []]],
+    );
+    // A failed scan still gives a client without the machine catalog its commands.
+    scansCwd = true;
+    yield* server.write(0, {
+      _tag: "Request",
+      id: RpcMessage.RequestId("refresh-failed-scan"),
+      tag: WS_METHODS.serverRefreshProviders,
+      payload: {
+        instanceId,
+        cwd: "/c",
+        workspaceSnapshotsOnDemand: true,
+        providerCatalogsOnDemand: true,
+      },
+      headers: Headers.empty,
+    });
+    const fallback = (yield* Queue.take(responses)) as {
+      readonly providers: ReadonlyArray<ServerProvider>;
+    };
+    assert.deepEqual(fallback.providers[0]?.workspaceSnapshots, [
+      {
+        cwd: "/c",
+        checkedAt: provider.checkedAt,
+        slashCommands: provider.slashCommands,
+        slashCommandsPending: true,
+        skills: provider.skills,
+      },
+    ]);
+    yield* server.write(0, { _tag: "Interrupt", requestId: configRequest, interruptors: [] });
+
+    // A client that takes digests and deltas, against a catalog of over 200 KB.
+    const heavy: ServerProvider = {
+      ...provider,
+      slashCommands: [
+        ...Array.from({ length: 250 }, (_, index) => ({
+          name: `command-${index}`,
+          description: "d".repeat(400),
+        })),
+        { name: "compact", description: "Compact the conversation" },
+      ],
+      skills: Array.from({ length: 200 }, (_, index) => ({
+        name: `skill-${index}`,
+        description: "d".repeat(500),
+        path: `/home/user/.claude/skills/skill-${index}/SKILL.md`,
+        enabled: true,
+      })),
+    };
+    registryProviders = [heavy];
+    const lightRequest = RpcMessage.RequestId("light-config");
+    yield* server.write(0, {
+      _tag: "Request",
+      id: lightRequest,
+      tag: WS_METHODS.subscribeServerConfig,
+      payload: {
+        workspaceSnapshotsOnDemand: true,
+        providerCatalogsOnDemand: true,
+        providerCatalogDigests: true,
+        providerStatusDeltas: true,
+      },
+      headers: Headers.empty,
+    });
+    const light = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+    if (light.type !== "snapshot") return yield* Effect.die("Missing light snapshot");
+    const digest = light.config.providers[0]?.catalogDigest;
+    assert.isString(digest);
+    assert.deepEqual(
+      [light.config.providers[0]?.slashCommands, light.config.providers[0]?.skills],
+      [[{ name: "compact" }], []],
+    );
+    // Budget for the first config a phone decodes: the catalog stays out of it.
+    assert.isBelow(JSON.stringify(light.config.providers).length, 1024);
+    yield* server.write(0, { _tag: "Ack", requestId: lightRequest });
+
+    // A probe that only restamps checkedAt sends nothing: the next push is the 00:10 one below.
+    yield* Queue.offer(providerChanges, [{ ...heavy, checkedAt: "2026-10-25T00:01:00.000Z" }]);
+    yield* Queue.take(pulled);
+    yield* TestClock.adjust("1 second");
+
+    // A health check sends the provider without the lists the client already holds.
+    yield* Queue.offer(providerChanges, [{ ...heavy, checkedAt: "2026-10-25T00:10:00.000Z" }]);
+    yield* Queue.take(pulled);
+    yield* TestClock.adjust("1 second");
+    const delta = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+    if (delta.type !== "providerStatusDeltas") return yield* Effect.die("Expected provider deltas");
+    assert.deepEqual(
+      delta.payload.providers.map((entry) => [
+        entry.checkedAt,
+        entry.catalogDigest,
+        entry.models,
+        entry.slashCommands,
+        entry.skills,
+      ]),
+      [["2026-10-25T00:10:00.000Z", digest, undefined, undefined, undefined]],
+    );
+    yield* server.write(0, { _tag: "Ack", requestId: lightRequest });
+
+    // A backward checkedAt change is emitted immediately instead of being suppressed.
+    yield* Queue.offer(providerChanges, [{ ...heavy, checkedAt: "2026-10-25T00:09:00.000Z" }]);
+    yield* Queue.take(pulled);
+    yield* TestClock.adjust("1 second");
+    const backward = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+    if (backward.type !== "providerStatusDeltas") {
+      return yield* Effect.die("Expected provider deltas");
+    }
+    assert.equal(backward.payload.providers[0]?.checkedAt, "2026-10-25T00:09:00.000Z");
+    yield* server.write(0, { _tag: "Ack", requestId: lightRequest });
+
+    // A changed description changes the digest, so the client loads the lists again.
+    yield* Queue.offer(providerChanges, [
+      {
+        ...heavy,
+        checkedAt: "2026-10-25T00:20:00.000Z",
+        skills: heavy.skills.map((skill, index) =>
+          index === 0 ? { ...skill, description: "changed" } : skill,
+        ),
+      },
+    ]);
+    yield* Queue.take(pulled);
+    yield* TestClock.adjust("1 second");
+    const redescribed = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+    if (redescribed.type !== "providerStatusDeltas") {
+      return yield* Effect.die("Expected provider deltas");
+    }
+    assert.notEqual(redescribed.payload.providers[0]?.catalogDigest, digest);
+    yield* server.write(0, { _tag: "Ack", requestId: lightRequest });
+
+    // A caller that only waits for a machine refresh gets no provider list back.
+    yield* server.write(0, {
+      _tag: "Request",
+      id: RpcMessage.RequestId("refresh-omitted"),
+      tag: WS_METHODS.serverRefreshProviders,
+      payload: { workspaceSnapshotsOnDemand: true, omitProviders: true },
+      headers: Headers.empty,
+    });
+    assert.deepEqual(yield* Queue.take(responses), { providers: [] });
+
+    // The cwd snapshot brings the lists the digest stands for, under the same digest.
+    yield* server.write(0, {
+      _tag: "Request",
+      id: RpcMessage.RequestId("refresh-machine-catalog"),
+      tag: WS_METHODS.serverRefreshProviders,
+      payload: {
+        instanceId,
+        cwd: "/b",
+        workspaceSnapshotsOnDemand: true,
+        providerCatalogsOnDemand: true,
+        omitProviders: true,
+        machineCatalog: true,
+      },
+      headers: Headers.empty,
+    });
+    const loaded = (yield* Queue.take(responses)) as {
+      readonly providers: ReadonlyArray<ServerProvider>;
+    };
+    assert.equal(loaded.providers[0]?.catalogDigest, digest);
+    assert.deepEqual(loaded.providers[0]?.slashCommands[0], { name: "command-0" });
+    assert.deepEqual(loaded.providers[0]?.skills[0], {
+      name: "skill-0",
+      path: "/home/user/.claude/skills/skill-0/SKILL.md",
+      enabled: true,
+    });
+    assert.lengthOf(loaded.providers[0]?.workspaceSnapshots ?? [], 1);
+    yield* server.write(0, { _tag: "Interrupt", requestId: lightRequest, interruptors: [] });
+
+    // A client that never reads keybindings and takes capability profiles gets neither the
+    // keybindings nor the repeated option descriptors; an older client's snapshot is unchanged.
+    const effort = {
+      id: "effort",
+      label: "Effort",
+      type: "select" as const,
+      options: [{ id: "low", label: "Low" }],
+    };
+    const withModels: ServerProvider = {
+      ...provider,
+      models: ["a", "b", "c"].map((slug) => ({
+        slug,
+        name: slug,
+        isCustom: false,
+        capabilities: { optionDescriptors: [effort] },
+      })),
+    };
+    registryProviders = [withModels];
+    const snapshotWith = (id: string, payload: object) =>
+      Effect.gen(function* () {
+        const requestId = RpcMessage.RequestId(id);
+        yield* server.write(0, {
+          _tag: "Request",
+          id: requestId,
+          tag: WS_METHODS.subscribeServerConfig,
+          payload,
+          headers: Headers.empty,
+        });
+        const event = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+        if (event.type !== "snapshot" && event.type !== "compactSnapshot") {
+          return yield* Effect.die("Missing snapshot");
+        }
+        yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
+        return event;
+      });
+    const legacy = yield* snapshotWith("legacy-config", { workspaceSnapshotsOnDemand: true });
+    const slim = yield* snapshotWith("slim-config", {
+      workspaceSnapshotsOnDemand: true,
+      omitKeybindings: true,
+      modelCapabilityProfiles: true,
+    });
+    assert.equal(legacy.type, "snapshot");
+    assert.isAbove(legacy.config.keybindings.length, 0);
+    assert.deepEqual(
+      legacy.config.providers[0]?.models.map((model) => model.capabilities),
+      [0, 1, 2].map(() => ({ optionDescriptors: [effort] })),
+    );
+    if (slim.type !== "compactSnapshot") return yield* Effect.die("Expected a compact snapshot");
+    assert.deepEqual([slim.config.keybindings, slim.config.issues], [[], []]);
+    assert.deepEqual(slim.config.modelCapabilityProfiles, { p0: [effort] });
+    assert.deepEqual(
+      slim.config.providers[0]?.models.map((model) => model.capabilities),
+      [0, 1, 2].map(() => ({ optionProfileId: "p0" })),
+    );
+  }).pipe(Effect.provide(Layer.fresh(layerConfigSources))),
 );
 
-// Coder: upstream's config-RPC buffering and on-demand workspace snapshot tests build upstream's
-// session-scoped `layerWsRpc` with mocks of the auth, preview, device, and usage services the
-// helper does not serve; the helper's `subscribeServerConfig` keeps upstream's
-// subscribe-before-snapshot order and strips workspace snapshots the same way. Upstream's
-// failed-publish remote refresh test (#29688) and missing-worktree skills test (#32471) build
-// the same layer, so they are not carried either. Nor are these upstream cases on that layer (or
-// on its `callOmittableShellWire` harness): "compact ServerConfig cuts bootstrap and
-// settings-edit RX bytes…" (#48486), "falls back to full settings and keybindings when defaults
-// digests are missing or mismatched" (#48446), "subscribeServerConfig with checkStampDeltas…"
-// (#48446), "getThreadFamily with compactShell and compactIds…" (#48483), "getWorktreeThreadIds
-// returns both active and archived threads…" (#48483) and its symlink alias case (#53454),
-// "getThreadProjection serves targeted
-// slices…" (#48480), "searchThread and searchThreadStream resolve skills from
-// ProviderRegistry…" (#48467), and "vcs.refreshStatus omits the full status payload when
-// omitResult is true" (#48467), "a scratch folder whose Git check recovers after the snapshot
-// reaches the client" (#51212), and "on-demand clients get provider config without workspace
-// snapshots" with its kept `compact` command (#50818). Its discoveryDeltas case is cut with
-// discovery (see Contracts).
+it.effect(
+  "subscribeServerConfig with checkStampDeltas emits compact checkStampsUpdated deltas without resending catalogs",
+  () =>
+    Effect.gen(function* () {
+      const instanceId = ProviderInstanceId.make("claudeAgent");
+      const initialProvider: ServerProvider = {
+        instanceId,
+        driver: ProviderDriverKind.make("claudeAgent"),
+        enabled: true,
+        installed: true,
+        version: "1.0.0",
+        status: "ready",
+        auth: { status: "authenticated" },
+        checkedAt: "2026-10-25T00:00:00.000Z",
+        models: Array.from({ length: 40 }, (_, index) => ({
+          slug: `model-${index}`,
+          name: `Model ${index}`,
+          isCustom: false,
+          capabilities: null,
+        })),
+        slashCommands: Array.from({ length: 80 }, (_, index) => ({
+          name: `command-${index}`,
+          description: "d".repeat(200),
+        })),
+        skills: Array.from({ length: 60 }, (_, index) => ({
+          name: `skill-${index}`,
+          description: "s".repeat(200),
+          path: `/home/user/.claude/skills/skill-${index}/SKILL.md`,
+          enabled: true,
+        })),
+        usageLimits: {
+          checkedAt: "2026-10-25T00:00:00.000Z",
+          windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 10 }],
+        },
+        versionAdvisory: {
+          status: "current",
+          currentVersion: "1.0.0",
+          latestVersion: "1.0.0",
+          updateCommand: null,
+          canUpdate: false,
+          checkedAt: "2026-10-25T00:00:00.000Z",
+          message: null,
+        },
+      };
+      const providerChanges = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
+      const providerPulled = yield* Queue.unbounded<void>();
+      const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
+      const configRpcServices = Layer.mergeAll(
+        overrideService(ProviderRegistry.ProviderRegistry, {
+          getProviders: Effect.succeed([initialProvider]),
+          streamChanges: Stream.fromQueue(providerChanges).pipe(
+            Stream.tap(() => Queue.offer(providerPulled, undefined)),
+          ),
+        }),
+        overrideService(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+          listInstances: Effect.succeed([
+            makeTestProviderInstance({
+              instanceId,
+              driverKind: ProviderDriverKind.make("claudeAgent"),
+              snapshotForCwd: () => Effect.die("snapshotForCwd is not called in this test"),
+            }),
+          ]),
+        }),
+      );
+
+      const server = yield* RpcServer.makeNoSerialization(
+        RpcGroup.make(WsSubscribeServerConfigRpc),
+        {
+          ...WS_RPC_SERVER_OPTIONS,
+          onFromServer: (response) =>
+            response._tag === "Chunk"
+              ? Effect.forEach(response.values, (event) => Queue.offer(responses, event), {
+                  discard: true,
+                })
+              : Effect.void,
+        },
+      ).pipe(Effect.provide(Ws.layerServerConfigWsRpc.pipe(Layer.provide(configRpcServices))));
+
+      const requestId = RpcMessage.RequestId("check-stamps");
+      const ack = server.write(0, { _tag: "Ack", requestId });
+      yield* server.write(0, {
+        _tag: "Request",
+        id: requestId,
+        tag: WS_METHODS.subscribeServerConfig,
+        payload: {
+          workspaceSnapshotsOnDemand: true,
+          providerCatalogsOnDemand: true,
+          providerCatalogDigests: true,
+          providerStatusDeltas: true,
+          checkStampDeltas: true,
+        },
+        headers: Headers.empty,
+      });
+
+      const snapshot = yield* Queue.take(responses);
+      assert.equal(snapshot.type, "snapshot");
+      yield* ack;
+      // 1. Provider health tick with only checkedAt changes sends a tiny checkStampsUpdated delta.
+      yield* Queue.offer(providerChanges, [
+        {
+          ...initialProvider,
+          checkedAt: "2026-10-25T00:05:00.000Z",
+          usageLimits: {
+            ...initialProvider.usageLimits!,
+            checkedAt: "2026-10-25T00:05:00.000Z",
+          },
+        },
+      ]);
+      yield* Queue.take(providerPulled);
+      yield* TestClock.adjust("1 second");
+      const providerStampEvent = yield* Queue.take(responses);
+      assert.deepEqual(providerStampEvent, {
+        version: 1,
+        type: "checkStampsUpdated",
+        payload: {
+          providers: [
+            {
+              instanceId,
+              checkedAt: "2026-10-25T00:05:00.000Z",
+              usageLimitsCheckedAt: "2026-10-25T00:05:00.000Z",
+            },
+          ],
+        },
+      });
+      assert.isBelow(JSON.stringify(providerStampEvent).length, 256);
+      yield* ack;
+
+      // Coder: no usage-limit sources (API usage only), so no source stamps.
+      // 2. A real quota change still delivers providerStatusDeltas (still omitting unchanged catalogs).
+      yield* Queue.offer(providerChanges, [
+        {
+          ...initialProvider,
+          checkedAt: "2026-10-25T00:10:00.000Z",
+          usageLimits: {
+            checkedAt: "2026-10-25T00:10:00.000Z",
+            windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 25 }],
+          },
+        },
+      ]);
+      yield* Queue.take(providerPulled);
+      yield* TestClock.adjust("1 second");
+      const realProviderDelta = yield* Queue.take(responses);
+      assert.equal(realProviderDelta.type, "providerStatusDeltas");
+      if (realProviderDelta.type === "providerStatusDeltas") {
+        assert.equal(realProviderDelta.payload.providers[0]?.models, undefined);
+        assert.equal(realProviderDelta.payload.providers[0]?.slashCommands, undefined);
+        assert.equal(realProviderDelta.payload.providers[0]?.skills, undefined);
+        assert.equal(
+          realProviderDelta.payload.providers[0]?.usageLimits?.windows[0]?.usedPercent,
+          25,
+        );
+      }
+      yield* ack;
+
+      yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
+    }).pipe(Effect.provide(Layer.fresh(layerConfigSources))),
+);
+
+it.effect("a git action that fails partway still refreshes the repository status", () =>
+  Effect.gen(function* () {
+    const failure = new GitManagerError({ operation: "test", cwd: "/repo", detail: "push failed" });
+    const refreshFailure = new GitManagerError({
+      operation: "refresh",
+      cwd: "/repo",
+      detail: "refresh failed",
+    });
+    const refreshed = yield* Deferred.make<string>();
+    const exit = yield* Ws.runGitStackedActionStream(
+      { actionId: "action", cwd: "/repo", action: "commit_push" },
+      {
+        gitWorkflow: { runStackedAction: () => Effect.fail(failure) },
+        refreshStatus: (cwd) =>
+          Ws.refreshGitStatus(
+            {
+              refreshStatus: (refreshCwd) =>
+                Deferred.succeed(refreshed, refreshCwd).pipe(
+                  Effect.andThen(Effect.fail(refreshFailure)),
+                ),
+            },
+            cwd,
+          ),
+        beforeCheckout: Effect.void,
+        onSuccess: () => Effect.void,
+      },
+    ).pipe(Stream.runDrain, Effect.exit);
+    assert.deepEqual(Exit.isFailure(exit) ? Cause.squash(exit.cause) : exit, failure);
+    assert.equal(yield* Deferred.await(refreshed), "/repo");
+  }),
+);
 
 // Pruned history cannot be replayed: a cursor below the boundary must resync from a snapshot,
 // or, for a shell client that loads it over HTTP, be told to without the server building one.
@@ -1487,23 +2142,26 @@ it.effect.each([
         return items;
       });
       const exit = yield* subscription.pipe(
-        Effect.provideService(ThreadManagement.ThreadManagementService, {
+        provideServiceOverride(ThreadManagement.ThreadManagementService, {
           ensureLegacyTranscript: () => Effect.void,
           getThreadSnapshot: () => Effect.die("snapshot"),
           listActiveShellIndex: () => Effect.die("snapshot"),
           readShellSnapshot: () => Effect.die("snapshot"),
           listActiveSubagentThreadIds: () => Effect.die("replay"),
-        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
-        Effect.provideService(ProjectStore.ProjectStoreV2, {
+        }),
+        provideServiceOverride(ProjectStore.ProjectStoreV2, {
           listShells: () => Effect.succeed([]),
-        } as unknown as ProjectStore.ProjectStoreV2["Service"]),
-        Effect.provideService(
-          ProjectService.ProjectService,
-          {} as ProjectService.ProjectService["Service"],
-        ),
-        Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
-          subscribeChanges: PubSub.subscribe(yield* PubSub.unbounded()),
-        } as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+        }),
+        (effect) =>
+          PubSub.unbounded<ProjectEnrichment.ProjectEnrichmentChange>().pipe(
+            Effect.flatMap((changes) =>
+              effect.pipe(
+                provideServiceOverride(ProjectEnrichment.ProjectEnrichmentService, {
+                  subscribeChanges: PubSub.subscribe(changes),
+                }),
+              ),
+            ),
+          ),
         Effect.exit,
       );
       assert.deepEqual(
@@ -1556,10 +2214,10 @@ it.effect("thread resume replays a deleted thread's deletion and nothing recorde
 
     const items = yield* subscribeOrchestrationV2Thread({ threadId, afterSequence: 0 }).pipe(
       Effect.flatMap(Stream.runCollect),
-      Effect.provideService(ThreadManagement.ThreadManagementService, {
+      provideServiceOverride(ThreadManagement.ThreadManagementService, {
         ensureLegacyTranscript: () => Effect.void,
         streamStoredEventsFrom: () => Stream.empty,
-      } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+      }),
     );
     assert.deepEqual(
       Array.from(items).map((item) => item.kind === "event" && item.event.type),
@@ -1692,10 +2350,10 @@ it.effect("subscribeOrchestrationV2Thread emits text-deltas only when opted in",
       }).pipe(
         Effect.flatMap(Stream.runCollect),
         Effect.map((items) => Array.from(items)),
-        Effect.provideService(ThreadManagement.ThreadManagementService, {
+        provideServiceOverride(ThreadManagement.ThreadManagementService, {
           ensureLegacyTranscript: () => Effect.void,
           streamStoredEventsFrom: () => Stream.fromIterable(liveEvents),
-        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+        }),
       );
 
     const legacyItems = yield* collect(false);
@@ -1784,10 +2442,10 @@ it.effect(
         }).pipe(
           Effect.flatMap(Stream.runCollect),
           Effect.map((items) => Array.from(items)),
-          Effect.provideService(ThreadManagement.ThreadManagementService, {
+          provideServiceOverride(ThreadManagement.ThreadManagementService, {
             ensureLegacyTranscript: () => Effect.void,
             streamStoredEventsFrom: () => Stream.fromIterable(live),
-          } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+          }),
         );
       const finalDelta = (sequence: number) => ({
         kind: "text-delta" as const,
@@ -2031,22 +2689,18 @@ it.effect(
         },
       ];
 
-      const makeLiveTailService = (
+      const provideLiveTailService = (
         events: ReadonlyArray<OrchestrationV2StoredEvent>,
         onAfterSequence?: (afterSequence: number | undefined) => void,
       ) =>
-        ({
+        provideServiceOverride(ThreadManagement.ThreadManagementService, {
           ensureLegacyTranscript: () => Effect.void,
-          streamStoredEventsFrom: (
-            input: Parameters<
-              ThreadManagement.ThreadManagementService["Service"]["streamStoredEventsFrom"]
-            >[0],
-          ) => {
+          streamStoredEventsFrom: (input) => {
             onAfterSequence?.(input?.afterSequence);
             const afterSequence = input?.afterSequence ?? 0;
             return Stream.fromIterable(events.filter((event) => event.sequence > afterSequence));
           },
-        }) as unknown as ThreadManagement.ThreadManagementService["Service"];
+        });
 
       let preDropTailAfterSequence: number | undefined;
       const preDropItems = yield* subscribeOrchestrationV2Thread({
@@ -2058,12 +2712,9 @@ it.effect(
       }).pipe(
         Effect.flatMap(Stream.runCollect),
         Effect.map((items) => Array.from(items)),
-        Effect.provideService(
-          ThreadManagement.ThreadManagementService,
-          makeLiveTailService(preDropLive, (afterSequence) => {
-            preDropTailAfterSequence = afterSequence;
-          }),
-        ),
+        provideLiveTailService(preDropLive, (afterSequence) => {
+          preDropTailAfterSequence = afterSequence;
+        }),
       );
       assert.equal(preDropTailAfterSequence, initialHighWater);
 
@@ -2146,12 +2797,9 @@ it.effect(
       }).pipe(
         Effect.flatMap(Stream.runCollect),
         Effect.map((items) => Array.from(items)),
-        Effect.provideService(
-          ThreadManagement.ThreadManagementService,
-          makeLiveTailService(liveTail, (afterSequence) => {
-            resumedTailAfterSequence = afterSequence;
-          }),
-        ),
+        provideLiveTailService(liveTail, (afterSequence) => {
+          resumedTailAfterSequence = afterSequence;
+        }),
       );
       assert.equal(resumedTailAfterSequence, replayEndSequence);
 
@@ -2165,12 +2813,9 @@ it.effect(
       }).pipe(
         Effect.flatMap(Stream.runCollect),
         Effect.map((items) => Array.from(items)),
-        Effect.provideService(
-          ThreadManagement.ThreadManagementService,
-          makeLiveTailService(liveTail, (afterSequence) => {
-            legacyTailAfterSequence = afterSequence;
-          }),
-        ),
+        provideLiveTailService(liveTail, (afterSequence) => {
+          legacyTailAfterSequence = afterSequence;
+        }),
       );
       assert.equal(legacyTailAfterSequence, replayEndSequence);
 
@@ -2180,48 +2825,15 @@ it.effect(
           Schema.decodeSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(item)))),
         );
 
-      const initialProjection: OrchestrationV2ThreadProjection = {
-        thread: {
+      const initialProjection = makeEmptyThreadProjection(
+        makeTestAppThread({
           id: threadId,
           projectId,
           title: "Resume delta test",
-          providerInstanceId: ProviderInstanceId.make("codex"),
-          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "default" },
-          runtimeMode: "approval-required",
-          interactionMode: "default",
-          branch: null,
-          worktreePath: null,
-          activeProviderThreadId: null,
-          lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
-          forkedFrom: null,
-          createdBy: "user",
-          creationSource: "web",
           createdAt: t0,
           updatedAt: t0,
-          archivedAt: null,
-          deletedAt: null,
-          settledOverride: null,
-          settledAt: null,
-          lastVisitedAt: null,
-        },
-        runs: [],
-        attempts: [],
-        nodes: [],
-        messages: [],
-        turnItems: [],
-        visibleTurnItems: [],
-        checkpointScopes: [],
-        checkpoints: [],
-        plans: [],
-        subagents: [],
-        runtimeRequests: [],
-        contextHandoffs: [],
-        contextTransfers: [],
-        providerSessions: [],
-        providerThreads: [],
-        providerTurns: [],
-        updatedAt: t0,
-      };
+        }),
+      );
       const seed = applyThreadStreamItem(initialThreadStreamState, {
         kind: "snapshot",
         snapshotSequence: 0,
@@ -2303,23 +2915,26 @@ it.effect.each(["thread", "shell"] as const)(
         return stream;
       }).pipe(
         Effect.provideService(Statement.CurrentTransformer, gateReplayRead),
-        Effect.provideService(ThreadManagement.ThreadManagementService, {
+        provideServiceOverride(ThreadManagement.ThreadManagementService, {
           ensureLegacyTranscript: () => Effect.void,
           getThreadSnapshot: () => Effect.die("snapshot"),
           listActiveShellIndex: () => Effect.die("snapshot"),
           readShellSnapshot: () => Effect.die("snapshot"),
           listActiveSubagentThreadIds: () => Effect.succeed([]),
-        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
-        Effect.provideService(ProjectStore.ProjectStoreV2, {
+        }),
+        provideServiceOverride(ProjectStore.ProjectStoreV2, {
           listShells: () => Effect.succeed([]),
-        } as unknown as ProjectStore.ProjectStoreV2["Service"]),
-        Effect.provideService(
-          ProjectService.ProjectService,
-          {} as ProjectService.ProjectService["Service"],
-        ),
-        Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
-          subscribeChanges: PubSub.subscribe(yield* PubSub.unbounded()),
-        } as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+        }),
+        (effect) =>
+          PubSub.unbounded<ProjectEnrichment.ProjectEnrichmentChange>().pipe(
+            Effect.flatMap((changes) =>
+              effect.pipe(
+                provideServiceOverride(ProjectEnrichment.ProjectEnrichmentService, {
+                  subscribeChanges: PubSub.subscribe(changes),
+                }),
+              ),
+            ),
+          ),
         Effect.exit,
         Effect.forkChild,
       );
@@ -2389,15 +3004,13 @@ it.effect.each([
             },
           } as const)
         : null;
-      const project = {
+      const project = makeTestProjectShell({
         id: ProjectId.make("project:idle"),
         title: "Idle",
         workspaceRoot: "/tmp/idle",
-        defaultModelSelection: null,
-        scripts: [],
         createdAt: now,
         updatedAt: now,
-      } satisfies OrchestrationProjectShell;
+      });
       const subscription = Effect.gen(function* () {
         if (scope === "thread") {
           return yield* subscribeOrchestrationV2Thread({
@@ -2429,30 +3042,33 @@ it.effect.each([
         );
       });
       const exit = yield* subscription.pipe(
-        Effect.provideService(ThreadManagement.ThreadManagementService, {
+        provideServiceOverride(ThreadManagement.ThreadManagementService, {
           ensureLegacyTranscript: () => Effect.void,
           getThreadSnapshot: () => Effect.die("snapshot"),
           listActiveShellIndex: () => Effect.die("snapshot"),
           readShellSnapshot: () => Effect.die("snapshot"),
           listActiveSubagentThreadIds: () => Effect.succeed([]),
           streamStoredEventsFrom: () => Stream.empty,
-        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
-        Effect.provideService(ProjectStore.ProjectStoreV2, {
+        }),
+        provideServiceOverride(ProjectStore.ProjectStoreV2, {
           listShells: () => Effect.succeed([project]),
-        } as unknown as ProjectStore.ProjectStoreV2["Service"]),
-        Effect.provideService(
-          ProjectService.ProjectService,
-          {} as ProjectService.ProjectService["Service"],
-        ),
-        Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
-          subscribeChanges: PubSub.subscribe(yield* PubSub.unbounded()),
-          getAvailable: () =>
-            Effect.succeed({
-              repositoryIdentity: identity,
-              faviconPath: null,
-              repositoryIdentityResolved: true,
-            }),
-        } as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+        }),
+        (effect) =>
+          PubSub.unbounded<ProjectEnrichment.ProjectEnrichmentChange>().pipe(
+            Effect.flatMap((changes) =>
+              effect.pipe(
+                provideServiceOverride(ProjectEnrichment.ProjectEnrichmentService, {
+                  subscribeChanges: PubSub.subscribe(changes),
+                  getAvailable: () =>
+                    Effect.succeed({
+                      repositoryIdentity: identity,
+                      faviconPath: null,
+                      repositoryIdentityResolved: true,
+                    }),
+                }),
+              ),
+            ),
+          ),
         Effect.exit,
       );
       // A snapshot load dies with "snapshot", so success means the resume replayed nothing.
@@ -2463,6 +3079,1282 @@ it.effect.each([
     }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
-// Coder: upstream's "ACP session RPCs list a thread missing its history and repair it on import"
-// test (#22155) serves upstream's session-scoped `layerWsRpc`; `AcpRegistrySessions.ts` carries
-// the repair, and the helper serves the two RPCs through the same service.
+const decodeWireThreadFamily = Schema.decodeUnknownEffect(
+  Schema.toCodecJson(OrchestrationV2ThreadFamily),
+);
+
+const seedOmittableShellThread = Effect.fn("test.seedOmittableShellThread")(function* (input: {
+  readonly id: ThreadId;
+  readonly projectId: ProjectId;
+  readonly instanceId: ProviderInstanceId;
+  readonly parentThreadId?: ThreadId | null;
+  readonly rootThreadId?: ThreadId;
+  readonly worktreePath?: string | null;
+  readonly archived?: boolean;
+  readonly deleted?: boolean;
+}) {
+  const sink = yield* EventSink.EventSinkV2;
+  const now = DateTime.makeUnsafe("2026-10-23T00:00:00.000Z");
+  const parentThreadId = input.parentThreadId ?? null;
+  const baseThread = makeTestAppThread({
+    id: input.id,
+    projectId: input.projectId,
+    title: `Thread ${input.id}`,
+    providerInstanceId: input.instanceId,
+    modelSelection: { instanceId: input.instanceId, model: "gpt-5.4" },
+    runtimeMode: "full-access",
+    worktreePath: input.worktreePath ?? null,
+    lineage: {
+      parentThreadId,
+      relationshipToParent: parentThreadId === null ? null : "subagent",
+      rootThreadId: input.rootThreadId ?? input.id,
+    },
+    createdAt: now,
+    updatedAt: now,
+  });
+  const events: Array<OrchestrationV2DomainEvent> = [
+    {
+      id: EventId.make(`${input.id}:created`),
+      type: "thread.created",
+      threadId: input.id,
+      occurredAt: now,
+      payload: baseThread,
+    },
+  ];
+  if (input.archived === true) {
+    events.push({
+      id: EventId.make(`${input.id}:archived`),
+      type: "thread.archived",
+      threadId: input.id,
+      occurredAt: now,
+      payload: { ...baseThread, archivedAt: now },
+    });
+  }
+  if (input.deleted === true) {
+    events.push({
+      id: EventId.make(`${input.id}:deleted`),
+      type: "thread.deleted",
+      threadId: input.id,
+      occurredAt: now,
+      payload: { ...baseThread, deletedAt: now },
+    });
+  }
+  yield* sink.write({ events });
+});
+
+// Serves getThreadFamily through RpcServer JSON wire serialization against real SQLite stores.
+const makeOmittableShellWireCaller = Effect.fn("test.makeOmittableShellWireCaller")(function* () {
+  const responses = yield* Queue.unbounded<RpcMessage.FromServerEncoded>();
+  const receive = yield* Deferred.make<Parameters<RpcServer.Protocol["Service"]["run"]>[0]>();
+  const protocol = yield* RpcServer.Protocol.make((write) =>
+    Effect.gen(function* () {
+      yield* Deferred.succeed(receive, write);
+      const serialization = yield* RpcSerialization.RpcSerialization;
+      return {
+        disconnects: yield* Queue.unbounded<number>(),
+        send: (_clientId, response) => Queue.offer(responses, response),
+        end: () => Effect.void,
+        clientIds: Effect.succeed(new Set([0])),
+        initialMessage: Effect.succeedNone,
+        supportsAck: true,
+        supportsTransferables: false,
+        supportsSpanPropagation: false,
+        supportsNotifications: true,
+        codecFor: serialization.codecFor,
+      };
+    }),
+  ).pipe(Effect.provide(RpcSerialization.layerJson));
+
+  yield* RpcServer.make(Ws.OrchestrationReadWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
+    Effect.provide(Ws.layerOrchestrationReadWsRpc),
+    Effect.provideService(RpcServer.Protocol, protocol),
+    Effect.forkScoped,
+  );
+
+  const write = yield* Deferred.await(receive);
+  let nextRequestId = 1;
+  return Effect.fn("test.callOmittableShellWire")(function* (
+    tag: typeof ORCHESTRATION_V2_WS_METHODS.getThreadFamily,
+    payload: unknown,
+  ) {
+    const id = String(nextRequestId++);
+    yield* write(0, { _tag: "Request", id, tag, payload, headers: [] });
+    const response = yield* Queue.take(responses);
+    assert.strictEqual(response._tag, "Exit");
+    if (response._tag !== "Exit") throw new Error(`Unexpected RPC response: ${response._tag}`);
+    assert.strictEqual(response.exit._tag, "Success");
+    if (response.exit._tag !== "Success") {
+      throw new Error(`RPC ${tag} failed: ${JSON.stringify(response.exit)}`);
+    }
+    return response.exit.value;
+  });
+});
+
+it.effect(
+  "getThreadFamily with compactShell and compactIds encodes active family threads compactly and excludes archived ones",
+  () =>
+    Effect.gen(function* () {
+      const projectId = ProjectId.make("project:family-compact");
+      const instanceId = ProviderInstanceId.make("codex-family-instance");
+      const rootId = ThreadId.make("thread:family-root");
+      const activeChildId = ThreadId.make("thread:family-active-child");
+      const archivedChildId = ThreadId.make("thread:family-archived-child");
+      const unrelatedId = ThreadId.make("thread:unrelated-root");
+
+      yield* seedOmittableShellThread({ id: rootId, projectId, instanceId });
+      yield* seedOmittableShellThread({
+        id: activeChildId,
+        projectId,
+        instanceId,
+        parentThreadId: rootId,
+        rootThreadId: rootId,
+      });
+      yield* seedOmittableShellThread({
+        id: archivedChildId,
+        projectId,
+        instanceId,
+        parentThreadId: rootId,
+        rootThreadId: rootId,
+        archived: true,
+      });
+      yield* seedOmittableShellThread({ id: unrelatedId, projectId, instanceId });
+
+      const call = yield* makeOmittableShellWireCaller();
+      const plainWire = (yield* call(ORCHESTRATION_V2_WS_METHODS.getThreadFamily, {
+        threadId: rootId,
+      })) as Record<string, unknown>;
+      const compactWire = (yield* call(ORCHESTRATION_V2_WS_METHODS.getThreadFamily, {
+        threadId: activeChildId,
+        compactShell: true,
+        compactIds: true,
+      })) as Record<string, unknown>;
+
+      assert.isUndefined(plainWire.compactShell);
+      assert.isUndefined(plainWire.ids);
+      assert.strictEqual(compactWire.compactShell, true);
+      assert.isTrue(Array.isArray(compactWire.ids));
+      const ids = compactWire.ids as ReadonlyArray<string>;
+      assert.isTrue(ids.includes(projectId));
+      assert.isTrue(ids.includes(rootId));
+      assert.isTrue(ids.includes(instanceId));
+      assert.isTrue(ids.includes("gpt-5.4"));
+      const compactRows = compactWire.threads as ReadonlyArray<Record<string, unknown>>;
+      assert.strictEqual(compactRows.length, 2);
+      for (const row of compactRows) {
+        assert.isFalse("runtimeMode" in row);
+        assert.isFalse("interactionMode" in row);
+        assert.isFalse("providerInstanceId" in row);
+        assert.isFalse("archivedAt" in row);
+        assert.strictEqual(typeof row.projectId, "number");
+      }
+      assert.isBelow(JSON.stringify(compactWire).length, JSON.stringify(plainWire).length);
+
+      const plainDecoded = yield* decodeWireThreadFamily(plainWire);
+      const compactDecoded = yield* decodeWireThreadFamily(compactWire);
+      assert.deepEqual(compactDecoded, plainDecoded);
+      assert.deepEqual(
+        compactDecoded.threads.map((thread) => thread.id).toSorted(),
+        [activeChildId, rootId].toSorted(),
+      );
+    }).pipe(Effect.provide(Layer.fresh(ReplayTestLayer)), Effect.scoped),
+);
+
+const serverConfigEventJsonCodec = Schema.toCodecJson(ServerConfigStreamEvent);
+const encodeServerConfigEventJson = Schema.encodeSync(serverConfigEventJsonCodec);
+const decodeServerConfigEventJson = Schema.decodeUnknownSync(serverConfigEventJsonCodec);
+const serverSettingsUpdateResultJsonCodec = Schema.toCodecJson(ServerSettingsUpdateResult);
+const encodeServerSettingsUpdateResultJson = Schema.encodeSync(serverSettingsUpdateResultJsonCodec);
+const decodeServerSettingsUpdateResultJson = Schema.decodeUnknownSync(
+  serverSettingsUpdateResultJsonCodec,
+);
+
+const compactConfigRpcs = pickWsRpcs([
+  WS_METHODS.subscribeServerConfig,
+  WS_METHODS.serverUpdateSettings,
+  WS_METHODS.serverUpsertKeybinding,
+]);
+type CompactConfigRpcError = Rpc.ErrorExit<RpcGroup.Rpcs<typeof compactConfigRpcs>>;
+type CompactConfigRpcSuccess = Rpc.SuccessExit<RpcGroup.Rpcs<typeof compactConfigRpcs>>;
+
+const takeSettingsUpdateReply = (
+  unaryReplies: Queue.Queue<readonly [string, CompactConfigRpcSuccess], CompactConfigRpcError>,
+) =>
+  Queue.take(unaryReplies).pipe(
+    Effect.flatMap(([, value]) =>
+      value === undefined || "keybindings" in value
+        ? Effect.die("Expected serverUpdateSettings reply")
+        : Effect.succeed(value),
+    ),
+  );
+
+const takeKeybindingReply = (
+  unaryReplies: Queue.Queue<readonly [string, CompactConfigRpcSuccess], CompactConfigRpcError>,
+) =>
+  Queue.take(unaryReplies).pipe(
+    Effect.flatMap(([, value]) =>
+      value !== undefined && "keybindings" in value
+        ? Effect.succeed(value)
+        : Effect.die("Expected keybinding mutation reply"),
+    ),
+  );
+
+const makeCompactConfigResponseHandler =
+  (
+    streamQueues: ReadonlyMap<
+      RpcMessage.RequestId,
+      Queue.Queue<ServerConfigStreamEvent, CompactConfigRpcError>
+    >,
+    unaryReplies: Queue.Queue<readonly [string, CompactConfigRpcSuccess], CompactConfigRpcError>,
+  ) =>
+  (
+    response: RpcMessage.FromServer<RpcGroup.Rpcs<typeof compactConfigRpcs>>,
+  ): Effect.Effect<void> => {
+    if (response._tag === "Chunk") {
+      const target = streamQueues.get(response.requestId);
+      return target
+        ? Effect.forEach(
+            response.values,
+            (event) => Queue.offer(target, event as ServerConfigStreamEvent),
+            { discard: true },
+          )
+        : Effect.void;
+    }
+    if (response._tag === "Exit") {
+      const streamTarget = streamQueues.get(response.requestId);
+      if (streamTarget) {
+        return response.exit._tag === "Failure"
+          ? Queue.failCause(streamTarget, response.exit.cause).pipe(Effect.asVoid)
+          : Queue.failCause(
+              streamTarget,
+              Cause.die(`Subscription ${String(response.requestId)} ended unexpectedly`),
+            ).pipe(Effect.asVoid);
+      }
+      return response.exit._tag === "Success"
+        ? Queue.offer(unaryReplies, [String(response.requestId), response.exit.value]).pipe(
+            Effect.asVoid,
+          )
+        : Queue.failCause(unaryReplies, response.exit.cause).pipe(Effect.asVoid);
+    }
+    if (response._tag === "Defect") {
+      const cause = Cause.die(response.defect);
+      return Effect.forEach(streamQueues.values(), (queue) => Queue.failCause(queue, cause), {
+        discard: true,
+      }).pipe(Effect.andThen(Queue.failCause(unaryReplies, cause)), Effect.asVoid);
+    }
+    return Effect.void;
+  };
+
+it.effect(
+  "compact ServerConfig cuts bootstrap and settings-edit RX bytes while keeping exact parity with legacy clients",
+  () =>
+    Effect.gen(function* () {
+      const keybindings = yield* Keybindings.Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+
+      const claudeOptions: ReadonlyArray<ProviderOptionDescriptor> = [
+        {
+          id: "effort",
+          label: "Effort",
+          type: "select",
+          currentValue: "high",
+          description: "Controls reasoning depth and response latency.",
+          options: [
+            { id: "low", label: "Low" },
+            { id: "medium", label: "Medium" },
+            { id: "high", label: "High", isDefault: true },
+            { id: "max", label: "Max" },
+          ],
+        },
+        {
+          id: "fastMode",
+          label: "Fast mode",
+          type: "boolean",
+          currentValue: false,
+          description: "Use lower-latency routing when available.",
+        },
+        {
+          id: "contextWindow",
+          label: "Context window",
+          type: "select",
+          currentValue: "200k",
+          options: [
+            { id: "200k", label: "200K", isDefault: true },
+            { id: "1m", label: "1M" },
+          ],
+        },
+      ];
+      const codexOptions: ReadonlyArray<ProviderOptionDescriptor> = [
+        {
+          id: "reasoningEffort",
+          label: "Reasoning effort",
+          type: "select",
+          currentValue: "medium",
+          description: "Controls Codex reasoning token budget.",
+          options: [
+            { id: "low", label: "Low" },
+            { id: "medium", label: "Medium", isDefault: true },
+            { id: "high", label: "High" },
+            { id: "xhigh", label: "Extra high" },
+          ],
+        },
+        {
+          id: "serviceTier",
+          label: "Service tier",
+          type: "select",
+          currentValue: "default",
+          options: [
+            { id: "default", label: "Default", isDefault: true },
+            { id: "fast", label: "Fast" },
+          ],
+        },
+      ];
+      const antigravityOptions: ReadonlyArray<ProviderOptionDescriptor> = [
+        {
+          id: "thought_level",
+          label: "Thinking level",
+          type: "select",
+          currentValue: "medium",
+          description: "Controls thinking budget for Antigravity models.",
+          options: [
+            { id: "minimal", label: "Minimal" },
+            { id: "low", label: "Low" },
+            { id: "medium", label: "Medium", isDefault: true },
+            { id: "high", label: "High" },
+          ],
+        },
+      ];
+
+      const makeProvider = (
+        instanceId: string,
+        driver: string,
+        count: number,
+        optionDescriptors: ReadonlyArray<ProviderOptionDescriptor>,
+        checkedAt = "2026-11-01T00:00:00.000Z",
+      ): ServerProvider => ({
+        instanceId: ProviderInstanceId.make(instanceId),
+        driver: ProviderDriverKind.make(driver),
+        enabled: true,
+        installed: true,
+        version: "1.0.0",
+        status: "ready",
+        auth: { status: "authenticated" },
+        checkedAt,
+        models: Array.from({ length: count }, (_, index) => ({
+          slug: `${driver}-model-${index}`,
+          name: `${driver} Model ${index}`,
+          isCustom: false,
+          capabilities: { optionDescriptors },
+        })),
+        slashCommands: [],
+        skills: [],
+      });
+
+      const initialProviders: ReadonlyArray<ServerProvider> = [
+        makeProvider("claudeAgent", "claudeAgent", 10, claudeOptions),
+        makeProvider("codex", "codex", 8, codexOptions),
+        makeProvider("antigravity", "antigravity", 8, antigravityOptions),
+      ];
+      let currentProviders = initialProviders;
+      const providerChanges = yield* PubSub.unbounded<ReadonlyArray<ServerProvider>>();
+      const providerSubscribed = yield* Queue.unbounded<void>();
+      const providerPulled = yield* Queue.unbounded<void>();
+      const legacyEvents = yield* Queue.unbounded<ServerConfigStreamEvent, CompactConfigRpcError>();
+      const compactEvents = yield* Queue.unbounded<
+        ServerConfigStreamEvent,
+        CompactConfigRpcError
+      >();
+      const unaryReplies = yield* Queue.unbounded<
+        readonly [string, CompactConfigRpcSuccess],
+        CompactConfigRpcError
+      >();
+      const legacyRequestId = RpcMessage.RequestId("legacy-config");
+      const compactRequestId = RpcMessage.RequestId("compact-config");
+      const streamQueues = new Map([
+        [legacyRequestId, legacyEvents],
+        [compactRequestId, compactEvents],
+      ]);
+      const services = Layer.mergeAll(
+        overrideService(ProviderRegistry.ProviderRegistry, {
+          getProviders: Effect.sync(() => currentProviders),
+          streamChanges: Stream.unwrap(
+            PubSub.subscribe(providerChanges).pipe(
+              Effect.tap(() => Queue.offer(providerSubscribed, undefined)),
+              Effect.map((subscription) =>
+                Stream.fromSubscription(subscription).pipe(
+                  Stream.tap(() => Queue.offer(providerPulled, undefined)),
+                ),
+              ),
+            ),
+          ),
+        }),
+      );
+      const server = yield* RpcServer.makeNoSerialization(compactConfigRpcs, {
+        ...WS_RPC_SERVER_OPTIONS,
+        onFromServer: makeCompactConfigResponseHandler(streamQueues, unaryReplies),
+      }).pipe(Effect.provide(Ws.layerServerConfigWsRpc.pipe(Layer.provide(services))));
+
+      yield* server.write(0, {
+        _tag: "Request",
+        id: legacyRequestId,
+        tag: WS_METHODS.subscribeServerConfig,
+        payload: {},
+        headers: Headers.empty,
+      });
+      yield* server.write(0, {
+        _tag: "Request",
+        id: compactRequestId,
+        tag: WS_METHODS.subscribeServerConfig,
+        payload: {
+          keybindingsOverridesOnly: true,
+          keybindingsDefaultsDigest: KEYBINDINGS_DEFAULTS_DIGEST,
+          modelCapabilityProfiles: true,
+          sparseSettings: true,
+          settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
+          providerStatusDeltas: true,
+        },
+        headers: Headers.empty,
+      });
+
+      const legacyBootstrap = yield* Queue.take(legacyEvents);
+      const compactBootstrap = yield* Queue.take(compactEvents);
+      assert.equal(legacyBootstrap.type, "snapshot");
+      assert.equal(compactBootstrap.type, "compactSnapshot");
+      if (legacyBootstrap.type !== "snapshot" || compactBootstrap.type !== "compactSnapshot") {
+        return yield* Effect.die("Missing initial bootstrap snapshots");
+      }
+
+      const legacyBootstrapWire = JSON.stringify(encodeServerConfigEventJson(legacyBootstrap));
+      const compactBootstrapWire = JSON.stringify(encodeServerConfigEventJson(compactBootstrap));
+      const decodedCompactBootstrap = decodeServerConfigEventJson(JSON.parse(compactBootstrapWire));
+      assert.equal(decodedCompactBootstrap.type, "compactSnapshot");
+      if (decodedCompactBootstrap.type !== "compactSnapshot") {
+        return yield* Effect.die("Expected compactSnapshot after wire round-trip");
+      }
+      assert.deepEqual(decodedCompactBootstrap.config.keybindings, []);
+      assert.equal(decodedCompactBootstrap.config.keybindingsOverridesOnly, true);
+      assert.equal(
+        Object.keys(decodedCompactBootstrap.config.modelCapabilityProfiles ?? {}).length,
+        3,
+      );
+      assert.isDefined(decodedCompactBootstrap.config.sparseSettings);
+      assert.equal(decodedCompactBootstrap.config.sparseSettings?.idleCompaction, "onReturn");
+      assert.isAtMost(Object.keys(decodedCompactBootstrap.config.sparseSettings ?? {}).length, 3);
+
+      const expandedBootstrap = {
+        ...expandCompactServerConfig(decodedCompactBootstrap.config),
+        keybindings: mergeWithDefaultKeybindings(decodedCompactBootstrap.config.keybindings),
+      };
+      const { serverTime: _expandedServerTime, ...expandedWithoutTime } = expandedBootstrap;
+      const { serverTime: _legacyServerTime, ...legacyWithoutTime } = legacyBootstrap.config;
+      assert.deepEqual(expandedWithoutTime, legacyWithoutTime);
+      assert.isAtMost(
+        Buffer.byteLength(compactBootstrapWire),
+        Buffer.byteLength(legacyBootstrapWire) * 0.3,
+      );
+
+      yield* server.write(0, { _tag: "Ack", requestId: legacyRequestId });
+      yield* server.write(0, { _tag: "Ack", requestId: compactRequestId });
+
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("update-legacy"),
+        tag: WS_METHODS.serverUpdateSettings,
+        payload: { patch: { defaultAutoPull: true } },
+        headers: Headers.empty,
+      });
+      const legacyReplyValue = yield* takeSettingsUpdateReply(unaryReplies);
+      const legacySettingsEvent = yield* Queue.take(legacyEvents);
+      const compactSettingsEvent = yield* Queue.take(compactEvents);
+      yield* server.write(0, { _tag: "Ack", requestId: legacyRequestId });
+      yield* server.write(0, { _tag: "Ack", requestId: compactRequestId });
+
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("update-compact"),
+        tag: WS_METHODS.serverUpdateSettings,
+        payload: {
+          patch: { enableProviderUpdateChecks: false },
+          sparseResult: true,
+          settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
+        },
+        headers: Headers.empty,
+      });
+      const compactReplyValue = yield* takeSettingsUpdateReply(unaryReplies);
+      const legacySettingsEvent2 = yield* Queue.take(legacyEvents);
+      const compactSettingsEvent2 = yield* Queue.take(compactEvents);
+      yield* server.write(0, { _tag: "Ack", requestId: legacyRequestId });
+      yield* server.write(0, { _tag: "Ack", requestId: compactRequestId });
+
+      assert.equal(legacySettingsEvent.type, "settingsUpdated");
+      assert.equal(compactSettingsEvent.type, "settingsPatched");
+      assert.equal(legacySettingsEvent2.type, "settingsUpdated");
+      assert.equal(compactSettingsEvent2.type, "settingsPatched");
+      if (
+        legacySettingsEvent.type !== "settingsUpdated" ||
+        compactSettingsEvent.type !== "settingsPatched" ||
+        legacySettingsEvent2.type !== "settingsUpdated" ||
+        compactSettingsEvent2.type !== "settingsPatched"
+      ) {
+        return yield* Effect.die("Expected settings update events");
+      }
+
+      const afterFirstPatch = applyServerSettingsWirePatch(
+        expandedBootstrap.settings,
+        compactSettingsEvent.payload,
+      );
+      assert.deepEqual(afterFirstPatch, legacySettingsEvent.payload.settings);
+      const afterSecondPatch = applyServerSettingsWirePatch(
+        afterFirstPatch,
+        compactSettingsEvent2.payload,
+      );
+      assert.deepEqual(afterSecondPatch, legacySettingsEvent2.payload.settings);
+
+      const legacyFirstReplyWire = JSON.stringify(
+        encodeServerSettingsUpdateResultJson(legacyReplyValue),
+      );
+      assert.isUndefined((JSON.parse(legacyFirstReplyWire) as Record<string, unknown>)._tag);
+      assert.deepEqual(
+        decodeServerSettingsUpdateResultJson(JSON.parse(legacyFirstReplyWire)),
+        legacySettingsEvent.payload.settings,
+      );
+
+      // Encode an unmarked full reply for the same second edit so the size ratio isolates compaction.
+      const legacyReplyWire = JSON.stringify(
+        encodeServerSettingsUpdateResultJson(legacySettingsEvent2.payload.settings),
+      );
+      assert.isUndefined((JSON.parse(legacyReplyWire) as Record<string, unknown>)._tag);
+      const compactReplyWire = JSON.stringify(
+        encodeServerSettingsUpdateResultJson(compactReplyValue),
+      );
+      assert.deepEqual(
+        decodeServerSettingsUpdateResultJson(JSON.parse(compactReplyWire)),
+        legacySettingsEvent2.payload.settings,
+      );
+
+      const legacyEditRxBytes =
+        Buffer.byteLength(legacyReplyWire) +
+        Buffer.byteLength(JSON.stringify(encodeServerConfigEventJson(legacySettingsEvent2)));
+      const compactEditRxBytes =
+        Buffer.byteLength(compactReplyWire) +
+        Buffer.byteLength(JSON.stringify(encodeServerConfigEventJson(compactSettingsEvent2)));
+      assert.isAtMost(compactEditRxBytes, legacyEditRxBytes * 0.25);
+
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("upsert-kb"),
+        tag: WS_METHODS.serverUpsertKeybinding,
+        payload: {
+          key: "mod+d",
+          command: "diff.toggle",
+          when: "false",
+          replace: { key: "mod+d", command: "diff.toggle", when: "!terminalFocus" },
+          overridesOnly: true,
+          keybindingsDefaultsDigest: KEYBINDINGS_DEFAULTS_DIGEST,
+        },
+        headers: Headers.empty,
+      });
+      const upsertReply = yield* takeKeybindingReply(unaryReplies);
+      const legacyKbEvent = yield* Queue.take(legacyEvents);
+      const compactKbEvent = yield* Queue.take(compactEvents);
+      yield* server.write(0, { _tag: "Ack", requestId: legacyRequestId });
+      yield* server.write(0, { _tag: "Ack", requestId: compactRequestId });
+
+      assert.equal(legacyKbEvent.type, "keybindingsUpdated");
+      assert.equal(compactKbEvent.type, "keybindingsUpdated");
+      if (
+        legacyKbEvent.type !== "keybindingsUpdated" ||
+        compactKbEvent.type !== "keybindingsUpdated"
+      ) {
+        return yield* Effect.die("Expected keybindingsUpdated");
+      }
+      assert.equal(compactKbEvent.payload.keybindings.length, 1);
+      assert.equal(compactKbEvent.payload.overridesOnly, true);
+      assert.deepEqual(upsertReply.keybindings, compactKbEvent.payload.keybindings);
+      assert.equal(upsertReply.overridesOnly, true);
+      assert.equal(
+        mergeWithDefaultKeybindings(compactKbEvent.payload.keybindings).length,
+        DEFAULT_RESOLVED_KEYBINDINGS.length,
+      );
+      assert.deepEqual(
+        mergeWithDefaultKeybindings(compactKbEvent.payload.keybindings).filter(
+          (rule) => rule.command === "diff.toggle",
+        ),
+        legacyKbEvent.payload.keybindings.filter((rule) => rule.command === "diff.toggle"),
+      );
+
+      yield* Queue.take(providerSubscribed);
+      yield* Queue.take(providerSubscribed);
+      const updatedProviders: ReadonlyArray<ServerProvider> = [
+        makeProvider("claudeAgent", "claudeAgent", 11, claudeOptions, "2026-11-01T00:05:00.000Z"),
+        initialProviders[1]!,
+        initialProviders[2]!,
+      ];
+      currentProviders = updatedProviders;
+      yield* PubSub.publish(providerChanges, updatedProviders);
+      yield* Queue.take(providerPulled);
+      yield* Queue.take(providerPulled);
+      yield* TestClock.adjust("1 second");
+
+      const legacyProviderEvent = yield* Queue.take(legacyEvents);
+      const compactProviderEvent = yield* Queue.take(compactEvents);
+      assert.equal(legacyProviderEvent.type, "providerStatuses");
+      assert.equal(compactProviderEvent.type, "providerStatusDeltas");
+      if (
+        legacyProviderEvent.type !== "providerStatuses" ||
+        compactProviderEvent.type !== "providerStatusDeltas"
+      ) {
+        return yield* Effect.die("Expected provider status events");
+      }
+      assert.isDefined(compactProviderEvent.payload.modelCapabilityProfiles);
+      const expandedDeltaProviders = applyServerProviderDeltas(
+        expandedBootstrap.providers,
+        expandProviderModelCapabilities(
+          compactProviderEvent.payload.providers,
+          compactProviderEvent.payload.modelCapabilityProfiles,
+        ),
+      );
+      assert.deepEqual(expandedDeltaProviders, legacyProviderEvent.payload.providers);
+
+      yield* server.write(0, { _tag: "Interrupt", requestId: legacyRequestId, interruptors: [] });
+      yield* server.write(0, { _tag: "Interrupt", requestId: compactRequestId, interruptors: [] });
+    }).pipe(Effect.provide(Layer.fresh(layerConfigSources)), Effect.scoped),
+);
+
+it.effect(
+  "falls back to full settings and keybindings when defaults digests are missing or mismatched",
+  () =>
+    Effect.gen(function* () {
+      const keybindings = yield* Keybindings.Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+
+      const sharedOptions: ReadonlyArray<ProviderOptionDescriptor> = [
+        {
+          id: "effort",
+          label: "Effort",
+          type: "select",
+          currentValue: "high",
+          options: [
+            { id: "low", label: "Low" },
+            { id: "high", label: "High", isDefault: true },
+          ],
+        },
+      ];
+      const providers: ReadonlyArray<ServerProvider> = [
+        {
+          instanceId: ProviderInstanceId.make("claudeAgent"),
+          driver: ProviderDriverKind.make("claudeAgent"),
+          enabled: true,
+          installed: true,
+          version: "1.0.0",
+          status: "ready",
+          auth: { status: "authenticated" },
+          checkedAt: "2026-11-01T00:00:00.000Z",
+          models: [
+            {
+              slug: "claude-a",
+              name: "Claude A",
+              isCustom: false,
+              capabilities: { optionDescriptors: sharedOptions },
+            },
+            {
+              slug: "claude-b",
+              name: "Claude B",
+              isCustom: false,
+              capabilities: { optionDescriptors: sharedOptions },
+            },
+          ],
+          slashCommands: [],
+          skills: [],
+        },
+      ];
+
+      const missingEvents = yield* Queue.unbounded<
+        ServerConfigStreamEvent,
+        CompactConfigRpcError
+      >();
+      const mismatchedEvents = yield* Queue.unbounded<
+        ServerConfigStreamEvent,
+        CompactConfigRpcError
+      >();
+      const unaryReplies = yield* Queue.unbounded<
+        readonly [string, CompactConfigRpcSuccess],
+        CompactConfigRpcError
+      >();
+      const missingRequestId = RpcMessage.RequestId("missing-digest-config");
+      const mismatchedRequestId = RpcMessage.RequestId("mismatched-digest-config");
+      const streamQueues = new Map([
+        [missingRequestId, missingEvents],
+        [mismatchedRequestId, mismatchedEvents],
+      ]);
+      const services = Layer.mergeAll(
+        overrideService(ProviderRegistry.ProviderRegistry, {
+          getProviders: Effect.succeed(providers),
+          streamChanges: Stream.never,
+        }),
+      );
+      const server = yield* RpcServer.makeNoSerialization(compactConfigRpcs, {
+        ...WS_RPC_SERVER_OPTIONS,
+        onFromServer: makeCompactConfigResponseHandler(streamQueues, unaryReplies),
+      }).pipe(Effect.provide(Ws.layerServerConfigWsRpc.pipe(Layer.provide(services))));
+
+      yield* server.write(0, {
+        _tag: "Request",
+        id: missingRequestId,
+        tag: WS_METHODS.subscribeServerConfig,
+        payload: {
+          keybindingsOverridesOnly: true,
+          sparseSettings: true,
+        },
+        headers: Headers.empty,
+      });
+      yield* server.write(0, {
+        _tag: "Request",
+        id: mismatchedRequestId,
+        tag: WS_METHODS.subscribeServerConfig,
+        payload: {
+          keybindingsOverridesOnly: true,
+          keybindingsDefaultsDigest: "0000000000000000",
+          modelCapabilityProfiles: true,
+          sparseSettings: true,
+          settingsDefaultsDigest: "ffffffffffffffff",
+        },
+        headers: Headers.empty,
+      });
+
+      const missingBootstrap = yield* Queue.take(missingEvents);
+      const mismatchedBootstrap = yield* Queue.take(mismatchedEvents);
+      assert.equal(missingBootstrap.type, "snapshot");
+      assert.equal(mismatchedBootstrap.type, "compactSnapshot");
+      if (missingBootstrap.type !== "snapshot" || mismatchedBootstrap.type !== "compactSnapshot") {
+        return yield* Effect.die("Expected fallback bootstrap events");
+      }
+      assert.deepEqual(missingBootstrap.config.keybindings, DEFAULT_RESOLVED_KEYBINDINGS);
+      assert.deepEqual(mismatchedBootstrap.config.keybindings, DEFAULT_RESOLVED_KEYBINDINGS);
+      assert.isUndefined(mismatchedBootstrap.config.keybindingsOverridesOnly);
+      assert.isUndefined(mismatchedBootstrap.config.sparseSettings);
+      assert.deepEqual(mismatchedBootstrap.config.settings, missingBootstrap.config.settings);
+      assert.isDefined(mismatchedBootstrap.config.modelCapabilityProfiles);
+
+      yield* server.write(0, { _tag: "Ack", requestId: missingRequestId });
+      yield* server.write(0, { _tag: "Ack", requestId: mismatchedRequestId });
+
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("update-missing-digest"),
+        tag: WS_METHODS.serverUpdateSettings,
+        payload: { patch: { defaultAutoPull: true }, sparseResult: true },
+        headers: Headers.empty,
+      });
+      const missingUpdateReply = yield* takeSettingsUpdateReply(unaryReplies);
+      const missingSettingsEvent = yield* Queue.take(missingEvents);
+      const mismatchedSettingsEvent = yield* Queue.take(mismatchedEvents);
+      yield* server.write(0, { _tag: "Ack", requestId: missingRequestId });
+      yield* server.write(0, { _tag: "Ack", requestId: mismatchedRequestId });
+
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("update-mismatched-digest"),
+        tag: WS_METHODS.serverUpdateSettings,
+        payload: {
+          patch: { enableProviderUpdateChecks: false },
+          sparseResult: true,
+          settingsDefaultsDigest: "ffffffffffffffff",
+        },
+        headers: Headers.empty,
+      });
+      const mismatchedUpdateReply = yield* takeSettingsUpdateReply(unaryReplies);
+      const missingSettingsEvent2 = yield* Queue.take(missingEvents);
+      const mismatchedSettingsEvent2 = yield* Queue.take(mismatchedEvents);
+      yield* server.write(0, { _tag: "Ack", requestId: missingRequestId });
+      yield* server.write(0, { _tag: "Ack", requestId: mismatchedRequestId });
+
+      assert.equal(missingSettingsEvent.type, "settingsUpdated");
+      assert.equal(mismatchedSettingsEvent.type, "settingsUpdated");
+      assert.equal(missingSettingsEvent2.type, "settingsUpdated");
+      assert.equal(mismatchedSettingsEvent2.type, "settingsUpdated");
+
+      const missingReplyWire = JSON.parse(
+        JSON.stringify(encodeServerSettingsUpdateResultJson(missingUpdateReply)),
+      ) as Record<string, unknown>;
+      const mismatchedReplyWire = JSON.parse(
+        JSON.stringify(encodeServerSettingsUpdateResultJson(mismatchedUpdateReply)),
+      ) as Record<string, unknown>;
+      assert.isUndefined(missingReplyWire._tag);
+      assert.isUndefined(mismatchedReplyWire._tag);
+      assert.equal(missingReplyWire.defaultAutoPull, true);
+      assert.equal(mismatchedReplyWire.enableProviderUpdateChecks, false);
+
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("upsert-mismatched-digest"),
+        tag: WS_METHODS.serverUpsertKeybinding,
+        payload: {
+          key: "mod+alt+y",
+          command: "terminal.toggle",
+          replace: { key: "mod+j", command: "terminal.toggle" },
+          overridesOnly: true,
+          keybindingsDefaultsDigest: "0000000000000000",
+        },
+        headers: Headers.empty,
+      });
+      const upsertResult = yield* takeKeybindingReply(unaryReplies);
+      const missingKbEvent = yield* Queue.take(missingEvents);
+      const mismatchedKbEvent = yield* Queue.take(mismatchedEvents);
+      yield* server.write(0, { _tag: "Ack", requestId: missingRequestId });
+      yield* server.write(0, { _tag: "Ack", requestId: mismatchedRequestId });
+
+      assert.equal(missingKbEvent.type, "keybindingsUpdated");
+      assert.equal(mismatchedKbEvent.type, "keybindingsUpdated");
+      if (
+        missingKbEvent.type !== "keybindingsUpdated" ||
+        mismatchedKbEvent.type !== "keybindingsUpdated"
+      ) {
+        return yield* Effect.die("Expected full keybindingsUpdated events");
+      }
+      assert.isUndefined(missingKbEvent.payload.overridesOnly);
+      assert.isUndefined(mismatchedKbEvent.payload.overridesOnly);
+      assert.equal(missingKbEvent.payload.keybindings.length, DEFAULT_RESOLVED_KEYBINDINGS.length);
+      assert.equal(
+        mismatchedKbEvent.payload.keybindings.length,
+        DEFAULT_RESOLVED_KEYBINDINGS.length,
+      );
+      assert.isUndefined(upsertResult.overridesOnly);
+      assert.equal(upsertResult.keybindings.length, DEFAULT_RESOLVED_KEYBINDINGS.length);
+
+      yield* server.write(0, { _tag: "Interrupt", requestId: missingRequestId, interruptors: [] });
+      yield* server.write(0, {
+        _tag: "Interrupt",
+        requestId: mismatchedRequestId,
+        interruptors: [],
+      });
+    }).pipe(Effect.provide(Layer.fresh(layerConfigSources)), Effect.scoped),
+);
+
+const targetedProjectionRpcs = pickWsRpcs([ORCHESTRATION_V2_WS_METHODS.getThreadProjection]);
+
+it.effect(
+  "getThreadProjection serves targeted slices without materializing full snapshots and keeps full legacy reads working",
+  () =>
+    Effect.gen(function* () {
+      const now = DateTime.makeUnsafe("2026-11-05T00:00:00.000Z");
+      const threadId = ThreadId.make("thread-targeted-projection");
+      const projectId = ProjectId.make("project-targeted-projection");
+      const providerInstanceId = ProviderInstanceId.make("claudeAgent");
+      const thread = makeTestAppThread({
+        id: threadId,
+        projectId,
+        title: "Targeted",
+        providerInstanceId,
+        modelSelection: { instanceId: providerInstanceId, model: "claude-sonnet-4-5" },
+        runtimeMode: "full-access",
+        createdAt: now,
+        updatedAt: now,
+      });
+      const session: OrchestrationV2ProviderSession = {
+        id: ProviderSessionId.make("session-targeted"),
+        driver: ProviderDriverKind.make("claudeAgent"),
+        providerInstanceId,
+        status: "ready",
+        cwd: "/workspace/targeted",
+        model: "claude-sonnet-4-5",
+        capabilities: {
+          sessions: {
+            supportsMultipleProviderThreadsPerSession: false,
+            supportsModelSwitchInSession: false,
+            supportsProviderSwitchingViaHandoff: false,
+            supportsRuntimeModeSwitchInSession: false,
+            pendingRequestsSurviveRestart: false,
+          },
+          threads: {
+            canCreateEmptyThread: false,
+            canReadThreadSnapshot: false,
+            canRollbackThread: false,
+            canForkThread: false,
+            canForkFromTurn: false,
+            canForkFromSubagentThread: false,
+            exposesNativeThreadId: false,
+          },
+          turns: {
+            exposesNativeTurnId: false,
+            emitsTurnStarted: false,
+            emitsTurnCompleted: false,
+            supportsInterrupt: false,
+            supportsActiveSteering: false,
+            supportsSteeringByInterruptRestart: false,
+            supportsQueuedMessages: false,
+            terminalStatusQuality: "none",
+          },
+          streaming: {
+            streamsAssistantText: false,
+            streamsReasoning: false,
+            streamsToolOutput: false,
+            streamsPlanText: false,
+            emitsMessageCompleted: false,
+          },
+          tools: {
+            exposesToolItemIds: false,
+            emitsToolStarted: false,
+            emitsToolCompleted: false,
+            emitsToolOutput: false,
+            supportsMcpTools: false,
+            supportsDynamicToolCallbacks: false,
+          },
+          approvals: {
+            supportsCommandApproval: false,
+            supportsFileReadApproval: false,
+            supportsFileChangeApproval: false,
+            supportsApplyPatchApproval: false,
+            approvalsHaveNativeRequestIds: false,
+            approvalCallbacksAreLiveOnly: false,
+            approvalsCanOriginateFromSubagents: false,
+          },
+          planning: {
+            emitsPlanUpdated: false,
+            emitsTodoList: false,
+            emitsProposedPlan: false,
+            supportsStructuredQuestions: false,
+            planDeltasHaveItemIds: false,
+          },
+          subagents: {
+            supportsSubagents: false,
+            exposesSubagentThreadIds: false,
+            emitsSubagentLifecycle: false,
+            canWaitForSubagents: false,
+            canCloseSubagents: false,
+            canForkSubagentThread: false,
+          },
+          context: {
+            acceptsSystemContext: false,
+            acceptsDeveloperContext: false,
+            acceptsSyntheticUserContext: false,
+            canGenerateSummaries: false,
+            canConsumeHandoffSummaries: false,
+            supportsDeltaHandoff: false,
+            supportsFullThreadHandoff: false,
+            maxRecommendedHandoffChars: null,
+          },
+          checkpointing: {
+            appCanCheckpointFilesystem: false,
+            supportsNestedCheckpointScopes: false,
+            providerCanRollbackConversation: false,
+            providerRollbackReturnsSnapshot: false,
+            providerCanReadConversationSnapshot: false,
+          },
+          identity: {
+            nativeThreadIds: "none",
+            nativeTurnIds: "none",
+            nativeItemIds: "none",
+            nativeRequestIds: "none",
+          },
+          runtimePolicy: { enforcement: "client-boundary" },
+        },
+        extensionStatuses: [],
+        createdAt: now,
+        updatedAt: now,
+        lastError: null,
+      };
+      const subagentA: OrchestrationV2Subagent = {
+        id: NodeId.make("subagent-a"),
+        threadId,
+        runId: RunId.make("run-1"),
+        parentNodeId: NodeId.make("node-root"),
+        origin: "provider_native",
+        createdBy: "agent",
+        driver: ProviderDriverKind.make("claudeAgent"),
+        providerInstanceId,
+        providerThreadId: null,
+        childThreadId: null,
+        nativeTaskRef: null,
+        prompt: "First",
+        title: null,
+        model: null,
+        result: null,
+        status: "running",
+        startedAt: now,
+        completedAt: null,
+        updatedAt: now,
+      };
+      const subagentB: OrchestrationV2Subagent = {
+        ...subagentA,
+        id: NodeId.make("subagent-b"),
+        prompt: "Second",
+      };
+      const scope: OrchestrationV2CheckpointScope = {
+        id: CheckpointScopeId.make("scope-root"),
+        threadId,
+        runId: null,
+        nodeId: NodeId.make("node-root"),
+        parentScopeId: null,
+        providerThreadId: null,
+        kind: "root_run",
+        ordinalWithinParent: 0,
+        advancesAppRunCount: true,
+        cwd: "/workspace/targeted",
+        createdAt: now,
+      };
+      const checkpoint: OrchestrationV2Checkpoint = {
+        id: CheckpointId.make("checkpoint-1"),
+        threadId,
+        scopeId: scope.id,
+        runId: RunId.make("run-1"),
+        nodeId: NodeId.make("node-root"),
+        parentCheckpointId: null,
+        ordinalWithinScope: 1,
+        appRunOrdinal: 1,
+        ref: CheckpointRef.make("refs/t3/1"),
+        status: "ready",
+        files: [{ path: "src/index.ts", kind: "modified", additions: 10, deletions: 2 }],
+        capturedAt: now,
+      };
+      const messageId = MessageId.make("msg-1");
+      const userTurnItem = {
+        createdBy: "user",
+        creationSource: "web",
+        id: TurnItemId.make("item-msg-1"),
+        threadId,
+        runId: null,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        status: "completed",
+        title: null,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+        type: "user_message",
+        messageId,
+        inputIntent: "turn_start",
+        text: "Heavy history message",
+        attachments: [],
+      } as const;
+      const checkpointTurnItem = {
+        createdBy: "system",
+        creationSource: "server",
+        id: TurnItemId.make("item-checkpoint-1"),
+        threadId,
+        runId: null,
+        nodeId: NodeId.make("node-root"),
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 2,
+        status: "completed",
+        title: null,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+        type: "checkpoint",
+        checkpointId: checkpoint.id,
+        scopeId: scope.id,
+        files: checkpoint.files,
+      } as const;
+      const fullProjection: OrchestrationV2ThreadProjection = {
+        thread,
+        runs: [],
+        attempts: [],
+        nodes: [],
+        subagents: [subagentA, subagentB],
+        providerSessions: [session],
+        providerThreads: [],
+        providerTurns: [],
+        runtimeRequests: [],
+        messages: [
+          {
+            createdBy: "user",
+            creationSource: "web",
+            id: messageId,
+            threadId,
+            runId: null,
+            nodeId: null,
+            role: "user",
+            text: "Heavy history message",
+            attachments: [],
+            streaming: false,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+        plans: [],
+        turnItems: [userTurnItem, checkpointTurnItem],
+        checkpointScopes: [scope],
+        checkpoints: [checkpoint],
+        contextHandoffs: [],
+        contextTransfers: [],
+        visibleTurnItems: [
+          {
+            position: 0,
+            visibility: "local",
+            sourceThreadId: threadId,
+            sourceItemId: userTurnItem.id,
+            item: userTurnItem,
+          },
+          {
+            position: 1,
+            visibility: "local",
+            sourceThreadId: threadId,
+            sourceItemId: checkpointTurnItem.id,
+            item: checkpointTurnItem,
+          },
+        ],
+        updatedAt: now,
+      };
+      const recordCalls: Array<{
+        readonly fields: ReadonlyArray<string>;
+        readonly filter: unknown;
+      }> = [];
+      let snapshotWindowCalls = 0;
+      const deletedThreadId = ThreadId.make("thread-targeted-deleted");
+
+      const services = overrideService(ThreadManagement.ThreadManagementService, {
+        getThreadRecords: (requestedThreadId, fields, filter) =>
+          Effect.sync(() => {
+            recordCalls.push({ fields, filter });
+            return requestedThreadId === deletedThreadId
+              ? {
+                  ...fullProjection,
+                  thread: { ...thread, id: deletedThreadId, deletedAt: now },
+                }
+              : fullProjection;
+          }),
+        getThreadSnapshotWindow: () =>
+          Effect.sync(() => {
+            snapshotWindowCalls += 1;
+            return {
+              schemaVersion: 1,
+              snapshotSequence: 1,
+              projection: fullProjection,
+              historyCursor: null,
+              hasMoreHistory: false,
+              latestLocalTurnOrdinal: null,
+            };
+          }),
+      });
+      const client = yield* RpcTest.makeClient(targetedProjectionRpcs).pipe(
+        Effect.provide(Ws.layerOrchestrationReadWsRpc.pipe(Layer.provide(services))),
+      );
+
+      const sessionsOnly = yield* client[ORCHESTRATION_V2_WS_METHODS.getThreadProjection]({
+        threadId,
+        fields: ["providerSessions"],
+      });
+      assert.deepEqual(
+        sessionsOnly.providerSessions.map((entry) => entry.id),
+        [session.id],
+      );
+      assert.deepEqual(sessionsOnly.messages, []);
+      assert.deepEqual(sessionsOnly.checkpoints, []);
+
+      const singleSubagent = yield* client[ORCHESTRATION_V2_WS_METHODS.getThreadProjection]({
+        threadId,
+        fields: ["subagents"],
+        subagentId: subagentB.id,
+      });
+      assert.deepEqual(
+        singleSubagent.subagents.map((entry) => entry.id),
+        [subagentB.id],
+      );
+      assert.deepEqual(singleSubagent.providerSessions, []);
+
+      const expectedFilesTotal = { count: 1, additions: 10, deletions: 2 };
+      const checkpointsLight = yield* client[ORCHESTRATION_V2_WS_METHODS.getThreadProjection]({
+        threadId,
+        fields: ["checkpoints", "checkpointScopes"],
+        omitCheckpointFiles: true,
+      });
+      assert.deepEqual(
+        checkpointsLight.checkpoints.map((entry) => [entry.id, entry.files, entry.filesTotal]),
+        [[checkpoint.id, [], expectedFilesTotal]],
+      );
+      assert.deepEqual(
+        checkpointsLight.checkpointScopes.map((entry) => entry.id),
+        [scope.id],
+      );
+      assert.equal(snapshotWindowCalls, 0);
+      assert.deepEqual(recordCalls, [
+        { fields: ["providerSessions"], filter: undefined },
+        { fields: ["subagents"], filter: { subagentIds: [subagentB.id] } },
+        { fields: ["checkpoints", "checkpointScopes"], filter: undefined },
+      ]);
+
+      const deletedError = yield* client[ORCHESTRATION_V2_WS_METHODS.getThreadProjection]({
+        threadId: deletedThreadId,
+        fields: [],
+      }).pipe(Effect.flip);
+      assert.strictEqual(deletedError._tag, "OrchestrationV2GetThreadProjectionError");
+
+      const transcriptSlice = yield* client[ORCHESTRATION_V2_WS_METHODS.getThreadProjection]({
+        threadId,
+        fields: ["runs", "providerThreads", "turnItems"],
+        omitCheckpointFiles: true,
+      });
+      assert.equal(snapshotWindowCalls, 1);
+      assert.deepEqual(transcriptSlice.messages, []);
+      assert.deepEqual(transcriptSlice.checkpoints, []);
+      assert.deepEqual(transcriptSlice.providerSessions, []);
+      const slicedCheckpointItem = transcriptSlice.turnItems.find(
+        (item) => item.type === "checkpoint",
+      );
+      assert.deepEqual(slicedCheckpointItem?.files, []);
+      assert.deepEqual(slicedCheckpointItem?.filesTotal, expectedFilesTotal);
+      assert.strictEqual(slicedCheckpointItem?.filesOmitted, true);
+
+      const legacyFull = yield* client[ORCHESTRATION_V2_WS_METHODS.getThreadProjection]({
+        threadId,
+      });
+      assert.equal(snapshotWindowCalls, 2);
+      assert.equal(legacyFull.messages.length, 1);
+      const legacyFullCheckpointItem = legacyFull.turnItems.find(
+        (item) => item.type === "checkpoint",
+      );
+      const legacyFullVisibleCheckpointItem = legacyFull.visibleTurnItems.find(
+        (row) => row.item.type === "checkpoint",
+      )?.item;
+      assert.deepEqual(
+        [
+          legacyFull.checkpoints[0]?.files.length,
+          legacyFullCheckpointItem?.files.length,
+          legacyFullVisibleCheckpointItem?.type === "checkpoint"
+            ? legacyFullVisibleCheckpointItem.files.length
+            : -1,
+        ],
+        [1, 1, 1],
+      );
+
+      const legacyWithoutCheckpointFiles = yield* client[
+        ORCHESTRATION_V2_WS_METHODS.getThreadProjection
+      ]({
+        threadId,
+        omitCheckpointFiles: true,
+      });
+      assert.equal(snapshotWindowCalls, 3);
+      assert.equal(legacyWithoutCheckpointFiles.messages.length, 1);
+      const omittedTurnCheckpointItem = legacyWithoutCheckpointFiles.turnItems.find(
+        (item) => item.type === "checkpoint",
+      );
+      const omittedVisibleCheckpointItem = legacyWithoutCheckpointFiles.visibleTurnItems.find(
+        (row) => row.item.type === "checkpoint",
+      )?.item;
+      assert.deepEqual(
+        [
+          legacyWithoutCheckpointFiles.checkpoints[0]?.files.length,
+          omittedTurnCheckpointItem?.files.length,
+          omittedVisibleCheckpointItem?.type === "checkpoint"
+            ? omittedVisibleCheckpointItem.files.length
+            : -1,
+        ],
+        [0, 0, 0],
+      );
+      assert.deepEqual(legacyWithoutCheckpointFiles.checkpoints[0]?.filesTotal, expectedFilesTotal);
+      assert.deepEqual(omittedTurnCheckpointItem?.filesTotal, expectedFilesTotal);
+      assert.strictEqual(omittedTurnCheckpointItem?.filesOmitted, true);
+      assert.strictEqual(omittedVisibleCheckpointItem?.type, "checkpoint");
+      if (omittedVisibleCheckpointItem?.type === "checkpoint") {
+        assert.deepEqual(omittedVisibleCheckpointItem.filesTotal, expectedFilesTotal);
+        assert.strictEqual(omittedVisibleCheckpointItem.filesOmitted, true);
+      }
+    }).pipe(Effect.provide(Layer.fresh(ReplayTestLayer)), Effect.scoped),
+);

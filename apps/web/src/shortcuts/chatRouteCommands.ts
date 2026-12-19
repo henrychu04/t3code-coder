@@ -1,3 +1,4 @@
+import { mSource, type M } from "gt-react";
 import type { AnyRouter } from "@tanstack/react-router";
 
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
@@ -42,7 +43,7 @@ const CHAT_ROUTE_ID = "/_chat";
  * modal page (Settings, Usage) covers it. Everything is read at event time, so
  * the scope is registered once instead of re-registering on every store change.
  */
-export function installChatRouteCommands(router: AnyRouter): () => void {
+export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () => void {
   const handleNewThread = createNewThreadHandler(router);
   const scratch = createScratchProjectActions({
     environments: () =>
@@ -84,13 +85,16 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
   };
   // Grouped like the sidebar, so the shortcut and the New thread button agree.
   const readProjectGroups = () =>
-    buildSidebarProjectSnapshots({
-      projects: readProjects(),
-      groupScratchProjects: true,
-      settings: selectProjectGroupingSettings(getClientSettings()),
-      primaryEnvironmentId: appAtomRegistry.get(primaryEnvironmentIdAtom),
-      resolveEnvironmentLabel: () => null,
-    });
+    buildSidebarProjectSnapshots(
+      {
+        projects: readProjects(),
+        groupScratchProjects: true,
+        settings: selectProjectGroupingSettings(getClientSettings()),
+        primaryEnvironmentId: appAtomRegistry.get(primaryEnvironmentIdAtom),
+        resolveEnvironmentLabel: () => null,
+      },
+      m,
+    );
 
   const claim = (event: KeyboardEvent) => {
     event.preventDefault();

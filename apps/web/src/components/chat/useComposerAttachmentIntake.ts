@@ -1,6 +1,6 @@
 // Coder: no local file path fallback; an attachment always uploads or is refused.
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { useMessages, msg } from "gt-react";
+
 import { getFormattingLocale } from "~/i18n/runtime";
 import type { ChatComposerProps } from "./ChatComposer";
 import {
@@ -106,6 +106,7 @@ export function useComposerAttachmentIntake(input: {
     focus?: boolean,
   ) => boolean;
 }) {
+  const m = useMessages();
   const {
     activeThreadId,
     activePendingProgress,

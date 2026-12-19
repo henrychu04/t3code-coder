@@ -1,6 +1,6 @@
 // Coder: review and merge-request files are read as bounded, chunked helper RPCs below the
 // gateway's RPC-frame limit, with a bounded browser cache; see docs/internals/coder-only.md.
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
 import {
   squashAtomCommandFailure,
@@ -20,7 +20,6 @@ import type {
 } from "@t3tools/contracts";
 import { MAX_REVIEW_DIFF_FILE_CHUNK_BYTES } from "@t3tools/contracts";
 
-import { m } from "../i18n/messages";
 import { resolveFileDiffPath } from "./diffRendering";
 
 interface GitDiffFileContentsSource {
@@ -139,7 +138,14 @@ async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 
 // Mirrors Pierre's splitFileContents so line counts match its hydration.
 function splitLines(contents: string): ReadonlyArray<string> {
-  return contents === "" ? [] : contents.split(/(?<=\n)/);
+  const lines: string[] = [];
+  let start = 0;
+  for (let end = contents.indexOf("\n"); end !== -1; end = contents.indexOf("\n", start)) {
+    lines.push(contents.slice(start, end + 1));
+    start = end + 1;
+  }
+  if (start < contents.length) lines.push(contents.slice(start));
+  return lines;
 }
 
 // Whitespace-insensitive: `git diff -w` prints context lines from only one side.
@@ -291,7 +297,9 @@ export function createChunkedGitDiffFileContentsLoader<E>(
     if (fileDiff.type === "rename-pure") return { oldFile: null, newFile };
     if (!reproducesPatch(fileDiff, contents.oldContents, contents.newContents)) {
       throw new Error(
-        m(msg("This file changed since the diff was loaded. Refresh the diff to expand it.")),
+        (await getMessages())(
+          msg("This file changed since the diff was loaded. Refresh the diff to expand it."),
+        ),
       );
     }
     return {
@@ -346,7 +354,9 @@ export function createPullRequestDiffFileContentsLoader<E>(
     if (fileDiff.type === "rename-pure") return { oldFile: null, newFile };
     if (!reproducesPatch(fileDiff, contents.oldContents, contents.newContents)) {
       throw new Error(
-        m(msg("This file changed since the diff was loaded. Refresh the diff to expand it.")),
+        (await getMessages())(
+          msg("This file changed since the diff was loaded. Refresh the diff to expand it."),
+        ),
       );
     }
     return {

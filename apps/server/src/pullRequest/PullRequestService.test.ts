@@ -1,12 +1,10 @@
-import { ProjectId, SourceControlProviderKind } from "@t3tools/contracts";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { SourceControlProviderKind } from "@t3tools/contracts";
 import { assert, expect, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -15,25 +13,16 @@ import type {
   PullRequestReviewCapabilities,
   PullRequestReviewerCapabilities,
 } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { ProjectId } from "@t3tools/contracts";
 
-import * as ProjectService from "../project/ProjectService.ts";
-import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as PullRequestFilesViewed from "../persistence/PullRequestFilesViewed.ts";
-import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
-import type { SourceControlProvider } from "@t3tools/source-control-core/server/SourceControlProvider";
-import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
-import * as ServerSettings from "../serverSettings.ts";
 import { fakePullRequestProvider } from "@t3tools/source-control-testing/fakeSourceControlDriver";
 import {
   PullRequestProviderError,
   type ProviderChangeRequest,
   type PullRequestProviderApi,
 } from "@t3tools/source-control-core/server/PullRequestProvider";
-import { PullRequestProviderRegistry, fromProviders } from "./PullRequestProviderRegistry.ts";
-import * as PullRequestService from "./PullRequestService.ts";
-import * as PullRequestReadCache from "./PullRequestReadCache.ts";
+import { makePullRequestServiceHarness } from "../../testkit/PullRequestServiceHarness.ts";
 
 function project(input: {
   readonly id: string;
@@ -90,11 +79,10 @@ function changeRequest(number: number, updatedAt: string): ProviderChangeRequest
   };
 }
 
-function hostedChangeRequest(body: string, additions = 1) {
+function hostedChangeRequest(body: string) {
   return {
     ...changeRequest(1, "2026-07-02T00:00:00Z"),
     body,
-    additions,
     changedFiles: 2,
     mergedAt: null,
     closedAt: null,
@@ -143,6 +131,69 @@ it.effect("reads maintainer edits and changes them through the update command", 
   }),
 );
 
+it.effect.each(["notes", "web"] as const)(
+  "shows a description an agent of a project without a remote edited during its turn (%s ref)",
+  (refProject) =>
+    Effect.gen(function* () {
+      let body = "Old description";
+      const service = yield* makeService({
+        projects: [
+          project({ id: "notes", title: "notes", workspaceRoot: "/notes" }),
+          project({ id: "web", title: "web", workspaceRoot: "/web", repository: "acme/web" }),
+        ],
+        providers: [
+          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+            getChangeRequest: () => Effect.sync(() => hostedChangeRequest(body)),
+          }),
+        ],
+      });
+      const ref = {
+        projectId: refProject as ProjectId,
+        host: "github.com",
+        repository: "acme/web",
+        number: 1,
+        allowStale: false,
+      };
+      assert.strictEqual((yield* service.detail(ref)).body, "Old description");
+      // The agent rewrites the description with the host's CLI, then its turn ends.
+      body = "New description";
+      yield* service.refreshAfterTurn("notes" as ProjectId);
+      assert.strictEqual((yield* service.detail(ref)).body, "New description");
+    }),
+);
+
+it.effect("asks the host, not the provider's own copy, once a cached detail has expired", () =>
+  Effect.gen(function* () {
+    let body = "Old description";
+    let held: string | undefined;
+    const service = yield* makeService({
+      projects: [
+        project({ id: "web", title: "web", workspaceRoot: "/web", repository: "acme/web" }),
+      ],
+      providers: [
+        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          getChangeRequest: () => Effect.sync(() => hostedChangeRequest((held ??= body))),
+          forgetChangeRequestReads: () =>
+            Effect.sync(() => {
+              held = undefined;
+            }),
+        }),
+      ],
+    });
+    const ref = {
+      projectId: "web" as ProjectId,
+      host: "github.com",
+      repository: "acme/web",
+      number: 1,
+      allowStale: false,
+    };
+    assert.strictEqual((yield* service.detail(ref)).body, "Old description");
+    body = "New description";
+    yield* TestClock.adjust("61 seconds");
+    assert.strictEqual((yield* service.detail(ref)).body, "New description");
+  }),
+);
+
 function unusable(provider: SourceControlProviderKind, reason: "missing-tool" | "unauthenticated") {
   return new PullRequestProviderError({
     provider,
@@ -168,97 +219,8 @@ const FULL_REVIEW: PullRequestReviewCapabilities = {
 
 const FULL_REVIEWERS: PullRequestReviewerCapabilities = { request: true, listCandidates: true };
 
-/** A host whose SSH remotes name an alias, so discovery says which server serves them. */
-const sshAliasHost = {
-  resolveRemoteWebHost: ({ cwd, context, resolveContext }) =>
-    isSshRemoteUrl(context.remoteUrl)
-      ? resolveContext({
-          cwd,
-          context: {
-            ...context,
-            provider: { kind: SourceControlProviderKind.make("unknown"), name: "", baseUrl: "" },
-          },
-        }).pipe(
-          Effect.map((resolved) =>
-            resolved === null || resolved.provider.kind === "unknown"
-              ? null
-              : new URL(resolved.provider.baseUrl).host,
-          ),
-        )
-      : Effect.succeed(null),
-} as SourceControlProvider["Service"];
-
-function makeService(input: {
-  readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
-  readonly projects: ReadonlyArray<OrchestrationProjectShell>;
-  readonly providers: ReadonlyArray<PullRequestProviderApi>;
-  readonly resolveHandle?: SourceControlProviderRegistry.SourceControlProviderRegistry["Service"]["resolveHandle"];
-  readonly resolveRepositoryIdentity?: RepositoryIdentityResolver.RepositoryIdentityResolver["Service"]["resolve"];
-  readonly onProjectRead?: () => void;
-  readonly onListShells?: () => void;
-  readonly topologyRevision?: () => number;
-  readonly onReadCacheInvalidate?: (scope: string) => Effect.Effect<void>;
-}) {
-  // Build in the test scope; per-call Effect.provide would close the marks database on service acquisition.
-  return Effect.flatMap(
-    Layer.build(
-      Layer.mergeAll(
-        NodeCrypto.layer,
-        Layer.succeed(PullRequestProviderRegistry, fromProviders(input.providers)),
-        Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-          resolveLink: () => Effect.undefined,
-          resolveHandle:
-            input.resolveHandle ?? (() => Effect.die("Unexpected provider refinement")),
-          get: (kind) =>
-            Effect.succeed(
-              kind === "forgejo" ? sshAliasHost : ({} as SourceControlProvider["Service"]),
-            ),
-        }),
-        Layer.mock(ProjectService.ProjectService)({
-          listShells: (options) =>
-            Effect.sync(() => {
-              input.onProjectRead?.();
-              input.onListShells?.();
-              return input.projects.filter(
-                (project) => options?.projectIds?.includes(project.id) ?? true,
-              );
-            }),
-          getShell: (projectId) =>
-            Effect.sync(() => {
-              input.onProjectRead?.();
-              return Option.fromNullishOr(input.projects.find((p) => p.id === projectId));
-            }),
-          topologyRevision: Effect.sync(() => input.topologyRevision?.() ?? 0),
-        }),
-        Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
-          resolve: input.resolveRepositoryIdentity ?? (() => Effect.succeed(null)),
-        }),
-        SourceControlRateLimit.layer,
-        ServerSettings.layerTest(input.settings),
-        PullRequestFilesViewed.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
-        Layer.effect(
-          PullRequestReadCache.PullRequestReadCache,
-          PullRequestReadCache.make.pipe(
-            Effect.map((cache) =>
-              input.onReadCacheInvalidate === undefined
-                ? cache
-                : {
-                    ...cache,
-                    invalidate: (scope) =>
-                      input.onReadCacheInvalidate!(scope).pipe(
-                        Effect.andThen(cache.invalidate(scope)),
-                      ),
-                  },
-            ),
-          ),
-        ).pipe(
-          Layer.provide(KeyValueStore.layerMemory),
-          Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-        ),
-      ),
-    ),
-    (context) => Effect.provideContext(PullRequestService.make, context),
-  );
+function makeService(input: Parameters<typeof makePullRequestServiceHarness>[0]) {
+  return makePullRequestServiceHarness(input).pipe(Effect.map((harness) => harness.service));
 }
 
 it.effect(
@@ -678,8 +640,7 @@ it.effect(
         });
       for (const rewrites of [true, false]) {
         const service = yield* makeService({
-          // Coder: the fork's harness takes settings overrides for its test settings layer.
-          settings: { removeAgentCreditsOnMerge: true },
+          settings: { ...DEFAULT_SERVER_SETTINGS, removeAgentCreditsOnMerge: true },
           projects: [
             project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
           ],
@@ -777,47 +738,38 @@ it.effect(
     }),
 );
 
-it.effect.each([false])(
-  "re-reads checks after a rerun instead of serving the failed ones (rerun fails: %s)",
-  (failAfterRerun) =>
-    Effect.gen(function* () {
-      let rerun = false;
-      const service = yield* makeService({
-        projects: [
-          project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
-        ],
-        providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
-            getChangeRequestChecks: () =>
-              Effect.succeed({
-                state: "open" as const,
-                checks: [
-                  {
-                    name: "Test",
-                    status: rerun ? ("pending" as const) : ("failure" as const),
-                    description: null,
-                    url: null,
-                  },
-                ],
-              }),
-            // A failure can come after one run already restarted.
-            rerunChecks: (input) =>
-              Effect.suspend(() => {
-                rerun = true;
-                return failAfterRerun
-                  ? Effect.fail(requestFailed)
-                  : Effect.succeed(
-                      input.checks.map((check) => ({ ...check, rerun: true, detail: null })),
-                    );
-              }),
-          }),
-        ],
-      });
-      const reference = { projectId: "p1" as ProjectId, repository: "acme/web", number: 1 };
-      assert.equal((yield* service.checks(reference))?.checks[0]?.status, "failure");
-      yield* service.rerunChecks(reference).pipe(Effect.ignore);
-      assert.equal((yield* service.checks(reference))?.checks[0]?.status, "pending");
-    }),
+it.effect("re-reads checks after a rerun instead of serving the failed ones", () =>
+  Effect.gen(function* () {
+    let rerun = false;
+    const service = yield* makeService({
+      projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
+      providers: [
+        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          getChangeRequestChecks: () =>
+            Effect.succeed({
+              state: "open" as const,
+              checks: [
+                {
+                  name: "Test",
+                  status: rerun ? ("pending" as const) : ("failure" as const),
+                  description: null,
+                  url: null,
+                },
+              ],
+            }),
+          rerunChecks: (input) =>
+            Effect.sync(() => {
+              rerun = true;
+              return input.checks.map((check) => ({ ...check, rerun: true, detail: null }));
+            }),
+        }),
+      ],
+    });
+    const reference = { projectId: "p1" as ProjectId, repository: "acme/web", number: 1 };
+    assert.equal((yield* service.checks(reference))?.checks[0]?.status, "failure");
+    yield* service.rerunChecks(reference);
+    assert.equal((yield* service.checks(reference))?.checks[0]?.status, "pending");
+  }),
 );
 
 it.effect("refuses a merge or review whose head moved past expectedHeadSha and pins the host", () =>
@@ -1170,6 +1122,56 @@ it.effect("routes a hosted reference to another repository through a project on 
     assert.strictEqual(projectReads, readsPerReference + 2);
     yield* read(11);
     assert.strictEqual(projectReads, readsPerReference * 2 + 2);
+  }),
+);
+
+it.effect("retries a replacement list read that joins a canceled lookup", () =>
+  Effect.gen(function* () {
+    const started = yield* Deferred.make<void>();
+    const stopping = yield* Deferred.make<void>();
+    const finishShutdown = yield* Deferred.make<void>();
+    let hostCalls = 0;
+    const lookup = Effect.gen(function* () {
+      if (++hostCalls !== 1) return;
+      yield* Deferred.succeed(started, undefined);
+      return yield* Effect.never.pipe(
+        Effect.onInterrupt(() =>
+          Deferred.succeed(stopping, undefined).pipe(
+            Effect.andThen(Deferred.await(finishShutdown)),
+          ),
+        ),
+      );
+    });
+    const service = yield* makeService({
+      projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
+      providers: [
+        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          listChangeRequests: () =>
+            lookup.pipe(
+              Effect.as({
+                items: [changeRequest(1, "2026-07-02T00:00:00Z")],
+                truncated: false,
+                continues: false,
+              }),
+            ),
+        }),
+      ],
+    });
+    const read = service
+      .list({ state: "open" })
+      .pipe(Effect.map((result) => result.entries.map((entry) => entry.number)));
+    const original = yield* Effect.forkScoped(read);
+    yield* Deferred.await(started);
+    const cancellation = yield* Effect.forkScoped(Fiber.interrupt(original));
+    yield* Deferred.await(stopping);
+    const replacement = yield* Effect.forkScoped(read, { startImmediately: true });
+    yield* Deferred.succeed(finishShutdown, undefined);
+    yield* Fiber.join(cancellation);
+    const canceled = yield* Fiber.await(original);
+    assert.isTrue(Exit.isFailure(canceled));
+    if (Exit.isFailure(canceled)) assert.isTrue(Cause.hasInterruptsOnly(canceled.cause));
+    assert.deepStrictEqual(yield* Fiber.join(replacement), [1]);
+    assert.strictEqual(hostCalls, 2);
   }),
 );
 
@@ -1681,101 +1683,89 @@ it.effect("keeps a row of a host that ignored the filters if any name of a label
   }),
 );
 
-it.effect.each([false])(
-  "authorizes stack rebases and refreshes sibling layers (cross-host: %s)",
-  (crossHost) =>
-    Effect.gen(function* () {
-      let taken = 0;
-      let summaryReads = 0;
-      let mutationFails = false;
-      let stackRebase = true;
-      let stackActions = true;
-      const capabilities = {
-        diff: true,
-        comment: true,
-        actions: ["update-branch"] as const,
-        mergeMethods: ["merge"] as const,
-        updateMethods: ["rebase"] as const,
-        get stackActions() {
-          return stackActions;
-        },
-        search: true,
-        reactions: true,
-        review: FULL_REVIEW,
-        reviewers: FULL_REVIEWERS,
-      };
-      const service = yield* makeService({
-        projects: [
-          project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
-          project({
-            id: "p2",
-            title: "enterprise",
-            workspaceRoot: "/b",
-            repository: "acme/web",
-            host: "enterprise.test",
-          }),
-        ],
-        providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
-            capabilities,
-            getViewerPermissions: () =>
-              Effect.succeed({
-                actions: [],
-                stackRebase,
-                comment: true,
-                resolve: false,
-                verdicts: [],
-                requestReviewers: false,
-              }),
-            getChangeRequestSummary: () =>
-              Effect.sync(() => {
-                summaryReads++;
-                return changeRequest(8, "2026-07-01T00:00:00Z");
-              }),
-            runAction: () =>
-              Effect.gen(function* () {
-                taken++;
-                if (mutationFails) return yield* requestFailed;
-              }),
-          }),
-        ],
-      });
-      const input = {
-        ...(crossHost ? { host: "enterprise.test" } : {}),
-        projectId: "p1" as ProjectId,
-        repository: "acme/web",
-        number: 3,
-        action: "update-branch" as const,
-        updateMethod: "rebase" as const,
-        stackNumber: 50,
-        expectedStackHeads: [{ number: 3, headSha: "ccc" }],
-      };
-      yield* service.runAction(input);
-      assert.strictEqual(taken, 1);
-      const unrelated = { ...input, number: 8 };
-      yield* service.summary(unrelated);
-      assert.strictEqual(summaryReads, 1);
-      stackRebase = false;
-      assert.strictEqual(
-        (yield* Effect.flip(service.runAction(input)))._tag,
-        "PullRequestOperationError",
-      );
-      stackRebase = true;
-      stackActions = false;
-      assert.strictEqual(
-        (yield* Effect.flip(service.runAction(input)))._tag,
-        "PullRequestOperationError",
-      );
-      assert.strictEqual(taken, 1);
-      yield* service.summary(unrelated);
-      assert.strictEqual(summaryReads, 1);
-      stackActions = true;
-      mutationFails = true;
-      yield* Effect.flip(service.runAction(input));
-      assert.strictEqual(taken, 2);
-      yield* service.summary(unrelated);
-      assert.strictEqual(summaryReads, 2);
-    }),
+it.effect("authorizes stack rebases and refreshes sibling layers", () =>
+  Effect.gen(function* () {
+    let taken = 0;
+    let summaryReads = 0;
+    let mutationFails = false;
+    let stackRebase = true;
+    let stackActions = true;
+    const capabilities = {
+      diff: true,
+      comment: true,
+      actions: ["update-branch"] as const,
+      mergeMethods: ["merge"] as const,
+      updateMethods: ["rebase"] as const,
+      get stackActions() {
+        return stackActions;
+      },
+      search: true,
+      reactions: true,
+      review: FULL_REVIEW,
+      reviewers: FULL_REVIEWERS,
+    };
+    const service = yield* makeService({
+      projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
+      providers: [
+        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          capabilities,
+          getViewerPermissions: () =>
+            Effect.succeed({
+              actions: [],
+              stackRebase,
+              comment: true,
+              resolve: false,
+              verdicts: [],
+              requestReviewers: false,
+            }),
+          getChangeRequestSummary: () =>
+            Effect.sync(() => {
+              summaryReads++;
+              return changeRequest(8, "2026-07-01T00:00:00Z");
+            }),
+          runAction: () =>
+            Effect.gen(function* () {
+              taken++;
+              if (mutationFails) return yield* requestFailed;
+            }),
+        }),
+      ],
+    });
+    const input = {
+      projectId: "p1" as ProjectId,
+      repository: "acme/web",
+      number: 3,
+      action: "update-branch" as const,
+      updateMethod: "rebase" as const,
+      stackNumber: 50,
+      expectedStackHeads: [{ number: 3, headSha: "ccc" }],
+    };
+    yield* service.runAction(input);
+    assert.strictEqual(taken, 1);
+    const unrelated = { ...input, number: 8 };
+    yield* service.summary(unrelated);
+    assert.strictEqual(summaryReads, 1);
+    stackRebase = false;
+    assert.strictEqual(
+      (yield* Effect.flip(service.runAction(input)))._tag,
+      "PullRequestOperationError",
+    );
+    stackRebase = true;
+    stackActions = false;
+    assert.strictEqual(
+      (yield* Effect.flip(service.runAction(input)))._tag,
+      "PullRequestOperationError",
+    );
+    assert.strictEqual(taken, 1);
+    yield* service.summary(unrelated);
+    assert.strictEqual(summaryReads, 1);
+    stackActions = true;
+    mutationFails = true;
+    yield* Effect.flip(service.runAction(input));
+    assert.strictEqual(taken, 2);
+    yield* service.summary(unrelated);
+    assert.strictEqual(summaryReads, 2);
+  }),
 );
 
 it.effect("keeps reading a host's thinned-out slices until a filtered page is full", () =>
@@ -1872,7 +1862,6 @@ it.effect("hands a host's resume position back, even after a slice it emptied", 
 
 const environmentViewedProvider = (
   revisions: Map<string, string>,
-  asked: Array<ReadonlyArray<string>>,
   unreadable: ReadonlySet<string> = new Set(),
 ) =>
   fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
@@ -1890,21 +1879,18 @@ const environmentViewedProvider = (
     getFilesViewed: () => Effect.die("the host keeps no marks of its own"),
     setFilesViewed: () => Effect.die("the host keeps no marks of its own"),
     getChangeRequestSummary: () => Effect.succeed(changeRequest(1, "2026-07-02T00:00:00Z")),
-    getFileRevisions: (input) => {
-      asked.push(input.paths);
-      return Effect.succeed({
+    getFileRevisions: (input) =>
+      Effect.succeed({
         revisions: new Map(
           input.paths.flatMap((path) =>
             unreadable.has(path) ? [] : [[path, revisions.get(path) ?? ""] as const],
           ),
         ),
-      });
-    },
+      }),
   });
 
 const environmentViewedService = (
   revisions: Map<string, string>,
-  asked: Array<ReadonlyArray<string>>,
   unreadable: ReadonlySet<string> = new Set(),
 ) =>
   makeService({
@@ -1917,7 +1903,7 @@ const environmentViewedService = (
         provider: SourceControlProviderKind.make("gitlab"),
       }),
     ],
-    providers: [environmentViewedProvider(revisions, asked, unreadable)],
+    providers: [environmentViewedProvider(revisions, unreadable)],
   });
 
 const GITLAB_REFERENCE = {
@@ -1926,11 +1912,98 @@ const GITLAB_REFERENCE = {
   number: 1,
 };
 
+it.effect("tracks environment viewed files by revision and refuses a baseline it cannot read", () =>
+  Effect.gen(function* () {
+    const revisions = new Map([
+      ["alpha.ts", "b485fe5"],
+      ["beta.ts", "5851425"],
+      ["café notes.txt", "6dd9855"],
+      ["deleted.txt", "0000000"],
+      ["renamed.txt", ""],
+    ]);
+    let unreadable = false;
+    let revisionReads = 0;
+    const service = yield* makeService({
+      projects: [
+        project({
+          id: "p1",
+          title: "on gitlab",
+          workspaceRoot: "/a",
+          repository: "group/project",
+          provider: SourceControlProviderKind.make("gitlab"),
+        }),
+      ],
+      providers: [
+        {
+          ...environmentViewedProvider(revisions),
+          getFileRevisions: (input) =>
+            Effect.suspend(() => {
+              revisionReads++;
+              return unreadable
+                ? Effect.fail(
+                    new PullRequestProviderError({
+                      provider: SourceControlProviderKind.make("gitlab"),
+                      operation: "getFileRevisions",
+                      reason: "failed",
+                      detail: "The diff exceeded the output limit.",
+                    }),
+                  )
+                : Effect.succeed({
+                    revisions: new Map(
+                      input.paths.map((path) => [path, revisions.get(path) ?? ""] as const),
+                    ),
+                    complete: true,
+                  });
+            }),
+        },
+      ],
+    });
+    const reference = GITLAB_REFERENCE;
+    const paths = [...revisions.keys()];
+    yield* service.setFilesViewed({
+      ...reference,
+      files: paths.map((path) => ({ path, viewed: true })),
+    });
+    assert.deepStrictEqual(
+      new Map((yield* service.filesViewed(reference)).files.map((file) => [file.path, file.state])),
+      new Map(paths.map((path) => [path, "viewed"])),
+    );
+    assert.strictEqual(revisionReads, 1);
+
+    revisions.set("alpha.ts", "aabbccd");
+    yield* service.invalidate({ reference });
+    assert.deepStrictEqual(
+      new Map((yield* service.filesViewed(reference)).files.map((file) => [file.path, file.state])),
+      new Map(paths.map((path) => [path, path === "alpha.ts" ? "dismissed" : "viewed"])),
+    );
+    yield* service.setFilesViewed({
+      ...reference,
+      files: [{ path: "beta.ts", viewed: false }],
+    });
+    assert.isFalse(
+      (yield* service.filesViewed(reference)).files.some((file) => file.path === "beta.ts"),
+    );
+
+    unreadable = true;
+    yield* service.invalidate({ reference });
+    yield* service.setFilesViewed({
+      ...reference,
+      files: [{ path: "beta.ts", viewed: true }],
+    });
+    unreadable = false;
+    yield* service.invalidate({ reference });
+    assert.deepStrictEqual(
+      (yield* service.filesViewed(reference)).files.find((file) => file.path === "beta.ts"),
+      { path: "beta.ts", state: "viewed" },
+    );
+  }),
+);
+
 it.effect("does not reuse an expired revision when the host omits a newly viewed file", () =>
   Effect.gen(function* () {
     const revisions = new Map([["alpha.ts", "old"]]);
     const unreadable = new Set<string>();
-    const service = yield* environmentViewedService(revisions, [], unreadable);
+    const service = yield* environmentViewedService(revisions, unreadable);
     const reference = GITLAB_REFERENCE;
     const mark = (viewed: boolean) =>
       service.setFilesViewed({ ...reference, files: [{ path: "alpha.ts", viewed }] });
@@ -1952,7 +2025,7 @@ it.effect("does not reuse an expired revision when the host omits a newly viewed
 
 it.effect("keeps environment marks apart from another change request's", () =>
   Effect.gen(function* () {
-    const service = yield* environmentViewedService(new Map([["src/a.ts", "blob-a"]]), []);
+    const service = yield* environmentViewedService(new Map([["src/a.ts", "blob-a"]]));
 
     yield* service.setFilesViewed({
       ...GITLAB_REFERENCE,
@@ -2016,14 +2089,16 @@ it.effect("authorizes cold source reads with paginated paths without fetching pa
   }),
 );
 
-const activityListing = (...oids: ReadonlyArray<string>) => ({
-  getChangeRequestActivity: () =>
+const activityListing = (
+  ...oids: ReadonlyArray<string>
+): Pick<PullRequestProviderApi, "getChangeRequestActivity"> => ({
+  getChangeRequestActivity: (_, mode) =>
     Effect.succeed({
       comments: [],
       commentCount: 0,
       commentsTruncated: false,
       reviewThreads: [],
-      commits: oids.map((oid) => ({
+      commits: (mode === undefined ? oids : []).map((oid) => ({
         oid,
         messageHeadline: "Change",
         committedDate: "2026-01-01T00:00:00.000Z",
@@ -2060,6 +2135,8 @@ it.effect("reads a commit's diff only for a commit the change request lists", ()
     const ref = { projectId: "p1" as ProjectId, repository: "acme/web", number: 1 };
     const file = { changeType: "change" as const, oldPath: "a.ts", newPath: "a.ts" };
 
+    // An agent read without commits must not replace the list used to authorize commit diffs.
+    assert.deepStrictEqual((yield* service.activity(ref, "conversation")).commits, []);
     for (const commit of ["c".repeat(40), "abcdef", "A".repeat(41), ""]) {
       const diff = yield* service.diff({ ...ref, commit }).pipe(Effect.flip);
       const contents = yield* service
@@ -2574,17 +2651,14 @@ it.effect(
   "omits sibling projectIds when workspace project topology changes within the index TTL",
   () =>
     Effect.gen(function* () {
-      const workspaceProjects: Array<OrchestrationProjectShell> = [
-        project({ id: "p1", title: "web-1", workspaceRoot: "/a", repository: "acme/web" }),
-      ];
-      let topologyRevision = 0;
       const provider = fakePullRequestProvider(SourceControlProviderKind.make("github"), {
         getChangeRequest: () => Effect.succeed(hostedChangeRequest("Body")),
         updateChangeRequest: () => Effect.void,
       });
-      const service = yield* makeService({
-        projects: workspaceProjects,
-        topologyRevision: () => topologyRevision,
+      const { service, seedProject, bumpProjectTopology } = yield* makePullRequestServiceHarness({
+        projects: [
+          project({ id: "p1", title: "web-1", workspaceRoot: "/a", repository: "acme/web" }),
+        ],
         providers: [
           {
             ...provider,
@@ -2604,7 +2678,7 @@ it.effect(
       yield* service.list({ state: "open" });
 
       // Adding p2 and reading via a host-filtered list invalidates the warm index within the TTL.
-      workspaceProjects.push(
+      yield* seedProject(
         project({ id: "p2", title: "web-2", workspaceRoot: "/b", repository: "acme/web" }),
       );
       yield* service.list({ state: "open", host: "github.com" });
@@ -2612,10 +2686,9 @@ it.effect(
 
       // Re-warm with [p1, p2], then add p3 and bump topologyRevision without any list read.
       yield* service.list({ state: "open" });
-      workspaceProjects.push(
+      yield* bumpProjectTopology(
         project({ id: "p3", title: "web-3", workspaceRoot: "/c", repository: "acme/web" }),
       );
-      topologyRevision += 1;
       yield* service.update({ ...refP1, title: "After topology bump" });
 
       const scoped = Array.from(yield* Fiber.join(scopedFiber));
@@ -2660,24 +2733,23 @@ it.effect(
   "clears index completeness when a filtered read observes a changed remote while preserving scoped projectIds when associations match",
   () =>
     Effect.gen(function* () {
-      const workspaceProjects: Array<OrchestrationProjectShell> = [
-        project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
-        project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/docs" }),
-        project({
-          id: "p3",
-          title: "gitlab",
-          workspaceRoot: "/c",
-          repository: "acme/other",
-          provider: SourceControlProviderKind.make("gitlab"),
-        }),
-      ];
       const provider = fakePullRequestProvider(SourceControlProviderKind.make("github"), {
         getChangeRequest: () => Effect.succeed(hostedChangeRequest("Body")),
         updateChangeRequest: () => Effect.void,
       });
       const gitlabProvider = fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {});
-      const service = yield* makeService({
-        projects: workspaceProjects,
+      const { service, setProjectIdentity } = yield* makePullRequestServiceHarness({
+        projects: [
+          project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
+          project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/docs" }),
+          project({
+            id: "p3",
+            title: "gitlab",
+            workspaceRoot: "/c",
+            repository: "acme/other",
+            provider: SourceControlProviderKind.make("gitlab"),
+          }),
+        ],
         providers: [
           {
             ...provider,
@@ -2704,46 +2776,41 @@ it.effect(
 
       // Changing p2's remote in place (same ID and paths) and reading via host-filtered list
       // invalidates the completeness marker so mutations do not emit stale sibling projectIds.
-      workspaceProjects[1] = project({
-        id: "p2",
-        title: "docs",
-        workspaceRoot: "/b",
-        repository: "acme/web",
-      });
+      yield* setProjectIdentity(
+        "/b",
+        project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/web" })
+          .repositoryIdentity ?? null,
+      );
       yield* service.list({ state: "open", host: "github.com" });
       yield* service.update({ ...refP1, title: "After host-filtered remote change" });
 
       // Re-warm with p2 on acme/docs, change p2 in place to acme/web, and read via project+host filter.
-      workspaceProjects[1] = project({
-        id: "p2",
-        title: "docs",
-        workspaceRoot: "/b",
-        repository: "acme/docs",
-      });
+      yield* setProjectIdentity(
+        "/b",
+        project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/docs" })
+          .repositoryIdentity ?? null,
+      );
       yield* service.list({ state: "open" });
-      workspaceProjects[1] = project({
-        id: "p2",
-        title: "docs",
-        workspaceRoot: "/b",
-        repository: "acme/web",
-      });
+      yield* setProjectIdentity(
+        "/b",
+        project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/web" })
+          .repositoryIdentity ?? null,
+      );
       yield* service.list({ state: "open", projectId: "p2" as ProjectId, host: "github.com" });
       yield* service.update({ ...refP1, title: "After project+host-filtered remote change" });
 
       // Re-warm with p2 on acme/docs, change p2 in place to acme/web, and read via project-only filter.
-      workspaceProjects[1] = project({
-        id: "p2",
-        title: "docs",
-        workspaceRoot: "/b",
-        repository: "acme/docs",
-      });
+      yield* setProjectIdentity(
+        "/b",
+        project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/docs" })
+          .repositoryIdentity ?? null,
+      );
       yield* service.list({ state: "open" });
-      workspaceProjects[1] = project({
-        id: "p2",
-        title: "docs",
-        workspaceRoot: "/b",
-        repository: "acme/web",
-      });
+      yield* setProjectIdentity(
+        "/b",
+        project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/web" })
+          .repositoryIdentity ?? null,
+      );
       yield* service.list({ state: "open", projectId: "p2" as ProjectId });
       yield* service.update({ ...refP1, title: "After project-filtered remote change" });
 
@@ -2801,32 +2868,33 @@ it.effect(
       let blockUnrelatedDiscovery = false;
       let unrelatedDiscoveryStarted = false;
       const blockedUnrelatedDiscovery = yield* Deferred.make<null>();
-      const workspaceProjects: Array<OrchestrationProjectShell> = [
-        project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
-        project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/docs" }),
-        project({ id: "p3", title: "slow", workspaceRoot: "/slow" }),
-      ];
       const provider = fakePullRequestProvider(SourceControlProviderKind.make("github"), {
         getChangeRequest: () => Effect.succeed({ ...hostedChangeRequest("Body"), title }),
       });
-      const service = yield* makeService({
-        projects: workspaceProjects,
-        providers: [provider],
-        resolveRepositoryIdentity: (cwd) =>
-          cwd === "/slow" && blockUnrelatedDiscovery
-            ? Effect.sync(() => {
-                unrelatedDiscoveryStarted = true;
-              }).pipe(Effect.andThen(Deferred.await(blockedUnrelatedDiscovery)))
-            : Effect.succeed(null),
-        onListShells: () => {
-          listShellsCalls += 1;
-        },
-      });
+      const { service, setProjectIdentity, awaitProjectEnrichment } =
+        yield* makePullRequestServiceHarness({
+          projects: [
+            project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
+            project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/docs" }),
+            project({ id: "p3", title: "slow", workspaceRoot: "/slow" }),
+          ],
+          providers: [provider],
+          resolveRepositoryIdentity: (cwd) =>
+            cwd === "/slow" && blockUnrelatedDiscovery
+              ? Effect.sync(() => {
+                  unrelatedDiscoveryStarted = true;
+                }).pipe(Effect.andThen(Deferred.await(blockedUnrelatedDiscovery)))
+              : Effect.succeed(null),
+          onListShells: () => {
+            listShellsCalls += 1;
+          },
+        });
 
       const refP1 = { projectId: "p1" as ProjectId, repository: "acme/web", number: 1 };
 
       // Warm the full workspace index at t = 0 with p2 -> acme/docs.
       yield* service.list({ state: "open" });
+      yield* awaitProjectEnrichment("/slow");
       const scansAfterWarm = listShellsCalls;
       assert.isAbove(scansAfterWarm, 0);
       blockUnrelatedDiscovery = true;
@@ -2836,12 +2904,11 @@ it.effect(
       assert.strictEqual((yield* service.summary(refP1))?.title, "Initial");
 
       // Change p2's remote in place to acme/web and let the workspace index expire (t = 61s).
-      workspaceProjects[1] = project({
-        id: "p2",
-        title: "docs",
-        workspaceRoot: "/b",
-        repository: "acme/web",
-      });
+      yield* setProjectIdentity(
+        "/b",
+        project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/web" })
+          .repositoryIdentity ?? null,
+      );
       yield* TestClock.adjust("31 seconds");
 
       // A turn in p2 must resolve only p2 (never scanning unrelated projects) and invalidate acme/web.

@@ -1,4 +1,5 @@
 import { Connection } from "@t3tools/client-runtime/connection";
+import { ClientCapabilities } from "@t3tools/client-runtime/platform";
 import { ThreadHistoryController } from "@t3tools/client-runtime/state/threads";
 import * as Layer from "effect/Layer";
 import { Atom } from "effect/reactivity";
@@ -12,7 +13,10 @@ const providedConnectionPlatformLayer = connectionPlatformLayer.pipe(
 
 // Coder: thread and shell snapshots load over helper stdio, so the only loader service is
 // history paging. Merge-request diffs use the `pullRequests.diff` RPC.
-const snapshotLoaderLayer = ThreadHistoryController.layer;
+const snapshotLoaderLayer = Layer.mergeAll(
+  ThreadHistoryController.layer,
+  Layer.succeed(ClientCapabilities.TimelineHistoryGaps, true),
+);
 
 type ConnectionLayerSource =
   | typeof Connection.layer

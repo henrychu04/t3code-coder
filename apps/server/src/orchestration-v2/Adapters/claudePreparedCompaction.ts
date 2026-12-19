@@ -72,30 +72,39 @@ function parseTranscript(text: string, live = false): ReadonlyArray<Entry> | und
   return entries;
 }
 
+// The entries the SDK's `forkSession` copies; the rest is per-process state, such as the prompt queue.
+const COPIED_TYPES: ReadonlySet<unknown> = new Set([
+  ...CHAIN_TYPES,
+  "progress",
+  "history-suppression",
+  "content-replacement",
+  "relocated",
+  "atis-latch",
+  "tools-used",
+]);
+
 /**
- * Coder: a copy's transcript with the `forkedFrom` that the SDK's `forkSession` writes. The CLI's
- * `--fork-session` keeps each copied entry's id instead, so an entry the source also holds is a copy.
+ * Coder: the transcript of a copy of `source` up to `cutPoint`, which the SDK's `forkSession`
+ * writes upstream. Entries keep their ids, as they do in the CLI's own `--fork-session`.
  */
-export function withForkOrigin(copy: string, source: string): string {
-  const entries = parseTranscript(copy);
-  const origins = new Map(
-    (parseTranscript(source, true) ?? []).map((entry) => [
-      uuidOf(entry),
-      field(entry, "sessionId"),
-    ]),
-  );
-  if (entries === undefined) return copy;
-  const lines = entries.map((entry) => {
-    const uuid = uuidOf(entry);
-    if (uuid === undefined || !origins.has(uuid) || field(entry, "forkedFrom") != null) {
-      return JSON.stringify(entry);
-    }
-    return JSON.stringify({
-      ...entry,
-      forkedFrom: { sessionId: origins.get(uuid), messageUuid: uuid },
-    });
+export function claudeCompactionCopy(
+  source: string,
+  input: { sourceSessionId: string; copySessionId: string; cutPoint: string },
+): string | undefined {
+  const entries = parseTranscript(source, true);
+  const cut = entries?.findIndex((entry) => uuidOf(entry) === input.cutPoint) ?? -1;
+  if (entries === undefined || cut === -1) return undefined;
+  const sessionId = input.copySessionId;
+  const copied = entries.slice(0, cut + 1).flatMap((entry) => {
+    if (!COPIED_TYPES.has(field(entry, "type")) || field(entry, "isSidechain") === true) return [];
+    const messageUuid = uuidOf(entry);
+    return messageUuid === undefined
+      ? [{ ...entry, sessionId }]
+      : [{ ...entry, sessionId, forkedFrom: { sessionId: input.sourceSessionId, messageUuid } }];
   });
-  return lines.join("\n") + (copy.endsWith("\n") ? "\n" : "");
+  return [...copied, { type: "custom-title", sessionId, customTitle: CLAUDE_COMPACTION_TITLE }]
+    .map((entry) => `${JSON.stringify(entry)}\n`)
+    .join("");
 }
 
 // A fork can also be opened from Claude itself. Never append to or delete someone else's work.
@@ -144,6 +153,32 @@ export function isUnusedClaudeCompaction(text: string, interruptedCut?: string) 
       /^(<local-command-(caveat|stdout)>|<command-name>\/compact<\/command-name>)/.test(content)
     );
   });
+}
+
+// On resume Claude queues a notification for inherited background tasks. Its result can
+// arrive before /compact's boundary. Only the parent session owns those tasks.
+export function detachClaudeCompactionTasks(copy: string, sourceSessionId: string) {
+  if (!isUnusedClaudeCompaction(copy)) return undefined;
+  const lines = copy.split("\n");
+  for (const [index, line] of lines.entries()) {
+    if (!line.includes('"backgroundTaskId"')) continue;
+    const entry: unknown = JSON.parse(line);
+    if (
+      field(entry, "type") !== "user" ||
+      field(field(entry, "forkedFrom"), "sessionId") !== sourceSessionId
+    )
+      continue;
+    const result = field(entry, "toolUseResult");
+    if (
+      typeof result !== "object" ||
+      result === null ||
+      typeof field(result, "backgroundTaskId") !== "string"
+    )
+      continue;
+    Reflect.deleteProperty(result, "backgroundTaskId");
+    lines[index] = JSON.stringify(entry);
+  }
+  return lines.join("\n");
 }
 
 /** The active branch from its first entry to the newest one, following `parentUuid`. */

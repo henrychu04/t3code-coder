@@ -234,7 +234,7 @@ function toSdkQuery(cli: Cli.Query): Sdk.Query {
     backgroundTasks: (toolUseId) => cli.backgroundTasks(toolUseId),
     streamInput: reject("stream input after start"),
   };
-  // The SDK's private `request`, which ClaudeAdapterV2 reaches with `Reflect.get` for the control
+  // The SDK's private `request`, which ClaudeAdapter reaches with `Reflect.get` for the control
   // requests SDK 0.3.316 has no method for; it resolves to `{ response }` as the SDK's does.
   const request = (body: Readonly<Record<string, unknown>>) =>
     cli.rawControlRequest(body).then((response) => ({ response }));

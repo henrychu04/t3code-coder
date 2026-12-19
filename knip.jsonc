@@ -4,7 +4,7 @@
   // Platform tools, not npm packages. Coder and glab remain user/workspace owned.
   "ignoreBinaries": ["coder", "glab", "git", "nix"],
   // Files whose remaining unused exports are upstream's, used only by surfaces this fork does not
-  // carry. Some files also carry marked Coder deltas (for example rpc.ts, ClaudeAdapterV2.ts, and
+  // carry. Some files also carry marked Coder deltas (for example rpc.ts, ClaudeAdapter.ts, and
   // the GitLab files); a delta must not add an unused export here. Drop an entry once its file no
   // longer reports unused exports.
   "ignoreIssues": {
@@ -66,36 +66,24 @@
     "apps/server/src/mcp/OrchestratorMcpService.ts": ["exports", "nsExports"],
     "apps/server/src/mcp/toolkits/environment/handlers.ts": ["exports", "nsExports"],
     "apps/server/src/noCopyOnWrite.ts": ["exports", "nsExports"],
-    "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.testkit.ts": [
-      "exports",
-      "nsExports",
-    ],
-    "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts": ["exports", "nsExports"],
-    "apps/server/src/orchestration-v2/Adapters/PiAdapterV2.testkit.ts": ["exports", "nsExports"],
+    "apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.testkit.ts": ["exports", "nsExports"],
+    "apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts": ["exports", "nsExports"],
+    "apps/server/src/orchestration-v2/Adapters/PiAdapter.testkit.ts": ["exports", "nsExports"],
     "apps/server/src/orchestration-v2/GuestShareDecider.ts": ["exports", "nsExports"],
     "apps/server/src/orchestration-v2/ProviderAdapterRegistry.ts": ["exports", "nsExports"],
     "apps/server/src/orchestration-v2/PullRequestSyncReactor.ts": ["exports", "nsExports"],
     "apps/server/src/orchestration-v2/ResourceCleanupService.ts": ["exports", "nsExports"],
     "apps/server/src/orchestration-v2/ThreadStream.ts": ["exports", "nsExports"],
     "apps/server/src/orchestration-v2/messageSearchIndex.ts": ["exports", "nsExports"],
-    "apps/server/src/orchestration-v2/testkit/fixtures/claude_nested_background_subagent_wake/input.ts": [
+    "apps/server/testkit/fixtures/claude_nested_background_subagent_wake/input.ts": [
       "exports",
       "nsExports",
     ],
-    "apps/server/src/orchestration-v2/testkit/fixtures/claude_nested_subagent_model/input.ts": [
-      "exports",
-      "nsExports",
-    ],
-    "apps/server/src/orchestration-v2/testkit/fixtures/message_steering/input.ts": [
-      "exports",
-      "nsExports",
-    ],
-    "apps/server/src/orchestration-v2/testkit/fixtures/plan_questions/codex_output.ts": [
-      "exports",
-      "nsExports",
-    ],
-    "apps/server/src/orchestration-v2/testkit/fixtures/shared.ts": ["exports", "nsExports"],
-    "apps/server/src/orchestration-v2/testkit/fixtures/tool_call_read_only_on_request/output.ts": [
+    "apps/server/testkit/fixtures/claude_nested_subagent_model/input.ts": ["exports", "nsExports"],
+    "apps/server/testkit/fixtures/message_steering/input.ts": ["exports", "nsExports"],
+    "apps/server/testkit/fixtures/plan_questions/codex_output.ts": ["exports", "nsExports"],
+    "apps/server/testkit/fixtures/shared.ts": ["exports", "nsExports"],
+    "apps/server/testkit/fixtures/tool_call_read_only_on_request/output.ts": [
       "exports",
       "nsExports",
     ],
@@ -231,7 +219,7 @@
     // reads isNonBlank.
     "packages/client-runtime/src/state/threadList.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/state/threadListEnvironments.ts": ["exports", "nsExports"],
-    "packages/client-runtime/src/state/threadListV2.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadListLayout.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/state/threadOrder.ts": ["exports", "nsExports"],
     "apps/server/src/mcp/mcpEnvironmentReferences.ts": ["exports", "nsExports"],
     "packages/contracts/src/baseSchemas.ts": ["exports", "nsExports"],
@@ -239,16 +227,22 @@
     // resolveThreadRequest, normalizeQueuedCodexEffort, the thread-group list helpers, and, through
     // its thread feed and steady shells, subagentGroupSummary and sameQuietThread; the ACP adapter
     // test and other ACP drivers' tests (cut) read makeTurnInput and the fake runtime's errors and
-    // scripts, and their registry rows AcpRegistryAdapterV2Driver; the Codex replay recorder (cut)
+    // scripts, and their registry rows AcpRegistryAdapterDriver; the Codex replay recorder (cut)
     // reads CODEX_THREAD_CONFIG, `t3 doctor` (cut) formatDatabaseBytes, and Pi usage (cut) piHome.
-    "apps/server/src/orchestration-v2/Adapters/AcpAdapterV2.testkit.ts": ["exports", "nsExports"],
-    "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts": ["exports", "nsExports"],
+    "apps/server/src/orchestration-v2/Adapters/AcpAdapter.testkit.ts": ["exports", "nsExports"],
+    "apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts": ["exports", "nsExports"],
     "apps/server/src/persistence/DatabaseMaintenance.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/pullRequestReferences.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/state/subagentDisplay.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/state/threadExecution.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/state/threadGroups.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/state/threadShell.ts": ["exports", "nsExports"],
+    // 0bfb0baf93 sync: upstream's wire benchmarks and WebSocket server (cut) read ws.ts's per-group
+    // RPC layers (#56170); the agent theme tools and mobile (cut) read the sidebar row guide and
+    // sidebarRowLayoutEditedAt (#45791).
+    "apps/server/src/ws.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/threadRowLayout.ts": ["exports", "nsExports"],
+    "packages/shared/src/sidebarRowLayout.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/state/threadStatus.ts": ["exports", "nsExports"],
     "packages/provider-acp-registry/src/server.ts": ["exports", "nsExports"],
     "packages/provider-acp/src/testing.ts": ["exports", "nsExports"],
@@ -269,7 +263,7 @@
         "src/provider/testFixtures/*.mjs",
         "src/**/testing/*.fixture.{mjs,sh}",
         // Upstream's Story tests run through vite.coder.config.ts, not a test script Knip reads.
-        "src/**/*.story.ts",
+        "stories/*.story.ts",
       ],
     },
     "apps/web": { "entry": ["src/main.tsx!", "src/routes/**/*.tsx!"] },
