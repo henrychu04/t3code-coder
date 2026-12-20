@@ -26,7 +26,7 @@ T3 Coder automatically discovers every Git repository inside the project folder�
 ## Review, commit, and open merge requests
 
 - **Turn diffs**: Each turn groups changed files by repository. In the Diff pane, **Uncommitted**, **Changes**, and **Commits** read one repository at a time via the repository picker. See [Reviewing changes](./source-control.md#reviewing-changes).
-- **Git actions**: Commit, push, and merge request actions run per repository—expand a repository in the thread details panel. Use **Other repositories…** to include untouched repos. Merge requests link under their own repository.
+- To commit, push, or open a merge request, [turn on Git actions](./source-control.md#show-git-actions) and expand a repository in the thread details panel. If the list is hidden, turn on **Repositories** too. Use **Other repositories…** to include untouched repos. Merge requests link under their own repository.
 
 ## Worktree threads
 
