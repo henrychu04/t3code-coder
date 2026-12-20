@@ -4,6 +4,8 @@ import {
   type AgentMcpServerSource,
   type McpServerConfig,
   type McpServerTransport,
+  type ProjectId,
+  type ServerSettings,
 } from "@t3tools/contracts";
 import { fileDisplayName } from "@t3tools/shared/path";
 
@@ -24,6 +26,19 @@ export function configOf(
   name: string,
 ): McpServerConfig | undefined {
   return Object.hasOwn(configs, name) ? configs[name] : undefined;
+}
+
+/** A project's own servers. An entry without a transport only switches the environment's server. */
+export function projectMcpServerConfigs(
+  settings: Pick<ServerSettings, "projectSettingsOverrides"> | null,
+  projectId: ProjectId,
+): Readonly<Record<string, McpServerConfig>> {
+  return Object.fromEntries(
+    Object.entries(settings?.projectSettingsOverrides[projectId]?.mcpServers ?? {}).flatMap(
+      ([name, { enabled, transport }]) =>
+        transport === undefined ? [] : [[name, { enabled, transport }]],
+    ),
+  );
 }
 
 /**

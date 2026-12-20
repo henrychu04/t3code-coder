@@ -63,7 +63,8 @@ can still use it.
 
 ## Per project
 
-Ask an agent to add a server for one project only, or to switch one off there. In the file,
+Ask an agent to add a server for one project only, or to switch one off there. Select the project
+in **Settings → Tools** to see or remove the servers it adds. In the file,
 `projectSettingsOverrides`, keyed by project id, changes these for one project:
 
 ```json

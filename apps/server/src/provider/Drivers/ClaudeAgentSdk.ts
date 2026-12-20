@@ -190,7 +190,10 @@ function toSdkQuery(cli: Cli.Query): Sdk.Query {
   }
   const initialization = () => cli.initializationResult();
   const reject = (feature: string) => () => Promise.reject(unsupported(feature));
-  const query: Omit<Sdk.Query, keyof AsyncGenerator<Sdk.SDKMessage, void>> = {
+  const query: Omit<Sdk.Query, keyof AsyncGenerator<Sdk.SDKMessage, void>> & {
+    /** The SDK has it at runtime, outside its `Query` type; background compaction probes it. */
+    readonly getSettings: Cli.Query["getSettings"];
+  } = {
     interrupt: () => cli.interrupt().then(() => undefined),
     setPermissionMode: (mode) => cli.setPermissionMode(mode as Cli.PermissionMode),
     setModel: (model) => cli.setModel(model),
@@ -201,6 +204,7 @@ function toSdkQuery(cli: Cli.Query): Sdk.Query {
     supportedAgents: () => initialization().then((result) => result.agents),
     accountInfo: () => initialization().then((result) => result.account),
     getContextUsage: (options) => cli.getContextUsage(options),
+    getSettings: () => cli.getSettings(),
     stopTask: (taskId) => cli.stopTask(taskId),
     usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: (options) =>
       cli.getUsage(options) as unknown as ReturnType<
@@ -437,11 +441,14 @@ export async function getSessionMessages(
 export async function getSubagentMessages(
   sessionId: string,
   agentId: string,
-  options?: Sdk.GetSubagentMessagesOptions,
+  options?: Sdk.GetSubagentMessagesOptions & {
+    /** The session's CLAUDE_CONFIG_DIR; the SDK reads it from the calling process's env. */
+    readonly configDir?: string | undefined;
+  },
 ): Promise<Sdk.SessionMessage[]> {
   if (options?.sessionStore !== undefined) throw unsupported("session stores");
   if (!SESSION_ID.test(sessionId) || !AGENT_ID.test(agentId)) return [];
-  const sessionPath = await findSessionTranscriptPath(sessionId, options?.dir);
+  const sessionPath = await findSessionTranscriptPath(sessionId, options?.dir, options?.configDir);
   if (sessionPath === null) return [];
   const transcriptPath = await findSubagentTranscriptPath(
     Path.join(sessionPath.replace(/\.jsonl$/, ""), "subagents"),

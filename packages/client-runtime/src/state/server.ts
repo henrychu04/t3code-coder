@@ -10,6 +10,7 @@ import {
   type ServerProviderWorkspaceSnapshot,
   applyWorkflowRunsUpdate,
   shouldRecommendDatabaseCompaction,
+  type WorkflowRunsAboutInput,
   type WorkflowRunsSnapshot,
   WS_METHODS,
 } from "@t3tools/contracts";
@@ -33,6 +34,12 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import {
+  allWorkflowRunNodes,
+  groupWorkflowRuns,
+  type WorkflowRunNode,
+  workflowRunRefreshKey,
+} from "../workflows.ts";
+import {
   requestGuarded,
   subscribe,
   subscribeDynamicWithSession,
@@ -41,7 +48,6 @@ import {
 import { SESSION_SERVER_CONFIG_INPUT, type RpcSession } from "../rpc/session.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
 import { sameData } from "./sameData.ts";
-import { workflowRunRefreshKey } from "../workflows.ts";
 import {
   createAtomCommandScheduler,
   createEnvironmentRpcCommand,
@@ -56,6 +62,12 @@ import {
   withoutEnvironmentThemes,
   type ServerConfigProjection,
 } from "./serverConfigProjection.ts";
+
+/** A run about an item, with the environment that ran it. */
+export interface WorkflowRunAboutRow {
+  readonly environmentId: EnvironmentId;
+  readonly node: WorkflowRunNode;
+}
 
 export { type ServerConfigProjection };
 
@@ -362,13 +374,13 @@ function applyServerLifecycleEvent(
   }
 }
 
-export function resolveServerWelcomeState(
+function resolveServerWelcomeState(
   state: EnvironmentServerWelcomeState,
 ): ServerLifecycleWelcomePayload | null {
   return state.currentSession === state.welcomeSession ? state.welcome : null;
 }
 
-export const makeEnvironmentServerWelcomeState = Effect.fn("EnvironmentServerLifecycleState.make")(
+const makeEnvironmentServerWelcomeState = Effect.fn("EnvironmentServerLifecycleState.make")(
   function* () {
     const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
     const initialSession = Option.getOrNull(yield* SubscriptionRef.get(supervisor.session));
@@ -858,6 +870,34 @@ export function createServerEnvironmentAtoms<R, E>(
     },
   });
 
+  // Read when an item's view opens: the live list holds only the newest runs of every subject.
+  const workflowRunsAbout = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:server:workflows:about",
+    tag: WS_METHODS.workflowsAbout,
+  });
+  // Runs are keyed by the item, not a project, so any machine's automations may have touched it.
+  const workflowRunsAboutEverywhere = Atom.family(
+    ({
+      environmentIds,
+      input,
+    }: {
+      readonly environmentIds: ReadonlyArray<EnvironmentId>;
+      readonly input: WorkflowRunsAboutInput;
+    }) =>
+      Atom.make((get): ReadonlyArray<WorkflowRunAboutRow> =>
+        environmentIds.flatMap((environmentId) => {
+          const about = AsyncResult.getOrElse(
+            get(workflowRunsAbout({ environmentId, input })),
+            () => null,
+          );
+          if (about === null) return [];
+          return allWorkflowRunNodes(groupWorkflowRuns([], about.runs, about.questions)).map(
+            (node) => ({ environmentId, node }),
+          );
+        }),
+      ).pipe(Atom.withLabel("environment-data:server:workflows:about-everywhere")),
+  );
+
   return {
     configValueAtom,
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
@@ -989,11 +1029,8 @@ export function createServerEnvironmentAtoms<R, E>(
       },
       isFinal: (detail) => detail.run.endedAt !== null,
     }),
-    // Read when an item's view opens: the live list holds only the newest runs of every subject.
-    workflowRunsAbout: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:server:workflows:about",
-      tag: WS_METHODS.workflowsAbout,
-    }),
+    workflowRunsAbout,
+    workflowRunsAboutEverywhere,
     // Read again whenever the server loads the files or finds them wrong, which `revision` says.
     workflowDefinition: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:workflows:definition",

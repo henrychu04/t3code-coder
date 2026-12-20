@@ -56,6 +56,7 @@ import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistryHydration from "./ProviderInstanceRegistryHydration.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ServerConfig from "../config.ts";
+import * as SecretResolver from "../secrets/coderSecretResolver.ts";
 import * as ServerSettingsModule from "../serverSettings.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import {
@@ -104,14 +105,13 @@ const withBundledCompatibility = (snapshot: ServerProvider) =>
     ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
   );
 
-const layerUnusedMutator = Layer.succeed(
+const layerUnusedMutator = Layer.effect(
   ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator,
-  ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator.of({
-    reconcile: () => Effect.void,
-    reloadSecrets: () => Effect.void,
-    rebuild: () => Effect.void,
-  }),
-);
+  ProviderInstanceRegistry.makeProviderInstanceRegistry<never>({
+    drivers: [],
+    configMap: {},
+  }).pipe(Effect.map(({ mutator }) => mutator)),
+).pipe(Layer.provide(SecretResolver.layer));
 
 const layerTestHttpClient = Layer.succeed(
   HttpClient.HttpClient,

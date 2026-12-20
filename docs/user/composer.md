@@ -173,6 +173,11 @@ Type `/` to open the command menu. Commands and skills discovered in the workspa
 built-in Claude commands such as `/compact` as well as commands your project defines. Type `$` to
 find and add a skill.
 
+Type `:skill-name` to use the same skill picker as a text expander. Choosing a skill inserts its
+instructions into your draft, without the YAML metadata. Edit or remove the text before sending;
+the skill file stays available for reuse. Unreadable or truncated files leave your draft unchanged.
+Kilo Code's skills are only available with `$`.
+
 After you add or change skills, plugins, or MCP servers in the workspace, use **Restart agent
 session** in the command palette. The conversation continues, and your next message starts the
 agent again with the new setup.

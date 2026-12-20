@@ -269,14 +269,15 @@ export function useProjectFileQuery(
   const result = useAtomValue(atom);
   const refreshAtom = useAtomRefresh(atom);
   const refresh = () => refreshAtom();
-  const readData = AsyncResult.getOrElse(result, () => null);
+  const cause = failureCause(result);
+  const readError = isProjectReadFileError(cause) ? cause : null;
+  // The host rejected this path (gone, renamed, now a folder); kept contents would autosave it back.
+  const readData = readError ? null : AsyncResult.getOrElse(result, () => null);
   const isMissing = readData?.exists === false;
   const optimisticResult = useAtomValue(
     optimisticFileAtom(environmentId, cwd, relativePath ?? EMPTY_PROJECT_FILE_PATH),
   );
   const optimisticFile = relativePath === null ? null : optimisticResult;
-  const cause = failureCause(result);
-  const readError = isProjectReadFileError(cause) ? cause : null;
   const data = canReadFiles ? (optimisticFile?.data ?? (isMissing ? null : readData)) : null;
   const isNotFile = readError?.failure === "path_not_file";
 

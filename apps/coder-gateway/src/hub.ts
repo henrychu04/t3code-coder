@@ -152,6 +152,9 @@ export function makeCoderHub(options: CoderHubOptions): CoderHub {
             arguments: request.arguments,
             limits: request.limits,
             ...(request.sender === undefined ? {} : { sender: request.sender }),
+            ...(request.questionCursor === undefined
+              ? {}
+              : { questionCursor: request.questionCursor }),
           },
           headers: [],
         }),

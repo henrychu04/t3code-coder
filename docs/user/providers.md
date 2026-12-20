@@ -69,6 +69,11 @@ available even after a long activity history. Dismiss an asynchronous question t
 sending anything to Codex; blocking questions still require an answer or interruption. Context compaction is available for both Codex and
 Claude through the `/compact` command.
 
+**Background compaction** in **Settings → Labs** lets T3 Coder prepare a summary on a copy of the
+conversation. Each summary [counts toward Claude usage](https://code.claude.com/docs/en/settings-reference#precomputecompactionenabled),
+even if you never use it. Set `"precomputeCompactionEnabled": false` in Claude's settings to skip
+background summaries while keeping automatic and manual compaction.
+
 ## Images
 
 You can paste PNG, JPEG, or WebP images into a message. T3 Coder validates and places them in its

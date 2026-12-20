@@ -10,6 +10,7 @@ import { AcpRegistrySettings } from "@t3tools/provider-acp-registry/settings";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Schema from "effect/Schema";
 import * as EffectAcpErrors from "effect-acp/errors";
 
@@ -24,11 +25,22 @@ import {
   probeAcpRegistryConfiguration,
 } from "@t3tools/provider-acp-registry/testing";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
+import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 
 const instanceId = ProviderInstanceId.make("acpRegistry_codex");
 const decodeSettings = Schema.decodeSync(AcpRegistrySettings);
 const __dirname = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 const mockAgentPath = NodePath.join(__dirname, "../../scripts/acp-mock-agent.ts");
+const localMockSettings = decodeSettings({
+  commandPath: process.execPath,
+  commandArgs: [mockAgentPath],
+});
+const layerCatalog = AcpRegistrySupport.layerFromHost.pipe(
+  Layer.provide(TestProviderHost.layer()),
+  Layer.provide(FetchHttpClient.layer),
+  Layer.provideMerge(NodeServices.layer),
+  Layer.provideMerge(NodeCrypto.layer),
+);
 
 describe("ACP Registry probe", () => {
   it("returns advertised auth methods and de-duplicated models", () => {
@@ -251,36 +263,22 @@ describe("ACP Registry probe", () => {
     });
   });
 
-  // Coder: the registry catalog resolves only a local command, and logout is not carried.
-  const pathCase = it.effect.each(["project", "project "]);
-  pathCase("preserves edge whitespace in native session directory paths (%j)", (name) => {
-    const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
-      inspect: () => Effect.die("unused inspect"),
-      resolve: () =>
-        Effect.succeed({
-          distribution: "local" as const,
-          spawn: {
-            command: "node",
-            args: [mockAgentPath],
-            env: {
-              ...process.env,
-              T3_ACP_SESSION_LIFECYCLE: "1",
-              T3_ACP_AUTH_METHOD_ID: "mock-login",
-              T3_ACP_LIST_ADDITIONAL_DIRECTORY: "/tmp/extra ",
-            },
-          },
-        }),
-    });
-    return Effect.gen(function* () {
+  it.effect("preserves edge whitespace in native session directory paths", () =>
+    Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const directory = yield* fs.makeTempDirectoryScoped({ prefix: "acp-session-path-" });
-      const cwd = NodePath.join(directory, name);
+      const cwd = NodePath.join(directory, "project ");
       yield* fs.makeDirectory(cwd);
       const input = {
         instanceId,
-        settings: decodeSettings({}),
+        settings: localMockSettings,
         cwd,
-        environment: process.env,
+        environment: {
+          ...process.env,
+          T3_ACP_SESSION_LIFECYCLE: "1",
+          T3_ACP_AUTH_METHOD_ID: "mock-login",
+          T3_ACP_LIST_ADDITIONAL_DIRECTORY: "/tmp/extra ",
+        },
       };
       const listed = yield* listAcpRegistrySessions(input);
       expect(listed).toMatchObject({
@@ -296,44 +294,28 @@ describe("ACP Registry probe", () => {
           },
         ],
       });
-    }).pipe(
-      Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog),
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    );
-  });
+    }).pipe(Effect.provide(layerCatalog)),
+  );
 
-  it.live.each(["fails"] as const)(
-    "deletes its health-probe session when deletion is advertised and %s",
-    (deleteOutcome) =>
+  it.live(
+    "deletes its health-probe session when deletion is advertised even if deletion fails",
+    () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const directory = yield* fs.makeTempDirectoryScoped({ prefix: "acp-probe-delete-" });
         const requestLogPath = NodePath.join(directory, "requests.ndjson");
-        // Coder: the catalog resolves only the local command, so the test's agent is local.
-        const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
-          inspect: () => Effect.die("unused inspect"),
-          resolve: () =>
-            Effect.succeed({
-              distribution: "local" as const,
-              spawn: {
-                command: "node",
-                args: [mockAgentPath],
-                env: {
-                  ...process.env,
-                  T3_ACP_V2_MANAGEMENT: "1",
-                  T3_ACP_REQUEST_LOG_PATH: requestLogPath,
-                  ...(deleteOutcome === "fails" ? { T3_ACP_FAIL_DELETE_SESSION: "1" } : {}),
-                },
-              },
-            }),
-        });
 
         const result = yield* probeAcpRegistryConfiguration({
           instanceId,
-          settings: decodeSettings({}),
+          settings: localMockSettings,
           cwd: process.cwd(),
-          environment: process.env,
-        }).pipe(Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog));
+          environment: {
+            ...process.env,
+            T3_ACP_V2_MANAGEMENT: "1",
+            T3_ACP_REQUEST_LOG_PATH: requestLogPath,
+            T3_ACP_FAIL_DELETE_SESSION: "1",
+          },
+        });
         expect(result.probe.ready).toBe(true);
         expect(result.probe.sessionManagement.canDelete).toBe(true);
 
@@ -344,128 +326,91 @@ describe("ACP Registry probe", () => {
         expect(requests.filter((request) => request.method === "session/delete")).toEqual([
           expect.objectContaining({ params: { sessionId: "mock-session-1" } }),
         ]);
-      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      }).pipe(Effect.scoped, Effect.provide(layerCatalog)),
   );
 
   it.live.each([
-    { model: "default", omitModelOptions: false, customModels: [], writes: 0 },
-    { model: "composer-2", omitModelOptions: false, customModels: [], writes: 1 },
-  ])(
-    "generates text and deletes its session with $model and omitted options $omitModelOptions",
-    ({ model, omitModelOptions, customModels, writes }) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "acp-title-" });
-        const requestLogPath = NodePath.join(directory, "requests.ndjson");
-        let failResolution = false;
-        // Coder: the catalog serves only a local command (no registry search or installs).
-        const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
-          inspect: () => Effect.die("unused inspect"),
-          resolve: () =>
-            failResolution
-              ? Effect.fail(
-                  new AcpRegistrySupport.AcpRegistryError({
-                    reason: "runner_unavailable",
-                    detail: "private provider failure",
-                  }),
-                )
-              : Effect.succeed({
-                  distribution: "local" as const,
-                  spawn: {
-                    command: "node",
-                    args: [mockAgentPath],
-                    env: {
-                      ...process.env,
-                      T3_ACP_SESSION_LIFECYCLE: "1",
-                      T3_ACP_V2_MANAGEMENT: "1",
-                      T3_ACP_REQUEST_LOG_PATH: requestLogPath,
-                      T3_ACP_PROMPT_RESPONSE_TEXT: '{"title":"Migrate Sessions to Postgres"}',
-                      T3_ACP_OMIT_MODEL_OPTIONS: omitModelOptions ? "1" : "0",
-                    },
-                  },
-                }),
-        });
-        const textGeneration = yield* makeAcpRegistryTextGeneration({
-          instanceId,
-          settings: decodeSettings({ commandPath: "mock-agent", customModels }),
-          environment: process.env,
-        }).pipe(Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalog));
+    { model: "default", writes: 0 },
+    { model: "composer-2", writes: 1 },
+  ])("generates text and deletes its session with $model", ({ model, writes }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "acp-title-" });
+      const requestLogPath = NodePath.join(directory, "requests.ndjson");
+      const textGeneration = yield* makeAcpRegistryTextGeneration({
+        instanceId,
+        settings: localMockSettings,
+        environment: {
+          ...process.env,
+          T3_ACP_SESSION_LIFECYCLE: "1",
+          T3_ACP_V2_MANAGEMENT: "1",
+          T3_ACP_REQUEST_LOG_PATH: requestLogPath,
+          T3_ACP_PROMPT_RESPONSE_TEXT: '{"title":"Migrate Sessions to Postgres"}',
+        },
+      });
 
-        const result = yield* textGeneration.generateThreadTitle({
+      const result = yield* textGeneration.generateThreadTitle({
+        cwd: process.cwd(),
+        message: "Move session storage from Redis to Postgres",
+        modelSelection: { instanceId, model },
+      });
+
+      expect(result.title).toBe("Migrate Sessions to Postgres");
+      const brokenTextGeneration = yield* makeAcpRegistryTextGeneration({
+        instanceId,
+        settings: decodeSettings({ commandPath: "/nonexistent/acp-mock-agent" }),
+        environment: process.env,
+      });
+      const failure = yield* brokenTextGeneration
+        .generateThreadTitle({
           cwd: process.cwd(),
-          message: "Move session storage from Redis to Postgres",
-          modelSelection: { instanceId, model },
-        });
-
-        expect(result.title).toBe("Migrate Sessions to Postgres");
-        failResolution = true;
-        const failure = yield* textGeneration
-          .generateThreadTitle({
-            cwd: process.cwd(),
-            message: "Generate a title",
-            modelSelection: { instanceId, model: "default" },
-          })
-          .pipe(Effect.result);
-        expect(failure).toMatchObject({
-          _tag: "Failure",
-          failure: { detail: "The ACP text generation request failed." },
-        });
-        const requests = (yield* fs.readFileString(requestLogPath))
-          .split("\n")
-          .filter((line) => line.length > 0)
-          .map((line) => JSON.parse(line));
-        expect(
-          requests.filter((request) => request.method === "session/set_config_option"),
-        ).toHaveLength(writes);
-        expect(requests.filter((request) => request.method === "session/set_model")).toHaveLength(
-          0,
-        );
-        expect(requests.filter((request) => request.method === "session/delete")).toEqual([
-          expect.objectContaining({ params: { sessionId: "mock-session-1" } }),
-        ]);
-      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+          message: "Generate a title",
+          modelSelection: { instanceId, model: "default" },
+        })
+        .pipe(Effect.result);
+      expect(failure).toMatchObject({
+        _tag: "Failure",
+        failure: { detail: "The ACP text generation request failed." },
+      });
+      const requests = (yield* fs.readFileString(requestLogPath))
+        .split("\n")
+        .filter((line) => line.length > 0)
+        .map((line) => JSON.parse(line));
+      expect(
+        requests.filter((request) => request.method === "session/set_config_option"),
+      ).toHaveLength(writes);
+      expect(requests.filter((request) => request.method === "session/set_model")).toHaveLength(0);
+      expect(requests.filter((request) => request.method === "session/delete")).toEqual([
+        expect.objectContaining({ params: { sessionId: "mock-session-1" } }),
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(layerCatalog)),
   );
 
   it.live("times only the agent's answer, not its startup, against a response timeout", () =>
     Effect.gen(function* () {
-      // Coder: the catalog serves only a local command (no registry search or installs).
-      const catalogFor = (env: Record<string, string>) =>
-        AcpRegistrySupport.AcpRegistryCatalog.of({
-          inspect: () => Effect.die("unused inspect"),
-          resolve: () =>
-            Effect.succeed({
-              distribution: "local" as const,
-              spawn: {
-                command: "node",
-                args: [mockAgentPath],
-                env: {
-                  ...process.env,
-                  T3_ACP_SESSION_LIFECYCLE: "1",
-                  T3_ACP_V2_MANAGEMENT: "1",
-                  T3_ACP_PROMPT_RESPONSE_TEXT: '{"branch":"add-contributing-guide"}',
-                  ...env,
-                },
-              },
-            }),
-        });
       const generateBranchName = (env: Record<string, string>) =>
         makeAcpRegistryTextGeneration({
           instanceId,
-          settings: decodeSettings({ commandPath: "mock-agent" }),
-          environment: process.env,
+          settings: localMockSettings,
+          environment: {
+            ...process.env,
+            T3_ACP_SESSION_LIFECYCLE: "1",
+            T3_ACP_V2_MANAGEMENT: "1",
+            T3_ACP_PROMPT_RESPONSE_TEXT: '{"branch":"add-contributing-guide"}',
+            ...env,
+          },
         }).pipe(
-          Effect.provideService(AcpRegistrySupport.AcpRegistryCatalog, catalogFor(env)),
           Effect.flatMap((textGeneration) =>
             textGeneration.generateBranchName({
               cwd: process.cwd(),
               message: "Add a CONTRIBUTING.md that explains how to run the tests",
               modelSelection: { instanceId, model: "default" },
-              responseTimeout: "1 second",
+              responseTimeout: "300 millis",
             }),
           ),
         );
 
-      const slowStartup = yield* generateBranchName({ T3_ACP_INITIALIZE_DELAY_MS: "1500" });
+      const slowStartup = yield* generateBranchName({ T3_ACP_INITIALIZE_DELAY_MS: "500" });
       expect(slowStartup.branch).toBe("add-contributing-guide");
 
       const slowAnswer = yield* generateBranchName({ T3_ACP_HANG_PROMPT_FOREVER: "1" }).pipe(
@@ -473,9 +418,9 @@ describe("ACP Registry probe", () => {
       );
       expect(slowAnswer).toMatchObject({
         _tag: "Failure",
-        failure: { detail: "Timed out after 1 second." },
+        failure: { detail: "Timed out after 300 millis." },
       });
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(Effect.scoped, Effect.provide(layerCatalog)),
   );
 
   it("distinguishes authentication failures from generic probe failures", () => {

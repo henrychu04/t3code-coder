@@ -116,6 +116,8 @@ export const CoderHubRequest = Schema.Union([
     limits: CoderHubCallLimits,
     /** The calling thread, so what the call sends there can name it (#34721). */
     sender: Schema.optional(OrchestrationV2LinkedSender),
+    /** The questions the caller already knows of, so a wait there ends on a new one (#57006). */
+    questionCursor: Schema.optional(Schema.String),
   }),
   Schema.TaggedStruct("ListLinks", {
     id: Schema.String,
@@ -179,6 +181,7 @@ export const CoderHubInvokeRpc = Rpc.make(CODER_HUB_INVOKE_METHOD, {
     arguments: Schema.Record(Schema.String, Schema.Unknown),
     limits: CoderHubCallLimits,
     sender: Schema.optional(OrchestrationV2LinkedSender),
+    questionCursor: Schema.optional(Schema.String),
   }),
   success: CoderHubCallOutcome,
 });

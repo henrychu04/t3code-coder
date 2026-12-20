@@ -94,6 +94,7 @@ export class CoderHub extends Context.Service<
       readonly arguments: Record<string, unknown>;
       readonly limits: CoderHubCallLimits;
       readonly sender?: OrchestrationV2LinkedSender;
+      readonly questionCursor?: string;
     }) => Effect.Effect<CoderHubCallOutcome, OrchestratorMcpFailure>;
     /** The gateway's link rules from this workspace. */
     readonly listLinks: Effect.Effect<ReadonlyArray<CoderHubLink>, OrchestratorMcpFailure>;
@@ -325,6 +326,7 @@ export const makeHandlers = Effect.gen(function* () {
     readonly arguments: Readonly<Record<string, unknown>>;
     readonly limits: CoderHubCallLimits;
     readonly sender?: OrchestrationV2LinkedSender | undefined;
+    readonly questionCursor?: string | undefined;
   }) {
     const binding = yield* tools.binding;
     if (binding === undefined) {
@@ -347,6 +349,8 @@ export const makeHandlers = Effect.gen(function* () {
         // As upstream's `T3-Sender-Thread` header: read only from a linked caller.
         ...(input.sender === undefined ? {} : { senderThread: input.sender }),
       },
+      // As upstream's `T3-Question-Cursor` header.
+      questionCursor: input.questionCursor,
       capabilities: new Set<McpInvocationContext.McpCapability>([
         "orchestration",
         "worktree",

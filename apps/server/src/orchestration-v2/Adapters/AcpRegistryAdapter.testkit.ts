@@ -27,10 +27,10 @@ import {
 } from "@t3tools/provider-acp-registry/testing";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
 
+const unusedCatalogMethod = () => Effect.die("ACP registry catalog must not run during replay");
+
 // Coder: the replay runtime replaces the local Kilo command, so the defaults serve.
 const REPLAY_SETTINGS = Schema.decodeSync(AcpRegistrySettings)({});
-
-const unusedCatalogMethod = () => Effect.die("ACP registry catalog must not run during replay");
 
 export function layerAcpRegistryProviderAdapterRegistryReplay(
   transcript: AcpReplayTranscript,

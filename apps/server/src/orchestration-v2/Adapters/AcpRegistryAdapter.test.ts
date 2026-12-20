@@ -54,7 +54,9 @@ import { BUILT_IN_DRIVERS } from "../../provider/builtInDrivers.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 
 const decodeRegistrySettings = Schema.decodeUnknownEffect(AcpRegistryDriver.configSchema);
-const layerTest = DocumentText.layer.pipe(Layer.provideMerge(AdapterHarness.testLayer()));
+const layerTest = Layer.mergeAll(DocumentText.layer, AcpRegistrySupport.layerFromHost).pipe(
+  Layer.provideMerge(AdapterHarness.testLayer()),
+);
 
 const decodeUnknownJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
@@ -353,7 +355,7 @@ const openRegistryHarness = Effect.fn("openRegistryHarness")(function* (
         );
         return fake.attach(runtimeInput);
       }),
-  }).pipe(Effect.provide(Layer.mergeAll(layerInjectedCatalog, coordinatorLayer)));
+  }).pipe(Effect.provide(coordinatorLayer));
 
   const modelSelection: ModelSelection = options.modelSelection ?? {
     instanceId,

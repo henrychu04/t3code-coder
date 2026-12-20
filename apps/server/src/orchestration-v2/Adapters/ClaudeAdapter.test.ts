@@ -1088,6 +1088,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
                 Effect.ensuring(Effect.sync(() => log.push("exit"))),
               ),
             update: () => Effect.die("unused"),
+            setInstallationResolver: () => Effect.void,
           }),
           query: {
             onOpen: (input) =>
@@ -2930,9 +2931,17 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
             ),
           ),
         );
+        yield* fileSystem.writeFileString(
+          NodePath.join(configDir, "settings.json"),
+          '{"precomputeCompactionEnabled":false}',
+        );
         const h = yield* makeClaudeHarness({
           environment: { CLAUDE_CONFIG_DIR: configDir },
           backgroundCompaction: true,
+          settings: {
+            ...DEFAULT_CLAUDE_SETTINGS,
+            launchArgs: `--settings '{"precomputeCompactionEnabled":true}'`,
+          },
           query: {
             sessionId: sourceSessionId,
             onForkSession: realRunner.forkSession,
@@ -3061,6 +3070,9 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
         const [mainQuery, compactionQuery] = h.claude.openedInputs();
         assert.equal(compactionQuery?.options.resume, prepared.nativeThreadId);
         assert.equal(compactionQuery?.options.model, mainQuery?.options.model);
+        assert.deepInclude(compactionQuery?.options.settings, {
+          precomputeCompactionEnabled: false,
+        });
         assert.isTrue(compactionQuery?.untracked);
         assert.isFunction(mainQuery?.options.onUserDialog);
         for (const key of [
@@ -3287,6 +3299,8 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       const h = yield* makeClaudeHarness({
         environment: { CLAUDE_CONFIG_DIR: configDir },
         backgroundCompaction: true,
+        settings: { ...DEFAULT_CLAUDE_SETTINGS, autoCompactWindow: "120000" },
+        runtimePolicy: { cwd: configDir },
         query: {
           sessionId: sourceSessionId,
           onForkSession: realRunner.forkSession,
@@ -3325,10 +3339,26 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
       yield* h.awaitTerminal(1);
       yield* fileSystem.writeFileString(sourcePath, `${transcript.join("\n")}\n`);
 
-      const prepared = yield* h.runtime.prepareCompaction!({
+      const prepare = h.runtime.prepareCompaction!({
         providerThread: h.providerThread,
         modelSelection: CLAUDE_TEST_MODEL_SELECTION,
       });
+      const projectSettings = NodePath.join(configDir, ".claude");
+      yield* fileSystem.makeDirectory(projectSettings);
+      const userSettings = NodePath.join(configDir, "settings.json");
+      const settings = NodePath.join(projectSettings, "settings.json");
+      const localSettings = NodePath.join(projectSettings, "settings.local.json");
+      yield* fileSystem.writeFileString(userSettings, '{"precomputeCompactionEnabled":false}');
+      assert.isNull(yield* prepare);
+      yield* fileSystem.writeFileString(userSettings, '{"precomputeCompactionEnabled":true}');
+      yield* fileSystem.writeFileString(settings, '{"precomputeCompactionEnabled":false}');
+      assert.isNull(yield* prepare);
+      yield* fileSystem.writeFileString(settings, '{"precomputeCompactionEnabled":true}');
+      yield* fileSystem.writeFileString(localSettings, '{"precomputeCompactionEnabled":false}');
+      assert.isNull(yield* prepare);
+      assert.lengthOf(h.claude.openedInputs(), 1);
+      yield* fileSystem.writeFileString(localSettings, "{}");
+      const prepared = yield* prepare;
       assert.isNotNull(prepared);
       assert.equal(prepared.afterTokenCount, 8_000);
       assert.equal(prepared.tokensAtCut, 50_000);
@@ -4113,6 +4143,36 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  // regression: #56543 Claude's PowerShell tool is a shell command like Bash
+  it.effect.each(["Bash", "PowerShell"])("records a Claude %s call as a command", (toolName) =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("List this folder");
+      const id = `${toolName}-call`;
+      yield* h.claude.emitAndWait(
+        F.assistantToolUse({ id, name: toolName, input: { command: "Get-ChildItem" } }),
+      );
+      yield* h.claude.emitAndWait(
+        F.toolResult(
+          { toolUseId: id, content: "README.md" },
+          { toolUseResult: { stdout: "README.md", stderr: "", interrupted: false } },
+        ),
+      );
+      yield* h.finishTurn("Listed");
+
+      const item = h.harness
+        .eventsOf("turn_item.updated")
+        .map((e) => e.turnItem)
+        .findLast((i) => i.nativeItemRef?.nativeId === id);
+      assert.deepInclude(item, {
+        type: "command_execution",
+        status: "completed",
+        input: "Get-ChildItem",
+        output: "README.md",
+      });
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("renders an MCP tool's ui:// resource as an app and serves listTools / callTool", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -4284,6 +4344,22 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
             assert.deepEqual(
               (yield* sessions.startupFailures).map(({ name }) => name),
               ["linear"],
+            );
+          }),
+        ).pipe(Effect.provide(layerAdapterTest));
+
+        // A server left out after a stalled registration is reported by name
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const sessions = yield* McpProviderSessions.McpProviderSessions;
+            const h = yield* makeClaudeHarness({
+              query: { mcp: { unavailableMcpServers: ["offline"] } },
+            });
+            yield* h.startTurn("Plan the sprint");
+            yield* h.finishTurn("Planned");
+            assert.deepEqual(
+              (yield* sessions.startupFailures).map(({ name, canDisable }) => [name, canDisable]),
+              [["offline", true]],
             );
           }),
         ).pipe(Effect.provide(layerAdapterTest));
@@ -8382,9 +8458,33 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
         F.taskNotification({ taskId: TASK_ID, toolUseId: TOOL_USE_ID, summary: "Still auditing." }),
       ]);
       yield* h.awaitContinuation(1);
+      yield* h.harness.awaitEventOf("subagent.updated", (e) => e.subagent.status === "completed");
+      // A delegated task must not settle between the subagent's end and its wake's run.
+      const events = h.harness.events();
+      const completedAt = events.findIndex(
+        (e) => e.type === "subagent.updated" && e.subagent.status === "completed",
+      );
+      const owedAt = events.findIndex(
+        (e) =>
+          e.type === "provider_thread.updated" &&
+          e.providerThread.pendingBackgroundTasks?.some(
+            (t) => t.taskId === TASK_ID && t.kind === "background_task",
+          ) === true,
+      );
+      assert.isAtLeast(owedAt, 0);
+      assert.isBelow(owedAt, completedAt);
+      // The ended Agent's owed wake must not read as a running subagent.
+      assert.isFalse(
+        events.some(
+          (e) =>
+            e.type === "provider_thread.updated" &&
+            e.providerThread.pendingBackgroundTasks?.some((t) => t.kind === "subagent") === true,
+        ),
+      );
       yield* h.claude.emit(F.result({ result: "The auditor finished." }));
       yield* h.startWakeTurn("Background task completed.", { providerTurnOrdinal: 2 });
       yield* h.awaitTerminal(2);
+      assert.isFalse(h.publishedRoster().some((t) => t.taskId === TASK_ID));
 
       const routing = subagentRouting(h.harness.events(), [STRADDLING, IDLE_BASH]);
       assert.deepEqual(routing.assistantTexts(routing.childThreadId), ["Still auditing."]);
