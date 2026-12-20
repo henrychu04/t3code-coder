@@ -74,7 +74,7 @@ export interface ExecuteGitInput {
   readonly progress?: ExecuteGitProgress;
   /** Writes .git/config, which every worktree shares and Git locks without waiting. */
   readonly writesSharedConfig?: boolean;
-  /** A push, whose failure detail names the pre-push hook that stopped it. */
+  /** Coder: a push, whose failure detail names the pre-push hook that stopped it (no "approved-push"). */
   readonly pushes?: boolean;
   /** Background work the server could skip: on Linux the OOM killer takes it before agents. */
   readonly raisesOomScore?: boolean;

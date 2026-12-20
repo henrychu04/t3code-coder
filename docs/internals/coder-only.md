@@ -510,7 +510,8 @@ checks that every name here still exists and that every modified upstream file i
   exit code, gateway path, or listener. The repair logs to stderr like the rest of the helper,
   because stdout still carries RPC frames to the gateway, which drops a helper that writes a
   non-JSON line. Disconnecting the workspace while the repair runs stops `coder ssh` after the
-  termination grace period, which can stop the repair; SQLite rolls it back. While the repair runs
+  termination grace period, which can stop the repair; SQLite rolls back the step it was in and keeps
+  the finished ones. While the repair runs
   the `coder ssh` child is still alive, so the gateway keeps the old connection: the browser's
   session times out on pings (15 s) and retries against it with growing backoff, and reconnects to
   the fresh helper on the first retry after the child exits (or at once when the window regains
@@ -550,7 +551,8 @@ checks that every name here still exists and that every modified upstream file i
   thread it is made for (#34721) as `sender` in the hub's `Call` request and `coder.hub.invoke`
   payload, its title cut to `SENDER_TITLE_MAX_LENGTH` as upstream's `T3-Sender-Thread` header is,
   and the target sets the linked caller's `senderThread` from it; `McpInvocationContext.ts`
-  declares neither header name. `threadShell.test.ts`'s
+  declares neither header name. The position of the last question the caller saw (#57006) travels
+  the same way, as the optional `questionCursor` of both. `threadShell.test.ts`'s
   linked-task case drops the switched-off parent step. Cut client pieces are under [Cut
   surfaces](#cut-surfaces).
 - `@`-mentioning a machine (#17130) is carried; its machines are the connected workspaces the
@@ -1547,7 +1549,7 @@ checks that every name here still exists and that every modified upstream file i
 - `persistence/Migrations.ts` is upstream's registry with the same IDs; the auth migrations (20–22,
   31, 32, 41, and T3 Connect's device approval 090–091, #36419), 070–071, and Linear's bindings
   (097, #19274), its teams and accounts (103 and 109, #40023 and #39179), and agent feedback (108,
-  #35871), and Home Screen widgets (148 and 149, #56206 and #56238) keep their IDs and create
+  #35871), and Home Screen widgets (148 and 149, #56206 and #56597) keep their IDs and create
   nothing. `CoderMigrationHistory.ts` finishes the
   fork's old renumbered registry (IDs 41–58 with the `CoderLegacy/` migrations 050 and 055) and
   rewrites the history to upstream's IDs before upstream's migrator runs, reconciling a V2 preview
@@ -2452,8 +2454,7 @@ them, the file is named here.
   - Voice input across thread switches (#52134; its saving and closing of a hidden thread's open citation
     comment is carried: `assistantCitationCommentDismissal.ts`,
     `usePendingThreadRequests.ts`, `questionAttachments.ts`), the voice composer and settings
-    redesign (#52979, #53176, #53099: `AdvancedSettings.tsx`), PCM16 voice uploads (#52990), and
-    Read Aloud's alert offsets (#53070: shared `markdownGithubAlerts.ts`).
+    redesign (#52979, #53176, #53099: `AdvancedSettings.tsx`), and PCM16 voice uploads (#52990).
   - #52997's MCP sign-in notice in chat (its `disabledAgentMcpServers` setting is carried since the
     27a7299ec7 sync, see Settings → Tools above), text generator `{ update }` patches
     (#52334: contracts `TextGeneratorUpdate`, shared `serverSettings.ts`), custom frontends in the

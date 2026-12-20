@@ -290,7 +290,8 @@ function McpServerRows({
   readonly headerAction?: ReactNode;
 }) {
   // Coder: the rows come from settings, with icons looked up without a sign-in; #47943's gateway,
-  // which listed them with their sign-ins, is cut.
+  // which listed them with their sign-ins, is cut. The lookup knows only the workspace's servers,
+  // so a project's own rows show the generic icon.
   const icons = useEnvironmentQuery(
     serverEnvironment.mcpServerIcons({ environmentId, input: {} }),
     useMessages(),
@@ -361,7 +362,11 @@ function McpServerRows({
               environmentId={environmentId}
               project={project}
               name={name}
-              icon={icons === undefined || !Object.hasOwn(icons, name) ? undefined : icons[name]}
+              icon={
+                project || icons === undefined || !Object.hasOwn(icons, name)
+                  ? undefined
+                  : icons[name]
+              }
               config={configOf(configs, name)!}
               canManage={canManage}
               canEdit={canEdit}

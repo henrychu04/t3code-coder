@@ -961,7 +961,7 @@ function transform(node: Root | Element, walk: Walk, inLink: boolean, inCode: bo
         : props.href;
       // remarkNormalizeLinksAndTagInlineCode: a Windows drive path links as a file URL.
       const path = windowsPath(href);
-      props.href = path ? `file:///${path.replaceAll("\\", "/")}` : normalizeUri(href);
+      props.href = path ? driveFileUrl(path) : normalizeUri(href);
     } else if (tagName === "img" && typeof props.src === "string") {
       const changeRequest = walk.options.extensions.changeRequest;
       // Coder: GitLab's `/uploads/…` images resolve against the repository first.
