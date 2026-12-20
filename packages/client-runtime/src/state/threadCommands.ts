@@ -12,7 +12,6 @@ import {
   type AtomCommand,
   createAtomCommandScheduler,
   createEnvironmentCommand,
-  createEnvironmentRpcCommand,
   environmentConnectionAtom,
   provideAtomRuntime,
 } from "./runtime.ts";

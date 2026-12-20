@@ -22,7 +22,6 @@ import type * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as Scope from "effect/Scope";
 
-import type * as ServerSettings from "../../serverSettings.ts";
 import type { ServerConfig } from "../../config.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 

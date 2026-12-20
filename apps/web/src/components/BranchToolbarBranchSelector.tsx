@@ -1139,9 +1139,7 @@ export function BranchToolbarBranchSelector({
               composerTarget={composerTarget}
             />
           ) : null}
-          {displayMode === "panel" ? (
-            <ThreadDetailsThreadIssueRows threadRef={threadRef} />
-          ) : null}
+          {displayMode === "panel" ? <ThreadDetailsThreadIssueRows threadRef={threadRef} /> : null}
         </div>
       </BranchPicker>
       <Dialog open={renameDialogOpen} onOpenChange={setRenameDialogOpen}>

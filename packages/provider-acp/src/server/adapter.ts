@@ -2621,9 +2621,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           .read(threadId)
           .pipe(
             Effect.map((session) =>
-              session === undefined
-                ? undefined
-                : acpMcpProcessEnvironment(session),
+              session === undefined ? undefined : acpMcpProcessEnvironment(session),
             ),
           );
   const readMcpContext = (threadId: ThreadId | null) =>

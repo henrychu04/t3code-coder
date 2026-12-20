@@ -232,6 +232,7 @@ const make = Effect.gen(function* () {
     preparedConnection: changes((entry) => entry.prepared),
     transportSession: changes((entry) => entry.session),
     sessionGeneration: changes((entry) => entry.generation),
+    // oxlint-disable-next-line effecttsgo/effect-fn-opportunity -- a constant effect needs no span
     authorize: () => Effect.void,
   });
 });

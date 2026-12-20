@@ -289,7 +289,12 @@ export class PullRequestWatchSource extends Context.Service<
   Pick<
     PullRequestService.PullRequestService["Service"],
     // Coder: no `changes`; the host feeds (#33548) are GitHub's.
-    "detail" | "activity" | "threadComments" | "watchFingerprint" | "invalidate" | "withSharedProjectReads"
+    | "detail"
+    | "activity"
+    | "threadComments"
+    | "watchFingerprint"
+    | "invalidate"
+    | "withSharedProjectReads"
   >
 >()("t3/orchestration-v2/PullRequestWatchReactor/PullRequestWatchSource") {}
 

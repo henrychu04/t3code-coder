@@ -9,7 +9,6 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { environmentProjectClonesAtom } from "./projectClones";
-import { environmentSession } from "./session";
 
 // Coder: there is no local desktop media environment.
 export const assetEnvironment = createAssetEnvironmentAtoms(connectionAtomRuntime);

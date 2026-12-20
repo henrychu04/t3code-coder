@@ -1,4 +1,4 @@
-import { useMessages, msg, useGT } from "gt-react";
+import { useMessages, msg } from "gt-react";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
 
 import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";

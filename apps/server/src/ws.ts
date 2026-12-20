@@ -1837,12 +1837,7 @@ export const layerServerConfigWsRpc = ServerConfigWsRpcGroup.toLayer(
           }
           // Composers refresh the workspace on open and while typing. Never block skill
           // discovery. Coder: the helper's one client may always start turns.
-          if (
-            input.workspaceSnapshotsOnDemand &&
-            input.cwd &&
-            input.instanceId &&
-            !input.fresh
-          ) {
+          if (input.workspaceSnapshotsOnDemand && input.cwd && input.instanceId && !input.fresh) {
             yield* Effect.forkIn(
               checkpointStore.prepareProjectCheckpoint(input.cwd),
               connectionScope,

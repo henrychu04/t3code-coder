@@ -6,6 +6,7 @@ import type { ElementContent } from "hast";
 import type { PhrasingContent } from "mdast";
 // Coder: adds "inlineMath" to mdast's content types; upstream's server loads them through code
 // this fork does not carry.
+// oxlint-disable-next-line unicorn/require-module-specifiers -- the import only loads its types
 import type {} from "remark-math";
 import { decodeString } from "micromark-util-decode-string";
 import type { mediaKindFromPath } from "./mediaPreview.ts";
