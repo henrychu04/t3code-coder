@@ -10,6 +10,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { cancelDetachedImage } from "../media/cancelDetachedImage";
@@ -18,22 +19,24 @@ const MAX_ZOOM = 8;
 
 // Subtract the caption strip, matching dialog CSS's --native-titlebar-height.
 // Coder: there is no desktop window-controls overlay, so the caption strip has no height.
-function readViewerSize() {
-  return { width: window.innerWidth, height: window.innerHeight };
+function readViewerSize(view: Window) {
+  return { width: view.innerWidth, height: view.innerHeight };
 }
 
-let viewerSize: ReturnType<typeof readViewerSize> | null = null;
+const viewerSizes = new WeakMap<Window, ReturnType<typeof readViewerSize>>();
 
 // Cached so an unchanged size keeps its identity: a new one resets the zoom.
-function getViewerSize() {
-  const next = readViewerSize();
-  if (next.width !== viewerSize?.width || next.height !== viewerSize.height) viewerSize = next;
-  return viewerSize;
+function getViewerSize(view: Window) {
+  const next = readViewerSize(view);
+  const viewerSize = viewerSizes.get(view);
+  if (next.width === viewerSize?.width && next.height === viewerSize.height) return viewerSize;
+  viewerSizes.set(view, next);
+  return next;
 }
 
-function subscribeViewerSize(onChange: () => void) {
-  window.addEventListener("resize", onChange);
-  return () => window.removeEventListener("resize", onChange);
+function subscribeViewerSize(view: Window, onChange: () => void) {
+  view.addEventListener("resize", onChange);
+  return () => view.removeEventListener("resize", onChange);
 }
 
 /** The shown image's natural size, for an overlay drawn in its pixel space. */
@@ -63,7 +66,11 @@ export function ZoomableImage({
   const viewportRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
-  const viewerSize = useSyncExternalStore(subscribeViewerSize, getViewerSize);
+  const view = useOwnerWindow();
+  const viewerSize = useSyncExternalStore(
+    (onChange) => subscribeViewerSize(view, onChange),
+    () => getViewerSize(view),
+  );
   const [zoomState, setZoom] = useState(1);
   const zoom = overlay ? 1 : zoomState;
   // A resized viewer refits the image.

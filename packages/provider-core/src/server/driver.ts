@@ -63,6 +63,8 @@ export interface ProviderInstance {
   readonly workspaceRescans?: Stream.Stream<string>;
   readonly refreshModels?: () => Effect.Effect<void, ProviderDriverError>;
   readonly invalidateCaches?: Effect.Effect<void>;
+  /** Stops idle processes T3 keeps running from the binary an update is about to replace. */
+  readonly beforeUpdate?: Effect.Effect<void>;
   readonly consumeResetCredit?: (
     creditId: string | undefined,
   ) => Effect.Effect<ProviderConsumeResetCreditOutcome, ProviderDriverError>;
@@ -71,6 +73,8 @@ export interface ProviderInstance {
   /** Its text generation can investigate a checkout read-only, which review guides need. */
   readonly investigatesCheckout?: boolean;
   readonly auth?: ProviderAuthController;
+  /** When the login's allowance is narrower than the session credential binding. */
+  readonly usageLimitKey?: string;
   // Coder: Kilo Code lists sessions only; logout, session deletion, and provider configuration
   // are not carried.
   readonly acpSessionManagement?: {

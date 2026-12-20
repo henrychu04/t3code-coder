@@ -54,6 +54,7 @@ import {
   pullRequestRefreshMatchesRef,
   pullRequestRefreshMatchesStack,
 } from "./pullRequests.ts";
+import * as PullRequestRefreshes from "./pullRequestRefreshes.ts";
 import { executeAtomQuery } from "./runtime.ts";
 
 class MutationRefused extends Schema.TaggedError<MutationRefused>()("MutationRefused", {}) {}
@@ -117,7 +118,11 @@ const makeTestRuntime = Effect.fn("makeTestRuntime")(function* (
       Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
   } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
   const runtime = Atom.runtime(
-    Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+    PullRequestRefreshes.layer.pipe(
+      Layer.provideMerge(
+        Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+      ),
+    ),
   );
   const atoms = createPullRequestEnvironmentAtoms(runtime, onAnswer);
   const registry = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (registry) =>

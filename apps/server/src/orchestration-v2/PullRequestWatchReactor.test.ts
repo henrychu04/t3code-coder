@@ -25,7 +25,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
@@ -100,6 +100,7 @@ const layerWatchSource = (
     threadComments: () => Effect.succeed({ comments: [], nextCursor: null, hasMore: false }),
     watchFingerprint: () => Effect.succeed(null),
     invalidate: () => Effect.void,
+    withSharedProjectReads: (effect) => effect,
     ...overrides,
   });
 
@@ -850,6 +851,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
             watchFingerprint: () =>
               Effect.sync(() => ({ status: String(++fingerprints), remarks: "" })),
             invalidate: () => Effect.void,
+            withSharedProjectReads: (effect) => effect,
           }),
         );
         const wakes = Effect.map(

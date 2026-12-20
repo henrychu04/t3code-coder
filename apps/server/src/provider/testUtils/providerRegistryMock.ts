@@ -5,7 +5,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
 
-// Coder: without upstream's secret-reference, update-preparation and usage-limit refresh calls.
+// Coder: without upstream's secret-reference and usage-limit refresh calls.
 const makeProviderRegistryMock = (
   providers: ReadonlyArray<ServerProvider> = [],
 ): ProviderRegistry.ProviderRegistry["Service"] => ({
@@ -14,8 +14,10 @@ const makeProviderRegistryMock = (
   refreshInstance: () => Effect.succeed(providers),
   reloadSecretsAndRefresh: () => Effect.succeed(providers),
   rebuildMissingAndRefresh: Effect.succeed(providers),
+  prepareUpdate: () => Effect.void,
   refreshAfterUpdate: () => Effect.succeed(providers),
   refreshWorkspaceSnapshot: () => Effect.succeed(providers),
+  preloadAdapter: () => Effect.void,
   runtimeModeLimits: () => Effect.succeed([]),
   invalidateModelCaches: () => Effect.void,
   refreshModelCatalog: Effect.void,

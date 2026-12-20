@@ -3,10 +3,10 @@
 import {
   AcpRegistryDriver,
   type AcpRegistryDriverEnv,
-} from "@t3tools/provider-acp-registry/server";
+} from "@t3tools/provider-acp-registry/server/driver";
 import { ClaudeDriver, type ClaudeDriverEnv } from "./Drivers/ClaudeDriver.ts";
 import { CodexDriver, type CodexDriverEnv } from "./Drivers/CodexDriver.ts";
-import { PiDriver, type PiDriverEnv } from "@t3tools/provider-pi/server";
+import { PiDriver, type PiDriverEnv } from "@t3tools/provider-pi/server/driver";
 import type { AnyProviderDriver } from "@t3tools/provider-core/server/driver";
 
 export type BuiltInDriversEnv =

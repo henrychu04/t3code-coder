@@ -22,7 +22,7 @@ describe("thread details items", () => {
     expect(visibility.repositories).toBe(false);
   });
 
-  it.each([{}, { gitActions: false }])(
+  it.each([{}, { gitActions: false }, { gitActions: true, repositories: false }])(
     "keeps Repositories where it was when Git actions changes: %o",
     (items) => {
       const settings = { threadDetailsItems: items };

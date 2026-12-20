@@ -611,13 +611,11 @@ describe("ChatMarkdown skill chips", () => {
                 name: "2spec",
                 displayName: "2Spec",
                 path: "/skills/2spec/SKILL.md",
-                enabled: true,
               },
               {
                 name: "20k",
                 displayName: "MoneySkill",
                 path: "/skills/20k/SKILL.md",
-                enabled: true,
               },
             ]}
           />,

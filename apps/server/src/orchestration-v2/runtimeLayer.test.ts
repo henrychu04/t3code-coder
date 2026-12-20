@@ -94,12 +94,12 @@ import * as ProviderRuntimeRecoveryService from "./ProviderRuntimeRecoveryServic
 import * as EventStore from "./EventStore.ts";
 import * as ProjectionReplay from "../../testkit/ProjectionReplay.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import { resolveAutoSettlementAt } from "./ThreadSettlementService.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import { layerNoTaskFolders } from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import { shellStreamItemFromThreadShell } from "./ShellStream.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "../project/ThreadWorkspaceService.ts";
@@ -113,6 +113,7 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 
 const layerProjectSetupScriptRunnerNoScript = Layer.succeed(
   ProjectSetupScriptRunner.ProjectSetupScriptRunner,
@@ -3269,6 +3270,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         ThreadId.make("lifecycle-sleeper-20"),
       )).thread;
       const subagentId = ThreadId.make("lifecycle-sleeper-subagent");
+      const subagentRunId = RunId.make("lifecycle-sleeper-subagent-run");
       yield* (yield* EventSink.EventSinkV2).write({
         events: [
           {
@@ -3288,8 +3290,44 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
               },
             },
           },
+          {
+            id: EventId.make("lifecycle-sleeper-subagent-run"),
+            type: "run.created",
+            threadId: subagentId,
+            runId: subagentRunId,
+            occurredAt: yield* DateTime.now,
+            payload: {
+              id: subagentRunId,
+              threadId: subagentId,
+              ordinal: 1,
+              providerInstanceId: modelSelection.instanceId,
+              modelSelection,
+              providerThreadId: null,
+              userMessageId: MessageId.make("lifecycle-sleeper-subagent-message"),
+              rootNodeId: null,
+              activeAttemptId: null,
+              status: "completed",
+              requestedAt: yield* DateTime.now,
+              startedAt: yield* DateTime.now,
+              completedAt: yield* DateTime.now,
+              checkpointId: null,
+              contextHandoffId: null,
+            },
+          },
         ],
       });
+      // Nor does a fork of it join that stale group.
+      const subagentForkId = ThreadId.make("lifecycle-sleeper-subagent-fork");
+      yield* orchestrator.dispatch({
+        type: "thread.fork",
+        commandId: CommandId.make("lifecycle-sleeper-subagent-fork"),
+        sourceThreadId: subagentId,
+        targetThreadId: subagentForkId,
+        sourcePoint: { type: "run", runId: subagentRunId },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      assert.isNull((yield* orchestrator.getThreadProjection(subagentForkId)).thread.group ?? null);
       const joinerId = ThreadId.make("lifecycle-joiner");
       yield* orchestrator.dispatch({
         ...create,
@@ -3346,12 +3384,34 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.instanceOf(overriddenAutoSettle, Orchestrator.OrchestratorDispatchError);
 
       yield* orchestrator.dispatch({
-        type: "thread.settle",
+        type: "thread.snooze",
+        commandId: CommandId.make("snooze-reopened-group-member"),
+        threadId,
+        snoozedUntil: "2099-07-25T09:00:00.000Z",
+      });
+      const [thread] = yield* (yield* ProjectionStore.ProjectionStoreV2).getSettlementCandidates(
+        threadId,
+      );
+      assert.isDefined(thread);
+      const mergedAt = yield* DateTime.now;
+      const settledAt = resolveAutoSettlementAt({
+        thread,
+        pullRequest: { state: "merged", mergedAt: DateTime.formatIso(mergedAt) },
+        nowMs: DateTime.toEpochMillis(mergedAt),
+        autoSettleOnMerge: true,
+        autoSettleAfterDays: null,
+      });
+      assert.isNotNull(settledAt);
+      yield* orchestrator.dispatch({
+        type: "thread.auto-settle",
         commandId: CommandId.make("runtime-layer-lifecycle-settle"),
         threadId,
+        snapshotAt: thread.updatedAt,
+        settledAt,
       });
       const settledProjection = yield* orchestrator.getThreadProjection(threadId);
       assert.equal(settledProjection.thread.settledOverride, "settled");
+      assert.isNull(settledProjection.thread.snoozedUntil);
       assert.isNotNull(settledProjection.thread.settledAt);
 
       yield* orchestrator.dispatch({
@@ -4984,6 +5044,129 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
       assert.deepEqual(
         (yield* orchestrator.getThreadShell(threadId))?.pullRequests,
         after?.pullRequests,
+      );
+    }),
+  );
+
+  it.effect("links a dismissed stack layer anew when the user restores it", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("restore-pr-link");
+      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("restore-pr-create"),
+        threadId,
+        projectId: ProjectId.make("restore-pr-project"),
+        title: "Restore PR link",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      const link = (commandId: string, source: "stack" | "manual") =>
+        orchestrator.dispatch({
+          type: "thread.pull-request.link",
+          commandId: CommandId.make(commandId),
+          threadId,
+          ...key,
+          url: "https://github.com/pingdotgg/t3code/pull/7",
+          source,
+        });
+      const linkOf = Effect.map(orchestrator.getThreadShell(threadId), (shell) =>
+        shell?.pullRequests?.find((entry) => entry.number === key.number),
+      );
+      yield* link("restore-pr-stack", "stack");
+      const stacked = yield* linkOf;
+      yield* TestClock.adjust("1 hour");
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.unlink",
+        commandId: CommandId.make("restore-pr-unlink"),
+        threadId,
+        ...key,
+      });
+      assert.equal((yield* linkOf)?.source, "stack-dismissed");
+      yield* link("restore-pr-manual", "manual");
+      const restored = yield* linkOf;
+      assert.equal(restored?.source, "manual");
+      assert.isAbove(Date.parse(restored!.linkedAt), Date.parse(stacked!.linkedAt));
+    }),
+  );
+
+  it.effect("records stoppedAt only on PR watches active when thread.stop runs", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("stop-pr-watch");
+      const key = { host: "github.com", repository: "pingdotgg/t3code" };
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("stop-pr-create"),
+        threadId,
+        projectId: ProjectId.make("stop-pr-project"),
+        title: "Stop PR watch",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      for (const number of [1, 2]) {
+        yield* orchestrator.dispatch({
+          type: "thread.pull-request.watch",
+          commandId: CommandId.make(`stop-pr-watch-${number}`),
+          threadId,
+          ...key,
+          number,
+          watching: true,
+          link: { url: `https://github.com/pingdotgg/t3code/pull/${number}`, source: "agent" },
+        });
+      }
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("stop-pr-unwatch-1"),
+        threadId,
+        ...key,
+        number: 1,
+        watching: false,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.stop",
+        commandId: CommandId.make("stop-pr-stop"),
+        threadId,
+      });
+      const stopped = yield* orchestrator.getThreadShell(threadId);
+      const pr1 = stopped?.pullRequests?.find((link) => link.number === 1);
+      const pr2 = stopped?.pullRequests?.find((link) => link.number === 2);
+      assert.isUndefined(pr1?.watch);
+      assert.isUndefined(pr1?.endedWatch?.stoppedAt);
+      assert.isUndefined(pr2?.watch);
+      assert.isDefined(pr2?.endedWatch?.stoppedAt);
+
+      // Re-watching and explicitly unwatching clears the Stop stamp.
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("stop-pr-rewatch-2"),
+        threadId,
+        ...key,
+        number: 2,
+        watching: true,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("stop-pr-unwatch-2"),
+        threadId,
+        ...key,
+        number: 2,
+        watching: false,
+      });
+      const unwatched = yield* orchestrator.getThreadShell(threadId);
+      assert.isUndefined(
+        unwatched?.pullRequests?.find((link) => link.number === 2)?.endedWatch?.stoppedAt,
       );
     }),
   );

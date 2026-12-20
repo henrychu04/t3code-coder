@@ -1,3 +1,4 @@
+import * as ClientState from "@t3tools/client-runtime/state/client-state";
 import { Connection } from "@t3tools/client-runtime/connection";
 import { ClientCapabilities } from "@t3tools/client-runtime/platform";
 import { ThreadHistoryController } from "@t3tools/client-runtime/state/threads";
@@ -19,12 +20,14 @@ const snapshotLoaderLayer = Layer.mergeAll(
 );
 
 type ConnectionLayerSource =
+  | typeof ClientState.layer
   | typeof Connection.layer
   | typeof snapshotLoaderLayer
   | typeof runtimeContextLayer
   | typeof connectionPlatformLayer;
 
-const providedClientConnectionLayer = snapshotLoaderLayer.pipe(
+const providedClientConnectionLayer = ClientState.layer.pipe(
+  Layer.provideMerge(snapshotLoaderLayer),
   Layer.provideMerge(Connection.layer),
   Layer.provideMerge(Layer.mergeAll(runtimeContextLayer, providedConnectionPlatformLayer)),
 );

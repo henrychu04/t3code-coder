@@ -4,6 +4,7 @@ import { ProviderDriverKind, resolveProviderInstanceEnabled } from "@t3tools/con
 import { AcpRegistrySettings } from "../settings.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -52,6 +53,7 @@ describe("AcpRegistryCatalog", () => {
       const environment = { ...hostEnvironment, PATH: cacheDir, OVERRIDE: "provider" };
       const resolver = yield* AcpRegistrySupport.makeAcpRegistryCatalog().pipe(
         Effect.provideService(HostProcess.Environment, hostEnvironment),
+        Effect.provideService(HostProcess.HomeDirectory, cacheDir),
       );
       const localSettings = decodeAcpRegistrySettings({
         commandPath: "dsh",
@@ -76,6 +78,8 @@ describe("AcpRegistryCatalog", () => {
           shell: false,
         },
       });
+      const homeSettings = decodeAcpRegistrySettings({ commandPath: "~/dsh" });
+      expect((yield* resolver.resolve(homeSettings, "/workspace")).spawn.command).toBe(commandPath);
     }).pipe(Effect.scoped, Effect.provide(layerResolver())),
   );
 

@@ -23,6 +23,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as ProcessRunner from "./processRunner.ts";
 import * as ServerConfig from "./config.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
+import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as AssetSigner from "./assets/AssetSigner.ts";
 import * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
@@ -254,6 +255,7 @@ const harness = (
       stub(DatabaseStorage.DatabaseStorage),
       stub(CommandOutputHub.CommandOutputHub),
       stub(ServerSecretStore.ServerSecretStore),
+      stub(CheckpointStore.CheckpointStore),
       stub(AssetSigner.AssetSigner),
       stub(ProjectFaviconResolver.ProjectFaviconResolver),
       stub(DocumentText.DocumentText),

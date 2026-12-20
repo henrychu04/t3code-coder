@@ -717,6 +717,7 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                             "Provider installation changed. Refresh and try again.";
                           return MANAGED_UPDATE_SUCCEEDED;
                         }
+                        yield* providerRegistry.prepareUpdate(sharingInstances);
                         yield* setRunningMessage(`Running ${describeCommand(command)}`);
                         return yield* runMaintenanceCommand(command, setRunningMessage);
                       }),
