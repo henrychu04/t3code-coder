@@ -242,8 +242,13 @@ export const requestInSession = Effect.fn("EnvironmentRpc.request", { attributes
       method: tag,
     });
     return yield* Effect.suspend(() => method(input)).pipe(
-      // Coder: handled failures are reported to the browser console.
-      Effect.tapCause((cause) => Effect.sync(() => reportErrorCause(tag, cause))),
+      // Coder: handled failures are reported to the browser console, except the calls that
+      // carry a secret, whose cause can contain it.
+      Effect.tapCause((cause) =>
+        tag === WS_METHODS.secretsStorePasted || tag === WS_METHODS.secretsAnswerRequest
+          ? Effect.void
+          : Effect.sync(() => reportErrorCause(tag, cause)),
+      ),
       Effect.ensuring(completeObservation),
     );
   },

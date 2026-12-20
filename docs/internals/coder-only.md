@@ -1444,6 +1444,8 @@ checks that every name here still exists and that every modified upstream file i
   `ws.ts`, which writes each key to a private file in the workspace's secret request store, with no
   secret resolver. Unsecured keys live only in `chat/pendingKeys.ts`'s page memory: they never reach
   the draft store, the prompt stash, the queue, the browser's storage, the gateway's disk, or a log.
+  The console report in client-runtime `rpc/client.ts` skips this call and `secrets.answerRequest`,
+  whose failure causes can contain the secret.
 - Screen-share masking (#57681: `hooks/useBroadcastMode.ts`) is carried as upstream's.
 - From the 99582d429f sync: #42671's shared tooltip covers the fork's own files too (one
   `SharedTooltipProvider` in `routes/__root.tsx`, inside the fork's `AnchoredToastProvider`).
