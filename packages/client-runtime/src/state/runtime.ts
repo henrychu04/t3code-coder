@@ -1,5 +1,6 @@
 import { msg } from "gt-i18n";
 import { translatableMessage } from "../errors/translatable.ts";
+import type { QueryPersistence } from "./queryPersistence.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
 import { followStreamInEnvironment } from "./environmentStreams.ts";
 import * as EnvironmentSessions from "./environmentSessions.ts";
@@ -108,7 +109,7 @@ interface EnvironmentQueryAtomOptions<Input, A, E, R> extends Omit<
     emit: (value: A) => Effect.Effect<void>,
     previous: Option.Option<A>,
   ) => Effect.Effect<A, E, R>;
-  // Coder: no `persistence` option; upstream's saved query cache is not carried yet (#346).
+  readonly persistence?: QueryPersistence<A>;
   readonly staleTimeMs?: number;
   readonly idleTtlMs?: number;
   readonly refreshIntervalMs?: number;
@@ -775,10 +776,6 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
           get(connectionAtom(target.environmentId)),
           () => null,
         );
-        if (connection === null) {
-          return Effect.never;
-        }
-        const [connectionState, session] = connection;
         // A refetch that returns equal content keeps the previous value's
         // references, so readers of the data skip re-rendering on idle polls.
         const share = (value: A): A =>
@@ -796,59 +793,103 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
             // inside the build) so the settled result arrives asynchronously.
             Effect.andThen(Effect.promise(() => Promise.resolve())),
           );
-        const onAnswer = options.onAnswer;
-        switch (connectionState.phase) {
-          case "connected":
-            return Option.isSome(session)
-              ? runInEnvironment(
-                  target.environmentId,
-                  options
-                    .execute(
-                      target.input,
-                      emit,
-                      Option.flatMap(
-                        get.self<AsyncResult.AsyncResult<A, unknown>>(),
-                        AsyncResult.value,
-                      ),
-                    )
-                    .pipe(pendingOnceSessionReplaced(session.value)),
-                ).pipe(
-                  Effect.map(share),
-                  Effect.tap((value) =>
-                    onAnswer === undefined ? Effect.void : onAnswer(target, value, get.registry),
+        const execute = (): Effect.Effect<
+          A,
+          | E
+          | ConnectionAttemptError
+          | EnvironmentRegistry.EnvironmentNotRegisteredError
+          | EnvironmentRpcUnavailableError,
+          | EnvironmentRegistry.EnvironmentRegistry
+          | AtomRegistry.AtomRegistry
+          | Exclude<R, EnvironmentSupervisor.EnvironmentSupervisor>
+        > => {
+          if (connection === null) return Effect.never;
+          const [connectionState, session] = connection;
+          switch (connectionState.phase) {
+            case "connected":
+              return Option.isSome(session)
+                ? runInEnvironment(
+                    target.environmentId,
+                    options
+                      .execute(
+                        target.input,
+                        emit,
+                        Option.flatMap(
+                          get.self<AsyncResult.AsyncResult<A, unknown>>(),
+                          AsyncResult.value,
+                        ),
+                      )
+                      .pipe(pendingOnceSessionReplaced(session.value)),
+                  )
+                : Effect.never;
+            case "connecting":
+            case "backoff":
+              // A retry can take minutes. A query with an answer keeps showing it while it
+              // waits; one with nothing to show reports the failure the retry is recovering
+              // from, so its reader stops loading, and re-runs when the connection settles.
+              return connectionState.lastFailure !== null &&
+                Option.isNone(
+                  Option.flatMap(
+                    get.self<AsyncResult.AsyncResult<A, unknown>>(),
+                    AsyncResult.value,
                   ),
                 )
-              : Effect.never;
-          case "connecting":
-          case "backoff":
-            // A retry can take minutes. A query with an answer keeps showing it while it
-            // waits; one with nothing to show reports the failure the retry is recovering
-            // from, so its reader stops loading, and re-runs when the connection settles.
-            return connectionState.lastFailure !== null &&
-              Option.isNone(
-                Option.flatMap(get.self<AsyncResult.AsyncResult<A, unknown>>(), AsyncResult.value),
-              )
-              ? Effect.fail(connectionState.lastFailure)
-              : Effect.never;
-          case "available":
-          case "offline":
-          case "blocked":
-            if (connectionState.lastFailure !== null) {
-              return Effect.fail(connectionState.lastFailure);
-            }
-            return Effect.fail(
-              new EnvironmentRpcUnavailableError({
-                environmentId: target.environmentId,
-                ...translatableMessage(
-                  connectionState.phase === "offline"
-                    ? msg`Environment ${{ environmentId: target.environmentId }} is offline.`
-                    : connectionState.phase === "blocked"
-                      ? msg`Environment ${{ environmentId: target.environmentId }} is blocked.`
-                      : msg`Environment ${{ environmentId: target.environmentId }} is not connected.`,
-                ),
-              }),
-            );
-        }
+                ? Effect.fail(connectionState.lastFailure)
+                : Effect.never;
+            case "available":
+            case "offline":
+            case "blocked":
+              if (connectionState.lastFailure !== null) {
+                return Effect.fail(connectionState.lastFailure);
+              }
+              return Effect.fail(
+                new EnvironmentRpcUnavailableError({
+                  environmentId: target.environmentId,
+                  ...translatableMessage(
+                    connectionState.phase === "offline"
+                      ? msg`Environment ${{ environmentId: target.environmentId }} is offline.`
+                      : connectionState.phase === "blocked"
+                        ? msg`Environment ${{ environmentId: target.environmentId }} is blocked.`
+                        : msg`Environment ${{ environmentId: target.environmentId }} is not connected.`,
+                  ),
+                }),
+              );
+          }
+        };
+        const onAnswer = options.onAnswer;
+        const answer = () =>
+          onAnswer === undefined
+            ? execute().pipe(Effect.map(share))
+            : execute().pipe(
+                Effect.map(share),
+                Effect.tap((value) => onAnswer(target, value, get.registry)),
+              );
+        if (!options.persistence) return answer();
+        const persistence = options.persistence;
+        const cacheKey = queryPersistenceKey(options.label, target.input);
+        const previous = Option.flatMap(
+          get.self<AsyncResult.AsyncResult<A, unknown>>(),
+          AsyncResult.value,
+        );
+        return Effect.gen(function* () {
+          const cached = Option.isSome(previous)
+            ? previous
+            : yield* persistence.load(target.environmentId, cacheKey);
+          if (
+            Option.isSome(cached) &&
+            (connection === null || connection[0].phase !== "connected")
+          ) {
+            return cached.value;
+          }
+          if (Option.isNone(previous) && Option.isSome(cached)) yield* emit(cached.value);
+          // Readers must not wait on the disk: web saves one IndexedDB row per listed PR's stats.
+          // The save ends with the query, so a removed environment's cache stays cleared.
+          return yield* answer().pipe(
+            Effect.tap((value) =>
+              persistence.save(target.environmentId, cacheKey, value).pipe(Effect.forkScoped),
+            ),
+          );
+        });
       })
       .pipe(Atom.setIdleTTL(idleTtlMs));
     return queryAtom;
@@ -1010,6 +1051,7 @@ export function createEnvironmentRpcQueryAtomFamily<
       EnvironmentRpcFailure<TTag> | EnvironmentRpcUnavailableError,
       EnvironmentSupervisor.EnvironmentSupervisor | EnvironmentRegistry.EnvironmentRegistry
     >;
+    readonly persistence?: QueryPersistence<EnvironmentRpcSuccess<TTag>>;
     readonly staleTimeMs?: number;
     readonly idleTtlMs?: number;
     readonly refreshIntervalMs?: number;
@@ -1023,6 +1065,7 @@ export function createEnvironmentRpcQueryAtomFamily<
 ) {
   return createEnvironmentQueryAtomFamily(runtime, {
     label: options.label,
+    ...(options.persistence === undefined ? {} : { persistence: options.persistence }),
     ...(options.staleTimeMs === undefined ? {} : { staleTimeMs: options.staleTimeMs }),
     ...(options.idleTtlMs === undefined ? {} : { idleTtlMs: options.idleTtlMs }),
     ...(options.refreshIntervalMs === undefined

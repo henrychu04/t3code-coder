@@ -1,21 +1,28 @@
 import {
   WS_METHODS,
+  PullRequestActivity,
+  PullRequestDetail as PullRequestDetailSchema,
+  PullRequestPreview,
+  PullRequestReviewGuideResult,
+  PullRequestStack,
+  PullRequestListResult,
+  PullRequestChecks,
+  PullRequestDiffResult,
+  PullRequestChangeBreakdown,
+  PullRequestFilesViewedResult,
+  PullRequestLinkedThreadsResult,
   type EnvironmentId,
   type ProjectId,
   type PullRequestActor,
   type PullRequestActionInput,
   type PullRequestListInput,
-  type PullRequestListResult,
-  type PullRequestChecks,
   type PullRequestListStatsInput,
   type PullRequestListStatsResult,
   type PullRequestUpdateInput,
   type PullRequestDetail,
   type PullRequestDiffInput,
-  type PullRequestFilesViewedResult,
   type PullRequestListEntry,
   type PullRequestRef,
-  type PullRequestReviewGuideResult,
   type PullRequestMergeMethod,
   type PullRequestLabel,
   type PullRequestLabelCandidateList,
@@ -25,13 +32,16 @@ import {
   type PullRequestState,
   type PullRequestSubscribeRefreshesInput,
   PullRequestOperationError,
-  type PullRequestSummary,
+  PullRequestSummary,
   type ThreadPullRequestLink,
   type VcsStatusResult,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import { persistPullRequestStats } from "./pullRequestStatsPersistence.ts";
+import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
@@ -42,6 +52,7 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentQueryAtomFamily,
+  queryPersistenceKey,
   type QueryAnswerHandler,
 } from "./runtime.ts";
 import { resendAfterSocketLoss } from "../operations/commands.ts";
@@ -708,6 +719,7 @@ function actionPatchedQuery<Input, A, E>(
   }) => Atom.Atom<AsyncResult.AsyncResult<A, E>>,
   options: {
     readonly label: string;
+    readonly persistence?: QueryPersistence<A> | undefined;
     readonly onAnswer?: QueryAnswerHandler<Input, A> | undefined;
     readonly idleTtlMs?: number | undefined;
     readonly concerns: (input: Input, reference: PullRequestRef) => boolean;
@@ -820,6 +832,13 @@ function actionPatchedQuery<Input, A, E>(
             atom,
             AsyncResult.map(() => next),
           );
+          if (options.persistence !== undefined) {
+            yield* options.persistence.save(
+              environmentId,
+              queryPersistenceKey(options.label, target.input),
+              next,
+            );
+          }
         },
       ),
     });
@@ -1338,9 +1357,11 @@ export function createLinkedPullRequestSummaryAtomFamily<R, E>(
 ) {
   const refRefreshTrigger = refRefreshTriggerFor(refreshes);
   const label = "environment-data:pull-requests:linked-summary";
+  const persistence = persistQuery(PullRequestSummary);
   return actionPatchedQuery(
     createEnvironmentRpcQueryAtomFamily(runtime, {
       label,
+      persistence,
       tag: WS_METHODS.pullRequestsSummary,
       staleTimeMs: 60_000,
       refreshIntervalMs: 60_000,
@@ -1356,6 +1377,7 @@ export function createLinkedPullRequestSummaryAtomFamily<R, E>(
     }),
     {
       label,
+      persistence,
       onAnswer,
       idleTtlMs: LINKED_PULL_REQUEST_IDLE_TTL_MS,
       concerns: samePullRequest,
@@ -1408,6 +1430,8 @@ export function createPullRequestStackAtomFamily<R, E>(
   }) => JSON.stringify([target.environmentId, target.input]);
   const stack = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:pull-requests:stack",
+    // A saved answer paints at once; `answered` stays false until the host answers.
+    persistence: persistQuery(Schema.NullOr(PullRequestStack)),
     tag: WS_METHODS.pullRequestsStack,
     staleTimeMs: 60_000,
     idleTtlMs: LINKED_PULL_REQUEST_IDLE_TTL_MS,
@@ -1438,10 +1462,6 @@ export function pullRequestDetailToVcsStatus(
   };
 }
 
-/**
- * Coder: upstream's saved query cache (`persistQuery`) is not carried yet (#346), so these
- * queries stay in memory.
- */
 export function createPullRequestEnvironmentAtoms<R, E>(
   runtime: PullRequestRefreshRuntime<R, E>,
   onAnswer: PullRequestAnswerHandlers = {},
@@ -1493,6 +1513,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
   const activity = writableQueryFamily(
     createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:pull-requests:activity",
+      persistence: persistQuery(PullRequestActivity),
       tag: WS_METHODS.pullRequestsActivity,
       staleTimeMs: PULL_REQUEST_ACTIVITY_STALE_TIME_MS,
       refreshTrigger: refRefreshTrigger,
@@ -1507,10 +1528,12 @@ export function createPullRequestEnvironmentAtoms<R, E>(
     detailAnswerAtoms(JSON.stringify(target)),
   );
   const detailLabel = "environment-data:pull-requests:detail";
+  const detailPersistence = persistQuery(PullRequestDetailSchema);
   const detail = normalizePullRequestQuery(
     actionPatchedQuery(
       createEnvironmentRpcQueryAtomFamily(runtime, {
         label: detailLabel,
+        persistence: detailPersistence,
         tag: WS_METHODS.pullRequestsDetail,
         staleTimeMs: 60_000,
         // No server event reports an edit made on the host, and never final: a merged pull
@@ -1536,6 +1559,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       }),
       {
         label: detailLabel,
+        persistence: detailPersistence,
         onAnswer: onAnswer.detail,
         concerns: samePullRequest,
         rereadWithoutReply: true,
@@ -1605,11 +1629,13 @@ export function createPullRequestEnvironmentAtoms<R, E>(
   const detailReadVersion = normalizePullRequestQuery((target) =>
     detailReadVersions(detail(target))(detailAnswers(target)),
   );
+  const previewPersistence = persistQuery(PullRequestPreview);
   const previewQuery = (label: string) =>
     normalizePullRequestQuery(
       actionPatchedQuery(
         createEnvironmentRpcQueryAtomFamily(runtime, {
           label,
+          persistence: previewPersistence,
           tag: WS_METHODS.pullRequestsPreview,
           staleTimeMs: 60_000,
           refreshTrigger: refRefreshTrigger,
@@ -1621,6 +1647,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
         }),
         {
           label,
+          persistence: previewPersistence,
           concerns: samePullRequest,
           rereadWithoutReply: true,
           // Servers before action replies send unstamped previews, which only a read can order.
@@ -1694,6 +1721,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
   const reviewGuide = writableQueryFamily(
     createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:pull-requests:review-guide",
+      persistence: persistQuery(PullRequestReviewGuideResult),
       tag: WS_METHODS.pullRequestsReviewGuide,
       staleTimeMs: 60_000,
       refreshTrigger: refRefreshTrigger,
@@ -1791,11 +1819,13 @@ export function createPullRequestEnvironmentAtoms<R, E>(
     }
   });
   const checksLabel = "environment-data:pull-requests:checks";
+  const checksPersistence = persistQuery(Schema.NullOr(PullRequestChecks));
   // Panels take the state from the newest of detail and checks, so checks show writes too.
   const checks = normalizePullRequestQuery(
     actionPatchedQuery(
       createEnvironmentRpcQueryAtomFamily(runtime, {
         label: checksLabel,
+        persistence: checksPersistence,
         tag: WS_METHODS.pullRequestsChecks,
         staleTimeMs: 45_000,
         refreshTrigger: refRefreshTrigger,
@@ -1803,6 +1833,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       }),
       {
         label: checksLabel,
+        persistence: checksPersistence,
         onAnswer: onAnswer.checks,
         concerns: samePullRequest,
         patch: (_input, value, _reference, reply) =>
@@ -1833,12 +1864,14 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       ),
     );
   const listLabel = "environment-data:pull-requests:list";
+  const listPersistence = persistQuery(PullRequestListResult);
 
   return {
     refreshes,
     refreshesForRef,
     linkedThreads: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:pull-requests:linked-threads",
+      persistence: persistQuery(PullRequestLinkedThreadsResult),
       tag: WS_METHODS.pullRequestsLinkedThreads,
       staleTimeMs: 0,
       refreshTrigger: ({ environmentId, input }) =>
@@ -1855,6 +1888,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
     list: actionPatchedQuery(
       createEnvironmentRpcQueryAtomFamily(runtime, {
         label: listLabel,
+        persistence: listPersistence,
         tag: WS_METHODS.pullRequestsList,
         staleTimeMs: 30_000,
         refreshTrigger: ({ environmentId, input }) =>
@@ -1863,6 +1897,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       }),
       {
         label: listLabel,
+        persistence: listPersistence,
         onAnswer: onAnswer.list,
         // Rows carry no account scope, so a reply read through another account leaves them alone.
         concerns: (input, reference) =>
@@ -1890,6 +1925,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
      */
     listStats: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:pull-requests:list-stats",
+      persistence: persistPullRequestStats(),
       tag: WS_METHODS.pullRequestsListStats,
       staleTimeMs: 60_000,
       refreshTrigger: listStatsRefreshTrigger,
@@ -1919,6 +1955,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
     // Coder loads the diff over the helper's stdio RPC; there is no environment HTTP endpoint.
     diff: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:pull-requests:diff",
+      persistence: persistQuery(PullRequestDiffResult),
       staleTimeMs: 60_000,
       // A guide tied to a commit must not reuse another push's cached pages.
       execute: ({
@@ -1958,12 +1995,14 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       createEnvironmentRpcQueryAtomFamily(runtime, {
         label: "environment-data:pull-requests:files-viewed",
         ...(onAnswer.filesViewed === undefined ? {} : { onAnswer: onAnswer.filesViewed }),
+        persistence: persistQuery(PullRequestFilesViewedResult),
         tag: WS_METHODS.pullRequestsFilesViewed,
         staleTimeMs: 15_000,
       }),
     ),
     changeBreakdown: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:pull-requests:change-breakdown",
+      persistence: persistQuery(PullRequestChangeBreakdown),
       tag: WS_METHODS.pullRequestsChangeBreakdown,
       staleTimeMs: 60_000,
       refreshTrigger: refRefreshTrigger,

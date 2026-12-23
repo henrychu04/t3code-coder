@@ -22,7 +22,7 @@ import {
   subscribeCoderWorkspaceEnvironments,
 } from "../coder/environmentStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { connectionStorageLayer } from "./storage";
+import * as ConnectionStorage from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 
 const connectivityLayer = Connectivity.layer({
@@ -114,7 +114,7 @@ const environmentOwnedDataCleanupLayer = Layer.succeed(
 );
 
 type ConnectionPlatformLayerSource =
-  | typeof connectionStorageLayer
+  | typeof ConnectionStorage.layer
   | typeof connectivityLayer
   | typeof wakeupsLayer
   | typeof platformConnectionSourceLayer
@@ -125,7 +125,7 @@ export const connectionPlatformLayer: Layer.Layer<
   Layer.Error<ConnectionPlatformLayerSource>,
   Layer.Services<ConnectionPlatformLayerSource>
 > = Layer.mergeAll(
-  connectionStorageLayer,
+  ConnectionStorage.layer,
   connectivityLayer,
   wakeupsLayer,
   platformConnectionSourceLayer,
