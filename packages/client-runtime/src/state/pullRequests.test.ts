@@ -5,6 +5,7 @@ import {
   PullRequestOperationError,
   SourceControlProviderKind,
   WS_METHODS,
+  type PullRequestDetail,
   type PullRequestListInput,
   type PullRequestListEntry,
   type PullRequestRefreshSignal,
@@ -740,11 +741,44 @@ it.effect("puts readers back when the host refuses an action, and saves nothing 
     Effect.gen(function* () {
       const sent = yield* Deferred.make<void>();
       const release = yield* Deferred.make<void>();
-      const open = { ...actionReference, state: "open", isDraft: false, observedAt: 100 };
-      const saved = new Map<string, string>();
+      // Coder: use complete story fixtures so both persistence codecs exercise the store.
+      const openRow = { ...actionListEntry, observedAt: 100 };
+      const actions = ["merge", "close", "reopen", "ready", "draft"] as const;
+      const verdicts = ["comment", "approve", "request-changes"] as const;
+      const openDetail: PullRequestDetail = {
+        ...openRow,
+        capabilities: {
+          diff: true,
+          comment: true,
+          actions,
+          mergeMethods: ["merge", "squash", "rebase"],
+          search: true,
+          review: { inlineComment: true, reply: true, resolve: true, verdicts },
+          reviewers: { request: true, listCandidates: true },
+          labels: true,
+          stackActions: false,
+        },
+        viewerPermissions: {
+          actions,
+          comment: true,
+          resolve: true,
+          verdicts,
+          requestReviewers: true,
+          labels: true,
+        },
+        workspaceRoot: "/srv/source/repo",
+        body: "Initial body",
+        changedFiles: 1,
+        mergedAt: null,
+        closedAt: null,
+        reviewers: [],
+        checks: [],
+        mergeCapabilities: { merge: true, squash: true, rebase: true },
+      };
+      const saves = yield* Queue.unbounded<{ key: string; value: unknown }>();
       const client = actionReplyClient({
-        [WS_METHODS.pullRequestsDetail]: () => Effect.succeed(open),
-        [WS_METHODS.pullRequestsList]: () => Effect.succeed(listResult([open])),
+        [WS_METHODS.pullRequestsDetail]: () => Effect.succeed(openDetail),
+        [WS_METHODS.pullRequestsList]: () => Effect.succeed(listResult([openRow])),
         [WS_METHODS.pullRequestsRunAction]: () =>
           Effect.gen(function* () {
             yield* Deferred.succeed(sent, undefined);
@@ -761,21 +795,28 @@ it.effect("puts readers back when the host refuses an action, and saves nothing 
         false,
         {},
         {
-          load: (_environmentId, key) => Effect.sync(() => Option.fromUndefinedOr(saved.get(key))),
-          save: (_environmentId, key, payload) => Effect.sync(() => void saved.set(key, payload)),
+          load: () => Effect.succeedNone,
+          save: (_environmentId, key, payload) =>
+            Queue.offer(saves, { key, value: JSON.parse(payload) }).pipe(Effect.asVoid),
         },
       );
       const target = { environmentId: TARGET.environmentId, input: actionReference };
       const detail = atoms.detail(target);
       const list = atoms.list({ environmentId: target.environmentId, input: { state: "open" } });
-      const loaded: ReadonlyArray<Atom.Atom<AsyncResult.AsyncResult<object, unknown>>> = [
-        detail,
-        list,
-      ];
-      for (const atom of loaded) {
-        registry.mount(atom);
-        yield* Effect.promise(() => executeAtomQuery(registry, atom));
-      }
+      registry.mount(detail);
+      yield* Effect.promise(() => executeAtomQuery(registry, detail));
+      const savedDetail = yield* Queue.take(saves);
+      expect(savedDetail).toMatchObject({
+        key: queryPersistenceKey("environment-data:pull-requests:detail", actionReference),
+        value: { state: "open", number: actionReference.number },
+      });
+      registry.mount(list);
+      yield* Effect.promise(() => executeAtomQuery(registry, list));
+      const savedList = yield* Queue.take(saves);
+      expect(savedList).toMatchObject({
+        key: queryPersistenceKey("environment-data:pull-requests:list", { state: "open" }),
+        value: { entries: [openRow] },
+      });
 
       const acting = yield* Effect.exit(
         atoms.runAction.run(registry, {
@@ -801,7 +842,10 @@ it.effect("puts readers back when the host refuses an action, and saves nothing 
         { state: "open" },
       ]);
       expect(shownHeld()).toMatchObject([{ state: "open" }]);
-      expect([...saved.values()].some((payload) => payload.includes('"closed"'))).toBe(false);
+      // A rollback must not hide an earlier write of a closed detail or an empty open list.
+      for (const write of yield* Queue.clear(saves)) {
+        expect([savedDetail, savedList]).toContainEqual(write);
+      }
     }),
   ),
 );

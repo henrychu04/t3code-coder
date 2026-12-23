@@ -1216,8 +1216,8 @@ checks that every name here still exists and that every modified upstream file i
 - Client state as keyed services (#57524) is carried, with the fork's parts of the old `state/`
   atoms in the service that replaced them: `environmentSessions.ts` holds no HTTP session state and
   its `authorize` always passes (Coder authenticates the workspace owner), `environmentServers.ts`
-  reuses the session's config input and has no `updateOutcome` or skill-mention persistence
-  (memory only), `environmentShells.ts` and `environmentThreads.ts` load snapshots and older pages
+  reuses the session's config input and has no `updateOutcome`,
+  `environmentShells.ts` and `environmentThreads.ts` load snapshots and older pages
   over helper RPC with bounded idle retention (so
   `state/threads.ts` exports no `boundedThreadSnapshotHttp.ts`, nor the cut agent feedback), and `clientState.ts`'s layer is a constant because
   there are no subscription options to pass. Web `connection/runtime.ts` provides that layer.
@@ -1829,8 +1829,10 @@ checks that every name here still exists and that every modified upstream file i
   GitLab merge request, passes no editor props, and mocks `useCoder`;
   `ThreadDetailsPrRow.browser`'s repository-project merge cases use a GitLab project, and
   `usePullRequestActions.browser`'s handoff toast says merge request.
-  `PullRequestMarkdown.browser`'s repository media case uses GitLab uploads, `reopenClosedView.test.ts` passes no `openPreview`,
-  client-runtime `pullRequests.test.ts` uses one connection target without cross-environment routing, and
+  `PullRequestMarkdown.browser`'s repository media case uses GitLab uploads, and
+  `reopenClosedView.test.ts` passes no `openPreview`. Client-runtime's `pullRequests.test.ts` uses
+  one connection target without cross-environment routing. Its refused-close case uses complete
+  detail and list fixtures to check every cache write.
   `AcpRegistryAdapter.test.ts`'s thread-env case (#30361) checks only `T3CODE_THREAD_ID`.
   Upstream's server tests for cut surfaces are dropped: `ws.test.ts`'s WebSocket compression,
   endpoint and editor discovery, auth access, and usage-limit source cases,
