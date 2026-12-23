@@ -41,10 +41,6 @@ import {
   codexUsesStrictConfig,
   resolveCodexLaunchArgs,
 } from "./codexLaunchArgs.ts";
-import {
-  decodeCodexRuntimeRequirementsResponse,
-  resolveCodexSupportedRuntimeModes,
-} from "./CodexRuntimeModes.ts";
 import { SAFE_RUNTIME_MODES } from "./runtimeModeCapabilities.ts";
 import {
   buildServerProvider,
@@ -773,6 +769,9 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
   );
   const opened = yield* withCodexAppServerClient(input).pipe(Scope.provide(processScope));
   pid = opened.pid;
+  // Coder: loaded with the client, since it reads the Codex schemas.
+  const { decodeCodexRuntimeRequirementsResponse, resolveCodexSupportedRuntimeModes } =
+    yield* Effect.promise(() => import("./CodexRuntimeModes.ts"));
   const { client, initialize } = opened;
 
   const versionMatch = initialize.userAgent.match(/\/([^\s]+)/);
@@ -1387,8 +1386,14 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
 
 // Each check starts a codex app-server whose startup work outlives the probe. Healthy and
 // signed-out instances update from turns, auth watches and explicit refreshes instead.
+// Coder: also while it offers only the safe modes, which a failed runtime-mode requirements read
+// leaves; a workspace policy that allows no more is checked as often as before #58147.
 export const shouldRefreshCodexProviderOnInterval = (snapshot: ServerProvider): boolean =>
   snapshot.auth.status !== "unauthenticated" &&
-  (snapshot.status !== "ready" || snapshot.usageLimits?.unavailable?.reason === "probeFailed");
+  (snapshot.status !== "ready" ||
+    snapshot.usageLimits?.unavailable?.reason === "probeFailed" ||
+    snapshot.supportedRuntimeModes?.every((mode) =>
+      (SAFE_RUNTIME_MODES as ReadonlyArray<RuntimeMode>).includes(mode),
+    ) === true);
 
 export { makePendingCodexProvider };

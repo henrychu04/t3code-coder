@@ -68,6 +68,18 @@ export function reportErrorDiagnostic(source: string, error: unknown): void {
   }
 }
 
+/**
+ * Coder: marks a cause's errors as reported without printing them, so no later layer prints them
+ * either; used for calls whose failure can echo a secret from their input.
+ */
+export function withholdErrorCause(cause: Cause.Cause<unknown>): void {
+  for (const reason of cause.reasons) {
+    const value =
+      reason._tag === "Fail" ? reason.error : reason._tag === "Die" ? reason.defect : undefined;
+    if (typeof value === "object" && value !== null) reported.add(value);
+  }
+}
+
 export function reportErrorCause(source: string, cause: Cause.Cause<unknown>): boolean {
   for (const reason of cause.reasons) {
     if (reason._tag === "Fail") reportErrorDiagnostic(source, reason.error);

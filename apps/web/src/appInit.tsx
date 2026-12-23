@@ -137,6 +137,7 @@ function startDocumentTitle(router: AppRouter): void {
       return;
     }
     const m = await getMessages();
+    if (getClientSettings().broadcastMode) return;
     const thread =
       openThreadRef === null
         ? null

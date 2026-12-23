@@ -3037,7 +3037,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ) {
       return true;
     }
-    if (!canStorePastedSecrets) return false;
+    // Coder: staged in page memory even before the config says keys can be secured, so a key
+    // pasted while it loads never lands in the saved draft; only Secure waits for it.
+    if (!canOperateThread) return false;
     setPendingKeys(
       (current) => appendPendingKeys(current, paste.secrets),
       requiresSelections ? composerDraftTargetKey : attachmentTargetKey,

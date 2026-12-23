@@ -1439,8 +1439,8 @@ export function pullRequestDetailToVcsStatus(
 }
 
 /**
- * Coder: upstream's offline query persistence (`persistQuery`, mobile's store) is not carried,
- * so these queries stay in memory.
+ * Coder: upstream's saved query cache (`persistQuery`) is not carried yet (#346), so these
+ * queries stay in memory.
  */
 export function createPullRequestEnvironmentAtoms<R, E>(
   runtime: PullRequestRefreshRuntime<R, E>,

@@ -521,10 +521,27 @@ function McpServerRow({
     <McpServerNoteBadge note={mcpServerNote(config)} project={project !== undefined} />
   );
   const turnedOff = !config.enabled;
+  const save = useAtomCommand(serverEnvironment.updateSettings);
 
   const actions = !canManage ? null : (
     <div className="flex items-center justify-end gap-1.5">
       <EditControl disabledReason={editDisabledReason}>
+        {onEdit && config.enabled === false && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canEdit}
+            aria-label={gt`Turn ${{ server: name }} back on for agents in T3 Coder`}
+            onClick={() =>
+              void save({
+                environmentId,
+                input: { patch: { mcpServers: { [name]: { ...config, enabled: true } } } },
+              })
+            }
+          >
+            <T context="lets agents load an MCP server again">Turn on</T>
+          </Button>
+        )}
         {onEdit && (
           <Button
             size="icon-sm"

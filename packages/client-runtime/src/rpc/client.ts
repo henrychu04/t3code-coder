@@ -30,7 +30,16 @@ import { RpcClientError } from "effect/rpc";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
-import { reportErrorCause } from "../errors/diagnostics.ts";
+import { reportErrorCause, withholdErrorCause } from "../errors/diagnostics.ts";
+
+// Coder: calls whose input can hold a secret (a pasted key, a secret answer, an MCP server's
+// header or environment values). Their failure causes can echo it, so neither this layer nor the
+// command reporter prints them.
+const SECRET_INPUT_METHODS: ReadonlySet<string> = new Set([
+  WS_METHODS.secretsStorePasted,
+  WS_METHODS.secretsAnswerRequest,
+  WS_METHODS.serverUpdateSettings,
+]);
 
 export class EnvironmentRpcUnavailableError extends Schema.TaggedError<EnvironmentRpcUnavailableError>()(
   "EnvironmentRpcUnavailableError",
@@ -243,11 +252,11 @@ export const requestInSession = Effect.fn("EnvironmentRpc.request", { attributes
     });
     return yield* Effect.suspend(() => method(input)).pipe(
       // Coder: handled failures are reported to the browser console, except the calls that
-      // carry a secret, whose cause can contain it.
+      // carry a secret.
       Effect.tapCause((cause) =>
-        tag === WS_METHODS.secretsStorePasted || tag === WS_METHODS.secretsAnswerRequest
-          ? Effect.void
-          : Effect.sync(() => reportErrorCause(tag, cause)),
+        Effect.sync(() =>
+          SECRET_INPUT_METHODS.has(tag) ? withholdErrorCause(cause) : reportErrorCause(tag, cause),
+        ),
       ),
       Effect.ensuring(completeObservation),
     );

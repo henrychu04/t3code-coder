@@ -246,7 +246,8 @@ processes and managed browser extensions as trusted by the deployment environmen
 Browser diagnostics stay in DevTools. Filter the Console for `[t3-error]` to see failed RPC
 requests and streams, handled command failures, gateway HTTP/network failures, React errors,
 and unhandled browser errors/rejections. Reporting is independent of per-action toast handling
-and console-suppression options. Entries contain a timestamp, operation, error type, bounded
+and console-suppression options, except for calls whose input can hold a secret, which are never
+reported. Entries contain a timestamp, operation, error type, bounded
 message and available stack; known credential formats are redacted, and request bodies and
 arbitrary error fields are omitted. Repeated observations of the same error object are deduplicated
 and normal cancellations are ignored. No diagnostic upload, trace exporter, or saved log file is
@@ -818,7 +819,8 @@ checks that every name here still exists and that every modified upstream file i
   credential transfer unavailable;
   `CodexManagedRuntime` keeps only upstream's resolution contract; `ProviderHostLive` gives drivers
   no credential store.
-- `CodexDriver` offers no managed install (`setupMode: "managed"`, so no `compatibility` hook), has
+- `CodexDriver` offers no managed install (`setupMode: "managed"`, so no `compatibility` hook, and
+  its lazy adapter leaves out `checksVersionAtHandshake` so the registry checks the version), has
   no `CodexUsageHistory`, and redeems no rate-limit reset credits; `ClaudeDriver` reads no
   organization id, so its one-probe fallback skips the same-organization check; the Claude
   signed-out message names API credentials, not a config directory to sign in (no
@@ -833,7 +835,8 @@ checks that every name here still exists and that every modified upstream file i
   (`provider/runtimeModeCapabilities.ts`, `provider/CodexRuntimeModes.ts`). Upstream's own Codex
   check (77bb1d2419, sandbox requirements only, every mode offered when they cannot be read) is
   replaced by it in `CodexProvider.ts`. A healthy Codex is not probed again on the interval, as
-  upstream, so a failed requirements read keeps the safe modes until a refresh. A mode the provider does
+  upstream, unless it offers only the safe modes (`shouldRefreshCodexProviderOnInterval`), so a
+  failed read is retried; a policy that allows no more is checked as often as before #58147. A mode the provider does
   not offer steps down to the broadest offered mode below it in `runtimeModeConfig.ts`'s
   `resolveCompatibleRuntimeMode` and `RuntimePolicy.providerRuntimeMode`, as
   `delegatedTaskModes.resolveRuntimeMode` already does.
@@ -1444,8 +1447,12 @@ checks that every name here still exists and that every modified upstream file i
   `ws.ts`, which writes each key to a private file in the workspace's secret request store, with no
   secret resolver. Unsecured keys live only in `chat/pendingKeys.ts`'s page memory: they never reach
   the draft store, the prompt stash, the queue, the browser's storage, the gateway's disk, or a log.
-  The console report in client-runtime `rpc/client.ts` skips this call and `secrets.answerRequest`,
-  whose failure causes can contain the secret.
+  `ChatComposer.tsx` stages a recognized key even before the config reports `pastedSecretFiles`,
+  so a key pasted while the config loads stays out of the saved draft; only Secure waits. The
+  console report in client-runtime `rpc/client.ts` withholds this call, `secrets.answerRequest`,
+  and `server.updateSettings` (an MCP server's header and environment values), whose failure
+  causes can contain the secret, and marks their errors reported so the command reporter skips
+  them too (`withholdErrorCause`).
 - Screen-share masking (#57681: `hooks/useBroadcastMode.ts`) is carried as upstream's.
 - From the 99582d429f sync: #42671's shared tooltip covers the fork's own files too (one
   `SharedTooltipProvider` in `routes/__root.tsx`, inside the fork's `AnchoredToastProvider`).
@@ -1491,7 +1498,9 @@ checks that every name here still exists and that every modified upstream file i
 ### Web state and persistence
 
 - client-runtime's `state/runtime.ts` query atoms take no `persistence` option and
-  `state/pullRequests.ts` passes none (upstream's offline query store is mobile-only); its query key
+  `state/pullRequests.ts` passes none, and `state/environmentServers.ts` keeps skill names in
+  memory (#58588 partly): upstream's saved query cache, which its web client provides in
+  `storage.ts`, is not carried yet (#346). The query key
   normalizer, `pullRequest/filesViewedStore.ts`'s scope key, and web `state/pullRequests.ts`'s
   `filesViewedAnswerKey` (#24151) drop `expectedAccountId`.
 - `hooks/useSettings.ts` runs `startModelPreferencesMigration` with the legacy lists from the
@@ -2115,7 +2124,7 @@ them, the file is named here.
   (`ignoredFileListing` omitted), client-runtime `projectCommands.ts` command, `BranchToolbar.tsx`
   menu entry (`BranchToolbar.logic.ts`'s `ADD_TO_MACHINE_LABEL_CLASS`), or `ChatView.tsx` file-copy
   banner.
-- **Offline query persistence and upstream's mobile-only helpers.** See [Web state and
+- **Saved query cache (#346, not carried yet) and upstream's mobile-only helpers.** See [Web state and
   persistence](#web-state-and-persistence).
 - **Text generators** (#33147). Model APIs that write titles, commit messages, and transcript
   cleanup take an API key entered in Settings, which the provider scope rules out (no local
@@ -2616,7 +2625,8 @@ them, the file is named here.
     (`threadListLayout.ts`) and group editor (`threadGroupEditor.ts`), and replacing a peer's old
     token over HTTP (`PeerLinks.ts`).
   - Generic code kept as upstream's: Azure, Bitbucket, and `visualstudio.com` URL forms in shared
-    helpers, and the ACP adapter's steer and subagent settling (#58438 and others).
+    helpers, and the ACP adapter's steer and subagent settling (#58146, #58132), and provider-core
+    `managedProvider.ts`'s `refreshUsageOnInterval` option, which only OpenCode passes.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and

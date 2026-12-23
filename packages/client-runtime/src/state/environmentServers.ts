@@ -646,8 +646,8 @@ const make = Effect.gen(function* () {
             workspaceSnapshots: yield* SubscriptionRef.make<
               ReadonlyArray<FetchedWorkspaceSnapshot>
             >([]),
-            // Coder: held in memory only; upstream's offline query persistence (`persistQuery`,
-            // mobile's store) is not carried.
+            // Coder: held in memory only; upstream's saved query cache (`persistQuery`) is not
+            // carried yet (#346).
             skillMentions: yield* SubscriptionRef.make<ReadonlyArray<RetainedSkillMentions>>([]),
             holders: 0,
           };

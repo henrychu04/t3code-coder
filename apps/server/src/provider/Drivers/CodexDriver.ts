@@ -258,7 +258,8 @@ export const CodexDriver: ProviderDriver<CodexSettings, CodexDriverEnv, Path.Pat
     const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
       driver: DRIVER_KIND,
-      checksVersionAtHandshake: true,
+      // Coder: no `checksVersionAtHandshake`; with no `compatibility` hook the adapter does not
+      // check the version, so the registry's snapshot check runs before a session opens.
       requiresInstallationWhileRunning: true,
       viewedIdlePolicy: () => codexViewedIdlePolicy(Deferred.await(login.changed)),
       getCapabilities: () => Effect.succeed(CodexProviderCapabilities),

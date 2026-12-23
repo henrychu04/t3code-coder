@@ -734,7 +734,7 @@ it.effect("puts readers back when the host refuses an action, and saves nothing 
             });
           }),
       });
-      // Coder: no query store (upstream's offline persistence is mobile-only), so nothing to save.
+      // Coder: no query store (upstream's saved query cache is not carried yet), so nothing to save.
       const { atoms, registry } = yield* makeTestRuntime(client);
       const target = { environmentId: TARGET.environmentId, input: actionReference };
       const detail = atoms.detail(target);

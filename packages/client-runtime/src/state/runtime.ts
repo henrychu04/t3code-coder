@@ -108,7 +108,7 @@ interface EnvironmentQueryAtomOptions<Input, A, E, R> extends Omit<
     emit: (value: A) => Effect.Effect<void>,
     previous: Option.Option<A>,
   ) => Effect.Effect<A, E, R>;
-  // Coder: no `persistence` option; upstream's offline query store serves only mobile.
+  // Coder: no `persistence` option; upstream's saved query cache is not carried yet (#346).
   readonly staleTimeMs?: number;
   readonly idleTtlMs?: number;
   readonly refreshIntervalMs?: number;
