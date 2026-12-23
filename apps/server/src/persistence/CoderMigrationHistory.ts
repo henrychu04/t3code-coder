@@ -15,13 +15,16 @@ import * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 
-import RepairPendingUserInputCounts from "./Migrations/CoderLegacy/050_RepairPendingUserInputCounts.ts";
-import ProjectionMessageAttachments from "./Migrations/CoderLegacy/055_ProjectionMessageAttachments.ts";
-
 type MigrationEntry = readonly [
   id: number,
   name: string,
-  migration: Effect.Effect<void, SqlError.SqlError | Schema.SchemaError, SqlClient.SqlClient>,
+  load: () => Promise<{
+    readonly default: Effect.Effect<
+      void,
+      SqlError.SqlError | Schema.SchemaError,
+      SqlClient.SqlClient
+    >;
+  }>,
 ];
 
 /** Upstream IDs the old registry omitted. */
@@ -48,18 +51,20 @@ const LEGACY_RENUMBERED = [
 const LEGACY_EQUIVALENT_UPSTREAM_ID = 54;
 
 const coderOnlyMigrations: Record<string, MigrationEntry[2]> = {
-  RepairPendingUserInputCounts,
-  ProjectionMessageAttachments,
+  RepairPendingUserInputCounts: () =>
+    import("./Migrations/CoderLegacy/050_RepairPendingUserInputCounts.ts"),
+  ProjectionMessageAttachments: () =>
+    import("./Migrations/CoderLegacy/055_ProjectionMessageAttachments.ts"),
 };
 
 const legacyMigrationEntries = (
   upstream: ReadonlyArray<MigrationEntry>,
 ): ReadonlyArray<MigrationEntry> => {
-  const byName = new Map(upstream.map(([, name, migration]) => [name, migration]));
+  const byName = new Map(upstream.map(([, name, load]) => [name, load]));
   const resolve = (name: string) => {
-    const migration = coderOnlyMigrations[name] ?? byName.get(name);
-    if (migration === undefined) throw new Error(`Missing legacy migration ${name}`);
-    return migration;
+    const load = coderOnlyMigrations[name] ?? byName.get(name);
+    if (load === undefined) throw new Error(`Missing legacy migration ${name}`);
+    return load;
   };
   return [
     ...upstream.filter(([id]) => id <= LEGACY_SHARED_THROUGH_ID && !LEGACY_OMITTED_IDS.has(id)),
@@ -71,12 +76,10 @@ const run = Migrator.make({});
 
 export const runLegacyMigrations = (upstream: ReadonlyArray<MigrationEntry>, throughId?: number) =>
   run({
-    loader: Migrator.fromRecord(
-      Object.fromEntries(
-        legacyMigrationEntries(upstream)
-          .filter(([id]) => throughId === undefined || id <= throughId)
-          .map(([id, name, migration]) => [`${id}_${name}`, migration]),
-      ),
+    loader: Effect.succeed(
+      legacyMigrationEntries(upstream)
+        .filter(([id]) => throughId === undefined || id <= throughId)
+        .map(([id, name, load]) => [id, name, Effect.promise(load)] as const),
     ),
   });
 

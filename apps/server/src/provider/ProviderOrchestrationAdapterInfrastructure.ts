@@ -2,15 +2,15 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import * as ClaudeAdapter from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
-import * as CodexAdapter from "../orchestration-v2/Adapters/CodexAdapter.ts";
+import * as ClaudeAdapterSupport from "../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
+import * as CodexAdapterSupport from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 
 // Coder: only the Codex, Claude, and Pi adapters are carried; Pi needs no shared infrastructure.
 export type ProviderOrchestrationAdapterInfrastructure =
-  | ClaudeAdapter.ClaudeAgentSdkQueryRunner
-  | CodexAdapter.CodexAppServerClientFactory
+  | ClaudeAdapterSupport.ClaudeAgentSdkQueryRunner
+  | CodexAdapterSupport.CodexAppServerClientFactory
   | IdAllocator.IdAllocatorV2;
 
 // Subagent threads created before short ids keep their stored id when an adapter resumes them.
@@ -33,8 +33,8 @@ export const layerIdAllocator = Layer.unwrap(
 
 /** Reuse the continuation worker's exact layer reference so memoization shares one queue. */
 export const layer = Layer.mergeAll(
-  ClaudeAdapter.layerQueryRunner,
-  CodexAdapter.layerAppServerClientFactory,
+  ClaudeAdapterSupport.layerQueryRunner,
+  CodexAdapterSupport.layerAppServerClientFactory,
   layerIdAllocator,
   ProviderContinuationRequests.layer,
 );

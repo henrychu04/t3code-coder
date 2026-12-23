@@ -324,7 +324,11 @@ const CoderRuntimeDependenciesLive = CoderRuntimeCoreLive.pipe(
   Layer.provideMerge(McpSessionRegistry.layer.pipe(Layer.provide(CoderEnvironment.layer))),
   // As upstream: the Tools page lists the agents' own servers and HTTP servers' icons.
   Layer.provideMerge(
-    Layer.mergeAll(AgentMcpServers.layer, McpServerIcons.layer, T3ToolDispatch.layer),
+    Layer.mergeAll(
+      AgentMcpServers.layer.pipe(Layer.provide(layerServerSettings)),
+      McpServerIcons.layer,
+      T3ToolDispatch.layer,
+    ),
   ),
   Layer.provideMerge(CoderProviderSupportLive),
   Layer.provideMerge(

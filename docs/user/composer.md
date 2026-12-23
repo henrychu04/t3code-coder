@@ -161,6 +161,28 @@ protected by DRM need a compatible reader.
 See [Images and screenshots](./images-and-screenshots.md) for the other direction — viewing
 screenshots Codex or Claude produces during a turn.
 
+## Pasted API keys
+
+Paste one key per line, on its own or as `NAME=value`. Recognized keys appear as chips. Other lines
+stay in the draft, so check them before sending. Detection covers common key formats, including
+OpenRouter, Anthropic, OpenAI and GitHub. It can miss unfamiliar formats and keys embedded in prose.
+Public variables such as `VITE_*` are skipped.
+
+- Select a chip to check the value, rename it or remove it. If two keys have the same name, rename
+  one or choose **Replace existing** on the duplicate.
+- Choose **Secure key** or **Secure all** to save each key in a private file in the workspace. The
+  agent can read the files for about 24 hours. Review your message before sending. It includes the
+  names and file references. To switch workspaces, remove those references from the draft and secure
+  the keys again in the new workspace.
+- **Paste as is** puts the full key in your draft after confirmation. **Ctrl+Shift+V**
+  (**Cmd+Shift+V** on macOS) skips detection entirely.
+- If the agent is asking for a secret, pasting a single key fills an empty hidden field on that
+  request. You still choose whether to save it.
+- If a question requires a minimum number of selections, pasted keys stay in your thread draft.
+  Review them after you answer the question.
+
+Until you secure them, pasted keys exist only in the open page: a reload drops them.
+
 ## Terminal context
 
 To give Claude the output of something you just ran, attach it from the terminal as context. The

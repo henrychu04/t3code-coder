@@ -2,6 +2,7 @@
 // and its binary, npx, and uvx installs are not: Kilo Code is already installed in the workspace.
 import { AcpRegistryOperationError, AcpRegistryOperationErrorReason } from "@t3tools/contracts";
 import type { AcpRegistrySettings } from "../settings.ts";
+import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";
@@ -73,11 +74,13 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
   const path = yield* Path.Path;
   const hostEnvironment = yield* HostProcess.Environment;
   const executableResolver = yield* SpawnExecutableResolution;
+  const homeDirectory = yield* HostProcess.HomeDirectory;
   const resolveExecutable = Effect.fn("AcpRegistryCatalog.resolveExecutable")(function* (
     command: string,
     environment: NodeJS.ProcessEnv,
   ) {
-    return yield* Effect.promise(async () => executableResolver(command, platform, environment));
+    const expanded = expandHomePath(command, homeDirectory);
+    return yield* Effect.promise(async () => executableResolver(expanded, platform, environment));
   });
 
   const validateLocalExecutable = (command: string) =>

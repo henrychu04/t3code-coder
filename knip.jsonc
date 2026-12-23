@@ -248,6 +248,11 @@
     "packages/provider-acp/src/testing.ts": ["exports", "nsExports"],
     "packages/provider-pi/src/server/maintenance.ts": ["exports", "nsExports"],
     "packages/shared/src/model.ts": ["exports", "nsExports"],
+    // 00a98a03cb sync: upstream's client-runtime stories (not carried) read these services' parts
+    // (#57524), and the cut drivers' tests read loadProviderModule (#50768).
+    "packages/client-runtime/src/state/environmentServers.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadVisits.ts": ["exports", "nsExports"],
+    "packages/provider-core/src/server/lazyAdapter.ts": ["exports", "nsExports"],
   },
   "workspaces": {
     ".": {
@@ -268,6 +273,11 @@
     },
     "apps/web": { "entry": ["src/main.tsx!", "src/routes/**/*.tsx!"] },
     "packages/*": { "includeEntryExports": true },
+    "packages/shared": {
+      "includeEntryExports": true,
+      // The source of `assets.generated.ts`, which upstream's uncarried generator bundles.
+      "entry": ["src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage}.js!"],
+    },
     "packages/coder-cli": { "entry": ["src/*.test.ts"] },
     "packages/effect-codex-app-server": {
       "includeEntryExports": true,

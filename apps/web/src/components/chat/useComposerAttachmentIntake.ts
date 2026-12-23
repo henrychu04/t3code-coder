@@ -18,6 +18,7 @@ import {
   type ComposerFileAttachment,
   type ComposerImageAttachment,
   type DraftId,
+  composerFileDedupKey,
   composerFileMatchesReattachMarker,
   composerFileNeedsReattach,
   composerTargetKey,
@@ -31,6 +32,7 @@ import { changeQuestionAttachmentPreparation } from "../../questionAttachments";
 import {
   classifyComposerAttachmentFile,
   composerFileAttachmentMimeType,
+  composerFilesHaveSameBytes,
   composerImageSourceKey,
   readComposerImageBytes,
   normalizeComposerImageFileMimeType,
@@ -57,6 +59,7 @@ import { requestConfirmDialog } from "~/confirmDialog";
 import { toastManager } from "../ui/toast";
 import type { RefObject } from "react";
 import { serializeComposerImages } from "./composerImagePersistence";
+import { pendingDraftWork } from "./pendingDraftWork";
 import {
   addPreparingComposerImages,
   getPreparingComposerImages,
@@ -94,7 +97,10 @@ export function useComposerAttachmentIntake(input: {
   readonly addComposerImage: (image: ComposerImageAttachment) => string[];
   readonly addComposerImagesToDraft: (images: ComposerImageAttachment[]) => string[];
   /** Added ids get inline chips; committed ids also count files that replaced reattach markers. */
-  readonly addComposerFilesToDraft: (files: ComposerFileAttachment[]) => {
+  readonly addComposerFilesToDraft: (
+    files: ComposerFileAttachment[],
+    options?: { readonly allowDuplicates?: boolean },
+  ) => {
     readonly addedIds: ReadonlyArray<string>;
     readonly committedIds: ReadonlyArray<string>;
   };
@@ -194,7 +200,7 @@ export function useComposerAttachmentIntake(input: {
       return {
         type: "file",
         id: randomUUID(),
-        name: attachmentFile.name || "file",
+        name: attachmentFile.name.trim() ? attachmentFile.name : "file",
         mimeType,
         sizeBytes: attachmentFile.size,
         file: attachmentFile,
@@ -230,7 +236,7 @@ export function useComposerAttachmentIntake(input: {
               (marker) =>
                 !replacedReattachMarkerIds.has(marker.id) &&
                 composerFileMatchesReattachMarker(marker, {
-                  name: file.name || "file",
+                  name: file.name.trim() ? file.name : "file",
                   mimeType: fileMimeType,
                   sizeBytes: file.size,
                 }),
@@ -274,8 +280,9 @@ export function useComposerAttachmentIntake(input: {
     const addFilesToDraft = (
       files: ComposerFileAttachment[],
       selection: { start: number; end: number } | undefined,
+      addOptions?: { readonly allowDuplicates?: boolean },
     ) => {
-      const { addedIds, committedIds } = addComposerFilesToDraft(files);
+      const { addedIds, committedIds } = addComposerFilesToDraft(files, addOptions);
       const storedIds = new Set(addedIds);
       const storedFiles = files.filter((file) => storedIds.has(file.id));
       stagedCount += committedIds.length;
@@ -304,8 +311,47 @@ export function useComposerAttachmentIntake(input: {
         });
       }
     }
+    // The draft drops a file whose name, type and size match one it holds. Only those files are
+    // read, so an edited copy is kept and a byte-for-byte repeat is still dropped. A question
+    // answer keeps the drop: an option picked during the read sets its attachments aside.
+    const heldFileIds = new Set(getComposerDraft(attachmentDraftTarget)?.files.map((f) => f.id));
+    const repeatedFiles = acceptedFiles.filter((file) => !heldFileIds.has(file.id));
+    // Coder: no local path fallbacks to wait for.
+    const keepDistinctFiles = async () => {
+      if (repeatedFiles.length === 0 || questionAttachmentTarget) return;
+      await pendingDraftWork.stageAttachment(attachmentTargetKey, async () => {
+        let storedAll = true;
+        for (const file of repeatedFiles) {
+          // Another paste can add a match during a read, so read until none is left unread.
+          const compared = new Set<string>();
+          const nextHeld = () =>
+            getComposerDraft(attachmentDraftTarget)?.files.find(
+              (held) =>
+                !compared.has(held.id) && composerFileDedupKey(held) === composerFileDedupKey(file),
+            );
+          let held = nextHeld();
+          let drop = held === undefined;
+          while (held && !drop) {
+            compared.add(held.id);
+            drop =
+              !held.file || !file.file || (await composerFilesHaveSameBytes(held.file, file.file));
+            held = nextHeld();
+          }
+          if (drop) continue;
+          // Another paste may have taken the last slot during the read.
+          if (addFilesToDraft([file], undefined, { allowDuplicates: true }).length === 0) {
+            setThreadError(threadId, attachmentLimitError);
+            storedAll = false;
+          }
+        }
+        return storedAll;
+      });
+    };
 
-    if (acceptedImages.length === 0) return { inserted: insertedAny, staged: stagedCount };
+    if (acceptedImages.length === 0) {
+      await keepDistinctFiles();
+      return { inserted: insertedAny, staged: stagedCount };
+    }
 
     // The store drops a repeated image only after compressing it, so a likely repeat prepares
     // without a tile instead of flashing one. Only the store decides it is a duplicate.
@@ -320,15 +366,20 @@ export function useComposerAttachmentIntake(input: {
       const sourceKey = composerImageSourceKey(file);
       const hidden = imageSourceKeys.has(sourceKey);
       imageSourceKeys.add(sourceKey);
-      return { id: randomUUID(), name: file.name || "image", file, hidden };
+      return { id: randomUUID(), name: file.name.trim() ? file.name : "image", file, hidden };
     });
     addPreparingComposerImages(attachmentTargetKey, preparingImages);
     if (questionAttachmentTarget)
       changeQuestionAttachmentPreparation(questionAttachmentTarget, acceptedImages.length);
-    const pendingInsertion =
+    let pendingInsertion =
       imageAttachmentsGetChips && !insertedAny
         ? composerEditorRef.current?.captureAttachmentInsertion()
         : undefined;
+    await keepDistinctFiles();
+    if (insertedAny) {
+      pendingInsertion?.dispose();
+      pendingInsertion = undefined;
+    }
     const compressed: { id: string; file: File }[] = [];
     // Keyed by image so a failure whose tile was removed (even mid-compression) is not reported.
     const compressionErrors = new Map<string, string>();
@@ -370,7 +421,7 @@ export function useComposerAttachmentIntake(input: {
       .map(({ id, file }) => ({
         type: "image",
         id,
-        name: file.name || "image",
+        name: file.name.trim() ? file.name : "image",
         mimeType: file.type,
         sizeBytes: file.size,
         previewUrl: URL.createObjectURL(file),

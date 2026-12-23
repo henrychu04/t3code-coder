@@ -13,6 +13,10 @@ import {
   useEnvironmentPresentation,
 } from "./presentation";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
+import {
+  providerUpdateCandidatesByEnvironmentAtom,
+  providersByEnvironmentIgnoringCheckedAtAtom,
+} from "./server";
 
 export interface EnvironmentPresentation extends BaseEnvironmentPresentation {
   readonly environmentId: EnvironmentId;
@@ -54,6 +58,16 @@ export function useEnvironments() {
 /** Provider statuses change on every push, so they live apart from the presentations. */
 export function useEnvironmentProviders() {
   return useAtomValue(environmentPresentations.providersByEnvironmentAtom);
+}
+
+/** Provider statuses across environments, ignoring checkedAt-only refreshes. */
+export function useEnvironmentProvidersIgnoringCheckedAt() {
+  return useAtomValue(providersByEnvironmentIgnoringCheckedAtAtom);
+}
+
+/** One-click provider update targets per environment, ignoring checkedAt-only refreshes. */
+export function useProviderUpdateCandidates() {
+  return useAtomValue(providerUpdateCandidatesByEnvironmentAtom);
 }
 
 export function readEnvironmentProviders(environmentId: EnvironmentId) {

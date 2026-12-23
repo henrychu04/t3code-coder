@@ -37,8 +37,13 @@ import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import { createGitEnvironmentAtoms } from "./git.ts";
 
+import * as VcsStatuses from "./vcsStatuses.ts";
 import { createVcsEnvironmentAtoms, makeCachedVcsRefsChanges, resolveQuickAction } from "./vcs.ts";
 import { invalidateVcsRefs, vcsRefsCacheStateAtom } from "./vcsRefInvalidation.ts";
+
+const makeStatusRuntime = (
+  base: Layer.Layer<EnvironmentRegistry.EnvironmentRegistry | Persistence.EnvironmentCacheStore>,
+) => Atom.runtime(VcsStatuses.layer.pipe(Layer.provideMerge(base)));
 
 const TARGET = new ConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),
@@ -161,7 +166,7 @@ describe("branch subscriptions", () => {
           followStream: (_environmentId, stream) =>
             Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
         } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
-        const runtime = Atom.runtime(
+        const runtime = makeStatusRuntime(
           Layer.merge(
             Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
             Layer.succeed(Persistence.EnvironmentCacheStore, cacheWithRefs(Option.none())),
@@ -215,7 +220,7 @@ describe("status subscriptions", () => {
           Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
       } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
       const atoms = createVcsEnvironmentAtoms(
-        Atom.runtime(
+        makeStatusRuntime(
           Layer.merge(
             Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
             Layer.succeed(Persistence.EnvironmentCacheStore, cacheWithRefs(Option.none())),
@@ -292,7 +297,7 @@ describe("status subscriptions", () => {
           Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
       } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
       const atoms = createVcsEnvironmentAtoms(
-        Atom.runtime(
+        makeStatusRuntime(
           Layer.merge(
             Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
             Layer.succeed(Persistence.EnvironmentCacheStore, cacheWithRefs(Option.none())),
@@ -378,7 +383,7 @@ describe("cached VCS refs", () => {
       const environmentRegistry = EnvironmentRegistry.EnvironmentRegistry.of({
         followStream,
       } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
-      const runtime = Atom.runtime(
+      const runtime = makeStatusRuntime(
         Layer.merge(
           Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
           Layer.succeed(Persistence.EnvironmentCacheStore, cacheWithRefs(Option.none())),
@@ -476,7 +481,7 @@ describe("cached VCS refs", () => {
         run,
       } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
       const clears = yield* Ref.make(0);
-      const runtime = Atom.runtime(
+      const runtime = makeStatusRuntime(
         Layer.merge(
           Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
           Layer.succeed(
@@ -699,7 +704,7 @@ describe("cached VCS refs", () => {
         run,
       } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
       const clears = yield* Ref.make(0);
-      const runtime = Atom.runtime(
+      const runtime = makeStatusRuntime(
         Layer.merge(
           Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
           Layer.succeed(
@@ -794,7 +799,7 @@ describe("shared VCS status streams", () => {
         const environmentRegistry = EnvironmentRegistry.EnvironmentRegistry.of({
           followStream,
         } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
-        const runtime = Atom.runtime(
+        const runtime = makeStatusRuntime(
           Layer.merge(
             Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
             Layer.succeed(Persistence.EnvironmentCacheStore, cacheWithRefs(Option.none())),

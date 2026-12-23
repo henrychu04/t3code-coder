@@ -1,7 +1,8 @@
-import type {
-  ServerProvider,
-  ServerProviderVersionAdvisory,
-  ServerProviderCompatibilityAdvisory,
+import {
+  isProviderAvailable,
+  type ServerProvider,
+  type ServerProviderVersionAdvisory,
+  type ServerProviderCompatibilityAdvisory,
 } from "@t3tools/contracts";
 import { mSource, msg } from "gt-react";
 
@@ -74,6 +75,21 @@ export function getProviderSummary(
       detail:
         provider.message ??
         resolve(msg("This provider is installed but disabled for new sessions in T3 Code.")),
+    };
+  }
+  // Coder: upstream's `welcomeAgentState(provider, null) === "checking"`; the Welcome page it belongs
+  // to is not carried.
+  if (
+    provider.enabled &&
+    !provider.installed &&
+    provider.status === "warning" &&
+    provider.auth.status === "unknown" &&
+    isProviderAvailable(provider) &&
+    provider.driver !== "acpRegistry"
+  ) {
+    return {
+      headline: resolve(msg("Checking provider status")),
+      detail: provider.message ?? null,
     };
   }
   if (!provider.installed) {

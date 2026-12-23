@@ -136,8 +136,11 @@ function variableOf(serverName: string, variable: McpVariableDraft): McpServerVa
   };
 }
 
-/** The config to save. `previous` is the server being edited: its on/off switch carries over. */
-export function configOf(draft: McpServerDraft, previous?: McpServerConfig): McpServerConfig {
+/** The config to save. `previous` is the server being edited or imported: its switch carries over. */
+export function configOf(
+  draft: McpServerDraft,
+  previous?: Pick<McpServerConfig, "enabled">,
+): McpServerConfig {
   const savedUnder = draft.name.trim();
   const variables = draft.variables.map((variable) => variableOf(savedUnder, variable));
   const transport: McpServerTransport =

@@ -66,6 +66,14 @@ locally, on any branch. Otherwise T3 Coder shows an **Open link** button that op
 your browser. Command/Ctrl+Click always opens the link in your browser. Commit links follow
 the **Open merge requests in T3 Coder** setting in **Settings → Diffs**.
 
+## Show Git actions
+
+T3 Coder hides **Git actions** by default. To show the row, turn on **Git actions** in the thread
+details card's right-click menu or in **Settings → Appearance → Thread details**.
+
+Select **Cancel** during **Push** or **Commit & push** to stop the action. This keeps any completed
+commits and won't undo a push the remote already accepted.
+
 ## Automatic project pull
 
 Turn on **Automatically pull** in [Project settings](./project-settings.md) to keep a project's
@@ -89,6 +97,11 @@ GitLab authentication remains entirely owned by `glab` in the workspace. T3 Code
 reads, stores, or logs a GitLab token. GitLab write actions run directly; if workspace policy or
 GitLab rejects one, that action fails with an error. Raw `glab` output is never sent to the
 browser. T3 Coder does not register GitHub, Bitbucket, Azure DevOps, or another hosted provider.
+
+Background fetches and **Start from origin** never prompt, so T3 Coder clears `GIT_ASKPASS` for
+them. If they cannot authenticate but `git fetch` works in a terminal, and your askpass helper never
+opens a dialog or waits for input, set `T3CODE_GIT_PRESERVE_ASKPASS=1` in the workspace's login
+environment and reconnect.
 
 ## Merge-request list
 

@@ -542,6 +542,17 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   dropped two keys there, which `seams-check` reported as unmarked upstream files.
   Reverting a cut commit also removes its keys, so restore the folder from `$SHA` after the merge
   (ca9acf868e: 10 files).
+- **Code loaded on first use.** Since #50768 and #57461 upstream reaches provider adapters, CLI
+  transports, and migrations through `import()`. A missing module then fails only when a thread
+  starts or a database upgrades, not at build time or in typecheck of a test that fakes the loader.
+  After `pnpm build`, check that the helper bundle holds no relative `import("./` and, with the
+  built helper, open a thread on each provider and upgrade an old database.
+- **Optional services.** Since #57524 client state is keyed Effect services, and some are read with
+  `Effect.serviceOption`, so a layer the fork forgets to provide turns a feature off without an
+  error. List them with `rg 'serviceOption' packages/client-runtime/src apps/web/src` and compare
+  each with what upstream's web provides.
+- **Shared subsets.** shared `usageLimits.ts` and `usageFormat.ts` hold only the helpers carried
+  code reads. When an import from one of them fails after a merge, copy that helper from `$SHA`.
 - **Source-control host definitions.** `source-control-definitions`' `registry.ts` and the server's
   `sourceControl/sourceControlDefinitions.ts` register only GitLab. When upstream moves host
   behavior into definitions or driver hooks, delete the fork's per-kind GitLab shims that the

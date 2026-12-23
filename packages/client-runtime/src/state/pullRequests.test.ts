@@ -54,6 +54,7 @@ import {
   pullRequestRefreshMatchesRef,
   pullRequestRefreshMatchesStack,
 } from "./pullRequests.ts";
+import * as PullRequestRefreshes from "./pullRequestRefreshes.ts";
 import { executeAtomQuery } from "./runtime.ts";
 
 class MutationRefused extends Schema.TaggedError<MutationRefused>()("MutationRefused", {}) {}
@@ -117,7 +118,11 @@ const makeTestRuntime = Effect.fn("makeTestRuntime")(function* (
       Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
   } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
   const runtime = Atom.runtime(
-    Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+    PullRequestRefreshes.layer.pipe(
+      Layer.provideMerge(
+        Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+      ),
+    ),
   );
   const atoms = createPullRequestEnvironmentAtoms(runtime, onAnswer);
   const registry = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (registry) =>
@@ -729,7 +734,7 @@ it.effect("puts readers back when the host refuses an action, and saves nothing 
             });
           }),
       });
-      // Coder: no query store (upstream's offline persistence is mobile-only), so nothing to save.
+      // Coder: no query store (upstream's saved query cache is not carried yet), so nothing to save.
       const { atoms, registry } = yield* makeTestRuntime(client);
       const target = { environmentId: TARGET.environmentId, input: actionReference };
       const detail = atoms.detail(target);

@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
 
 import {
+  isBranchPullRequestLinkedElsewhere,
   pullRequestListLines,
   threadPullRequestSearchTerms,
   resolveThreadCurrentPullRequest,
@@ -212,6 +213,37 @@ describe("threadSearchPullRequests", () => {
       [42, null],
       [7, "Other change"],
     ]);
+  });
+});
+
+describe("isBranchPullRequestLinkedElsewhere", () => {
+  // Coder: GitLab is the only host whose change request links parse.
+  const url = "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42";
+  const gitlabLink = (overrides: Partial<Omit<ThreadPullRequestLink, "number">> = {}) =>
+    link(42, { host: "gitlab.com", url, ...overrides });
+  const thread = (
+    pullRequests: ReadonlyArray<ThreadPullRequestLink>,
+    worktreePath: string | null = null,
+  ) => ({ projectId: "project", worktreePath, pullRequests });
+  const elsewhere = (
+    target: ReturnType<typeof thread>,
+    ...others: ReadonlyArray<ReturnType<typeof thread>>
+  ) =>
+    isBranchPullRequestLinkedElsewhere([target, ...others], target, {
+      url,
+      number: 42,
+    });
+
+  it("leaves a shared checkout's branch pull request to the thread that linked it", () => {
+    const owner = thread([gitlabLink()]);
+    const bystander = thread([]);
+    expect(elsewhere(bystander, owner)).toBe(true);
+    expect(elsewhere(owner, bystander)).toBe(false);
+    expect(elsewhere(bystander)).toBe(false);
+    expect(elsewhere(thread([], "/worktrees/feature"), owner)).toBe(false);
+    expect(elsewhere(bystander, { ...owner, projectId: "other" })).toBe(false);
+    expect(elsewhere(bystander, thread([gitlabLink({ source: "stack" })]))).toBe(false);
+    expect(elsewhere(bystander, thread([gitlabLink({ source: "stack-dismissed" })]))).toBe(false);
   });
 });
 

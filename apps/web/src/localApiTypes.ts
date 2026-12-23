@@ -37,6 +37,7 @@ export interface LocalApi {
       items: readonly ContextMenuItem<T>[],
       position?: { readonly x: number; readonly y: number },
       source?: ContextMenuSource,
+      options?: { readonly minWidth: number },
     ) => Promise<T | null>;
     readonly close: () => Promise<void>;
   };

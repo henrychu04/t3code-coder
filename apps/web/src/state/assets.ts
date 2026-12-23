@@ -2,22 +2,20 @@ import type { ProjectFaviconTarget } from "@t3tools/client-runtime/project-favic
 import {
   createAssetEnvironmentAtoms,
   createProjectFaviconUrlAtomFamily,
-  projectFaviconResource,
 } from "@t3tools/client-runtime/state/assets";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { environmentProjectClonesAtom } from "./projectClones";
-import { environmentSession } from "./session";
 
 // Coder: there is no local desktop media environment.
 export const assetEnvironment = createAssetEnvironmentAtoms(connectionAtomRuntime);
 
 export const projectFaviconUrlAtom = createProjectFaviconUrlAtomFamily({
+  runtime: connectionAtomRuntime,
   imageCache: projectFaviconCache,
-  createUrl: assetEnvironment.createUrl,
-  preparedConnection: environmentSession.preparedConnectionValueAtom,
   projectClones: environmentProjectClonesAtom,
 });
 
@@ -26,10 +24,7 @@ export const projectFaviconUrlAtom = createProjectFaviconUrlAtomFamily({
  * otherwise reuse that path's cached URL, which says "missing" if the file did not exist then.
  */
 export function refreshProjectFaviconUrl(target: ProjectFaviconTarget) {
-  appAtomRegistry.refresh(
-    assetEnvironment.createUrl({
-      environmentId: target.environmentId,
-      input: { resource: projectFaviconResource(target.cwd, target.faviconPath) },
-    }),
-  );
+  void runAtomCommand(appAtomRegistry, projectFaviconUrlAtom.refresh, target, {
+    reportFailure: false,
+  });
 }
