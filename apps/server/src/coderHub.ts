@@ -65,6 +65,12 @@ export const CODER_HUB_TRANSFER_TIMEOUT = Duration.minutes(10);
  */
 export const CODER_HUB_FIRST_GATEWAY_WAIT = Duration.seconds(30);
 
+interface Transfer {
+  readonly bytes: Uint8Array;
+  /** Persist a replacement scratch id before the first byte can leave the source. */
+  readonly beforeSend?: (attachmentId: string) => Effect.Effect<void, OrchestratorMcpFailure>;
+}
+
 /** The gateway's answer before it is matched to a request kind. */
 type Pending = Deferred.Deferred<CoderHubReply, OrchestratorMcpFailure>;
 
@@ -102,14 +108,18 @@ export class CoderHub extends Context.Service<
      * Stores `bytes` in another workspace as a pending attachment and returns its id there.
      * The gateway reads the bytes from here with `transferRead` while the request is open.
      */
-    readonly transfer: (input: {
-      readonly environmentId: EnvironmentId;
-      readonly name: string;
-      readonly mimeType: CoderHubTransferUpload["mimeType"];
-      readonly bytes: Uint8Array;
-    }) => Effect.Effect<string, OrchestratorMcpFailure>;
+    readonly transfer: (
+      input: Transfer & {
+        readonly environmentId: EnvironmentId;
+        readonly name: string;
+        readonly mimeType: CoderHubTransferUpload["mimeType"];
+      },
+    ) => Effect.Effect<string, OrchestratorMcpFailure>;
     /** An open transfer's bytes, in chunks of `CODER_HUB_TRANSFER_CHUNK_BYTES`; empty once it closed. */
-    readonly transferRead: (id: string) => Stream.Stream<{ readonly dataBase64: string }>;
+    readonly transferRead: (
+      id: string,
+      attachmentId: string,
+    ) => Stream.Stream<{ readonly dataBase64: string }, OrchestratorMcpFailure>;
   }
 >()("t3/coderHub") {}
 
@@ -124,7 +134,7 @@ export const make = Effect.gen(function* () {
   const firstSubscriber = yield* Deferred.make<void>();
   const pending = new Map<string, Pending>();
   // Open transfers' bytes by request id, held only while the gateway may read them.
-  const transfers = new Map<string, Uint8Array>();
+  const transfers = new Map<string, Transfer>();
   let nextGeneration = 0;
   let nextId = 0;
   let closed = false;
@@ -180,7 +190,7 @@ export const make = Effect.gen(function* () {
   const request = <A>(
     build: (id: string) => CoderHubRequest,
     read: (reply: CoderHubReply) => A | undefined,
-    options: { readonly timeout?: Duration.Duration; readonly bytes?: Uint8Array } = {},
+    options: { readonly timeout?: Duration.Duration; readonly transfer?: Transfer } = {},
   ): Effect.Effect<A, OrchestratorMcpFailure> =>
     Effect.gen(function* () {
       if (closed) return yield* shuttingDown;
@@ -194,7 +204,7 @@ export const make = Effect.gen(function* () {
       const deferred = yield* Deferred.make<CoderHubReply, OrchestratorMcpFailure>();
       pending.set(id, deferred);
       current.pending.add(id);
-      if (options.bytes !== undefined) transfers.set(id, options.bytes);
+      if (options.transfer !== undefined) transfers.set(id, options.transfer);
       const answer = yield* Queue.offer(current.queue, build(id)).pipe(
         Effect.andThen(Deferred.await(deferred)),
         Effect.timeoutOrElse({
@@ -246,7 +256,7 @@ export const make = Effect.gen(function* () {
           upload: { name: input.name, mimeType: input.mimeType, sizeBytes: input.bytes.byteLength },
         }),
         (reply) => (reply._tag === "Transfer" ? reply.outcome : undefined),
-        { timeout: CODER_HUB_TRANSFER_TIMEOUT, bytes: input.bytes },
+        { timeout: CODER_HUB_TRANSFER_TIMEOUT, transfer: input },
       );
       if (outcome._tag === "Failure") return yield* outcome.failure;
       const attachmentId = (outcome.value as { readonly attachmentId?: unknown } | null)
@@ -256,16 +266,17 @@ export const make = Effect.gen(function* () {
       }
       return attachmentId;
     }),
-    transferRead: (id) =>
+    transferRead: (id, attachmentId) =>
       Stream.suspend(() => {
-        const bytes = transfers.get(id);
-        if (bytes === undefined) return Stream.empty;
+        const transfer = transfers.get(id);
+        if (transfer === undefined) return Stream.empty;
+        const { bytes, beforeSend } = transfer;
         const offsets: Array<number> = [];
         for (let offset = 0; offset < bytes.byteLength; offset += CODER_HUB_TRANSFER_CHUNK_BYTES) {
           offsets.push(offset);
         }
         // Encoded as the gateway acks each one, so a single chunk is held as base64 at a time.
-        return Stream.fromIterable(offsets).pipe(
+        const chunks = Stream.fromIterable(offsets).pipe(
           Stream.rechunk(1),
           Stream.map((offset) => ({
             dataBase64: Buffer.from(
@@ -275,6 +286,7 @@ export const make = Effect.gen(function* () {
             ).toString("base64"),
           })),
         );
+        return beforeSend ? Stream.unwrap(Effect.as(beforeSend(attachmentId), chunks)) : chunks;
       }),
   });
 });
@@ -415,7 +427,7 @@ export const makeHandlers = Effect.gen(function* () {
     [CODER_HUB_OUTBOX_METHOD]: () => hub.outbox,
     [CODER_HUB_REPLY_METHOD]: (reply) => hub.reply(reply),
     [CODER_HUB_INVOKE_METHOD]: invoke,
-    [CODER_HUB_TRANSFER_READ_METHOD]: ({ id }) => hub.transferRead(id),
+    [CODER_HUB_TRANSFER_READ_METHOD]: ({ id, attachmentId }) => hub.transferRead(id, attachmentId),
     [CODER_HUB_RECEIVE_METHOD]: receive,
   });
 });

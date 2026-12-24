@@ -17,7 +17,8 @@ import * as RpcGroup from "effect/rpc/RpcGroup";
 // hub methods, which let the gateway route T3 tool calls between two
 // workspaces it is connected to. Version 4 adds the shutdown request. Version 5
 // adds the hub transfer methods, which carry a file between two workspaces.
-export const CODER_HELPER_PROTOCOL_VERSION = 5;
+// Version 6 passes the receiver's attachment id to the source before streaming.
+export const CODER_HELPER_PROTOCOL_VERSION = 6;
 export const CODER_HELPER_INFO_METHOD = "coder.helper.info";
 /**
  * The gateway's request that the helper exit. Coder's remote PTY never delivers end-of-file, and
@@ -188,7 +189,8 @@ export const CoderHubInvokeRpc = Rpc.make(CODER_HUB_INVOKE_METHOD, {
 
 /** A transfer's bytes, read once by the gateway from the workspace that asked for it. */
 export const CoderHubTransferReadRpc = Rpc.make(CODER_HUB_TRANSFER_READ_METHOD, {
-  payload: Schema.Struct({ id: Schema.String }),
+  payload: Schema.Struct({ id: Schema.String, attachmentId: Schema.String }),
+  error: OrchestratorMcpFailure,
   success: Schema.Struct({ dataBase64: Schema.String }),
   stream: true,
 });
