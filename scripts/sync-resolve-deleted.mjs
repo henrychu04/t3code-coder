@@ -290,8 +290,7 @@ const DELETED_PATHS = {
   // ACP sign-in, the theme import test the remote catalog and desktop picker, the MCP core test
   // peer links and client scopes, and the app render scenarios upstream's fake environment.
   "tests for cut surfaces": [
-    // The web IndexedDB query cache (offline query persistence) and the desktop theme host (#26324).
-    "apps/web/src/connection/storage.browser.test.ts",
+    // The desktop theme host (#26324).
     "apps/web/src/state/primaryEnvironment.test.ts",
     "apps/server/src/mcp/McpToolAccess.test.ts",
     "apps/server/src/mcp/McpToolAccess.race.test.ts",
@@ -719,7 +718,7 @@ const DELETED_PATHS = {
   ],
   // Features cut in the 72d700a78c sync: upstream files for surfaces the fork had already removed
   // (run metrics, bounded snapshot transport, OpenCode, managed policy, onboarding, connection
-  // presentation, pull request stats persistence, the draft machine picker's browser test, and
+  // presentation, the draft machine picker's browser test, and
   // the source-control account section with its browser test, #41180), the peer-link reachability
   // migration (#45137), upstream's effect patch (only the cut MCP events, #40774), a mobile
   // worklets patch, and a sidebar search browser test that needs the fake app environment (#30278).
@@ -734,7 +733,6 @@ const DELETED_PATHS = {
     "apps/web/src/state/managedPolicy.ts",
     "packages/client-runtime/src/connection/onboarding.ts",
     "packages/client-runtime/src/connection/presentation.test.ts",
-    "packages/client-runtime/src/state/pullRequestStatsPersistence.ts",
     "apps/web/src/components/chat/useDraftEnvironmentRouting.browser.test.tsx",
     "apps/web/src/components/settings/SourceControlAccountSettings.tsx",
     "apps/server/src/persistence/Migrations/120_PeerLinkReachabilityErrors.ts",
@@ -857,7 +855,6 @@ const DELETED_PATHS = {
     "apps/web/src/state/desktopUpdate.ts",
     "apps/web/src/versionSkew.test.ts",
     "packages/client-runtime/src/hostPressureDismissals.test.ts",
-    "packages/client-runtime/src/state/queryPersistence.test.ts",
     "packages/client-runtime/src/state/threadFeedback.test.ts",
     "packages/client-runtime/src/state/usageAccess.test.ts",
     "packages/provider-acp-registry/src/server/opencodeAcp.test.ts",

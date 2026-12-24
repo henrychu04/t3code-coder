@@ -31,9 +31,9 @@ Workflows question-kind filter (`t3code:workflows:question-kind`) are kept there
 storage holds dismissed app-modal entries (`t3code:dismissed-app-modal-entries`, #48040) and a side
 chat's unconfirmed fork (`t3code.side-chat-unconfirmed-fork.<environmentId>.<threadId>`, #47803). As on main, composer drafts and prompt stashes keep their text,
 images, and upload ids in browser storage, and IndexedDB caches each
-environment's shell, settled thread snapshots, server config, and full branch lists so a reload
-renders before the workspace answers; the workspace remains the source of truth. Open Files tabs and
-editor state and provider sessions are memory-only.
+environment's shell, settled thread snapshots, server config, full branch lists, merge request
+query results, and skill names so a reload renders before the workspace answers. The workspace
+remains the source of truth. Open Files tabs, editor state, and provider sessions are memory-only.
 Each active workspace accepts one loopback WebSocket at a time. The workspace helper can outlive
 that browser connection, so the gateway treats every accepted WebSocket as a distinct RPC session:
 it translates browser-local request IDs to helper-lifetime unique IDs, restores the browser IDs on
@@ -1216,8 +1216,8 @@ checks that every name here still exists and that every modified upstream file i
 - Client state as keyed services (#57524) is carried, with the fork's parts of the old `state/`
   atoms in the service that replaced them: `environmentSessions.ts` holds no HTTP session state and
   its `authorize` always passes (Coder authenticates the workspace owner), `environmentServers.ts`
-  reuses the session's config input and has no `updateOutcome` or skill-mention persistence
-  (memory only), `environmentShells.ts` and `environmentThreads.ts` load snapshots and older pages
+  reuses the session's config input and has no `updateOutcome`,
+  `environmentShells.ts` and `environmentThreads.ts` load snapshots and older pages
   over helper RPC with bounded idle retention (so
   `state/threads.ts` exports no `boundedThreadSnapshotHttp.ts`, nor the cut agent feedback), and `clientState.ts`'s layer is a constant because
   there are no subscription options to pass. Web `connection/runtime.ts` provides that layer.
@@ -1249,10 +1249,8 @@ checks that every name here still exists and that every modified upstream file i
   `initialFocus`, #24945 and #18187); `localApi.ts` opens every link in a new browser tab (no desktop bridge), after upstream's `isWebUrl` check. `threadNotifications.ts` always badges the favicon; `ThreadNotificationCoordinator.tsx` focuses
   the tab without the desktop reveal; `vite-env.d.ts` declares no desktop bridge or hosted, relay,
   or desktop env vars.
-- client-runtime `errors/diagnostics.ts` is the `[t3-error]` DevTools reporting (see
-  [Authentication](#authentication)); `state/runtime.ts` exports `executeAtomCommand` for its test
-  and calls `onAnswer` on the non-persisted query path; `errors/network.ts` keeps only
-  `UNRESPONSIVE_HOST_HINT`.
+- client-runtime `state/runtime.ts` uses `errors/diagnostics.ts` for `[t3-error]` DevTools reporting
+  (see [Authentication](#authentication)). `errors/network.ts` keeps only `UNRESPONSIVE_HOST_HINT`.
 - `state/environments.ts` has no relay discovery, `relayManaged`, or `useEnvironmentHttpBaseUrl`.
 - A thread whose workspace is not connected shows `WorkspaceConnectionStatus`, as does
   `_chat.index.tsx` after the draft branch (#20183) while workspaces are pending; the
@@ -1497,11 +1495,8 @@ checks that every name here still exists and that every modified upstream file i
 
 ### Web state and persistence
 
-- client-runtime's `state/runtime.ts` query atoms take no `persistence` option and
-  `state/pullRequests.ts` passes none, and `state/environmentServers.ts` keeps skill names in
-  memory (#58588 partly): upstream's saved query cache, which its web client provides in
-  `storage.ts`, is not carried yet (#346). The query key
-  normalizer, `pullRequest/filesViewedStore.ts`'s scope key, and web `state/pullRequests.ts`'s
+- The query key normalizer in client-runtime's `state/pullRequests.ts`,
+  `pullRequest/filesViewedStore.ts`'s scope key, and web `state/pullRequests.ts`'s
   `filesViewedAnswerKey` (#24151) drop `expectedAccountId`.
 - `hooks/useSettings.ts` runs `startModelPreferencesMigration` with the legacy lists from the
   workspace's `providerPreferencesByEnvironment` entry, falling back to the global lists
@@ -1834,8 +1829,10 @@ checks that every name here still exists and that every modified upstream file i
   GitLab merge request, passes no editor props, and mocks `useCoder`;
   `ThreadDetailsPrRow.browser`'s repository-project merge cases use a GitLab project, and
   `usePullRequestActions.browser`'s handoff toast says merge request.
-  `PullRequestMarkdown.browser`'s repository media case uses GitLab uploads, `reopenClosedView.test.ts` passes no `openPreview`,
-  client-runtime `pullRequests.test.ts` builds its runtime without a query store, and
+  `PullRequestMarkdown.browser`'s repository media case uses GitLab uploads, and
+  `reopenClosedView.test.ts` passes no `openPreview`. Client-runtime's `pullRequests.test.ts` uses
+  one connection target without cross-environment routing. Its refused-close case uses complete
+  detail and list fixtures to check every cache write.
   `AcpRegistryAdapter.test.ts`'s thread-env case (#30361) checks only `T3CODE_THREAD_ID`.
   Upstream's server tests for cut surfaces are dropped: `ws.test.ts`'s WebSocket compression,
   endpoint and editor discovery, auth access, and usage-limit source cases,
@@ -2124,8 +2121,7 @@ them, the file is named here.
   (`ignoredFileListing` omitted), client-runtime `projectCommands.ts` command, `BranchToolbar.tsx`
   menu entry (`BranchToolbar.logic.ts`'s `ADD_TO_MACHINE_LABEL_CLASS`), or `ChatView.tsx` file-copy
   banner.
-- **Saved query cache (#346, not carried yet) and upstream's mobile-only helpers.** See [Web state and
-  persistence](#web-state-and-persistence).
+- **Upstream's mobile-only helpers.** See [Web state and persistence](#web-state-and-persistence).
 - **Text generators** (#33147). Model APIs that write titles, commit messages, and transcript
   cleanup take an API key entered in Settings, which the provider scope rules out (no local
   credential entry). Not carried: server `textGeneration/TextGenerators.ts` and

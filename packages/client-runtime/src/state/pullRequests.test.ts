@@ -5,6 +5,7 @@ import {
   PullRequestOperationError,
   SourceControlProviderKind,
   WS_METHODS,
+  type PullRequestDetail,
   type PullRequestListInput,
   type PullRequestListEntry,
   type PullRequestRefreshSignal,
@@ -55,7 +56,8 @@ import {
   pullRequestRefreshMatchesStack,
 } from "./pullRequests.ts";
 import * as PullRequestRefreshes from "./pullRequestRefreshes.ts";
-import { executeAtomQuery } from "./runtime.ts";
+import { executeAtomQuery, queryPersistenceKey } from "./runtime.ts";
+import { EnvironmentQueryStore } from "./queryPersistence.ts";
 
 class MutationRefused extends Schema.TaggedError<MutationRefused>()("MutationRefused", {}) {}
 
@@ -85,12 +87,13 @@ function session(client: WsRpcProtocolClient): RpcSession {
   };
 }
 
-// Coder: one connection target and no query store, so the local client and origin are unused.
+// Coder: one connection target, so the local client and origin are unused.
 const makeTestRuntime = Effect.fn("makeTestRuntime")(function* (
   client: WsRpcProtocolClient,
   _localClient?: WsRpcProtocolClient,
   _localOrigin = false,
   onAnswer: Parameters<typeof createPullRequestEnvironmentAtoms>[1] = {},
+  queryStore: typeof EnvironmentQueryStore.Service = null,
 ) {
   const connectionState: SupervisorConnectionState = {
     ...AVAILABLE_CONNECTION_STATE,
@@ -120,7 +123,10 @@ const makeTestRuntime = Effect.fn("makeTestRuntime")(function* (
   const runtime = Atom.runtime(
     PullRequestRefreshes.layer.pipe(
       Layer.provideMerge(
-        Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+        Layer.mergeAll(
+          Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+          Layer.succeed(EnvironmentQueryStore, queryStore),
+        ),
       ),
     ),
   );
@@ -286,10 +292,20 @@ it.effect("shows an action's reply in loaded readers and moves list rows without
           };
         }),
     });
-    const { atoms, registry, runtime } = yield* makeTestRuntime(client, undefined, false, {
-      actionReply: (target, reply) => Effect.sync(() => replies.push({ target, reply })),
-      list: (_target, value) => Effect.sync(() => listAnswers.push(value.entries)),
-    });
+    const saved = new Map<string, string>();
+    const { atoms, registry, runtime } = yield* makeTestRuntime(
+      client,
+      undefined,
+      false,
+      {
+        actionReply: (target, reply) => Effect.sync(() => replies.push({ target, reply })),
+        list: (_target, value) => Effect.sync(() => listAnswers.push(value.entries)),
+      },
+      {
+        load: (_environmentId, key) => Effect.sync(() => Option.fromUndefinedOr(saved.get(key))),
+        save: (_environmentId, key, payload) => Effect.sync(() => void saved.set(key, payload)),
+      },
+    );
     const target = { environmentId: TARGET.environmentId, input: actionReference };
     const list = (input: PullRequestListInput) =>
       atoms.list({ environmentId: target.environmentId, input });
@@ -330,7 +346,12 @@ it.effect("shows an action's reply in loaded readers and moves list rows without
       { state: "merged", isDraft: false },
     ]);
     expect(replies).toEqual([{ target, reply: actionReply }]);
-    // Coder: no query persistence, so no saved answer to replace.
+    // A cold start paints the saved copy, so the patch must replace the saved answer.
+    const summaryKey = queryPersistenceKey(
+      "environment-data:pull-requests:linked-summary",
+      actionReference,
+    );
+    expect(JSON.parse(saved.get(summaryKey) ?? "null")).toMatchObject({ state: "merged" });
     // Snapshot writers see the patched rows the way they see an answer.
     expect(listAnswers).toContainEqual([expect.objectContaining({ state: "merged" })]);
     // Only a read can place a row the listing did not hold.
@@ -720,10 +741,44 @@ it.effect("puts readers back when the host refuses an action, and saves nothing 
     Effect.gen(function* () {
       const sent = yield* Deferred.make<void>();
       const release = yield* Deferred.make<void>();
-      const open = { ...actionReference, state: "open", isDraft: false, observedAt: 100 };
+      // Coder: use complete story fixtures so both persistence codecs exercise the store.
+      const openRow = { ...actionListEntry, observedAt: 100 };
+      const actions = ["merge", "close", "reopen", "ready", "draft"] as const;
+      const verdicts = ["comment", "approve", "request-changes"] as const;
+      const openDetail: PullRequestDetail = {
+        ...openRow,
+        capabilities: {
+          diff: true,
+          comment: true,
+          actions,
+          mergeMethods: ["merge", "squash", "rebase"],
+          search: true,
+          review: { inlineComment: true, reply: true, resolve: true, verdicts },
+          reviewers: { request: true, listCandidates: true },
+          labels: true,
+          stackActions: false,
+        },
+        viewerPermissions: {
+          actions,
+          comment: true,
+          resolve: true,
+          verdicts,
+          requestReviewers: true,
+          labels: true,
+        },
+        workspaceRoot: "/srv/source/repo",
+        body: "Initial body",
+        changedFiles: 1,
+        mergedAt: null,
+        closedAt: null,
+        reviewers: [],
+        checks: [],
+        mergeCapabilities: { merge: true, squash: true, rebase: true },
+      };
+      const saves = yield* Queue.unbounded<{ key: string; value: unknown }>();
       const client = actionReplyClient({
-        [WS_METHODS.pullRequestsDetail]: () => Effect.succeed(open),
-        [WS_METHODS.pullRequestsList]: () => Effect.succeed(listResult([open])),
+        [WS_METHODS.pullRequestsDetail]: () => Effect.succeed(openDetail),
+        [WS_METHODS.pullRequestsList]: () => Effect.succeed(listResult([openRow])),
         [WS_METHODS.pullRequestsRunAction]: () =>
           Effect.gen(function* () {
             yield* Deferred.succeed(sent, undefined);
@@ -734,19 +789,34 @@ it.effect("puts readers back when the host refuses an action, and saves nothing 
             });
           }),
       });
-      // Coder: no query store (upstream's saved query cache is not carried yet), so nothing to save.
-      const { atoms, registry } = yield* makeTestRuntime(client);
+      const { atoms, registry } = yield* makeTestRuntime(
+        client,
+        undefined,
+        false,
+        {},
+        {
+          load: () => Effect.succeedNone,
+          save: (_environmentId, key, payload) =>
+            Queue.offer(saves, { key, value: JSON.parse(payload) }).pipe(Effect.asVoid),
+        },
+      );
       const target = { environmentId: TARGET.environmentId, input: actionReference };
       const detail = atoms.detail(target);
       const list = atoms.list({ environmentId: target.environmentId, input: { state: "open" } });
-      const loaded: ReadonlyArray<Atom.Atom<AsyncResult.AsyncResult<object, unknown>>> = [
-        detail,
-        list,
-      ];
-      for (const atom of loaded) {
-        registry.mount(atom);
-        yield* Effect.promise(() => executeAtomQuery(registry, atom));
-      }
+      registry.mount(detail);
+      yield* Effect.promise(() => executeAtomQuery(registry, detail));
+      const savedDetail = yield* Queue.take(saves);
+      expect(savedDetail).toMatchObject({
+        key: queryPersistenceKey("environment-data:pull-requests:detail", actionReference),
+        value: { state: "open", number: actionReference.number },
+      });
+      registry.mount(list);
+      yield* Effect.promise(() => executeAtomQuery(registry, list));
+      const savedList = yield* Queue.take(saves);
+      expect(savedList).toMatchObject({
+        key: queryPersistenceKey("environment-data:pull-requests:list", { state: "open" }),
+        value: { entries: [openRow] },
+      });
 
       const acting = yield* Effect.exit(
         atoms.runAction.run(registry, {
@@ -772,6 +842,10 @@ it.effect("puts readers back when the host refuses an action, and saves nothing 
         { state: "open" },
       ]);
       expect(shownHeld()).toMatchObject([{ state: "open" }]);
+      // A rollback must not hide an earlier write of a closed detail or an empty open list.
+      for (const write of yield* Queue.clear(saves)) {
+        expect([savedDetail, savedList]).toContainEqual(write);
+      }
     }),
   ),
 );
@@ -1024,8 +1098,54 @@ it.effect.each(["accepted"] as const)(
     ),
 );
 
-// Coder: upstream's "paints a saved stack answer at once" test needs the offline query store,
-// which is not carried.
+it.effect("paints a saved stack answer at once while the host read is out", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const saved = new Map<string, string>();
+      const store = {
+        load: (_environmentId: EnvironmentId, key: string) =>
+          Effect.sync(() => Option.fromUndefinedOr(saved.get(key))),
+        save: (_environmentId: EnvironmentId, key: string, payload: string) =>
+          Effect.sync(() => void saved.set(key, payload)),
+      };
+      const earlier = yield* makeTestRuntime(
+        {
+          [WS_METHODS.pullRequestsStack]: () => Effect.succeed(null),
+        } as unknown as WsRpcProtocolClient,
+        undefined,
+        false,
+        {},
+        store,
+      );
+      const target = { environmentId: TARGET.environmentId, input: actionReference };
+      const stacks = createPullRequestStackAtomFamily(earlier.runtime);
+      const first = stacks(target);
+      earlier.registry.mount(first);
+      yield* Effect.promise(() => executeAtomQuery(earlier.registry, first));
+      expect(earlier.registry.get(stacks.answered(target))).toBe(true);
+
+      // A later session finds the answer saved while its own read waits on the host.
+      const sent = yield* Deferred.make<void>();
+      const waiting = yield* makeTestRuntime(
+        {
+          [WS_METHODS.pullRequestsStack]: () =>
+            Deferred.succeed(sent, undefined).pipe(Effect.andThen(Effect.never)),
+        } as unknown as WsRpcProtocolClient,
+        undefined,
+        false,
+        {},
+        store,
+      );
+      const waitingStacks = createPullRequestStackAtomFamily(waiting.runtime);
+      const stack = waitingStacks(target);
+      waiting.registry.mount(stack);
+      yield* Deferred.await(sent);
+      expect(waiting.registry.get(stack)).toMatchObject({ _tag: "Success", value: null });
+      // Offline, a saved answer settles without the host; only a host answer may clear a merge.
+      expect(waiting.registry.get(waitingStacks.answered(target))).toBe(false);
+    }),
+  ),
+);
 
 it("filters scoped pull request refresh events, handles reconnect gaps, and survives ring wraparound", () => {
   const p1 = ProjectId.make("project-1");

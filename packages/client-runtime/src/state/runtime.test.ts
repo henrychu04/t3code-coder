@@ -38,6 +38,7 @@ import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import type * as RpcSession from "../rpc/session.ts";
 import { createReviewEnvironmentAtoms } from "./review.ts";
+import type { QueryPersistence } from "./queryPersistence.ts";
 import { createTerminalEnvironmentAtoms } from "./terminal.ts";
 import {
   createAtomCommandScheduler,
@@ -86,6 +87,7 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
     refreshTrigger,
     refreshIntervalMs,
     idleTtlMs,
+    persistence,
     initialState,
     rpcSession,
     isFinal,
@@ -96,6 +98,7 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
     readonly onAnswer?: QueryAnswerHandler<undefined, A>;
     readonly isFinal?: (value: A) => boolean;
     readonly idleTtlMs?: number;
+    readonly persistence?: QueryPersistence<A>;
     readonly initialState?: SupervisorConnectionState;
     readonly rpcSession?: RpcSession.RpcSession;
   } = {},
@@ -136,6 +139,7 @@ const makeEnvironmentQueryHarness = Effect.fn("TestEnvironmentQuery.makeHarness"
   const family = createEnvironmentQueryAtomFamily(runtime, {
     label: "test.environment-query",
     staleTimeMs: 60_000,
+    ...(persistence === undefined ? {} : { persistence }),
     execute: () => execute,
     ...(refreshTrigger === undefined ? {} : { refreshTrigger: () => refreshTrigger }),
     ...(refreshIntervalMs === undefined ? {} : { refreshIntervalMs }),
@@ -2378,4 +2382,37 @@ describe("runtime command runner", () => {
   );
 });
 
-// Coder: upstream's persisted-query tests are not carried (no query persistence).
+describe("persisted environment queries", () => {
+  it.effect(
+    "restores cached data in a new registry while offline, then refreshes on reconnect",
+    () =>
+      Effect.gen(function* () {
+        let saved = Option.none<string>();
+        const saves = yield* Queue.unbounded<string>();
+        const persistence: QueryPersistence<string> = {
+          load: () => Effect.sync(() => saved),
+          save: (_environmentId, _key, value) =>
+            Effect.sync(() => {
+              saved = Option.some(value);
+            }).pipe(Effect.andThen(Queue.offer(saves, value))),
+        };
+        const first = yield* makeEnvironmentQueryHarness(Effect.succeed("first"), {
+          persistence,
+        });
+        const firstRegistry = yield* mountEnvironmentQuery(first.atom);
+        expect(yield* readEnvironmentQuery(firstRegistry, first.atom)).toBe("first");
+        expect(yield* Queue.take(saves)).toBe("first");
+
+        const restarted = yield* makeEnvironmentQueryHarness(Effect.succeed("updated"), {
+          persistence,
+          initialState: queryConnectionState({ phase: "offline", network: "offline" }),
+        });
+        const registry = yield* mountEnvironmentQuery(restarted.atom);
+        expect(yield* readEnvironmentQuery(registry, restarted.atom)).toBe("first");
+        yield* SubscriptionRef.set(restarted.supervisorState, queryConnectionState());
+        yield* Effect.yieldNow;
+        expect(yield* readEnvironmentQuery(registry, restarted.atom)).toBe("updated");
+        expect(yield* Queue.take(saves)).toBe("updated");
+      }),
+  );
+});

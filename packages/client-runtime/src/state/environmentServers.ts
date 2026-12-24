@@ -34,6 +34,7 @@ import { type RpcSession, SESSION_SERVER_CONFIG_INPUT } from "../rpc/session.ts"
 import { runCachePersistence } from "./cachePersistence.ts";
 import * as EnvironmentSessions from "./environmentSessions.ts";
 import { followStreamInEnvironment, removedEnvironmentIds } from "./environmentStreams.ts";
+import { persistQuery } from "./queryPersistence.ts";
 import {
   applyServerConfigProjection,
   reuseUnchanged,
@@ -539,6 +540,9 @@ const RetainedSkillMentions = Schema.Struct({
 });
 export type RetainedSkillMentions = typeof RetainedSkillMentions.Type;
 
+const skillMentionsPersistence = persistQuery(Schema.Array(RetainedSkillMentions));
+const SKILL_MENTIONS_KEY = "provider-skill-mentions";
+
 const comparablePath = (pathValue: string) => pathValue.replaceAll("\\", "/").toLowerCase();
 
 function recordSkillMentions(
@@ -646,9 +650,12 @@ const make = Effect.gen(function* () {
             workspaceSnapshots: yield* SubscriptionRef.make<
               ReadonlyArray<FetchedWorkspaceSnapshot>
             >([]),
-            // Coder: held in memory only; upstream's saved query cache (`persistQuery`) is not
-            // carried yet (#346).
-            skillMentions: yield* SubscriptionRef.make<ReadonlyArray<RetainedSkillMentions>>([]),
+            skillMentions: yield* SubscriptionRef.make(
+              Option.getOrElse(
+                yield* skillMentionsPersistence.load(environmentId, SKILL_MENTIONS_KEY),
+                (): ReadonlyArray<RetainedSkillMentions> => [],
+              ),
+            ),
             holders: 0,
           };
           activeFetched.set(environmentId, lists);
@@ -789,9 +796,13 @@ const make = Effect.gen(function* () {
     const scanned = refreshed?.workspaceSnapshots?.find((snapshot) => snapshot.cwd === reply.cwd);
     // A pending snapshot is rescanned, and its skills can still be incomplete.
     if (scanned === undefined || isProviderWorkspaceSnapshotPending(scanned)) return;
-    yield* SubscriptionRef.update(lists.skillMentions, (held) =>
-      recordSkillMentions(held, reply.instanceId, scanned),
-    );
+    const changed = yield* SubscriptionRef.modify(lists.skillMentions, (held) => {
+      const next = recordSkillMentions(held, reply.instanceId, scanned);
+      return [next === held ? undefined : next, next];
+    });
+    if (changed !== undefined) {
+      yield* skillMentionsPersistence.save(environmentId, SKILL_MENTIONS_KEY, changed);
+    }
   }, Effect.scoped);
 
   return EnvironmentServers.of({
