@@ -4,7 +4,7 @@ Use a separate thread for each task. Choose **New worktree** when a task needs i
 
 ## Filter the thread list
 
-On web and desktop, open **Projects** beside Search. If you have multiple environments, expand **All environments** and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show everything again.
+Open **Projects** beside Search. If you have multiple environments, expand **All environments** and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show everything again.
 
 The app remembers your choices on this device. New environments appear by default. If you hide the last environment that contains your selected project, the filter switches to **All projects**. If you uncheck every environment, the app remembers the project and restores it when you select an environment that contains it.
 
@@ -105,9 +105,9 @@ Customize presets in **Settings → Threads → Snooze options** (durations like
 
 The workspace automatically links the open GitLab merge request matching an unsettled thread's branch, even while your browser is closed. Right-click any merge request link in a thread and choose **Link to thread** or **Unlink from thread** to override it.
 
-Merging or closing a merge request can settle the thread if you opened it there, checked it out there, or linked it yourself. If the agent links an unrelated merge request, you can track its status without its merge or closure settling the thread. While any linked merge request is open, merging or closing another one cannot settle the thread.
+Merging or closing a merge request can settle the thread if you opened it there, checked it out there, or linked it yourself. This also applies to other merge requests in the same stack. While any linked merge request is open, merging or closing another one cannot settle the thread.
 
-An agent can also designate a merge request for review when it launches a dedicated thread. That merge request can settle the review thread even in a separate worktree. A fork keeps the link but loses the review designation.
+An agent can also designate a merge request for review when it launches a dedicated thread. That merge request can settle the review thread even in a separate worktree. A fork keeps the link but loses the review designation. Asking for a review in an existing thread or having the agent link a merge request for context doesn’t give it that designation.
 
 ## Find and reference work
 
