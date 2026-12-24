@@ -91,6 +91,8 @@ and rate-limit errors stay.
   logic retained by the web/helper pair, including the named byte limits.
 - `packages/source-control-core`, `packages/source-control-gitlab`, `packages/source-control-testing`:
   upstream's source-control contracts, the GitLab driver, and its test host.
+- `packages/terminal-ghostty`: upstream's Ghostty terminal surface and its WebAssembly build, which
+  `apps/web` hosts.
 
 ## Verification
 
@@ -110,6 +112,7 @@ pnpm --filter @t3tools/coder-cli typecheck
 pnpm --filter @t3tools/provider-core --filter @t3tools/provider-pi --filter @t3tools/provider-testing typecheck
 pnpm --filter effect-acp --filter @t3tools/provider-acp --filter @t3tools/provider-acp-registry typecheck
 pnpm --filter @t3tools/source-control-core --filter @t3tools/source-control-gitlab --filter @t3tools/source-control-testing typecheck
+pnpm --filter @t3tools/terminal-ghostty typecheck
 pnpm build
 ```
 
