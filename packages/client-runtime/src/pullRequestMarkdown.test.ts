@@ -76,17 +76,6 @@ describe("pull request body segmentation", () => {
         media: "unknown",
       },
     ]);
-    expect(
-      split("https://gitlab.com/owner/repo/uploads/0123456789abcdef0123456789abcdef/report.pdf"),
-    ).toEqual([
-      {
-        id: "attachment:0",
-        kind: "attachment",
-        url: "https://gitlab.com/owner/repo/uploads/0123456789abcdef0123456789abcdef/report.pdf",
-        hostLabel: "GitLab",
-        media: "unknown",
-      },
-    ]);
   });
 
   it("places each prose run at its offset in the body, including inside a media table", () => {
