@@ -592,7 +592,7 @@ export function ThreadDetailsPrRow({
           {openRow(detail.title, "row", true)}
           <div className="flex h-5 min-w-0 items-center gap-0.5 ps-9 pe-2.5 text-xs text-muted-foreground pointer-coarse:h-8">
             <span aria-hidden className="me-1 shrink-0 tabular-nums">
-              #{number}
+              !{number}
             </span>
             {showChecks && checksRollup !== null ? (
               <PullRequestChecksPopover
