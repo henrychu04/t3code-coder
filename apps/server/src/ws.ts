@@ -2373,7 +2373,16 @@ export const layerVcsStatusAndWorkspaceWsRpc = VcsStatusAndWorkspaceWsRpcGroup.t
     const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
     return VcsStatusAndWorkspaceWsRpcGroup.of({
       [WS_METHODS.subscribeVcsStatus]: (input) => vcsStatusBroadcaster.streamStatus(input),
-      [WS_METHODS.reviewGetDiffPreview]: (input) => review.getDiffPreview(input),
+      [WS_METHODS.reviewGetDiffPreview]: (input) =>
+        review.getDiffPreview(input).pipe(
+          // Coder: a group whose patches escape past one helper stdio frame answers with none of
+          // them, so the client reads each file alone; the frame would end the connection.
+          Effect.map((preview) =>
+            input.files !== undefined && exceedsHelperStdioFrame(preview)
+              ? { ...preview, sources: [] }
+              : preview,
+          ),
+        ),
       [WS_METHODS.projectsListEntries]: (input) =>
         workspaceEntries.list(input).pipe(
           Effect.mapError(
