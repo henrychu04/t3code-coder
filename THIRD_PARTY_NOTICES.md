@@ -9,9 +9,9 @@ versions and integrity hashes. Run `pnpm generate:sbom` after any dependency cha
 
 The browser terminal includes two read-only WebAssembly assets built from Ghostty revision
 `9f62873bf195e4d8a762d768a1405a5f2f7b1697`, licensed under MIT. Its notice is retained beside the
-artifacts at [`apps/web/src/terminal/ghostty/vendor/LICENSE`](./apps/web/src/terminal/ghostty/vendor/LICENSE).
+artifacts at [`packages/terminal-ghostty/src/vendor/LICENSE`](./packages/terminal-ghostty/src/vendor/LICENSE).
 The symbols-only Nerd Font is also MIT licensed; its notice is retained at
-[`apps/web/src/terminal/ghostty/fonts/LICENSE`](./apps/web/src/terminal/ghostty/fonts/LICENSE).
+[`packages/terminal-ghostty/src/fonts/LICENSE`](./packages/terminal-ghostty/src/fonts/LICENSE).
 
 The Coder CLI and Claude Code are external prerequisites installed and authenticated by the target
 environment. They are not copied into or distributed by this repository. In particular, this fork
