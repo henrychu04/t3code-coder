@@ -81,7 +81,8 @@ const layerWorkspaceFoldersProvided = WorkspaceFolders.layer.pipe(
 
 const layerRuntimePolicyProvided = RuntimePolicy.layerFromProjectStore.pipe(
   Layer.provide(layerWorkspaceFoldersProvided),
-  Layer.provide(AgentSourceControlEnvironment.layer),
+  // Coder: GitLab adds nothing to an agent's environment, so no turn looks up its repository.
+  Layer.provide(AgentSourceControlEnvironment.layerNone),
   Layer.provide(ProjectStore.layer),
 );
 
