@@ -16,6 +16,18 @@
     "packages/shared/src/markdownStreamBlocks.ts": ["exports", "nsExports"],
 
     "apps/server/src/attachmentStore.ts": ["exports", "nsExports"],
+    // 6620d0316d sync: mobile (cut) reads compactBranchLabel, the issue row labels,
+    // createReviewMetadataCache, and plainTypedText; the desktop's SnapShot shortcut (cut)
+    // canWhenClauseMatch; the usage history (cut) normalizeWindowsPath; telemetry (cut)
+    // PROVIDER_PROCESS_EXIT_CODES; and the uncarried recorder the send_user_message prompt.
+    "apps/server/src/workspace/windowsDriveMount.ts": ["exports", "nsExports"],
+    "apps/server/testkit/fixtures/claude_send_user_message/input.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/checkoutBranch.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/issuePresentation.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/keybindingWhen.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/reviewDiffReuse.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/typedText.ts": ["exports", "nsExports"],
+    "packages/provider-core/src/server/failure.ts": ["exports", "nsExports"],
     // Exports whose only other readers are cut (30a7aae9a3 sync): fx's replay fixture test
     // (providerRuntimeMode), the workflow webhook route (HOOK_PREFIX), mobile's thread feed and
     // agent list (viewedImageMarkdownSource, promptTitle), and the desktop keep-awake, pinned
