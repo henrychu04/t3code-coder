@@ -551,6 +551,10 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
   `Effect.serviceOption`, so a layer the fork forgets to provide turns a feature off without an
   error. List them with `rg 'serviceOption' packages/client-runtime/src apps/web/src` and compare
   each with what upstream's web provides.
+- **New shared packages.** d39a0b1a31's #58484 moved client code into packages. Move the fork's
+  seams with the code, and add a new carried package to `AGENTS.md`'s layout and typecheck list,
+  `package.json`'s `test:*` (when it has tests) and `knip:exports`, and the lint overrides in root
+  `vite.config.ts`. A dependency only a cut file in such a package uses (shared's `jszip`) goes too.
 - **Shared subsets.** shared `usageLimits.ts` and `usageFormat.ts` hold only the helpers carried
   code reads. When an import from one of them fails after a merge, copy that helper from `$SHA`.
 - **Source-control host definitions.** `source-control-definitions`' `registry.ts` and the server's

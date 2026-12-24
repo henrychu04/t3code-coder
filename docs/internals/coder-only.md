@@ -563,12 +563,13 @@ checks that every name here still exists and that every modified upstream file i
   (`state/peerLinks.ts`, cut), and `useComposerMenuItems.ts` offers only those environments.
   Shared `composerContextReferences.ts` tells the agent to ask for a link in the Links settings in
   place of calling `t3_environment_link`.
-- Moving a thread to a linked workspace (#44773, #44774, #44775, the handoff part of #46853, and
-  `0be7a2acfc`) is carried; its git bundle goes through the gateway hub instead of an HTTP POST to
+- Moving a thread to a linked workspace (#44773, #44774, #44775, the handoff part of #46853,
+  `0be7a2acfc`, and #59012 for No project threads, whose `HandoffScratch.ts` packs the thread's folder
+  as a tar archive) is carried; its git bundle or folder goes through the gateway hub instead of an HTTP POST to
   the other server's signed upload route. `ThreadHandoff.ts`'s `upload` calls `CoderHub.transfer`
   (and reads its environment id from `coderEnvironment.ts`). Helper protocol v5 adds the hub's
   `Transfer` request and reply and two gateway-only methods in `packages/coder-cli/src/rpc.ts`:
-  `CoderHubTransferUpload` accepts only a git bundle's MIME type, so a transfer can carry nothing
+  `CoderHubTransferUpload` accepts only those two MIME types, so a transfer can carry nothing
   else; the target's `coder.hub.receive` refuses a read-only link, then mints
   upstream's attachment upload URL and records it in `PendingUploadOwners` under the link's
   request namespace (`client:coder-link:<link id>`, the owner `t3_thread_import` checks over the
@@ -802,8 +803,8 @@ checks that every name here still exists and that every modified upstream file i
 - Background compaction (#53029 Claude, #52992 Codex, each behind its Labs switch) runs upstream's
   `BackgroundCompactionService.ts`; `coderServer.ts` provides `server.ts`'s
   `layerBackgroundCompactionWorker`. The CLI transport has no SDK `forkSession`, so
-  `claudePreparedCompaction.ts`'s `claudeCompactionCopy` writes the copy's transcript as the SDK
-  does: the source's messages up to the cut with their `forkedFrom` fields and without team
+  `claudePreparedCompaction.ts`'s `claudeCompactionCopier` writes the copy's transcript as the SDK
+  does, streamed line by line through `ClaudeAdapter.ts`'s `writeCompactionCopy`: the source's messages up to the cut with their `forkedFrom` fields and without team
   attribution or progress rows, then the session state from the whole transcript. The copy must exist before the CLI opens it: upstream then detaches a running task's
   notification from it (#55950), and the CLI's own `--fork-session` writes that notification as it
   opens. `compactCopy` drops a live fork's `forkSession` option, so the CLI resumes the copy
@@ -1466,7 +1467,7 @@ checks that every name here still exists and that every modified upstream file i
   #44015's EPUB captions and narration are carried, with `ui/button.tsx`'s `sm-touch` size; its
   mobile WebView page is cut. `SidebarChrome.tsx` has no desktop history buttons, and
   `ThreadTerminalDrawer.tsx` opens no path links, so #43088's grep link detection reaches only
-  `terminal-links.ts` and the Ghostty surface.
+  `@t3tools/terminal-ghostty`'s `links.ts` and its surface.
 - From the 48308f146c sync: the subagents panel (db982ed7f4) opens a remote subagent through
   `coder/remoteThreadOpener.ts` (`ThreadSubagentsPanel.tsx`) only while its workspace is connected,
   with no linked-thread surface in `RightPanelSurfaceContent.tsx` and no `subagentThreadTarget` in client-runtime
@@ -1492,6 +1493,12 @@ checks that every name here still exists and that every modified upstream file i
   with the page's origin (#54976). `scopedSettings.ts` keeps the fork's "does not support this
   setting" text (#55503 compares app versions, and the gateway installs every helper).
   `PullRequestRow.tsx` has no private mark (#53307's row).
+- From the d39a0b1a31 sync: the shared client code of #58484 is upstream's packages, with the fork's
+  seams moved with it: `terminal/ghostty/host.ts` hosts `packages/terminal-ghostty`.
+  `TimelineRowParts.tsx`, `timelineRowContext.ts`, and `TimelineUserMessageRow.tsx` have no guest
+  author or read-aloud state. Client-runtime `state/peerLinks.ts`'s `subscribeMovedThreadDrafts`
+  (#59951) follows every workspace, since none can be switched off.
+  `useDraftEnvironmentRouting.ts` takes #59486 without load balancing.
 
 ### Web state and persistence
 
@@ -1522,6 +1529,8 @@ checks that every name here still exists and that every modified upstream file i
   `threadHistoryHttp.ts`), as upstream's HTTP route does. client-runtime's
   `connection/supervisor.ts` wakes a failed setup on `isApplicationActiveWakeup` (#54342), since the
   fork's `wakeups.ts` has no network-changed signal.
+- `state/environmentThreads.ts`'s `saveLatestPage` (#59955) loads the page through the supervisor's
+  helper session, where upstream uses its HTTP snapshot route.
 - Mobile's steady thread list (#34596) is not carried: no `state/steadyShells.ts`, its `shell.ts`
   re-export, or `threadCommands.ts`'s `rowActionsAtom`; `threadInbox.ts`'s stale-exit fix is.
 - `state/server.ts` (client-runtime) and the web provider list stay limited to the helper's methods
@@ -1593,7 +1602,8 @@ checks that every name here still exists and that every modified upstream file i
   31, 32, 41, and T3 Connect's device approval 090–091, #36419), peer links (070, 071, 120),
   Linear's bindings (097, #19274), its teams and accounts (103 and 109, #40023 and #39179), agent
   feedback (108 and 121, #35871), Home Screen widgets (148 and 149, #56206 and #56597), the guest
-  share index (152), and the usage history index (153) keep their IDs and create nothing. Entries
+  share index (152), and the usage history index (153) keep their IDs and create nothing. Of
+  upstream's scanning migrations, only 139 prefetches pages here. Entries
   are `() => import()` loaders as upstream's (#57461), and the omitted ones share
   `omittedMigration`; the bundle inlines them. `CoderMigrationHistory.ts` finishes the
   fork's old renumbered registry (IDs 41–58 with the `CoderLegacy/` migrations 050 and 055) and
@@ -1923,7 +1933,7 @@ them, the file is named here.
   and `environment.ts` (`mcpHostedApproval`), web `routeTree.gen.ts` and `__root.tsx`, server
   `peer/PeerLinks.ts`, and client-runtime's `package.json` keep their form from before it. T3
   Connect device approval (#36419) is cut too; its migrations 090–091 create nothing. Middle-click
-  terminal paste (`terminal/ghostty/surface.ts`, #26172) pastes as the web build does, with no
+  terminal paste (web `terminal/ghostty/host.ts`'s `primaryPasteEnabled`, #26172) pastes as the web build does, with no
   desktop bridge to report GTK's primary-paste setting.
 - **Auth, pairing, and relay.** No HTTP/WebSocket listener, session scopes, pairing, DPoP, relay,
   or connection catalog; `settings/AddEnvironmentDialog.tsx` is cut. The server's `auth/` keeps
@@ -2162,8 +2172,9 @@ them, the file is named here.
   `showSidebar` prop, which `__root.tsx`'s minimal shell never sets, and
   `AddProviderInstanceDialog.tsx` takes no `showMoreProviders` (there is no "Show more" fold).
 - **Fast worktree checkout** (#32927). It clones new worktrees from a cached checkout with macOS
-  `clonefile`, so it never runs in a Linux workspace. Not carried: server `vcs/CheckoutCloner.ts`,
-  `worktreeCheckoutCache.ts`, and `gitIndexStat.ts`, the server's direct `ffi-rs` dependency, the
+  `clonefile`, so it never runs in a Linux workspace. `vcs/gitIndexStat.ts` carries only the index
+  flag scan that checkpoints use (#59340). Not carried: server `vcs/CheckoutCloner.ts` and
+  `worktreeCheckoutCache.ts`, the server's direct `ffi-rs` dependency, the
   `fastWorktreeCheckout` setting and capability, `worktreeCheckoutCacheDir`, and the Labs row and
   its search item. These carried files keep their form from before it: contracts `settings.ts` and
   `environment.ts`; server `config.ts`, `GitManager.ts`, `GitVcsDriver.ts`, `GitVcsDriverCore.ts`,
@@ -2623,6 +2634,23 @@ them, the file is named here.
   - Generic code kept as upstream's: Azure, Bitbucket, and `visualstudio.com` URL forms in shared
     helpers, and the ACP adapter's steer and subagent settling (#58146, #58132), and provider-core
     `managedProvider.ts`'s `refreshUsageOnInterval` option, which only OpenCode passes.
+- From the d39a0b1a31 sync:
+  - Agents' feedback controls (#59791, #59831, #59839), so `orchestrationInstructions.ts` has no
+    feedback lines and `composerDispatch.ts` no `/feedback`; the prompt-envelope stripping (#60470) is
+    carried.
+  - Voice input, like the rest of it: Cohere's local models (#50877), its setup renders (#60530),
+    and saved recordings (#59982, #60569: `voiceRecordingStore.ts`, `restoreFileBytes` in
+    `composerDraftStore.ts`). Audio attachments to Codex are carried, with
+    `speech/synthesisTimings.ts` trimmed to its MP3 frame parsing.
+  - Accounts of source-control hosts (#21581, #21582): the settings rows, `accountRules`,
+    `credentialNamespace`, and contracts `pullRequest.ts`'s `repository` routing field. The per-agent `agentEnvironment` hook (#21583:
+    `AgentSourceControlEnvironment.ts`, `RuntimePolicy.ts`, source-control-core `driver.ts`) is kept
+    as upstream's generic code; only GitHub sets it.
+  - Merging usage-limit accounts (#60580: shared `usageLimits.ts`), the issue page's filter for machines expected
+    offline (#59112: `IssuesPage.tsx`), and the owner check for a base directory shared by several
+    SSH hosts (#60407: `serverOwnerMachine.ts`).
+  - Upstream's GitHub and Forgejo live change feeds stay out of the pull request watch:
+    `PullRequestService.ts` polls checks for GitLab.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
