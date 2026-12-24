@@ -19,30 +19,23 @@ import {
 const definitionParser = unified().use(remarkParse).use(remarkGfm);
 
 // The finder a client passes: each first definition, joined onto one line out of its quote.
-// Coder: the repository resolves GitLab's root-relative `/uploads/…` links.
-const split = (body: string, repositoryUrl?: string | null) =>
-  splitPullRequestBody(
-    body,
-    (markdown) => {
-      const definitions = new Map<string, string>();
-      const visit = (node: Root | RootContent, quotes: number) => {
-        if (node.type === "definition" && !definitions.has(node.identifier)) {
-          const wrap = new RegExp(`(?:\\r\\n|\\r|\\n)(?:[ \\t]*>){0,${quotes}}[ \\t]*`, "gu");
-          const source = markdown.slice(node.position?.start.offset, node.position?.end.offset);
-          definitions.set(node.identifier, source.replace(wrap, " "));
-        }
-        if ("children" in node) {
-          for (const child of node.children)
-            visit(child, quotes + (node.type === "blockquote" ? 1 : 0));
-        }
-      };
-      visit(definitionParser.parse(markdown), 0);
-      return [...definitions.values()];
-    },
-    repositoryUrl
-      ? (url) => (url.startsWith("/uploads/") ? repositoryUrl.replace(/\/+$/u, "") + url : url)
-      : undefined,
-  );
+const split = (body: string) =>
+  splitPullRequestBody(body, (markdown) => {
+    const definitions = new Map<string, string>();
+    const visit = (node: Root | RootContent, quotes: number) => {
+      if (node.type === "definition" && !definitions.has(node.identifier)) {
+        const wrap = new RegExp(`(?:\\r\\n|\\r|\\n)(?:[ \\t]*>){0,${quotes}}[ \\t]*`, "gu");
+        const source = markdown.slice(node.position?.start.offset, node.position?.end.offset);
+        definitions.set(node.identifier, source.replace(wrap, " "));
+      }
+      if ("children" in node) {
+        for (const child of node.children)
+          visit(child, quotes + (node.type === "blockquote" ? 1 : 0));
+      }
+    };
+    visit(definitionParser.parse(markdown), 0);
+    return [...definitions.values()];
+  });
 
 describe("pull request body segmentation", () => {
   // Coder: GitHub's extensionless media URLs are not carried, so the video is a GitLab upload.
@@ -66,7 +59,15 @@ describe("pull request body segmentation", () => {
 
   it("resolves a GitLab-relative upload against the merge request's project", () => {
     expect(
-      split("/uploads/0123456789abcdef/report.pdf", "https://gitlab.example/group/project/"),
+      splitPullRequestBody(
+        "/uploads/0123456789abcdef/report.pdf",
+        () => [],
+        (url) =>
+          resolveChangeRequestMediaUrl(url, {
+            provider: "gitlab",
+            url: "https://gitlab.example/group/project/-/merge_requests/7",
+          }),
+      ),
     ).toEqual([
       {
         id: "attachment:0",
