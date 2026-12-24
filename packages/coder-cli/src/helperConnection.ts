@@ -430,11 +430,15 @@ export function connectCoderHelper(
             try {
               message = JSON.parse(line) as unknown;
             } catch (cause) {
+              if (negotiated) {
+                terminateForFailure("Coder helper emitted a malformed RPC message.", cause);
+                return;
+              }
+              // A helper that fails to start reports its error on stdout (Effect's runMain logs
+              // outside the helper's stderr setting, and the launch discards stderr), so show it.
+              const detail = line.trim().slice(0, 500);
               terminateForFailure(
-                negotiated
-                  ? "Coder helper emitted a malformed RPC message."
-                  : "Coder helper returned an invalid negotiation response.",
-                cause,
+                `Coder helper returned an invalid negotiation response.${detail.length === 0 ? "" : ` ${detail}`}`,
               );
               return;
             }
