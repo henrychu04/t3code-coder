@@ -1178,7 +1178,8 @@ checks that every name here still exists and that every modified upstream file i
   interval pull of unviewed auto-pull roots (#43077) after the startup pull, with #54184's back-off
   (`AutoPullPacing`, ported with `autoPullProjects`).
 - `review/ReviewService.ts` replaces `getDiffFileContents` with chunked file snapshots
-  (`openDiffFileContents`, `readDiffFileChunk`) held in bounded helper memory.
+  (`openDiffFileContents`, `readDiffFileChunk`) held in bounded helper memory. The helper advertises
+  `reviewFileGroups` for #62390's grouped patch reads over `review.getDiffPreview`.
 
 ### Web shell and connections
 

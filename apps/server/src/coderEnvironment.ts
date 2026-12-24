@@ -96,6 +96,7 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   // GitLab issues through the workspace's `glab` login; the agent issue tools run over the bridge.
   issues: true,
   issueLinkedThreads: true,
+  reviewFileGroups: true,
   linkedThreadRefreshes: true,
   gitLabIssueSummaries: true,
   serverResolvedCommandContext: true,
