@@ -1,4 +1,7 @@
-import { changeRequestReferenceAutolinker } from "@t3tools/client-runtime/pull-request-references";
+import {
+  changeRequestReferenceAutolinker,
+  resolveChangeRequestMediaUrl,
+} from "@t3tools/client-runtime/pull-request-references";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import type { Nodes } from "hast";
 
@@ -27,14 +30,19 @@ const FOOTNOTE_PREFIX_MAX_ADDED_LENGTH = 256 * 1024;
  * Lifted media renders each markdown segment as its own document. A segment that cites footnotes
  * leads with one-line stubs and the citations before it, so numbers and ids match the whole body,
  * and one trailing segment renders the body's notes.
- * Coder: GitLab's root-relative `/uploads/…` links resolve against `repositoryUrl`.
+ * Coder: GitLab's root-relative `/uploads/…` links resolve against the project.
  */
 export function splitPullRequestBody(
   body: string,
-  repositoryUrl?: string | null,
+  page?: { readonly provider: string; readonly url: string },
 ): ReadonlyArray<PullRequestBodySegment> {
-  const segments = splitBody(body, markdownReferenceDefinitions, repositoryUrl);
-  if (segments.length < 2 || !body.includes("[^")) return segments;
+  const segments = splitBody(
+    body,
+    markdownReferenceDefinitions,
+    page ? (url) => resolveChangeRequestMediaUrl(url, page) : undefined,
+  );
+  if ((segments.length < 2 && segments[0]?.kind !== "table") || !body.includes("[^"))
+    return segments;
   const labels = markdownFootnoteLabels(body);
   if (labels.length === 0) return segments;
   const stubs = labels.map((label) => `[^${label}]: .`).join("\n");
@@ -159,7 +167,8 @@ export function pullRequestMarkdownExtensions(
   if (extensions === undefined) {
     extensions = {
       changeRequest: {
-        repositoryUrl,
+        provider: changeRequest.provider,
+        url: changeRequest.url,
         autolinks: changeRequestReferenceAutolinker(changeRequest),
       },
       githubEmoji: changeRequest.provider === "github",
@@ -214,6 +223,10 @@ function commentPreviewText(node: Nodes): string {
   if (node.type === "element" && node.tagName === "img") {
     // An inline image separates the words around it.
     return typeof node.properties.alt === "string" ? ` ${node.properties.alt} ` : " ";
+  }
+  // A task list item keeps whether it is done, as the expanded comment shows.
+  if (node.type === "element" && node.tagName === "input" && node.properties.type === "checkbox") {
+    return node.properties.checked ? "[x]" : "[ ]";
   }
   if (!("children" in node)) return "";
   // Footnote markers and the footnote list are not part of the comment's prose.

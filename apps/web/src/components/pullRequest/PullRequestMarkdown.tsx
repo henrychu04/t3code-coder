@@ -30,8 +30,6 @@ export const PullRequestMarkdownContext = createContext<{
   /** Stable per repository, so comments share one renderer and its parse cache. */
   extensions: MarkdownExtensions;
   lineBreaks: boolean;
-  // Coder: the repository GitLab's project-relative `/uploads/…` links resolve against.
-  repositoryUrl: string | null;
   threadRef: ScopedThreadRef | null;
   /** The change request's `owner/name`, which can differ from the checkout the body renders in. */
   repository: string | null;
@@ -290,9 +288,9 @@ export function PullRequestMarkdown({
   onTaskListChange?: ((input: { markerOffset: number; checked: boolean }) => void) | undefined;
 }) {
   const context = useContext(PullRequestMarkdownContext);
-  // Coder: GitLab upload links in the body split against the repository.
-  const repositoryUrl = context?.repositoryUrl ?? null;
-  const segments = splitPullRequestBody(text, repositoryUrl);
+  // Coder: resolve lifted uploads through the same GitLab page as Markdown links and images.
+  const page = context?.extensions.changeRequest ?? context?.extensions.mediaPage;
+  const segments = splitPullRequestBody(text, page);
   const resolvedThreadRef = threadRef ?? context?.threadRef ?? undefined;
   return (
     <div

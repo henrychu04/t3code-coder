@@ -199,7 +199,8 @@ it.effect("pins a quick merge to the head it judged mergeable unless the caller 
           state: "open",
           isDraft: false,
           headSha: "checked-head",
-          capabilities: { actions: ["merge"] },
+          capabilities: { actions: ["merge"], mergeMethods: ["squash"] },
+          mergeCapabilities: { squash: true },
           viewerPermissions: { actions: ["merge"] },
         }),
       [WS_METHODS.pullRequestsRunAction]: (input: { expectedHeadSha?: string }) =>

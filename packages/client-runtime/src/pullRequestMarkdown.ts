@@ -213,7 +213,9 @@ const DECLARATION_CLOSERS: Record<string, string> = {
 const BLANK_LINE_BREAK_PATTERN = /\n[ \t]*\r?\n/gu;
 
 /** Counts past a block that ends a paragraph early, which only overstates the reading. */
-function declarationScanFits(body: string): boolean {
+function declarationScanFits(source: string): boolean {
+  // A bare `\r` ends a line like `\n`; swapping one for the other keeps every offset.
+  const body = source.replace(/\r(?!\n)/gu, "\n");
   let budget = DECLARATION_SCAN_BUDGET;
   let paragraphEnd = 0;
   for (const opener of body.matchAll(DECLARATION_OPENER_PATTERN)) {
@@ -255,24 +257,6 @@ function standaloneMarkdownLink(trimmed: string): { label: string; url: string }
   return url && !hasCharacterReference ? { label: trimmed.slice(1, closeBracket), url } : null;
 }
 
-/**
- * Coder: GitLab serves a root-relative `/uploads/…` link below the project
- * (`https://host/group/project/uploads/…`), not the host root. Null for any other URL.
- */
-export function resolveGitLabUploadUrl(
-  url: string,
-  repositoryUrl: string | null | undefined,
-): string | null {
-  if (!url.startsWith("/uploads/") || repositoryUrl == null || webUrl(repositoryUrl) === null) {
-    return null;
-  }
-  return `${repositoryUrl.replace(/\/+$/u, "")}${url}`;
-}
-
-function resolveAttachmentUrl(url: string, repositoryUrl?: string | null): string | null {
-  return webUrl(url) !== null ? url : resolveGitLabUploadUrl(url, repositoryUrl);
-}
-
 function attachmentHostLabel(url: string): string {
   const hostname = new URL(url).hostname.toLowerCase();
   if (hostname === "github.com") return "GitHub";
@@ -282,14 +266,14 @@ function attachmentHostLabel(url: string): string {
 
 function attachmentFromLine(
   line: string,
-  repositoryUrl?: string | null,
+  resolveUrl: ((url: string) => string) | undefined,
 ): Omit<Extract<PullRequestBodySegment, { kind: "attachment" }>, "id" | "kind"> | null {
   const trimmed = line.trim();
-  const link = standaloneMarkdownLink(trimmed);
-  const reference = link?.url ?? BARE_URL_PATTERN.exec(trimmed)?.[1];
-  if (reference === undefined) return null;
-  const url = resolveAttachmentUrl(reference, repositoryUrl);
-  if (url === null) return null;
+  const isImage = resolveUrl !== undefined && trimmed.startsWith("![");
+  const link = standaloneMarkdownLink(isImage ? trimmed.slice(1) : trimmed);
+  const source = link?.url ?? BARE_URL_PATTERN.exec(trimmed)?.[1];
+  if (source === undefined) return null;
+  const url = resolveUrl?.(source) ?? source;
   // Only the path names the file: `report?file=demo.mp4` is a page, not a video.
   const path = webUrl(url)?.pathname;
   if (path === undefined) return null;
@@ -298,11 +282,10 @@ function attachmentFromLine(
     : IMAGE_EXTENSION_PATTERN.test(path)
       ? "image"
       : (sourceControlClients.mediaUrl(url)?.kind ??
-        // Coder: a GitLab upload of any other type still lifts out as a neutral attachment.
-        (reference.startsWith("/uploads/") ? "unknown" : undefined));
-  if (media === undefined) return null;
-  const hostLabel = attachmentHostLabel(url);
+        (source.startsWith("/uploads/") ? "unknown" : undefined));
+  if (media === undefined || (isImage && media !== "video")) return null;
   const label = link?.label.trim();
+  const hostLabel = attachmentHostLabel(url);
   return label ? { url, hostLabel, media, label } : { url, hostLabel, media };
 }
 
@@ -341,7 +324,7 @@ type TableRows = ReadonlyArray<ReadonlyArray<PullRequestBodyTableCell>>;
 function tableRows(
   html: string,
   htmlOffset: number,
-  repositoryUrl: string | null | undefined,
+  resolveUrl: ((url: string) => string) | undefined,
 ): TableRows | null {
   const rows: PullRequestBodyTableCell[][] = [];
   let row: PullRequestBodyTableCell[] | null = null;
@@ -360,7 +343,7 @@ function tableRows(
         return null;
       row!.push({
         header: tag === "th",
-        segments: splitBodyAt(content, htmlOffset + cell.contentStart, repositoryUrl),
+        segments: splitBodyAt(content, htmlOffset + cell.contentStart, resolveUrl),
       });
       cell = null;
     } else {
@@ -395,7 +378,7 @@ function mediaTableAt(
   lines: ReadonlyArray<string>,
   start: number,
   startOffset: number,
-  repositoryUrl: string | null | undefined,
+  resolveUrl: ((url: string) => string) | undefined,
 ): { end: number; rows: TableRows | null } {
   const lastCandidate = Math.min(start + TABLE_MAX_LINES, lines.length) - 1;
   let depth = 0;
@@ -409,7 +392,7 @@ function mediaTableAt(
   }
   if (depth !== 0 || !TABLE_END_PATTERN.test(lines[end]!)) return { end, rows: null };
   // Lifting attachment links out of a table's cells would tear the table apart.
-  const rows = tableRows(lines.slice(start, end + 1).join("\n"), startOffset, repositoryUrl);
+  const rows = tableRows(lines.slice(start, end + 1).join("\n"), startOffset, resolveUrl);
   const hasMedia = rows?.some((cells) =>
     cells.some((cell) => cell.segments.some((segment) => segment.kind === "attachment")),
   );
@@ -467,15 +450,15 @@ function segmentsWithReferences(segments: ReadonlyArray<PullRequestBodySegment>)
 }
 
 /**
- * Coder: GitLab's root-relative `/uploads/…` form is resolved against the merge request's
- * repository before it is exposed.
+ * `resolveUrl` resolves the forge's root-relative links. With it, a video written as an image, as
+ * GitLab writes its uploads, is lifted too: a native image view cannot play one.
  */
 export function splitPullRequestBody(
   body: string,
   findDefinitions: FindReferenceDefinitions,
-  repositoryUrl?: string | null,
+  resolveUrl?: (url: string) => string,
 ): ReadonlyArray<PullRequestBodySegment> {
-  const segments = splitBodyAt(body, 0, repositoryUrl);
+  const segments = splitBodyAt(body, 0, resolveUrl);
   // One markdown segment is the whole body, which resolves its own references.
   const whole = segments.length === 1 && segments[0]!.kind === "markdown";
   if (whole || !body.includes("]:")) return segments;
@@ -501,7 +484,7 @@ export function splitPullRequestBody(
 function splitBodyAt(
   body: string,
   baseOffset: number,
-  repositoryUrl: string | null | undefined,
+  resolveUrl: ((url: string) => string) | undefined,
 ): ReadonlyArray<PullRequestBodySegment> {
   const segments: PullRequestBodySegment[] = [];
   const markdown: string[] = [];
@@ -651,7 +634,7 @@ function splitBodyAt(
     }
 
     if (index > tableScannedThrough && TABLE_START_PATTERN.test(line)) {
-      const table = mediaTableAt(lines, index, lineStart, repositoryUrl);
+      const table = mediaTableAt(lines, index, lineStart, resolveUrl);
       tableScannedThrough = table.end;
       if (table.rows !== null) {
         flushMarkdown();
@@ -661,7 +644,7 @@ function splitBodyAt(
       }
     }
 
-    const bareAttachment = attachmentFromLine(line, repositoryUrl);
+    const bareAttachment = attachmentFromLine(line, resolveUrl);
     const isVideoTag = STANDALONE_VIDEO_TAG_PATTERN.test(line);
     // Media inside a code span that opened on an earlier line is part of the example. The parse
     // settles it; past its budget the line is lifted as before.
@@ -702,7 +685,9 @@ function splitBodyAt(
       ? videoTagSource(lines.slice(index, cursor + 1).join("\n"))
       : undefined;
     const source =
-      sourceReference === undefined ? null : resolveAttachmentUrl(sourceReference, repositoryUrl);
+      sourceReference === undefined
+        ? null
+        : (webUrl(resolveUrl?.(sourceReference) ?? sourceReference)?.href ?? null);
     if (source !== null) {
       flushMarkdown();
       segments.push({

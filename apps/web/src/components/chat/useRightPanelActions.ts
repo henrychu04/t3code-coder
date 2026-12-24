@@ -20,6 +20,7 @@ import {
   type RightPanelSurface,
   useRightPanelStore,
 } from "../../rightPanelStore";
+import { closeRightPanel } from "../../lib/closeRightPanel";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { focusActivePanelTerminal, focusTerminal } from "../../lib/terminalFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
@@ -128,8 +129,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   // Coder: there are no browser or device previews to float when the panel closes.
   const closePreviewPanel = () => {
     if (!activeThreadRef) return;
-    useRightPanelStore.getState().setMaximized(activeThreadRef, false);
-    useRightPanelStore.getState().close(activeThreadRef);
+    closeRightPanel(activeThreadRef);
   };
   const closePreviewPanelStable = useStableCallback(closePreviewPanel);
   const activateRightPanelSurface = (surface: RightPanelSurface) => {

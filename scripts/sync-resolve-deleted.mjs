@@ -13,6 +13,20 @@ import * as NodePath from "node:path";
 // and its siblings that share the stem (`project/http.ts` also covers `project/http.test.ts`). Derived from
 // `git diff --name-status <merge-base> origin/coder-only | grep ^D`.
 const DELETED_PATHS = {
+  "7b52a9bfdb cuts": [
+    "apps/server/src/httpClientErrors.ts",
+    "apps/server/src/provider/CodexAuthCallbackPage.ts",
+    "apps/server/src/provider/codexAuthCallback.raw.html",
+    "apps/server/src/startup.raw.html",
+    "apps/web/src/lib/snapShotAnimation.ts",
+    "docs/internals/18_client-parity.md",
+    "packages/client-runtime/src/hostStorage.ts",
+    "packages/client-runtime/src/hostStorage.test.ts",
+    "packages/client-runtime/src/speechModelSearch.ts",
+    "packages/client-runtime/src/state/assetImageCacheKey.ts",
+    "packages/shared/src/m4a.ts",
+    "packages/shared/src/usageFormat.test.ts",
+  ],
   // Auth and pairing: Coder owns authentication; no sessions, pairing, OAuth, DPoP, or scopes.
   // The server's auth/ keeps only ServerSecretStore, utils, and serverInternalPaths (which carried
   // file readers import); a modify/delete cannot name them.
@@ -808,7 +822,6 @@ const DELETED_PATHS = {
     "packages/client-runtime/src/guideDiffFocus.test.ts",
     "packages/client-runtime/src/issueListFilters.test.ts",
     /^packages\/client-runtime\/src\/(?:pullRequestActivityFilter|pullRequestReviewDrafts)\./,
-    "packages/client-runtime/src/pullRequestStack.test.ts",
     /^packages\/client-runtime\/src\/state\/(?:guestShare|resumeThread)\./,
     /^packages\/client-runtime\/src\/work-log\/threadFeed\./,
     "packages/shared/src/formatBytes.ts",
@@ -1127,8 +1140,7 @@ const DELETED_PATHS = {
   ],
   // 0bfb0baf93 sync: files of cut surfaces the fork had already dropped that #54122's i18n change
   // and the test moves (#55708, #55826, #55849) went on changing; #55930's drive path and #55959's
-  // voice level tests, whose modules are cut; and sharedSettings.ts, which only mobile reads since
-  // #56108 removed the web's settings sync.
+  // voice level tests, whose modules are cut.
   "0bfb0baf93 cuts": [
     "apps/server/scripts/cursorReplayRecordingWorkspace.ts",
     "apps/server/scripts/probe-claude-fork-local-rollback-replay.ts",
@@ -1176,8 +1188,6 @@ const DELETED_PATHS = {
     "apps/web/src/state/desktopWslState.ts",
     "apps/web/src/versionSkew.ts",
     "packages/client-runtime/src/connection/routes.test.ts",
-    "packages/client-runtime/src/pullRequestStack.ts",
-    "packages/client-runtime/src/state/sharedSettings.ts",
     "packages/client-runtime/src/state/threadFeedback.ts",
     "packages/client-runtime/src/state/usageAccess.ts",
     "packages/client-runtime/src/state/usageProgress.ts",

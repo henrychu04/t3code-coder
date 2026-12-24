@@ -206,25 +206,26 @@ const make = Effect.gen(function* () {
   const watcherScope = yield* Scope.make("sequential");
   yield* Effect.addFinalizer(() => Scope.close(watcherScope, Exit.void));
 
-  const refresh = refreshSemaphore.withPermits(1)(
-    Effect.gen(function* () {
-      const themes = yield* readPublishedThemes(
-        environmentThemesDir,
-        Ref.set(pathMissing, true),
-      ).pipe(Effect.provideService(FileSystem.FileSystem, fs));
-      // Compare the whole value so new fields cannot silently miss republishes.
-      const [changed, next] = yield* Ref.modify(
-        published,
-        (previous): readonly [readonly [boolean, PublishedThemes], PublishedThemes] => {
-          if (Equal.equals(previous.themes, themes)) return [[false, previous], previous];
-          const updated: PublishedThemes = { seq: previous.seq + 1, themes };
-          return [[true, updated], updated];
-        },
-      );
-      if (changed) yield* PubSub.publish(changes, next).pipe(Effect.asVoid);
-      return next;
-    }),
+  const readThemes = readPublishedThemes(environmentThemesDir, Ref.set(pathMissing, true)).pipe(
+    Effect.provideService(FileSystem.FileSystem, fs),
   );
+  const commitThemes = Effect.fn("EnvironmentThemeService.commitThemes")(function* (
+    themes: ReadonlyArray<EnvironmentTheme>,
+  ) {
+    // Compare the whole value so new fields cannot silently miss republishes.
+    const [changed, next] = yield* Ref.modify(
+      published,
+      (previous): readonly [readonly [boolean, PublishedThemes], PublishedThemes] => {
+        if (Equal.equals(previous.themes, themes)) return [[false, previous], previous];
+        const updated: PublishedThemes = { seq: previous.seq + 1, themes };
+        return [[true, updated], updated];
+      },
+    );
+    if (changed) yield* PubSub.publish(changes, next).pipe(Effect.asVoid);
+    return next;
+  });
+  const refreshUnlocked = Effect.flatMap(readThemes, commitThemes);
+  const refresh = refreshSemaphore.withPermits(1)(refreshUnlocked);
 
   yield* fs.makeDirectory(environmentThemesDir, { recursive: true }).pipe(Effect.ignoreCause());
 

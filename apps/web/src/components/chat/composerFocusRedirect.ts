@@ -132,6 +132,7 @@ export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
   return true;
 }
 
+// Coder: the browser has no WSL clipboard bridge.
 export function shouldPasteToFocusComposer(event: ClipboardEvent): boolean {
   const clipboardData = event.clipboardData;
   if (!clipboardData) return false;

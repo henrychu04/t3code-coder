@@ -89,6 +89,30 @@ describe("settings scope navigation", () => {
     );
   });
 
+  // Coder: use a retained anchor. Authorized clients belong to remote access.
+  it("sends a root settings link to the page that holds its anchor", async () => {
+    const root = createRootRoute();
+    const settings = createRoute({
+      getParentRoute: () => root,
+      path: "settings",
+      beforeLoad: redirectSettingsEntry,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([
+        settings.addChildren(
+          ["general", "threads"].map((path) =>
+            createRoute({ getParentRoute: () => settings, path }),
+          ),
+        ),
+      ]),
+      history: createMemoryHistory({ initialEntries: ["/settings/threads"] }),
+    });
+    await router.navigate({ href: "/settings#text-generation" });
+    expect(router.state.redirect?.options.href).toBe("/settings/general#text-generation");
+    await router.navigate({ href: "/settings/general#text-generation" });
+    expect(router.state.redirect?.options.href).toBe("/settings/threads#text-generation");
+  });
+
   it("clears a checkout when selecting all environments and all projects", async () => {
     const router = createSettingsRouter();
     await router.navigate({ to: "/settings/general", search: checkoutSearch, hash: "old-setting" });

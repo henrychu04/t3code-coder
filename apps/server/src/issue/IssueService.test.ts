@@ -491,5 +491,19 @@ describe("IssueService", () => {
   );
 });
 
+it.effect("does not send a key its git host cannot hold to that host", () =>
+  Effect.gen(function* () {
+    const service = yield* makeService({
+      projects: [project({ id: "web", repository: "acme/web" }), project({ id: "notes" })],
+      trackers: [fakeTracker()],
+    });
+
+    // Coder: no standalone tracker can take the key.
+    const scope = yield* service
+      .projectScope("web" as ProjectId, { key: "ENG-7" })
+      .pipe(Effect.result);
+    expect(scope).toMatchObject({ _tag: "Failure", failure: { reason: "not-found" } });
+  }).pipe(Effect.scoped),
+);
 // Coder: upstream's "IssueService with a standalone tracker" tests are not carried; Linear and
 // project bindings (#19274) are cut.

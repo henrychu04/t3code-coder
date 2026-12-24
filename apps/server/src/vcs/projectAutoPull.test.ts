@@ -162,3 +162,36 @@ it.effect("automatic pull backs off failing checkouts and paces slow ones", () =
     assert.strictEqual(yield* bigPassAfter(30), 1);
   }),
 );
+
+it.effect("automatic pull backs off a project folder that is gone or not a repository", () =>
+  Effect.gen(function* () {
+    const attempts: string[] = [];
+    const git = Layer.mock(GitVcsDriver.GitVcsDriver)({
+      statusDetailsRemote: (cwd) =>
+        Effect.sync(() => {
+          attempts.push(cwd);
+          return {
+            ...eligible,
+            isRepo: false,
+            branch: null,
+            hasUpstream: false,
+            isDefaultBranch: false,
+          };
+        }),
+    });
+    const workflow = Layer.mock(GitWorkflowService.GitWorkflowService)({});
+    const pacing: AutoPullPacing = { interval: Duration.seconds(30), roots: new Map() };
+    const pass = autoPullProjects(
+      [{ ...project, workspaceRoot: "/gone" }],
+      { ...DEFAULT_SERVER_SETTINGS, defaultAutoPull: true },
+      pacing,
+    ).pipe(Effect.provide([git, workflow]));
+    yield* pass;
+    for (let i = 0; i < 5; i++) {
+      yield* TestClock.adjust(Duration.seconds(30));
+      yield* pass;
+    }
+    assert.isAbove(attempts.length, 0);
+    assert.isBelow(attempts.length, 6);
+  }),
+);

@@ -285,6 +285,10 @@
       "types": "./src/delimitedPreview.ts",
       "import": "./src/delimitedPreview.ts"
     },
+    "./rtfFormField": {
+      "types": "./src/rtfFormField.ts",
+      "import": "./src/rtfFormField.ts"
+    },
     "./thirdPartyLicenses": {
       "types": "./src/thirdPartyLicenses.ts",
       "import": "./src/thirdPartyLicenses.ts"
@@ -448,6 +452,10 @@
     "./markdownChunks": {
       "types": "./src/markdownChunks.ts",
       "import": "./src/markdownChunks.ts"
+    },
+    "./markdownStreamBlocks": {
+      "types": "./src/markdownStreamBlocks.ts",
+      "import": "./src/markdownStreamBlocks.ts"
     },
     "./markdownHast": {
       "types": "./src/markdownHast.ts",

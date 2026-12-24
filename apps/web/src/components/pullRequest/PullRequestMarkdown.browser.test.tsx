@@ -19,7 +19,7 @@ function setup() {
 }
 
 // Coder: only GitLab's definition is registered, so the hosts that break single newlines are
-// represented by a context with `lineBreaks` set, and the context carries `repositoryUrl`.
+// represented by a context with `lineBreaks` set.
 async function renderBody(
   host: string | { readonly hardLineBreaks: boolean },
   options: { lineBreaks?: boolean; repository?: string; text?: string } = {},
@@ -31,7 +31,6 @@ async function renderBody(
       typeof host === "string"
         ? (sourceControlClients.get(host).hardLineBreaks ?? false)
         : host.hardLineBreaks,
-    repositoryUrl: null,
     threadRef: null,
     repository,
   };

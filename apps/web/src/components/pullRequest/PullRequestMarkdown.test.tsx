@@ -65,9 +65,13 @@ it("opens a recognized MR in the page panel and updates its URL selection", asyn
     root.render(
       <PullRequestMarkdownContext
         value={{
-          extensions: {},
+          extensions: {
+            mediaPage: {
+              provider: "gitlab",
+              url: "https://gitlab.example/group/project/-/merge_requests/42",
+            },
+          },
           lineBreaks: false,
-          repositoryUrl: "https://gitlab.example/group/project",
           repository: null,
           threadRef: null,
         }}
@@ -113,9 +117,13 @@ it("plays videos from their host and links other attachments, as on main", async
     root.render(
       <PullRequestMarkdownContext
         value={{
-          extensions: {},
+          extensions: {
+            mediaPage: {
+              provider: "gitlab",
+              url: "https://gitlab.example/group/project/-/merge_requests/42",
+            },
+          },
           lineBreaks: false,
-          repositoryUrl: "https://gitlab.example/group/project",
           repository: null,
           threadRef: null,
         }}
