@@ -78,10 +78,11 @@ it("runs the bundled ESM helper under Node", async () => {
   const outputDirectory = NodePath.join(testRoot, "workspace-helper");
   await buildCoderHelper(outputDirectory, currentHelperNativeTarget());
   // Claude runs through the workspace CLI; the Agent SDK is type-only and must not be bundled.
-  doesNotMatch(
-    await NodeFS.readFile(NodePath.join(outputDirectory, "index.mjs"), "utf8"),
-    /node_modules\/@anthropic-ai\/claude-agent-sdk\//u,
-  );
+  const bundle = await NodeFS.readFile(NodePath.join(outputDirectory, "index.mjs"), "utf8");
+  match(bundle, /createBridgeClient/u);
+  match(bundle, /persistence\/snapshot\.raw\.cjs/u);
+  match(bundle, /process\/spawn\.raw\.cjs/u);
+  doesNotMatch(bundle, /node_modules\/@anthropic-ai\/claude-agent-sdk\//u);
 
   const expectedNodePtyPrebuild = `${process.platform}-${process.arch}`;
   deepStrictEqual(
