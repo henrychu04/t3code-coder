@@ -159,6 +159,8 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
             ...(latestDraft.environmentSelection === undefined
               ? {}
               : { environmentSelection: latestDraft.environmentSelection }),
+            // A fresh draft lacks this key; any store update writes it as null.
+            loadBalancedEnvironmentId: originalDraft.loadBalancedEnvironmentId ?? null,
           }));
       if (mountedRoutingScope.current !== scope || !draftMatches) return "changed";
       const branch = resolveDefaultWorktreeBaseBranch(refs);

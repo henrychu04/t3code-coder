@@ -47,6 +47,7 @@ import {
 } from "../lib/archivedThreadsState";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { announce } from "../lib/announce";
+import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import { readLocalApi } from "../localApi";
 import {
   readDelegatedUnderParent,
@@ -531,7 +532,9 @@ export function useThreadActions() {
 
     if (shouldNavigateToDraft && !navigatedDuringArchive) {
       const navigationResult = await settlePromise(() =>
-        handleNewThread(scopeProjectRef(thread.environmentId, thread.projectId)),
+        handleNewThread(
+          readNewThreadProjectRef(scopeProjectRef(thread.environmentId, thread.projectId)),
+        ),
       );
       if (navigationResult._tag === "Failure") {
         return navigationResult;
@@ -1183,6 +1186,8 @@ export function useThreadActions() {
         ),
       );
     }
+    // Read before the snooze replaces it: Undo puts an earlier wake time back.
+    const undoPlan = ThreadUndo.planThreadUndo("snooze", resolved?.thread);
     const action = ThreadUndo.begin("snooze", scopedThreadKey(target));
     const result = await snoozeThreadMutation({
       environmentId: target.environmentId,
@@ -1195,8 +1200,11 @@ export function useThreadActions() {
     showThreadUndoNotice({
       action: "Snoozed",
       claim: action,
-      undo: () => runUndoPlan(target, ThreadUndo.planThreadUndo("snooze")),
-      failureTitle: msg("Failed to wake thread"),
+      undo: () => runUndoPlan(target, undoPlan),
+      failureTitle:
+        undoPlan[0].action === "snooze"
+          ? msg("Failed to undo snooze")
+          : msg("Failed to wake thread"),
     });
     return result;
   };
@@ -1225,11 +1233,16 @@ export function useThreadActions() {
             return sendPin(target, step.orderKey === undefined ? {} : { orderKey: step.orderKey });
           case "reorderActive":
             return reorderActiveThread(target, step.orderKey);
-          case "snooze":
-            return snoozeThreadMutation({
-              environmentId: target.environmentId,
-              input: { threadId: target.threadId, snoozedUntil: step.snoozedUntil },
-            });
+          case "snooze": {
+            const result = await ThreadUndo.restoreSnooze(plan, step, () =>
+              snoozeThreadMutation({
+                environmentId: target.environmentId,
+                input: { threadId: target.threadId, snoozedUntil: step.snoozedUntil },
+              }),
+            );
+            if (result === "wake") return unsnoozeThread(target);
+            return result === "skip" ? AsyncResult.success(undefined) : result;
+          }
         }
       },
       (result) => result._tag === "Success",

@@ -34,12 +34,14 @@ export function AddSecretDialog(props: {
   const [name, setName] = useState("");
   const [nameEdited, setNameEdited] = useState(false);
   const trimmedValue = value.trim();
-  const problem = name === "" ? null : pastedSecretNameProblem(name, props.takenNames);
-  const canAdd = trimmedValue !== "" && name !== "" && problem === null;
+  const trimmedName = name.trim();
+  const problem =
+    trimmedName === "" ? null : pastedSecretNameProblem(trimmedName, props.takenNames);
+  const canAdd = trimmedValue !== "" && trimmedName !== "" && problem === null;
   const submit = () => {
     if (!canAdd) return;
     // A pasted `NAME=value` line saves only the key.
-    props.onAdd(name, { value: detectPastedSecret(trimmedValue)?.value ?? trimmedValue });
+    props.onAdd(trimmedName, { value: detectPastedSecret(trimmedValue)?.value ?? trimmedValue });
     props.close();
   };
   return (

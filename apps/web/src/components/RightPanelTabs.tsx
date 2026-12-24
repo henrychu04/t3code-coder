@@ -194,6 +194,7 @@ const SURFACE_DISABLED_REASONS = {
 // Closed keepMounted popups must stop blocking shortcuts once their exit transition ends.
 const LAUNCHER_SHORTCUT_BLOCKING_LAYERS = [
   "dialog-popup",
+  "media-dialog-popup",
   "alert-dialog-popup",
   "command-dialog-popup",
   "menu-popup",
@@ -766,7 +767,7 @@ function RightPanelTabContent(props: {
           >
             <span
               className={cn("truncate", isPreviewFileSurface(surface) && "italic")}
-              dir={sideChatTitle === null ? undefined : textDirection(title)}
+              dir={sideChatTitle === null ? "auto" : textDirection(title)}
             >
               {title}
             </span>

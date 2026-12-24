@@ -37,6 +37,7 @@ const SUPPORTED_QUERY_OPTIONS: ReadonlySet<string> = new Set([
   "hooks",
   "includePartialMessages",
   "mcpServers",
+  "mcpServersDelivery",
   "model",
   "onElicitation",
   "onUserDialog",
@@ -117,6 +118,7 @@ export function toClaudeCliOptions(options: Sdk.Options): Cli.Options {
     ...(options.forkSession ? { forkSession: true } : {}),
     ...(options.hooks ? { hooks: options.hooks } : {}),
     ...(options.includePartialMessages ? { includePartialMessages: true } : {}),
+    ...(options.mcpServersDelivery ? { mcpServersDelivery: options.mcpServersDelivery } : {}),
     ...(options.mcpServers
       ? {
           mcpServers: options.mcpServers as Readonly<

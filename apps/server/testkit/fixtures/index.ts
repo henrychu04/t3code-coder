@@ -12,6 +12,8 @@ import { assertClaudeBackgroundWakeBeforeQueuedPromptOutput } from "./claude_bac
 import { claudeBackgroundWakeBeforeQueuedPromptNoEchoInput } from "./claude_background_wake_before_queued_prompt_no_echo/input.ts";
 import { assertClaudeBackgroundWakeBeforeQueuedPromptNoEchoOutput } from "./claude_background_wake_before_queued_prompt_no_echo/output.ts";
 import { assertClaudeBackgroundTaskInterruptOutput } from "./claude_background_task_interrupt/output.ts";
+import { claudeBackgroundMcpTaskInput } from "./claude_background_mcp_task/input.ts";
+import { assertClaudeBackgroundMcpTaskOutput } from "./claude_background_mcp_task/output.ts";
 import { claudeBackgroundMonitorWakeInput } from "./claude_background_monitor_wake/input.ts";
 import { assertClaudeBackgroundMonitorWakeOutput } from "./claude_background_monitor_wake/output.ts";
 import { claudeBackgroundTaskWakeInput } from "./claude_background_task_wake/input.ts";
@@ -38,11 +40,14 @@ import { claudeNestedSubagentModelInput } from "./claude_nested_subagent_model/i
 import { assertClaudeNestedSubagentModelOutput } from "./claude_nested_subagent_model/output.ts";
 import { claudeMcpToolPresentationInput } from "./claude_mcp_tool_presentation/input.ts";
 import { assertClaudeMcpToolPresentationOutput } from "./claude_mcp_tool_presentation/output.ts";
+import { claudeSendUserMessageInput } from "./claude_send_user_message/input.ts";
+import { assertClaudeSendUserMessageOutput } from "./claude_send_user_message/output.ts";
 import { claudeResultIsErrorInput } from "./claude_result_is_error/input.ts";
 import { assertClaudeResultIsErrorOutput } from "./claude_result_is_error/output.ts";
-import { assertClaudeMessageSteeringOutput } from "./message_steering/claude_output.ts";
-import { assertMessageSteeringOutput } from "./message_steering/codex_output.ts";
-import { assertSteeredMessageOutput } from "./message_steering/shared_output.ts";
+import {
+  assertNativeSteerOutput,
+  assertRestartSteerOutput,
+} from "./message_steering/shared_output.ts";
 import { messageSteeringInput } from "./message_steering/input.ts";
 import { assertPiMessageSteeringOutput } from "./message_steering/pi_output.ts";
 import { piCompactionInput } from "./pi_compaction/input.ts";
@@ -73,8 +78,10 @@ import { assertSimpleClaudeOutput } from "./simple/claude_output.ts";
 import { assertSimpleOutput } from "./simple/codex_output.ts";
 import { assertPiSimpleOutput } from "./simple/pi_output.ts";
 import { simpleInput } from "./simple/input.ts";
-import { malformedSessionUpdateInput } from "./malformed_session_update/input.ts";
-import { assertMalformedSessionUpdateOutput } from "./malformed_session_update/output.ts";
+import {
+  MALFORMED_SESSION_UPDATE_PROMPT,
+  malformedSessionUpdateInput,
+} from "./malformed_session_update/input.ts";
 import { assertSubagentOutput } from "./subagent/codex_output.ts";
 import { assertClaudeSubagentOutput } from "./subagent/claude_output.ts";
 import { subagentInput } from "./subagent/input.ts";
@@ -103,7 +110,7 @@ import { threadRollbackToStoppedTurnInput } from "./thread_rollback_to_stopped_t
 import { assertTodoListOutput } from "./todo_list/codex_output.ts";
 import { assertTodoListRegistryOutput } from "./todo_list/shared_output.ts";
 import { todoListInput } from "./todo_list/input.ts";
-import { assertToolCallDeniedWriteClaudeOutput } from "./tool_call_denied_write/claude_output.ts";
+import { assertToolCallDeniedWriteOutput } from "./tool_call_denied_write/output.ts";
 import {
   DENIED_WRITE_POLICY,
   TOOL_CALL_DENIED_WRITE_TARGET,
@@ -125,7 +132,6 @@ import { toolCallRestrictedGranularInput } from "./tool_call_restricted_granular
 import { assertToolCallWorkspaceNeverClaudeOutput } from "./tool_call_workspace_never/claude_output.ts";
 import { assertToolCallWorkspaceNeverOutput } from "./tool_call_workspace_never/codex_output.ts";
 import { toolCallWorkspaceNeverInput } from "./tool_call_workspace_never/input.ts";
-import { assertTurnInterruptClaudeOutput } from "./turn_interrupt/claude_output.ts";
 import { assertCommandOutputStreamingOutput } from "./command_output_streaming/output.ts";
 import { commandOutputStreamingInput } from "./command_output_streaming/input.ts";
 import { assertTurnInterruptOutput } from "./turn_interrupt/codex_output.ts";
@@ -141,6 +147,7 @@ import { assertWebSearchOutput } from "./web_search/codex_output.ts";
 import { webSearchInput } from "./web_search/input.ts";
 import {
   ACP_REGISTRY_MODEL_SELECTION,
+  assertPromptReply,
   CLAUDE_MODEL_SELECTION,
   CODEX_MODEL_SELECTION,
   PI_MODEL_SELECTION,
@@ -288,6 +295,21 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
     ],
   },
   {
+    name: "claude_background_mcp_task",
+    buildInput: claudeBackgroundMcpTaskInput,
+    providers: [
+      {
+        driver: ProviderDriverKind.make("claudeAgent"),
+        transcriptFile: new URL(
+          "./claude_background_mcp_task/claude_transcript.ndjson",
+          import.meta.url,
+        ),
+        modelSelection: CLAUDE_MODEL_SELECTION,
+        assertOutput: assertClaudeBackgroundMcpTaskOutput,
+      },
+    ],
+  },
+  {
     name: "claude_background_monitor_wake",
     buildInput: claudeBackgroundMonitorWakeInput,
     providers: [
@@ -405,6 +427,21 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
     ],
   },
   {
+    name: "claude_send_user_message",
+    buildInput: claudeSendUserMessageInput,
+    providers: [
+      {
+        driver: ProviderDriverKind.make("claudeAgent"),
+        transcriptFile: new URL(
+          "./claude_send_user_message/claude_transcript.ndjson",
+          import.meta.url,
+        ),
+        modelSelection: CLAUDE_MODEL_SELECTION,
+        assertOutput: assertClaudeSendUserMessageOutput,
+      },
+    ],
+  },
+  {
     name: "claude_idle_resume",
     buildInput: claudeIdleResumeInput,
     providers: [
@@ -455,7 +492,10 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
           import.meta.url,
         ),
         modelSelection: ACP_REGISTRY_MODEL_SELECTION,
-        assertOutput: assertMalformedSessionUpdateOutput,
+        assertOutput: assertPromptReply(
+          MALFORMED_SESSION_UPDATE_PROMPT,
+          "malformed update fixture ok",
+        ),
       },
     ],
   },
@@ -518,7 +558,7 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
         modelSelection: CLAUDE_MODEL_SELECTION,
         runtimePolicyOverride: DENIED_WRITE_POLICY,
         expectedAbsentWorkspacePaths: [TOOL_CALL_DENIED_WRITE_TARGET],
-        assertOutput: assertToolCallDeniedWriteClaudeOutput,
+        assertOutput: assertToolCallDeniedWriteOutput,
       },
     ],
   },
@@ -920,19 +960,19 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
         driver: ProviderDriverKind.make("codex"),
         transcriptFile: new URL("./message_steering/codex_transcript.ndjson", import.meta.url),
         modelSelection: CODEX_MODEL_SELECTION,
-        assertOutput: assertMessageSteeringOutput,
+        assertOutput: assertNativeSteerOutput,
       },
       {
         driver: ProviderDriverKind.make("claudeAgent"),
         transcriptFile: new URL("./message_steering/claude_transcript.ndjson", import.meta.url),
         modelSelection: CLAUDE_MODEL_SELECTION,
-        assertOutput: assertClaudeMessageSteeringOutput,
+        assertOutput: assertNativeSteerOutput,
       },
       {
         driver: ProviderDriverKind.make("acpRegistry"),
         transcriptFile: new URL("./message_steering/registry_transcript.ndjson", import.meta.url),
         modelSelection: ACP_REGISTRY_MODEL_SELECTION,
-        assertOutput: assertSteeredMessageOutput,
+        assertOutput: assertRestartSteerOutput,
       },
       {
         driver: ProviderDriverKind.make("pi"),
@@ -958,7 +998,7 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
         transcriptFile: new URL("./turn_interrupt/claude_transcript.ndjson", import.meta.url),
         modelSelection: CLAUDE_MODEL_SELECTION,
         runtimePolicyOverride: WORKSPACE_NEVER_POLICY,
-        assertOutput: assertTurnInterruptClaudeOutput,
+        assertOutput: assertTurnInterruptOutput,
       },
       {
         driver: ProviderDriverKind.make("acpRegistry"),

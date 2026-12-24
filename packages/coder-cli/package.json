@@ -3,42 +3,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./command": {
-      "types": "./src/command.ts",
-      "import": "./src/command.ts"
-    },
-    "./configPath": {
-      "types": "./src/configPath.ts",
-      "import": "./src/configPath.ts"
-    },
-    "./configStore": {
-      "types": "./src/configStore.ts",
-      "import": "./src/configStore.ts"
-    },
-    "./helperConnection": {
-      "types": "./src/helperConnection.ts",
-      "import": "./src/helperConnection.ts"
-    },
-    "./processTermination": {
-      "types": "./src/processTermination.ts",
-      "import": "./src/processTermination.ts"
-    },
-    "./profile": {
-      "types": "./src/profile.ts",
-      "import": "./src/profile.ts"
-    },
-    "./portForward": {
-      "types": "./src/portForward.ts",
-      "import": "./src/portForward.ts"
-    },
-    "./rpc": {
-      "types": "./src/rpc.ts",
-      "import": "./src/rpc.ts"
-    },
-    "./transfer": {
-      "types": "./src/transfer.ts",
-      "import": "./src/transfer.ts"
-    }
+    "./command": "./src/command.ts",
+    "./configPath": "./src/configPath.ts",
+    "./configStore": "./src/configStore.ts",
+    "./helperConnection": "./src/helperConnection.ts",
+    "./processTermination": "./src/processTermination.ts",
+    "./profile": "./src/profile.ts",
+    "./portForward": "./src/portForward.ts",
+    "./rpc": "./src/rpc.ts",
+    "./transfer": "./src/transfer.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

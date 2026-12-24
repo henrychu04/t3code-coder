@@ -719,7 +719,6 @@ function TerminalSessionViewport({
         beforeKey: (event) => handleBeforeKey(event),
         onLinkActivate: (text, event) => handleLinkActivate(text, event),
         canActivateLink: (text) => canActivateTerminalLink(text),
-        linkFolder: cwd,
         // Coder: no link validation against file metadata (#30526); terminal links never open.
         // Surface listeners start before WASM loading finishes and the terminal handler exists.
         onContextMenu: (event) => {
@@ -1239,7 +1238,8 @@ function TerminalSessionViewport({
         mount.focus({ preventScroll: true });
       }
     };
-  }, [cwd, environmentId, terminalId, terminalSessionAtom, threadId]);
+    // Coder: no `cwd` dependency; upstream resolves path links against it.
+  }, [environmentId, terminalId, terminalSessionAtom, threadId]);
 
   const attachContainer = (mount: HTMLDivElement) => {
     containerRef.current = mount;

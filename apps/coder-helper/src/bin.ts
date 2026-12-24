@@ -6,9 +6,9 @@ if (process.argv[2] === "__remove-worktree-contents") {
   const { removeWorktreeContents } = await import("t3/src/vcs/worktreeContentsWorker.ts");
   removeWorktreeContents(process.argv[3]!);
 } else if (process.argv[2] === "__document-text") {
-  const { extractDocumentText } = await import("t3/src/provider/documentTextWorker.ts");
+  const { extractOfficeText } = await import("t3/src/provider/officeText.ts");
   try {
-    process.stdout.write(await extractDocumentText(process.argv[3]!, process.argv[4]!));
+    process.stdout.write(await extractOfficeText(process.argv[3]!, process.argv[4]!));
   } catch (error) {
     if (error instanceof Error && "code" in error && /^E[A-Z0-9]+$/.test(String(error.code))) {
       throw error;

@@ -11,7 +11,7 @@ import {
   type ServerSettings,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
+import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -42,15 +42,23 @@ import { useMcpServerDialog } from "./McpServerDialog";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
+  agentMcpServerList,
+  ALL_AGENTS,
   configOf,
   formatAgentSourcesCompact,
   formatAgentSourcesDetail,
   isAgentMcpServerInT3,
+  mcpFailureKey,
+  mcpFailureSource,
+  mcpFailuresInScope,
   mcpServerNote,
+  projectCheckouts,
   projectMcpServerConfigs,
-  sortAgentMcpServers,
+  removeMcpServer,
+  removeMcpServerCopy,
   type McpServerNote,
   type McpServerNoteTone,
+  type McpServerSource,
 } from "@t3tools/client-runtime/tools-settings";
 
 const TOOLS_GRID_ACTIONS =
@@ -92,38 +100,26 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   // Coder: read from the scope itself; the gateway sign-in command upstream asks is cut (#47943).
   const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const projectScoped = scope.kind === "project" || scope.kind === "checkout";
-  const failures =
-    useAtomValue(mcpFailuresByEnvironmentAtom)
-      .find((entry) => entry.environmentId === environmentId)
-      ?.failures.filter(
-        ({ projectId }) =>
-          !projectScoped ||
-          projectId === null ||
-          scope.members.some(
-            (member) => member.environmentId === environmentId && member.id === projectId,
-          ),
-      ) ?? [];
-  const checkouts = new Map<ProjectId, { label: string; workspaceRoot: string }>();
-  if (failures.length) {
-    for (const group of groups) {
-      const local = group.memberProjects.filter((member) => member.environmentId === environmentId);
-      for (const { id, workspaceRoot } of local) {
-        checkouts.set(id, {
-          label: local.length > 1 ? workspaceRoot : group.displayName,
-          workspaceRoot,
-        });
-      }
-    }
-  }
+  // The selected project on this environment: one entry, or one per checkout it has here.
+  const projects = projectScoped
+    ? scope.members.filter((member) => member.environmentId === environmentId)
+    : [];
+  const failures = mcpFailuresInScope(
+    useAtomValue(mcpFailuresByEnvironmentAtom),
+    environmentId,
+    projectScoped ? projects.map((project) => project.id) : null,
+  );
+  const checkouts = projectCheckouts(
+    environmentId,
+    failures.length
+      ? groups.map((group) => ({ label: group.displayName, projects: group.memberProjects }))
+      : [],
+  );
   const configs = settings?.mcpServers ?? {};
   const names = new Set(Object.keys(configs));
   // Coder: no sign-in starts once a server is added; T3 holds no MCP sign-ins (#47943 is cut).
   const servers = useMcpServerDialog({ environmentId, names });
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  // The selected project on this environment: one entry, or one per checkout it has here.
-  const projects = projectScoped
-    ? scope.members.filter((member) => member.environmentId === environmentId)
-    : [];
   const canChange = canManage && canWriteSettings && settings !== null;
   // The environment's servers are environment-wide, like the other settings a project can't change.
   const canEdit = canChange && !projectScoped;
@@ -142,26 +138,13 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
     <SettingsPageContainer>
       {canManage && settings && failures.length > 0 ? (
         <SettingsSection id="mcp-failures" title={gt`Needs attention`}>
-          {failures.map(({ name, instanceId, provider, canDisable, definedBy, projectId }) => {
+          {failures.map((failure) => {
+            const { name, provider, definedBy, projectId } = failure;
             const checkout = projectId ? checkouts.get(projectId) : undefined;
-            const projectTransport = projectId
-              ? settings.projectSettingsOverrides[projectId]?.mcpServers?.[name]?.transport
-              : undefined;
-            const config = definedBy === "settings" ? configOf(configs, name) : undefined;
-            const source = config
-              ? { transport: config.transport }
-              : definedBy === "project" && projectId && projectTransport
-                ? {
-                    projectId,
-                    projectLabel: checkout?.workspaceRoot ?? projectId,
-                    transport: projectTransport,
-                  }
-                : definedBy === "agent" && canDisable && !isT3McpServer(settings, name)
-                  ? ("agent" as const)
-                  : null;
+            const source = mcpFailureSource(settings, failure);
             return (
               <SettingsRow
-                key={JSON.stringify([instanceId, name, definedBy, projectId])}
+                key={mcpFailureKey(failure)}
                 title={
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2">
                     <span className="flex min-w-0 items-center gap-2">
@@ -190,6 +173,11 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
                         environmentId={environmentId}
                         name={name}
                         source={source}
+                        projectLabel={
+                          definedBy === "project"
+                            ? (checkout?.workspaceRoot ?? projectId ?? undefined)
+                            : undefined
+                        }
                         disabled={definedBy === "project" ? !canWriteSettings : !canEdit}
                       />
                     </EditControl>
@@ -248,9 +236,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
       {canManage ? (
         <AgentMcpServerRows
           environmentId={environmentId}
-          configs={configs}
-          serversOff={settings?.disabledAgentMcpServers ?? []}
-          projectOverrides={settings?.projectSettingsOverrides ?? {}}
+          settings={settings}
           canSwitch={canWriteSettings && settings !== null && !projectScoped}
           canAdd={canEdit}
           editDisabledReason={editDisabledReason}
@@ -387,18 +373,14 @@ function RemoveMcpServer({
   environmentId,
   name,
   source,
+  projectLabel,
   disabled,
   compact,
 }: {
   readonly environmentId: EnvironmentId;
   readonly name: string;
-  readonly source:
-    | "agent"
-    | {
-        readonly transport: McpServerConfig["transport"];
-        readonly projectId?: ProjectId;
-        readonly projectLabel?: string;
-      };
+  readonly source: McpServerSource;
+  readonly projectLabel?: string | undefined;
   readonly disabled: boolean;
   readonly compact?: boolean;
 }) {
@@ -406,21 +388,11 @@ function RemoveMcpServer({
   const m = useMessages();
   const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const [removing, setRemoving] = useState<"confirm" | "busy" | null>(null);
-  const removeServer = async () => {
-    if (source === "agent") {
-      return save({
-        environmentId,
-        input: { patch: { setAgentMcpServerOff: { name, off: true } } },
-      });
-    }
-    const patch = source.projectId
-      ? { removeProjectMcpServer: { projectId: source.projectId, name } }
-      : { mcpServers: { [name]: null } };
-    return save({ environmentId, input: { patch } });
-  };
   const remove = async () => {
     setRemoving("busy");
-    const result = await removeServer();
+    const result = await removeMcpServer(name, source, {
+      save: (patch) => save({ environmentId, input: { patch } }),
+    });
     setRemoving(null);
     toastManager.add(
       result._tag === "Failure"
@@ -455,17 +427,10 @@ function RemoveMcpServer({
           <AlertDialogHeader>
             <AlertDialogTitle>{gt`Remove ${{ server: name }}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {source !== "agent" && source.projectLabel ? (
-                <span className="block break-all">{source.projectLabel}</span>
-              ) : null}
-              {source === "agent" ? (
-                <T>
-                  Agents in T3 Coder will stop loading this server. The original config stays in
-                  place. You can turn it back on under Found in your agents.
-                </T>
-              ) : (
-                <T>Agents stop getting it from T3 Coder.</T>
+              {projectLabel === undefined ? null : (
+                <span className="block break-all">{projectLabel}</span>
               )}
+              {m(removeMcpServerCopy(source))}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -558,10 +523,9 @@ function McpServerRow({
           name={name}
           source={{
             transport: config.transport,
-            ...(project === undefined
-              ? {}
-              : { projectId: project.id, projectLabel: project.workspaceRoot }),
+            ...(project === undefined ? {} : { projectId: project.id }),
           }}
+          projectLabel={project?.workspaceRoot}
           disabled={!canEdit}
           compact
         />
@@ -721,20 +685,22 @@ function EditControl({
   );
 }
 
+const NO_AGENT_SERVER_SETTINGS = {
+  disabledAgentMcpServers: [],
+  mcpServers: {},
+  projectSettingsOverrides: {},
+} satisfies Partial<ServerSettings>;
+
 function AgentMcpServerRows({
   environmentId,
-  configs,
-  serversOff,
-  projectOverrides,
+  settings,
   canSwitch,
   canAdd,
   editDisabledReason,
   onImport,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly configs: Readonly<Record<string, McpServerConfig>>;
-  readonly serversOff: ReadonlyArray<string>;
-  readonly projectOverrides: ServerSettings["projectSettingsOverrides"];
+  readonly settings: ServerSettings | null;
   readonly canSwitch: boolean;
   readonly canAdd: boolean;
   readonly editDisabledReason: string | undefined;
@@ -745,17 +711,10 @@ function AgentMcpServerRows({
     serverEnvironment.agentMcpServers({ environmentId, input: {} }),
     useMessages(),
   );
-  const [agentFilter, setAgentFilter] = useState<string>("all");
+  const [agentFilter, setAgentFilter] = useState<string>(ALL_AGENTS);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
-  const isOff = (name: string) =>
-    isAgentMcpServerOff(
-      {
-        disabledAgentMcpServers: serversOff,
-        mcpServers: configs,
-        projectSettingsOverrides: projectOverrides,
-      },
-      name,
-    );
+  const ownSettings = settings ?? NO_AGENT_SERVER_SETTINGS;
+  const configs = ownSettings.mcpServers;
   // The dimmed row and "Turn on" carry the off state; status text would widen the action column.
   const turnedOff = (name: string) => (
     <EditControl disabledReason={editDisabledReason}>
@@ -821,25 +780,11 @@ function AgentMcpServerRows({
     );
   }
   const names = new Set(Object.keys(configs));
-  // The agents found, once each, in the order they first appear.
-  const agents = [
-    ...new Map(
-      query.data.servers
-        .flatMap((server) => server.sources)
-        .map((source) => [source.driver, source]),
-    ).values(),
-  ];
-  const shown = agents.some((source) => source.driver === agentFilter) ? agentFilter : "all";
-  const servers = sortAgentMcpServers(
-    query.data.servers.filter(
-      (server) => shown === "all" || server.sources.some((source) => source.driver === shown),
-    ),
-    configs,
+  const { agents, shown, servers, unlisted } = agentMcpServerList(
+    query.data.servers,
+    ownSettings,
+    agentFilter,
   );
-  // A disabled server may come from a file T3 doesn't read, such as a plugin's.
-  const found = new Set(query.data.servers.map((server) => server.name));
-  const unlisted =
-    shown === "all" ? serversOff.filter((name) => isOff(name) && !found.has(name)) : [];
   if (servers.length === 0 && unlisted.length === 0) {
     return section(
       <SettingsRow
@@ -859,7 +804,7 @@ function AgentMcpServerRows({
       >
         <SelectTrigger aria-label={gt`Show servers from`} className="min-w-40" size="sm">
           <SelectValue>
-            {shown === "all" ? (
+            {shown === ALL_AGENTS ? (
               <T>All agents</T>
             ) : (
               <AgentOption source={agents.find((source) => source.driver === shown)} />
@@ -867,7 +812,7 @@ function AgentMcpServerRows({
           </SelectValue>
         </SelectTrigger>
         <SelectPopup>
-          <SelectItem value="all">
+          <SelectItem value={ALL_AGENTS}>
             <T>All agents</T>
           </SelectItem>
           {agents.map((source) => (
@@ -903,7 +848,7 @@ function AgentMcpServerRows({
         {servers.map((server, index) => {
           const added = isAgentMcpServerInT3(server, configs);
           const unsupported = server.transport === undefined;
-          const off = isOff(server.name);
+          const off = isAgentMcpServerOff(ownSettings, server.name);
           const quiet = added || unsupported || off;
           const compactSources = formatAgentSourcesCompact(server.sources);
           const detailSources = formatAgentSourcesDetail(server.sources);

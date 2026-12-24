@@ -712,10 +712,13 @@ export function SettingsLoadingNotice() {
 }
 
 export function SettingsPageContainer({
+  banner,
   children,
   className,
   width = "readable",
 }: {
+  /** Goes above the scope sentence. */
+  banner?: ReactNode;
   children: ReactNode;
   className?: string;
   width?: WorkspacePageWidth;
@@ -747,6 +750,7 @@ export function SettingsPageContainer({
         data-settings-page-scroll
       >
         <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
+          {banner}
           <SettingsScopeSentence />
           {children}
         </WorkspacePageContainer>

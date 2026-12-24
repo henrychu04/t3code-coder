@@ -17,10 +17,13 @@ In [multi-repo projects](./multi-repo-projects.md), use the repository picker be
 
 ## Workspace files
 
-Open files from agent file links, the file picker, or the Diff pane to read or edit them beside the conversation. Files are read from and saved to the Coder workspace.
+Open files from agent file links, the file picker, or the Diff pane to read or edit them. Files are read from and saved to the Coder workspace.
+
+A file link in the chat opens in a dialog, so the right panel keeps what it was showing. **Open in panel** moves the file beside the conversation, and folder links always open there. To open files in the panel every time, change **Settings → Chat → Open file links in**.
 
 - Supports syntax-highlighted code/JSON, rendered and raw views for Markdown, HTML, CSV, and TSV, PDF previews, and ZIP browsing. If a file exceeds the preview download limit, select **Load anyway**.
 - Files outside the workspace open read-only.
+- Edits save on their own. If an agent changes the same file while you edit it, T3 Code keeps both texts and asks which one to use.
 
 ## Inline review comments
 

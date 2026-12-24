@@ -6,8 +6,10 @@ import type * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
-import { claudeSettingsPaths } from "../../provider/Drivers/ClaudeSkills.ts";
-import { readClaudeLaunchArgSettings } from "./ClaudeAdapterSupport.ts";
+import {
+  claudeSettingsPaths,
+  readClaudeLaunchArgSettings,
+} from "../../provider/Drivers/ClaudeSkills.ts";
 
 export interface ClaudeBypassAvailability {
   readonly bypassDisabled: boolean;
