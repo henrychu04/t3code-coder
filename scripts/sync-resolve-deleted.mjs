@@ -60,15 +60,15 @@ const DELETED_PATHS = {
   // Preview and browser: no in-app browser, preview panel, or headless browser automation.
   // web's browser/ keeps only useOpenInSystemBrowser.ts (#44452), useOpenLink.ts, and webUrl.ts
   // (#36392), and components/preview/ only the panel shell, the resize handle, and thumb-button
-  // handling (#30882). The server's preview/ keeps PortScanner.ts for port discovery, and the
-  // preview state modules keep only its atoms and loopback checks.
+  // handling (#30882). The server's preview/ keeps PortScanner.ts and its worker for port discovery,
+  // and the preview state modules keep only its atoms and loopback checks.
   "preview and browser": [
     "apps/server/src/mcp/PreviewAutomationBroker.ts",
     "apps/server/src/htmlRender/headlessChrome.ts",
     "apps/server/src/htmlRender/HtmlRender.test.ts",
     "apps/server/src/mcp/toolkits/preview/",
     "apps/server/src/mcp/toolkits/previewControls/",
-    /^apps\/server\/src\/preview\/(?!PortScanner\.)/,
+    /^apps\/server\/src\/preview\/(?!PortScanner\.|procSocketOwners\.)/,
     /^apps\/web\/src\/browser\/(?!useOpenInSystemBrowser\.ts$|useOpenLink\.ts$|webUrl\.ts$)/,
     "apps/web/src/components/preview/",
     "apps/web/src/components/settings/IntegrationsSettings.tsx",
@@ -1244,6 +1244,7 @@ const DELETED_PATHS = {
     "apps/server/src/orchestration-v2/RunMetrics.ts",
     "apps/server/src/persistence/Migrations/152_GuestShareLookupIndex.ts",
     "apps/server/src/persistence/Migrations/153_RunUpdatedEventIndex.ts",
+    "apps/server/src/persistence/Migrations/177_ProviderAutoUpdateReleases.ts",
     "apps/web/src/components/pullRequest/PullRequestArtifactsTab.tsx",
     "apps/web/src/components/settings/AuthorizedClientsSettings.browser.test.tsx",
     "apps/web/src/components/settings/CaptureShortcutConfig.tsx",

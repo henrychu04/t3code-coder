@@ -1636,7 +1636,8 @@ checks that every name here still exists and that every modified upstream file i
   31, 32, 41, and T3 Connect's device approval 090–091, #36419), peer links (070, 071, 120),
   Linear's bindings (097, #19274), its teams and accounts (103 and 109, #40023 and #39179), agent
   feedback (108 and 121, #35871), Home Screen widgets (148 and 149, #56206 and #56597), the guest
-  share index (152), and the usage history index (153) keep their IDs and create nothing. Of
+  share index (152), the usage history index (153), and automatic provider updates (177, #62932)
+  keep their IDs and create nothing. Of
   upstream's scanning migrations, only 139 prefetches pages here. Entries
   are `() => import()` loaders as upstream's (#57461), and the omitted ones share
   `omittedMigration`; the bundle inlines them. `CoderMigrationHistory.ts` finishes the
@@ -1977,7 +1978,8 @@ them, the file is named here.
   provides `AssetSigner`. With no session scopes,
   scheduled task lists show every webhook URL.
 - **Browser preview and devices.** No in-app browser, preview panel, mini-player, preview MCP
-  toolkits, device hosts, or agent device shim (port discovery stays: `preview/PortScanner.ts`); provider-core's device instructions never reach an
+  toolkits, device hosts, or agent device shim (port discovery stays: `preview/PortScanner.ts` and its
+  worker `procSocketOwners.raw.cjs`); provider-core's device instructions never reach an
   agent. Without browser preview, `composerDraftStore.ts` keeps no empty draft alive for an open
   page, `mergeDirectPreviewAnnotation` is not carried, and `attachmentStore.ts` deletes no agent
   preview recordings (#29853). Deleting a thread clears its
@@ -2692,8 +2694,8 @@ them, the file is named here.
     contracts `server.ts`, `settings.ts`, and `rpc.ts`).
   - The MCP gateway's relay for Claude's command servers and its refresh in open threads (#59040,
     #62509: `ClaudeAdapter.ts`, `ClaudeAdapterSupport.ts`, `ProviderSessionManager.ts`,
-    provider-core `mcpSession.ts`, shared `serverSettings.ts`), and the gateway and Simlock pools
-    leaving Labs (#64068). #62514's retry of a server that failed to connect is carried without its
+    provider-core `mcpSession.ts`, shared `serverSettings.ts`), and the gateway leaving Labs (#64068;
+    its removal of `simlockDeviceHostsEnabled` is taken). #62514's retry of a server that failed to connect is carried without its
     Claude in Chrome part, with `ClaudeCli.ts` sending `mcpServers` in `initialize`
     (`mcpServersDelivery`, `--await-initialize`), as the SDK does.
   - LAN and Tailscale listeners for linked devices (#62720, #64023, #62693), remote managed policy
