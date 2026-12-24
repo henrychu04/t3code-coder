@@ -299,7 +299,7 @@ conversations are kept. Databases created before this shrank automatically still
 space on disk until a one-time offline repair returns it and turns on automatic shrinking.
 **Settings → Maintenance** suggests the repair when at least 1 GiB can be reclaimed.
 
-Select **Reclaim**. T3 Code checks for free disk space in the workspace, then stops the helper,
+Select **Reclaim**. T3 Coder checks for free disk space in the workspace, then stops the helper,
 repairs the database, and connects the workspace again. It is offline while the repair runs, and
 running agents stop. While it runs the workspace shows as not responding; it reconnects on its
 own after the repair, or as soon as you switch back to the window. If the repair fails, Settings

@@ -524,7 +524,9 @@ checks that every name here still exists and that every modified upstream file i
 - `workspace/WorkspaceFileSystem.ts`, `WorkspaceEntries.ts`, `WorkspaceSearchIndex.ts`: a folder
   listing returns at most `MAX_PROJECT_DIRECTORY_ENTRIES` children, because a larger reply ends the
   helper connection.
-- Office document text (#21358): `apps/coder-helper/src/bin.ts` dispatches upstream's
+- Office document text (#21358, #62915): the helper build copies BetterOffice's DOCX, XLSX, and PPTX
+  WebAssembly engines beside the bundle (`copyOfficeEngines` in `apps/coder-helper/src/build.ts`),
+  where `officeText.ts` looks for them. `apps/coder-helper/src/bin.ts` dispatches upstream's
   `__document-text` argument and imports only the worker on that path (the stdio runtime in
   `helper.ts` loads lazily); `DocumentText.ts` runs that `bin.ts` from source or the bundle
   (`import.meta.url`); `coderServer.ts` provides `DocumentText.layer`, and `ProviderHostLive`
@@ -683,8 +685,9 @@ checks that every name here still exists and that every modified upstream file i
 - Settings → Tools (#47948) is carried without #47943's MCP gateway and its OAuth sign-ins.
   `ToolsSettingsPanel.tsx` lists the servers in settings, with upstream's statuses short of the
   sign-in ones, reads the providers permission from the scope itself, and starts no sign-in after
-  an add; `McpServerDialog.tsx` and `mcpServerForm.logic.ts` have no sign-out or OAuth client
-  fields. Where upstream says every agent gets a server, both name Claude Code and Codex, and
+  an add; `McpServerDialog.tsx`, client-runtime `mcpServerForm.ts`, and its
+  `toolsSettings.ts` have no sign-out, OAuth client fields, gateway rows, or **Start with every
+  Claude session** switch (#59040, #64068). Where upstream says every agent gets a server, both name Claude Code and Codex, and
   Kilo Code for a command server (Pi gets none), and a command server "Runs in the workspace".
   `CoderWsRpcGroup` carries `tools.agentMcpServers` and `mcpGateway.serverIcons`, which
   `ws.ts` serves from settings' HTTP servers through `McpServerIcons.ts` without a token
@@ -1333,7 +1336,7 @@ checks that every name here still exists and that every modified upstream file i
 
 ### Web chat, composer, and files
 
-- `browser/useOpenLink.ts` and `browser/webUrl.ts` (#36392) are the only carried files of web's cut
+- `browser/useOpenLink.ts` (#36392) and `browser/useOpenInSystemBrowser.ts` are the only carried files of web's cut
   `browser/`: upstream's link opener without the in-app browser preview, sending every link to the
   system browser through `shell.openExternal`, which opens only what `isWebUrl` accepts.
 - `ChatView.tsx`: no browser or device panels, mini-player, automatic machine placement,
@@ -1606,6 +1609,14 @@ checks that every name here still exists and that every modified upstream file i
   account" term, #44547); Source Control appends GitLab workspace status; update checks and the health interval do not mention model catalog updates.
 - `ProviderInstanceCard.tsx`, `ProviderSettingsPanel.tsx`, and `ProviderSettingsForm.tsx` keep the
   plain value and `SecretInput` for environment and secret fields (no secret sources).
+- Client-runtime's provider settings modules (#62888), which upstream shares with mobile, carry what
+  the web page uses: `providerInstanceSettings.ts` has no managed policy, sign-in, account setup,
+  managed ACP binaries, or session scopes; `providerEnvironmentVariables.ts` keeps two helpers and no
+  variable editor; `providerSettingsForm.ts` has no secret references; and `state/newThreadProject.ts`
+  (#62732) checks no managed policy. `pullRequestActivityFilter.ts` keeps only the comment rules the
+  web reads (#36318).
+- Labs' Beta section carries **Delete old tool calls** (#63120), off by default; `coderEnvironment.ts`
+  advertises `deleteOldToolCalls`.
 - Background activity uses upstream's profiles without power-monitor intervals or lock pauses.
   `hooks/useEnvironmentDisconnectDelay.ts` keeps only `useEnvironmentStateHeldFor`.
 - Scheduled tasks: no "On webhook" option, URL, token rotation, signature, filter, replay, or
@@ -2569,10 +2580,7 @@ them, the file is named here.
     agents run in Linux workspaces, and the fork has no `ffi-rs`. `windowsProcessEnvironment.ts`,
     `windowsTcpListeners.ts`, `PortScanner.ts`, and `terminal/Manager.ts` keep the form from before
     them.
-  - GitHub's merge queue (#53898: contracts and source-control-core `mergeQueue`,
-    `PullRequestService.ts`, `PullRequestDetailPanel.tsx`, `PullRequestActionsMenu.tsx`, and
-    client-runtime `state/pullRequests.ts`, whose `clearDisabledAutoMerge` clears the merge method
-    only), Claude in Chrome (#52256: `ClaudeAdapter.ts`), theme
+  - Claude in Chrome (#52256: `ClaudeAdapter.ts`), theme
     routing for Codex (#53642: `CodexDeveloperInstructions.ts`, provider-core
     `orchestrationInstructions.ts`), the Browser's spaced addresses (#53865), SSH discovery past
     tunnels (#55552: shared `HostProcess.ts`), Connect host wake-up (#53817: client-runtime
@@ -2676,6 +2684,44 @@ them, the file is named here.
     SSH hosts (#60407: `serverOwnerMachine.ts`).
   - Upstream's GitHub and Forgejo live change feeds stay out of the pull request watch:
     `PullRequestService.ts` polls checks for GitLab.
+- From the 6620d0316d sync (reverted whole in upstream's context, except where a carried part is
+  named):
+  - Tiered telemetry and client error reports (#56412, #63468: `DefectReporter.ts`,
+    `RenderErrorBoundary.tsx`, `ProviderEventIngestor.ts`, `RunExecutionService.ts`,
+    `serverRuntimeStartup.ts`, `Sqlite.ts`, `CodexProvider.ts`, `ws.ts`, the settings page, and
+    contracts `server.ts`, `settings.ts`, and `rpc.ts`).
+  - The MCP gateway's relay for Claude's command servers and its refresh in open threads (#59040,
+    #62509: `ClaudeAdapter.ts`, `ClaudeAdapterSupport.ts`, `ProviderSessionManager.ts`,
+    provider-core `mcpSession.ts`, shared `serverSettings.ts`), and the gateway and Simlock pools
+    leaving Labs (#64068). #62514's retry of a server that failed to connect is carried without its
+    Claude in Chrome part, with `ClaudeCli.ts` sending `mcpServers` in `initialize`
+    (`mcpServersDelivery`, `--await-initialize`), as the SDK does.
+  - LAN and Tailscale listeners for linked devices (#62720, #64023, #62693), remote managed policy
+    refresh (#62725), T3 Connect sign-in recovery (#56953: `useSystemComposerBanners.tsx`), agent
+    feedback on resumed and compacted turns (#63605), and a failed provider sign-in's recovery
+    (#62545: `ProviderAuthService.ts`).
+  - Find in published visuals (#55354: `HtmlRender.ts`, `ThreadFind.ts`, `threadFindHighlights.ts`,
+    `TimelineAssistantRows.tsx`), which reads text through the headless browser that is not carried.
+  - The desktop app's **Copy file** (#63576: `useFileDownload.ts`, `fileContextMenu.ts`,
+    `FileBrowserPanel.tsx`, `MarkdownFileLink.tsx`, `ChatMarkdown.tsx`, `MediaActions.tsx`,
+    `WorkflowsPage.tsx`, client-runtime `mediaActions.ts`), its preview DevTools (#63981:
+    `closeRightPanel.ts`), and its macOS notification workaround (#63629, #63198:
+    `ThreadNotificationCoordinator.tsx`).
+  - macOS process environments through `ffi-rs` (#63250: `PortScanner.ts`, `agentScope.ts`): agents
+    run in Linux workspaces.
+  - The shell probe beside module loading (#63185: `serverStartup.ts`, `server.ts`): the helper
+    reads no login shell at startup.
+  - The 2 GB hint for direct connections (#62495: `composerAttachmentFiles.ts`,
+    `useComposerAttachmentIntake.ts`, client-runtime `state/attachments.ts`): every upload goes
+    through the gateway.
+  - GitHub's checks shared with a running detail read (#62534: `PullRequestService.ts`) and a CLI's
+    database connection (#61921: `Sqlite.ts`).
+  - The linked-thread half of opening a message's or task's source thread (#62957:
+    `useThreadLifecycle.tsx`, `ThreadRelationshipsControl.tsx`, `ScheduledTasksSettings.tsx`): a
+    thread in a workspace this browser is not connected to stays closed.
+  - `FilePreviewDialog.tsx` (#63563) has no local editors or open-in keybinding.
+  - Upstream's per-package Vite+ test tasks (#63523, #63599, #63812); each package keeps its `test`
+    script.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
