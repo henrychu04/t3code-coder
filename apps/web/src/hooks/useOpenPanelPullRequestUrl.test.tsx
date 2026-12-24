@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../state/entities", () => ({
   useProject: () => state.project,
-  useServerConfigs: () => new Map(),
+  useServerConfigEnvironmentIds: () => new Set(),
 }));
 vi.mock("../state/query", () => ({
   useEnvironmentQuery: (input: unknown) => {
