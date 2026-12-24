@@ -16,7 +16,7 @@ export const SCHEDULED_TASK_TEMPLATES: ReadonlyArray<ScheduledTaskTemplate> = [
     id: "dependency-check",
     badge: msg("Daily at 02:00"),
     title: msg("Nightly dependency check"),
-    description: msg("Update outdated dependencies and open a PR if tests pass."),
+    description: msg("Update outdated dependencies and open an MR if tests pass."),
     schedule: { type: "fixed_time", timeOfDay: "02:00", weekdays: [0, 1, 2, 3, 4, 5, 6] },
   },
   {
