@@ -98,6 +98,8 @@ export const sourceControlMediaResponse = Effect.fn(
     url: asset.url,
     headers: forwarded,
     ...(repository === undefined ? {} : { repository }),
+    // Coder: GitLab's fallback runs `glab` in the repository the media was minted for.
+    cwd: asset.cwd,
   });
   // Where the server holds no credential for it, the client loads the URL as it would unproxied.
   if (response === null) return HttpServerResponse.redirect(asset.url, { status: 302, headers });

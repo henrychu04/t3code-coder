@@ -36,6 +36,8 @@ const FORWARDED_RESPONSE_HEADERS = new Set([
   "content-type",
   "etag",
   "last-modified",
+  // Source control media the workspace cannot read sends the browser to the media's own URL.
+  "location",
   "vary",
 ]);
 

@@ -48,7 +48,8 @@ function fetchWith(
   const status = Effect.gen(function* () {
     const fetchMedia = yield* GitLabMediaFetch.make;
     let status: number | undefined;
-    for (let i = 0; i < times; i++) status = (yield* fetchMedia({ url, headers: {} }))?.status;
+    for (let i = 0; i < times; i++)
+      status = (yield* fetchMedia({ url, headers: {}, cwd: "/repo" }))?.status;
     return status;
   }).pipe(Effect.provide(layer), Effect.scoped);
   return { status, requests, lookups: () => lookups };

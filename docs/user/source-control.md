@@ -93,8 +93,8 @@ that point. Checkpoints are the local, workspace-side safety net; nothing is pus
 
 ## GitLab access
 
-Run `glab auth login` in the workspace. On GitLab 17.4 and later the workspace helper uses that
-host's saved login to load images and videos uploaded to private merge requests over HTTPS.
+Run `glab auth login` in the workspace. On GitLab 17.4 and later the workspace helper uses
+your `glab` login to load images and videos uploaded to private merge requests over HTTPS.
 Older GitLab versions may show those uploads as unavailable. Credentials stay in the workspace.
 
 GitLab write actions run directly. If workspace policy or

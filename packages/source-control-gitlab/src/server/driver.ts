@@ -8,8 +8,8 @@ import * as Layer from "effect/Layer";
 import { definition } from "../shared/definition.ts";
 
 import * as GitLabCli from "./GitLabCli.ts";
+import * as GitLabCliMediaFetch from "./GitLabCliMediaFetch.ts";
 import * as GitLabCredentials from "./GitLabCredentials.ts";
-import * as GitLabMediaFetch from "./gitLabMediaFetch.ts";
 import * as GitLabPullRequestCli from "./GitLabPullRequestCli.ts";
 import * as GitLabIssueTracker from "./GitLabIssueTracker.ts";
 import * as GitLabPullRequestProvider from "./GitLabPullRequestProvider.ts";
@@ -24,7 +24,8 @@ const makeInstance = Effect.all({
   sourceControl: GitLabSourceControlProvider.make,
   discovery: Effect.succeed(GitLabSourceControlProvider.discovery),
   pullRequests: GitLabPullRequestProvider.make,
-  fetchMedia: GitLabMediaFetch.make,
+  // Coder: upstream's fetch with a `glab api` fallback.
+  fetchMedia: GitLabCliMediaFetch.make,
   issues: GitLabIssueTracker.make,
 });
 

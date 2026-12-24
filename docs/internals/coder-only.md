@@ -1082,7 +1082,12 @@ checks that every name here still exists and that every modified upstream file i
   links and reference autolinks (#30418, #30524) and its private uploads support (#23501).
   `server/gitLabMediaFetch.ts` streams the uploads API response with the host's workspace
   `glab` login from `GitLabCredentials.ts`, withholding authentication on cross-origin redirects.
-  This replaces the fork's buffered CLI request. `shared/gitLabMedia.ts` also handles direct,
+  Where it cannot read an upload, fork-only `server/GitLabCliMediaFetch.ts` runs a buffered
+  `glab api` in the media's repository (`SourceControlMediaRequest.cwd`): a login held only in an
+  environment token, a separate API host, or a GitLab whose private CA or proxy only `glab` trusts.
+  When that fails too, the browser is sent to the upload's own URL, so the gateway forwards
+  `location`. Uploads on a plain `http://` GitLab load from their own host, as upstream.
+  `shared/gitLabMedia.ts` also handles direct,
   already-encoded uploads API paths and resolves legacy short `/uploads/` paths under the project.
   The package exports `server/GitLabCli`, which `ws.projects.test.ts` stubs.
 - `GitLabCli.ts` fixes bugs still in upstream (checked against upstream 7b52a9bfdb): merge
@@ -1549,6 +1554,8 @@ checks that every name here still exists and that every modified upstream file i
   helper session, where upstream uses its HTTP snapshot route.
 - Mobile's steady thread list (#34596) is not carried: no `state/steadyShells.ts`, its `shell.ts`
   re-export, or `threadCommands.ts`'s `rowActionsAtom`; `threadInbox.ts`'s stale-exit fix is.
+  `state/runtime.ts` has no `queryConnectionAtoms` (#59475): a successful resume probe publishes no
+  new connection state here, so no query refetches for it.
 - `state/server.ts` (client-runtime) and the web provider list stay limited to the helper's methods
   and the four drivers (`isCoderProviderDriver`); `providerClients.ts` registers only those, and the
   Add provider dialog shows all four with no "Show more" fold or ACP Registry search (#25753).

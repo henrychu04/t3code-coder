@@ -23,6 +23,8 @@ export interface SourceControlMediaRequest {
   readonly headers: Readonly<Record<string, string>>;
   /** `owner/name` of the change request the media is in, else of the checkout it was shown in. */
   readonly repository?: string;
+  /** Coder: the repository the media was minted for, whose `glab` login the fallback read uses. */
+  readonly cwd: string;
 }
 
 export interface SourceControlDriverInstance {
