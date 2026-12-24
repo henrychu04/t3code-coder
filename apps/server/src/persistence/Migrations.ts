@@ -647,26 +647,27 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   // One transaction per migration: an index build on a large database can take minutes, and a
   // restart then resumes after the last finished migration instead of rolling all of them back.
   const executedMigrations: Array<readonly [id: number, name: string]> = [...previewMigrations];
-  // Coder: only 139 of upstream's three scanning migrations does any work here.
-  if (latestRecordedId > 0 && pending.some(([id]) => id === 139)) {
-    yield* migrationPrefetch().pipe(
-      Effect.flatMap((prefetch) => prefetch ?? Effect.void),
-      Effect.scoped,
-    );
-  }
-  for (const [index, [id, name]] of pending.entries()) {
-    if (latestRecordedId > 0) {
-      // Coder: literal log messages; shared `databaseMigrationLog.ts` and the started line serve
-      // only the desktop's readiness wait (#35056), which is not carried.
-      yield* Effect.log(`Upgrading database (${index + 1} of ${pending.length})`).pipe(
-        Effect.annotateLogs({
-          migration: `${id}_${name}`,
-          progress: `${index + 1} of ${pending.length}`,
-        }),
-      );
+  yield* Effect.gen(function* () {
+    // Coder: only 139 of upstream's three scanning migrations does any work here.
+    const prefetch =
+      latestRecordedId > 0 && pending.some(([id]) => id === 139)
+        ? yield* migrationPrefetch()
+        : undefined;
+    for (const [index, [id, name]] of pending.entries()) {
+      if (latestRecordedId > 0) {
+        // Coder: literal log messages; shared `databaseMigrationLog.ts` and the started line serve
+        // only the desktop's readiness wait (#35056), which is not carried.
+        yield* Effect.log(`Upgrading database (${index + 1} of ${pending.length})`).pipe(
+          Effect.annotateLogs({
+            migration: `${id}_${name}`,
+            progress: `${index + 1} of ${pending.length}`,
+          }),
+        );
+      }
+      if (index === 0 && prefetch) yield* prefetch;
+      executedMigrations.push(...(yield* run({ loader: makeMigrationLoader(id) })));
     }
-    executedMigrations.push(...(yield* run({ loader: makeMigrationLoader(id) })));
-  }
+  }).pipe(Effect.scoped);
   const migrations = executedMigrations.map(([id, name]) => `${id}_${name}`);
   yield* migrations.length === 0
     ? Effect.logDebug("Database schema is current")
