@@ -1058,6 +1058,8 @@ const make = Effect.gen(function* () {
     // reaches runs the helper bundle this gateway installed (`.t3-bundle-sha256`), which names the
     // waited run's own answer, so `resultRun` is always this task's.
     const resultRun = waited.resultRun ?? { runId: waited.runId, status: waited.status };
+    // Promoting queued sends can give several tasks one answer. Serialize only that answer
+    // through the first commit so late followers (including after restart) can reuse it.
     const { environmentId, threadId } = remote;
     const { runId, status } = resultRun;
     yield* resultLocks.withLock(

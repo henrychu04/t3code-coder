@@ -283,9 +283,9 @@
         "src/coder*.ts!",
         "src/provider/testFixtures/*.mjs",
         "src/**/testing/*.fixture.{mjs,sh}",
-        // Upstream's Story tests run through vite.coder.config.ts, not a test script Knip reads.
         // Coder: embedded by the helper build.
         "src/**/*.raw.cjs",
+        // Upstream's Story tests run through vite.coder.config.ts, not a test script Knip reads.
         "stories/*.story.ts",
       ],
     },
@@ -302,12 +302,6 @@
       "entry": ["test/fixtures/*.ts"],
       // Preserve the complete generated upstream protocol.
       "ignoreIssues": {
-        // Upstream helpers for mobile, shared settings and streaming views outside this build.
-        "packages/client-runtime/src/relativeTime.ts": ["exports", "nsExports"],
-        "packages/client-runtime/src/secretRequest.ts": ["exports", "nsExports"],
-        "packages/client-runtime/src/state/sharedSettings.ts": ["exports", "nsExports"],
-        "packages/client-runtime/src/wordDiffCoverage.ts": ["exports", "nsExports"],
-        "packages/shared/src/markdownStreamBlocks.ts": ["exports", "nsExports"],
         "src/_generated/**": ["exports", "types"],
       },
     },
