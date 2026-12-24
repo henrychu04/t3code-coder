@@ -2,7 +2,11 @@ import * as Equal from "effect/Equal";
 import { type M, useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
-import { isClearComposerCommand, parseSideChatCommand } from "@t3tools/shared/composerTrigger";
+import {
+  isClearComposerCommand,
+  isForkComposerCommand,
+  parseSideChatCommand,
+} from "@t3tools/shared/composerTrigger";
 import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
 import {
@@ -88,7 +92,7 @@ import type { TerminalContextDraft } from "../../lib/terminalContext";
 import {
   collectInlineContextIds,
   formatInlineContextReference,
-} from "../../lib/composerContextReferences";
+} from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import {
   asKnownContextRecord,
   buildMessageContext,
@@ -110,7 +114,11 @@ import {
 } from "./composerSend.logic";
 import { useMultipleModelSend } from "./useMultipleModelSend";
 import type { SideChatMessage } from "./useSideChat";
-import { type ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
+import {
+  FORK_UNAVAILABLE,
+  type ComposerDispatchMode,
+  type ForkLatest,
+} from "@t3tools/client-runtime/state/composer-dispatch";
 import {
   getUploadedAttachments,
   refreshExpiredAttachmentUploads,
@@ -256,8 +264,10 @@ interface ComposerSendInput {
   readonly keepFullHistory: boolean;
   /** `/clear` can arm a fresh session on this thread. */
   readonly freshSessionAvailable: boolean;
+  readonly onForkLatest: ForkLatest | undefined;
   readonly resumeCompactionTokens: number | null;
   readonly readPendingEnvironmentChange: DraftEnvironmentRouting["readPendingEnvironmentChange"];
+  readonly refreshBeforeSend: DraftEnvironmentRouting["refreshBeforeSend"];
   readonly pendingApprovals: PendingThreadRequests["pendingApprovals"];
   readonly respondingRequestIds: PendingThreadRequests["respondingRequestIds"];
   readonly activePendingUserInput: PendingThreadRequests["activePendingUserInput"];
@@ -345,8 +355,10 @@ export function useComposerSend(input: ComposerSendInput) {
     panelAnimationDurationMs,
     keepFullHistory,
     freshSessionAvailable,
+    onForkLatest,
     resumeCompactionTokens,
     readPendingEnvironmentChange,
+    refreshBeforeSend,
     pendingApprovals,
     respondingRequestIds,
     activePendingUserInput,
@@ -421,9 +433,39 @@ export function useComposerSend(input: ComposerSendInput) {
     // What the user pressed send on; uploads below can take a while, and a redirect must not
     // decline approvals for a draft that changed meanwhile.
     let promptAtSend = promptRef.current;
+    const isCurrentRouteThread = () => currentRouteThreadKeyRef.current === routeThreadKey;
+    if (
+      !queuedRunEdit.isEditing &&
+      !activePendingUserInput &&
+      pendingApprovals.length === 0 &&
+      isForkComposerCommand(promptAtSend) &&
+      !draftHasNonPromptContent(composerDraftTarget) &&
+      countPreparingComposerImages(composerTargetKey(composerDraftTarget)) === 0
+    ) {
+      const clearCommand = () => {
+        if (
+          promptRef.current !== promptAtSend ||
+          draftHasNonPromptContent(composerDraftTarget) ||
+          countPreparingComposerImages(composerTargetKey(composerDraftTarget)) > 0
+        )
+          return false;
+        setComposerDraftPrompt(composerDraftTarget, "");
+        if (isCurrentRouteThread()) {
+          promptRef.current = "";
+          composerRef.current?.resetCursorState();
+        }
+        return true;
+      };
+      if (!isCurrentRouteThread() || !onForkLatest) {
+        toastManager.add({ type: "info", title: m(FORK_UNAVAILABLE) });
+        return;
+      }
+      await onForkLatest(clearCommand);
+      return;
+    }
+
     // Read before any wait; the composer on screen may belong to another thread after it.
     let sendCtx = composerRef.current?.getSendContext();
-    const isCurrentRouteThread = () => currentRouteThreadKeyRef.current === routeThreadKey;
     // `/side` beats an open question and a plan follow-up, which would send the text to main.
     const sideChatCommand =
       sendCtx && !queuedRunEdit.isEditing ? parseSideChatCommand(promptAtSend) : null;
@@ -1808,15 +1850,27 @@ export function useComposerSend(input: ComposerSendInput) {
     if (draftStatus === "edited") reportDraftChangedBeforeSend();
     return { result, draftReady: draftStatus === "ready", sameRoute };
   };
+  const sendWithEnvironmentRefresh = async (...args: Parameters<typeof onSend>) => {
+    const refresh =
+      sendInFlightRef.current || readPendingEnvironmentChange() !== null
+        ? null
+        : refreshBeforeSend(isGitRepo);
+    if (refresh === null) return onSend(...args);
+    const { result, draftReady } = await waitBeforeSend(refresh);
+    if (!draftReady) return;
+    if (result === "changed") return reportDraftChangedBeforeSend();
+    if (result) return onSendLatest(...args);
+  };
+  const sendWithEnvironmentRefreshLatest = useStableCallback(sendWithEnvironmentRefresh);
   const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {
     args[0]?.preventDefault();
     const workspaceDefault =
       draftId && !sendInFlightRef.current ? readPendingWorkspaceDefault(draftId) : null;
-    if (workspaceDefault === null) return onSend(...args);
+    if (workspaceDefault === null) return sendWithEnvironmentRefresh(...args);
     const { result, draftReady, sameRoute } = await waitBeforeSend(workspaceDefault);
     if (result === "moved") reportDraftChangedBeforeSend();
     if (result === false || result === "moved" || !draftReady || !sameRoute) return;
-    return onSendLatest(...args);
+    return sendWithEnvironmentRefreshLatest(...args);
   };
   return { onSend: onSendWithRouting };
 }

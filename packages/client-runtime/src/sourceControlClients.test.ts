@@ -78,6 +78,16 @@ describe("sourceControlClients.parseChangeRequestUrl", () => {
   });
 });
 
+describe("sourceControlClients.parseCommitUrl", () => {
+  it("leaves a GitLab group page to no host, not even an any-host route", () => {
+    expect(
+      sourceControlClients.parseCommitUrl(
+        "https://gitlab.com/groups/gitlab-org/-/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      ),
+    ).toBeNull();
+  });
+});
+
 describe("sourceControlClients.isSameChangeRequest", () => {
   const linked = "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42";
 

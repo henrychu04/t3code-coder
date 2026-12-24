@@ -82,7 +82,7 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `thread.toggleRead` (unbound by default): Marks the focused thread's latest result read or unread.
 - `chat.citeSelection`: Cites the text selected in an assistant message, like clicking **Cite** (unbound by default).
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
-- `thread.recent.next` (`ctrl+tab`) / `thread.recent.previous` (`ctrl+shift+tab`): Switches between recently used threads in this window. A quick press returns to the previous thread; hold Ctrl to see the list, press Tab to move, and release to open (Escape cancels). Not bound by default, because browsers reserve `Ctrl+Tab`; bind another Ctrl shortcut in Settings. A binding without Ctrl switches straight to the previous thread.
+- To switch by visit history, assign shortcuts to `thread.recent.next` and `thread.recent.previous` in **Settings → Keybindings**. With a Ctrl shortcut, hold Ctrl to see the list, press Tab to move, then release Ctrl to open the selected thread. Press Escape to cancel.
 - `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./projects-and-threads.md#new-threads) or [without a project](./projects-and-threads.md#start-without-a-project).
 
 ## Reserved shortcuts

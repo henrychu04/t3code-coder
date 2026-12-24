@@ -7,6 +7,8 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const MESSAGE_HEADING_LEVEL = 3;
 
+// Coder: no guest view, so the reader is always the owner ("You").
+
 export function MessageAuthorHeading({ children }: { children: string }) {
   return <h3 className="sr-only select-none">{children}</h3>;
 }

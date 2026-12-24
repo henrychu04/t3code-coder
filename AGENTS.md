@@ -40,9 +40,10 @@ runtime boundary or syncing upstream.
    over stdio. T3 tools reach agents over the workspace file bridge, never an MCP server, because
    work Claude Code and Codex policies block custom MCP servers. The gateway subscribes to each
    helper's hub outbox and forwards calls between connected helpers per workspace link rules. A
-   hub transfer (a handoff's git bundle) moves in `CODER_HUB_TRANSFER_CHUNK_BYTES` chunks through
-   gateway memory, at most `CODER_HUB_TRANSFER_MAX_BYTES`, only over a link rule, and is refused
-   when the target is not connected.
+   hub transfer (a handoff's git bundle or No project folder) moves in
+   `CODER_HUB_TRANSFER_CHUNK_BYTES` chunks through gateway memory, at most
+   `CODER_HUB_TRANSFER_MAX_BYTES`, only over a link rule, and is refused when the target is not
+   connected.
 7. Codex, Claude Code, Pi, and Kilo Code are the only providers; they exist only in the workspace,
    and T3 never probes for or launches a local provider. Kilo Code runs through upstream's ACP
    Registry driver from its local `kilo acp` command only: no registry index, installs, or agent
@@ -91,6 +92,8 @@ and rate-limit errors stay.
   logic retained by the web/helper pair, including the named byte limits.
 - `packages/source-control-core`, `packages/source-control-gitlab`, `packages/source-control-testing`:
   upstream's source-control contracts, the GitLab driver, and its test host.
+- `packages/terminal-ghostty`: upstream's Ghostty terminal surface and its WebAssembly build, which
+  `apps/web` hosts.
 
 ## Verification
 
@@ -110,6 +113,7 @@ pnpm --filter @t3tools/coder-cli typecheck
 pnpm --filter @t3tools/provider-core --filter @t3tools/provider-pi --filter @t3tools/provider-testing typecheck
 pnpm --filter effect-acp --filter @t3tools/provider-acp --filter @t3tools/provider-acp-registry typecheck
 pnpm --filter @t3tools/source-control-core --filter @t3tools/source-control-gitlab --filter @t3tools/source-control-testing typecheck
+pnpm --filter @t3tools/terminal-ghostty typecheck
 pnpm build
 ```
 

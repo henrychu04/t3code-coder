@@ -1,6 +1,7 @@
+import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
-import type { ComposerAttachmentInsertion } from "../composerAttachmentInsertion";
+import type { ComposerAttachmentInsertion } from "@t3tools/client-runtime/composer-editor/attachment-insertion";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
 import {
@@ -90,7 +91,6 @@ import {
   type ComposerTrigger,
   type ComposerSubmissionIntent,
   collapseExpandedComposerCursor,
-  composerRequiresModifier,
   composerStateAtPromptEnd,
   detectComposerTrigger,
   expandCollapsedComposerCursor,
@@ -118,6 +118,7 @@ import {
   type ComposerImageAttachment,
   type DraftId,
   composerFileNeedsReattach,
+  composerDraftHasNonPromptContent,
   composerDraftHasUserContent,
   composerTargetKey,
   readComposerDraftPrompt,
@@ -169,6 +170,7 @@ import {
   type TerminalContextSelection,
 } from "../../lib/terminalContext";
 import {
+  environmentContextRecord,
   threadContextRecord,
   toKindScopedComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
@@ -194,7 +196,7 @@ import {
   insertInlineContextReference,
   inlineContextReferenceReplacement,
   leadingBoundary,
-} from "~/lib/composerContextReferences";
+} from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import {
   attachmentContextRecord,
   copyableAttachmentContextRecord,
@@ -204,7 +206,6 @@ import {
   terminalContextReference,
   terminalContextRecord,
   threadContextReference,
-  environmentContextRecord,
   environmentContextReference,
 } from "~/lib/composerContextRecords";
 import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
@@ -283,8 +284,10 @@ import {
   composerRunsDraftLocally,
   resolveComposerDispatchMode,
   type ComposerDispatchMode,
+  type ForkLatest,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 import {
+  providerSkillHasFile,
   providerSkillInstructions,
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
@@ -454,6 +457,7 @@ export interface ChatComposerProps {
   onToggleKeepFullHistory: () => void;
   sideChatAvailable?: boolean;
   sideChatDisabledReason?: string | null;
+  onForkLatest?: ForkLatest | undefined;
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   onFreshSession?: (() => void) | undefined;
   environmentUnavailable: {
@@ -1299,6 +1303,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     threadPullRequests,
     sideChatAvailable: props.sideChatAvailable === true,
     sideChatDisabledReason: props.sideChatDisabledReason ?? null,
+    forkAvailable: props.onForkLatest !== undefined,
     freshSessionAvailable: props.onFreshSession !== undefined,
     compactSlashCommandAvailable,
     slashCommandAtPromptStart,
@@ -1306,7 +1311,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProviderSkills:
       composerTrigger &&
       (activePendingProgress?.customAnswer ?? prompt)[composerTrigger.rangeStart] === ":"
-        ? selectedProviderSkills.filter((skill) => !skill.path.startsWith("acp://"))
+        ? selectedProviderSkills.filter(providerSkillHasFile)
         : selectedProviderSkills,
     selectedProviderSlashCommands,
     showSkillsInSlashMenu: settings.showSkillsInSlashMenu,
@@ -2157,14 +2162,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         return;
       }
-      if (item.command === "clear") {
-        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
-          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
-        });
-        if (applied) {
-          setComposerHighlightedItemId(null);
-          props.onFreshSession?.();
-        }
+      if (item.command === "clear" || item.command === "fork") {
+        const clearCommand = () => {
+          if (
+            !composerMountedRef.current ||
+            composerDraftTargetKeyRef.current !== composerDraftTargetKey ||
+            promptRef.current !== snapshot.value
+          )
+            return false;
+          const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "");
+          if (applied) setComposerHighlightedItemId(null);
+          return applied;
+        };
+        if (item.command === "fork") void props.onForkLatest?.(clearCommand);
+        else if (clearCommand()) props.onFreshSession?.();
         return;
       }
       if (item.command === "side" || item.command === "btw") {
@@ -2327,6 +2338,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     setComposerHighlightedSearchKey(composerMenuSearchKey);
   };
   const onComposerMenuItemHighlightedStable = useStableCallback(onComposerMenuItemHighlighted);
+  const onDismissComposerMenuStable = useStableCallback(() => {
+    dismissComposerTrigger(composerTrigger);
+  });
 
   const nudgeComposerMenuHighlight = (key: "ArrowDown" | "ArrowUp") => {
     if (composerMenuItems.length === 0) return;
@@ -2790,6 +2804,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     commandText: composerSendState.trimmedPrompt,
     holdsOnlyText: holdsNoAttachedContext && replyTo === null,
     sideChat: props.sideChatAvailable === true || (props.sideChatDisabledReason ?? null) !== null,
+    fork:
+      !isEditingQueuedMessage &&
+      pendingApprovals.length === 0 &&
+      incomingPendingUserInputs.length === 0 &&
+      !composerDraftHasNonPromptContent(composerDraft),
     freshSession: props.onFreshSession !== undefined,
   });
   const replyBannerItems: readonly ComposerBannerStackItem[] = replyTo
@@ -4131,6 +4150,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               >
                 <ComposerCommandMenu
                   listId={composerSuggestionListId}
+                  composerFormRef={composerFormRef}
                   items={composerMenuItems}
                   resolvedTheme={resolvedTheme}
                   isLoading={isComposerMenuLoading}
@@ -4139,6 +4159,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   activeItemId={activeComposerMenuItem?.id ?? null}
                   onHighlightedItemChange={onComposerMenuItemHighlightedStable}
                   onSelect={onSelectComposerItemStable}
+                  onDismiss={onDismissComposerMenuStable}
                 />
               </DeferredComposerCommandMenuLayer>
 

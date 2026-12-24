@@ -4,6 +4,7 @@ import * as ModelManifest from "./provider/ModelManifest.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import { FetchHttpClient } from "effect/http";
+import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
@@ -490,7 +491,9 @@ export const makeCoderRuntimeLayer = () => {
   const startedRuntime = Layer.mergeAll(
     // As upstream: discards unused forks before runtime shutdown closes the provider connections.
     layerBackgroundCompactionWorker,
-    StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+    StorageCleanup.layer.pipe(
+      Layer.provide(Layer.merge(ProjectionStoreV2.layer, ThreadCommandExecutor.layer)),
+    ),
     // Background history compaction and space reclaim, as upstream (see DatabaseStorage.ts).
     DatabaseStorage.layer.pipe(
       Layer.provide(ProjectionMaintenance.layer),

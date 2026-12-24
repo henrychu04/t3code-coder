@@ -64,8 +64,7 @@ vi.mock("../assets/assetUrls", () => ({
 vi.mock("../state/environments", () => ({
   useConnectedEnvironmentIds: () => [],
   // Coder: a workspace's localhost link forwards only while the workspace is connected.
-  useEnvironment: (environmentId: unknown) =>
-    environmentId === null ? null : { connection: { phase: "connected" } },
+  useEnvironmentConnected: (environmentId: unknown) => environmentId !== null,
 }));
 vi.mock(import("../coder/environmentStore"), async (original) => ({
   ...(await original()),
@@ -249,7 +248,7 @@ describe("ChatMarkdown favicon privacy", () => {
         renderer = create(markdown("https://example.com"));
       });
       expect(renderer!.root.findAllByType("img").map((image) => image.props.src)).toEqual([
-        "https://www.google.com/s2/favicons?domain=example.com&sz=32",
+        "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&nfrp=2&url=http%3A%2F%2Fexample.com&size=32",
       ]);
       for (const url of ["http://192.168.1.10:8080", "http://localhost:3000", "http://home.arpa"]) {
         await act(async () => {

@@ -84,16 +84,22 @@ vi.mock(import("../../state/entities"), () => ({
   useProjects: (() => []) as never,
   useHiddenThreadKeys: (() => new Set()) as never,
   useAnyEnvironmentHiding: (() => false) as never,
+  useThreadHasSubagents: (() => false) as never,
 }));
 vi.mock(import("../../state/environments"), () => ({
   // The click rule reads the client setting, whose module asks for these.
   useEnvironments: (() => []) as never,
   usePrimaryEnvironment: (() => null) as never,
+  // Coder: the remote thread opener reads whether this browser holds the environment.
   useEnvironment: ((id: EnvironmentId | null) =>
     id !== null && id === state.connectedEnvironment
       ? { label: "Linked machine", connection: { phase: "connected" } }
       : null) as never,
-  useEnvironmentProviders: () => state.providers,
+  useEnvironmentLabel: ((id: EnvironmentId | null) =>
+    id !== null && id === state.connectedEnvironment ? "Linked machine" : null) as never,
+  useEnvironmentConnected: ((id: EnvironmentId | null) =>
+    id !== null && id === state.connectedEnvironment) as never,
+  useEnvironmentProvidersIgnoringCheckedAt: () => state.providers,
 }));
 // Coder: no `state/peerLinks` (linked-environment pairing is cut), so nothing to mock there.
 vi.mock(import("../../lib/archivedThreadsState"), () => ({

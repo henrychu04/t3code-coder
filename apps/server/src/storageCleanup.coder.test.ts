@@ -21,6 +21,7 @@ import {
 import * as Config from "./config.ts";
 import * as Workflow from "./git/GitManager.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
+import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as PendingSettleScripts from "./orchestration-v2/PendingSettleScripts.ts";
@@ -96,6 +97,7 @@ function fixtures(snapshot: Snapshot = emptySnapshot) {
       isPersisted: () => Effect.succeed(false),
       settle: () => Effect.void,
     }),
+    ThreadCommandExecutor.layer,
     SqlitePersistence.layerMemory,
   );
 }

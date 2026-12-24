@@ -268,16 +268,21 @@ export function IssuesPage() {
     Atom.make<ReadonlyMap<EnvironmentId, HeldIssuePage>>(new Map()),
   );
   const [pages, setPages] = useAtom(pagesAtom);
-  const listKey = JSON.stringify(targets);
-  const held = holdIssuePages(list.answers, pages, listKey);
-  const activeListKey = useRef<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tracks which listing is mounted when a continuation settles.
+  // A peer joining or leaving does not change the pages loaded for this machine.
+  const keys = new Map(
+    targets.map(({ environmentId, input }) => [environmentId, JSON.stringify(input)] as const),
+  );
+  const held = holdIssuePages(list.answers, pages, keys);
+  const activeList = useRef<{ keys: typeof keys; readAnswers: typeof list.readAnswers } | null>(
+    null,
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read the mounted targets and their latest answers when a continuation settles.
   useLayoutEffect(() => {
-    activeListKey.current = listKey;
+    activeList.current = { keys, readAnswers: list.readAnswers };
     return () => {
-      activeListKey.current = null;
+      activeList.current = null;
     };
-  }, [listKey]);
+  });
   const loadPage = useAtomCommand(issueEnvironment.listPage, { reportFailure: false });
   const readPage = async (environmentId: EnvironmentId, cursors: IssueListCursors) => {
     const input = targets.find((target) => target.environmentId === environmentId)?.input;
@@ -306,9 +311,10 @@ export function IssuesPage() {
     setLoadingMore(`${environmentId} ${host}`);
     const result = await readPage(environmentId, cursors);
     setLoadingMore(null);
-    if (activeListKey.current !== listKey) return;
+    const active = activeList.current;
+    if (active?.keys.get(environmentId) !== page.list) return;
     setPages((current) =>
-      applyIssueContinuations(current, list.readAnswers(), listKey, [
+      applyIssueContinuations(current, active.readAnswers(), active.keys, [
         { environmentId, page, result, cursors },
       ]),
     );
@@ -582,13 +588,16 @@ export function IssuesPage() {
 
   const listBody: ReactNode = !issuesSupported ? (
     <PullRequestsUnavailableState
+      icon={<IssueGlyph.issue />}
       title={gt`Issues unavailable`}
       error={gt`Update this environment's T3 Coder server to browse issues.`}
     />
   ) : noneAnswered && list.isPending ? (
-    <PullRequestListGhost />
+    <PullRequestListGhost ariaLabel={gt`Loading issues`} />
   ) : noneAnswered && list.error ? (
     <PullRequestsUnavailableState
+      icon={<IssueGlyph.issue />}
+      title={gt`Could not load issues`}
       error={list.error}
       onRetry={list.retry}
       refreshing={list.isPending}

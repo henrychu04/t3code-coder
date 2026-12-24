@@ -253,6 +253,15 @@
     "packages/client-runtime/src/state/environmentServers.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/state/threadVisits.ts": ["exports", "nsExports"],
     "packages/provider-core/src/server/lazyAdapter.ts": ["exports", "nsExports"],
+    // d39a0b1a31 sync: only GitHub's driver (cut) needs AgentSourceControlEnvironment's live layer;
+    // mobile (cut) reads claimThreadOpen and parseLegacyReviewCommentBody, the cut
+    // Open VSX search reads isVsCodeThemeFile, and upstream's own Ghostty surface exports helpers
+    // nothing imports.
+    "apps/server/src/sourceControl/AgentSourceControlEnvironment.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadSearch.ts": ["exports", "nsExports"],
+    "packages/shared/src/composerContextLegacy.ts": ["exports", "nsExports"],
+    "packages/shared/src/vscodeThemeImport.ts": ["exports", "nsExports"],
+    "packages/terminal-ghostty/src/surface.ts": ["exports", "nsExports"],
   },
   "workspaces": {
     ".": {

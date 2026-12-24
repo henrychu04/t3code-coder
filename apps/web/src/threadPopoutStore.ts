@@ -4,6 +4,7 @@ import { create } from "zustand";
 
 import { isElectron } from "./env";
 import { readAppliedThemeCss, subscribeThemeCss } from "./themeCss";
+import { trackPenPresses } from "./lib/pressPointer";
 
 export interface ThreadPopout {
   readonly key: string;
@@ -269,6 +270,7 @@ export async function openThreadPopout(
     const child = window.open("about:blank", name, "popup");
     if (child === null) return false;
     makeNodesWithThisDocument(child.document);
+    trackPenPresses(child.document);
     // Coder: no desktop window buttons to track over the page.
     const stopMirroringStyles = mirrorDocumentStyles(child.document);
     pending = { window: child, stopMirroringStyles };

@@ -2,6 +2,12 @@
 
 Use a separate thread for each task. Choose **New worktree** when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so T3 Coder blocks branch switches while one is running.
 
+## Filter the thread list
+
+Open **Projects** beside Search. If you have multiple environments, expand **All environments** and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show everything again.
+
+The app remembers your choices on this device. New environments appear by default. If you hide the last environment that contains your selected project, the filter switches to **All projects**. If you uncheck every environment, the app remembers the project and restores it when you select an environment that contains it.
+
 ## Start a thread
 
 - **New thread** opens the project picker when you have multiple open projects (unless the sidebar is filtered to one project). `Shift`-click to start in the current project. To reuse an existing worktree, choose **New thread in this worktree** from the branch toolbar.
@@ -99,7 +105,9 @@ Customize presets in **Settings → Threads → Snooze options** (durations like
 
 The workspace automatically links the open GitLab merge request matching an unsettled thread's branch, even while your browser is closed. Right-click any merge request link in a thread and choose **Link to thread** or **Unlink from thread** to override it.
 
-Merging or closing a merge request can settle the thread if you opened it there, checked it out there, or linked it yourself. If the agent links an unrelated merge request, you can track its status without its merge or closure settling the thread. While any linked merge request is open, merging or closing another one cannot settle the thread.
+Merging or closing a merge request can settle the thread if you opened it there, checked it out there, or linked it yourself. This also applies to other merge requests in the same stack. While any linked merge request is open, merging or closing another one cannot settle the thread.
+
+An agent can also designate a merge request for review when it launches a dedicated thread. That merge request can settle the review thread even in a separate worktree. A fork keeps the link but loses the review designation. Asking for a review in an existing thread or having the agent link a merge request for context doesn’t give it that designation.
 
 ## Find and reference work
 
@@ -108,7 +116,7 @@ Merging or closing a merge request can settle the thread if you opened it there,
 
 ## Usage limits, subagents, and thread details
 
-- **Usage limits**: When a provider hits a rate/usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**—or enable defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**). The workspace helper must be running when the reset arrives; it resumes overdue continuations after it restarts.
+- **Usage limits**: When a provider hits a rate/usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**—or enable defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**). The workspace helper must be running when the reset arrives; it resumes overdue continuations after it restarts. If the provider refuses a scheduled resume without giving a new reset time, T3 Coder retries after 2, 5, and 15 minutes. Choose **Cancel auto-resume** or stop the thread to cancel the next retry.
 - **Subagents**: Follow delegated work in the conversation, with **Lineage**, or in the right panel's **Subagents** tab. With proactive panels enabled, the tab opens automatically when a new subagent starts. After you dismiss it, it stays closed until another subagent starts or you reopen it. Stopping a parent thread also stops its delegated subagents. Subagents started internally by the provider are read-only. Message the parent thread instead.
 - **Running dev servers**: The thread details card lists local servers started in the workspace by the thread's terminals or Claude agent, with their ports. Select one to forward it to `127.0.0.1` on this computer and open it in a new tab; the forward is saved under **Settings → Environments → Port forwarding** and uses the same port when it is free, otherwise the next free one. **Stop forwarding** removes the forward; **Stop** ends the server's job.
 - **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show/hide rows. Turn on **Context window** there to show the thread's context use against the model's limit.
@@ -127,6 +135,7 @@ Ask a quick side question about a thread without polluting its history. A side c
 
 - **Start**: Send `/side <question>` or `/btw <question>`, or choose **Side chat** from the right panel's **+** menu.
 - **Ask about a passage**: Select text in an assistant message and click **Ask in side chat**. A new side chat opens with the selection quoted in its composer. Nothing is sent until you send it, and the parent thread's draft stays as it is. The action shows once the thread's worktree is set up.
+- Side chats stay in their original project. To continue in another project, choose **Fork from this response** under a reply, then move the new thread. **Context from** links back to the thread that supplied the side chat's context.
 - **Find later**: Listed under **Side chats** in thread details; hidden from the main sidebar.
 - **Bring results back**: Click **Add to chat** in the side chat, or `@`-mention its title in the parent composer.
 - **Lifecycle**: Closing an unused side chat deletes it. Deleting or archiving the parent thread deletes or archives its side chats.

@@ -178,6 +178,7 @@ Without a supported hosting integration, the link is saved but its status cannot
 Agents can also read, open, update, reply on, and merge merge requests in the thread's repository
 through T3 Coder's own tools, which use the workspace's `glab` login as the Merge requests page
 does. An agent merges only the commit it last read: if someone pushed since, the merge is refused.
+While the pipeline of a watched merge request runs, T3 Coder also checks it every 30 seconds.
 
 No MCP setup is needed: Codex, Claude, Pi, and Kilo Code run T3 tools through a workspace command that T3 supplies
 to each provider session and removes when the session stops. URLs must identify a GitLab host
