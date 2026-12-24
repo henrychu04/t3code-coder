@@ -189,18 +189,24 @@ catalogs:
     '@noble/hashes':
       specifier: 1.8.0
       version: 1.8.0
-    '@pierre/trees':
-      specifier: 1.0.0
-      version: 1.0.0
+    '@types/culori':
+      specifier: ^4.0.1
+      version: 4.0.1
     '@types/react':
       specifier: ~19.3.0
       version: 19.3.0
     '@types/react-dom':
       specifier: ~19.3.0
       version: 19.3.0
+    culori:
+      specifier: ^4.0.2
+      version: 4.0.2
     jsonc-parser:
       specifier: 3.3.1
       version: 3.3.1
+    jszip:
+      specifier: 3.10.1
+      version: 3.10.1
     mdast-util-directive:
       specifier: 3.1.0
       version: 3.1.0
@@ -266,6 +272,7 @@ overrides:
   '@ff-labs/fff-node': 0.11.0
   '@legendapp/list': 3.9.0
   '@pierre/diffs': 1.7.0-beta.4
+  '@pierre/trees': 1.0.0
   node-pty: 1.2.0-beta.15
   '@vitest/browser': 5.1.2
   '@exodus/bytes>@noble/hashes': 1.8.0
@@ -297,6 +304,7 @@ patchedDependencies:
   '@ff-labs/fff-node@0.11.0': 3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6
   '@legendapp/list@3.9.0': 3dc242f478d91f79c29691d2ef19f55dc74b0744fa2a56080a9af166ef0f886c
   '@pierre/diffs@1.7.0-beta.4': 4f9a440ef6f079dfe6d42ab9b8f172c5504d228f98583659f422b5efdb35624f
+  '@pierre/trees@1.0.0': fccf9082148350770770aeeff5bea37630c15a2509a71fa1067b1255c53a2eb8
   '@vitest/browser@5.1.2': 92f36cbf5b1f90691fa696db358eaaf7be96c34fb051b218348437998005cf36
   mdast-util-math@3.0.0: afe6b2c89e1eaddfd3c90cf2723f12c9a17d513e65beff51653781486013251c
   mdast-util-to-hast@13.2.1: 57ea46c73aea3c876ab8d351fe0482ddd081dcb4a0610576e399dbe5eb59d2b1
@@ -452,6 +460,9 @@ importers:
       stream-json:
         specifier: 3.7.0
         version: 3.7.0
+      tar:
+        specifier: 7.5.22
+        version: 7.5.22
       tldts:
         specifier: 'catalog:'
         version: 7.4.2
@@ -556,11 +567,11 @@ importers:
         specifier: 1.7.0-beta.4
         version: 1.7.0-beta.4(patch_hash=4f9a440ef6f079dfe6d42ab9b8f172c5504d228f98583659f422b5efdb35624f)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@pierre/trees':
-        specifier: 'catalog:'
-        version: 1.0.0(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
+        specifier: 1.0.0
+        version: 1.0.0(patch_hash=fccf9082148350770770aeeff5bea37630c15a2509a71fa1067b1255c53a2eb8)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
       '@pierre/words':
-        specifier: file:deps/pierre-words-0.2.2-t3.8-5c62bf54.tgz
-        version: file:apps/web/deps/pierre-words-0.2.2-t3.8-5c62bf54.tgz(@pierre/highlights@0.5.1)(react@19.3.0)
+        specifier: file:deps/pierre-words-0.2.2-t3.9-95a24f16.tgz
+        version: file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz(@pierre/highlights@0.5.1)(react@19.3.0)
       '@t3tools/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime
@@ -573,6 +584,9 @@ importers:
       '@t3tools/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@t3tools/terminal-ghostty':
+        specifier: workspace:*
+        version: link:../../packages/terminal-ghostty
       '@tanstack/react-pacer':
         specifier: ^0.19.4
         version: 0.19.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -582,39 +596,12 @@ importers:
       '@tiptap/core':
         specifier: ^3.31.3
         version: 3.31.3(@tiptap/pm@3.31.3)
-      '@tiptap/extension-blockquote':
-        specifier: ^3.31.3
-        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)
-      '@tiptap/extension-bold':
-        specifier: ^3.31.3
-        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))
-      '@tiptap/extension-code':
-        specifier: ^3.31.3
-        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))
-      '@tiptap/extension-code-block':
-        specifier: ^3.31.3
-        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)
-      '@tiptap/extension-heading':
-        specifier: ^3.31.3
-        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))
-      '@tiptap/extension-horizontal-rule':
-        specifier: ^3.31.3
-        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)
-      '@tiptap/extension-italic':
-        specifier: ^3.31.3
-        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))
       '@tiptap/extension-list':
         specifier: ^3.31.3
         version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)
       '@tiptap/extension-paragraph':
         specifier: ^3.31.3
         version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))
-      '@tiptap/extension-strike':
-        specifier: ^3.31.3
-        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))
-      '@tiptap/extension-task-item':
-        specifier: ^3.31.3
-        version: 3.31.3(@tiptap/extension-list@3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3))
       '@tiptap/extension-task-list':
         specifier: ^3.31.3
         version: 3.31.3(@tiptap/extension-list@3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3))
@@ -630,9 +617,6 @@ importers:
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
-      culori:
-        specifier: ^4.0.2
-        version: 4.0.2
       diff:
         specifier: 9.0.0
         version: 9.0.0
@@ -663,11 +647,8 @@ importers:
       html-url-attributes:
         specifier: ^3.0.1
         version: 3.0.1
-      jsonc-parser:
-        specifier: 3.3.1
-        version: 3.3.1
       jszip:
-        specifier: 3.10.1
+        specifier: 'catalog:'
         version: 3.10.1
       katex:
         specifier: ^0.18.2
@@ -724,9 +705,6 @@ importers:
       '@tanstack/router-plugin':
         specifier: ^1.161.0
         version: 1.168.13(@tanstack/react-router@1.170.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))
-      '@types/culori':
-        specifier: ^4.0.1
-        version: 4.0.1
       '@types/hast':
         specifier: ^3.0.4
         version: 3.0.5
@@ -802,6 +780,45 @@ importers:
       '@t3tools/source-control-definitions':
         specifier: workspace:*
         version: link:../source-control-definitions
+      '@tiptap/core':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/pm@3.31.3)
+      '@tiptap/extension-blockquote':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)
+      '@tiptap/extension-bold':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))
+      '@tiptap/extension-code':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))
+      '@tiptap/extension-code-block':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)
+      '@tiptap/extension-heading':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))
+      '@tiptap/extension-horizontal-rule':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)
+      '@tiptap/extension-italic':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))
+      '@tiptap/extension-list':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3)
+      '@tiptap/extension-strike':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))
+      '@tiptap/extension-task-item':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/extension-list@3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3))
+      '@tiptap/extension-task-list':
+        specifier: ^3.31.3
+        version: 3.31.3(@tiptap/extension-list@3.31.3(@tiptap/core@3.31.3(@tiptap/pm@3.31.3))(@tiptap/pm@3.31.3))
+      '@tiptap/pm':
+        specifier: ^3.31.3
+        version: 3.31.3
       '@zip.js/zip.js':
         specifier: 2.25.0
         version: 2.25.0
@@ -1070,6 +1087,9 @@ importers:
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
+      culori:
+        specifier: 'catalog:'
+        version: 4.0.2
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -1082,6 +1102,9 @@ importers:
       hast-util-sanitize:
         specifier: ^5.0.2
         version: 5.0.2
+      jsonc-parser:
+        specifier: 'catalog:'
+        version: 3.3.1
       mdast-util-directive:
         specifier: 'catalog:'
         version: 3.1.0
@@ -1143,6 +1166,9 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@7.1.2)(vitest@5.1.2)(yaml@2.9.0)
+      '@types/culori':
+        specifier: 'catalog:'
+        version: 4.0.1
       '@types/hast':
         specifier: ^3.0.5
         version: 3.0.5
@@ -1245,6 +1271,12 @@ importers:
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
+
+  packages/terminal-ghostty:
+    dependencies:
+      '@t3tools/shared':
+        specifier: workspace:*
+        version: link:../shared
 
 packages:
 
@@ -1889,6 +1921,10 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
+
+  '@isaacs/fs-minipass@4.0.1':
+    resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
+    engines: {node: '>=18.0.0'}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -2594,9 +2630,9 @@ packages:
       react-dom:
         optional: true
 
-  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-t3.8-5c62bf54.tgz':
-    resolution: {integrity: sha512-ALwIynSmWRgviA8hLzXXkLushrjA2JngbU4nnt6ZndpPmT7h+csHZN5JnrMuDrhIeRGd6XbZHixe9GgGNCSMJQ==, tarball: file:apps/web/deps/pierre-words-0.2.2-t3.8-5c62bf54.tgz}
-    version: 0.2.2-t3.8
+  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz':
+    resolution: {integrity: sha512-97/OQao25nKhsWDp2W25giyeK3mdyJj4icRFchYF9BkXg8oHKe3h9kS2C4NJz0fNxQmyfaTf99GhfFeIE4dbxQ==, tarball: file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz}
+    version: 0.2.2-t3.9
     peerDependencies:
       '@pierre/highlights': '>=0.5.1'
       react: ^18.3.1 || ^19.0.0
@@ -3575,6 +3611,10 @@ packages:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
     engines: {node: '>= 20.19.0'}
 
+  chownr@3.0.0:
+    resolution: {integrity: sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==}
+    engines: {node: '>=18'}
+
   class-variance-authority@0.7.1:
     resolution: {integrity: sha512-Ka+9Trutv7G8M6WT6SeiRWz792K5qEqIGEGzXKhAE6xOWAY6pPH8U+9IY3oCMv6kqTmLsv7Xh/2w2RigkePMsg==}
 
@@ -4262,6 +4302,14 @@ packages:
   micromark@4.0.2:
     resolution: {integrity: sha512-zpe98Q6kvavpCr1NPVSCMebCKfD7CA2NqZ+rykeNhONIJBpc1tFKt9hucLGwha3jNTNI8lHpctWJWoimVF4PfA==}
 
+  minipass@7.1.3:
+    resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
+    engines: {node: '>=16 || 14 >=14.17'}
+
+  minizlib@3.1.0:
+    resolution: {integrity: sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==}
+    engines: {node: '>= 18'}
+
   mrmime@2.0.1:
     resolution: {integrity: sha512-Y3wQdFg2Va6etvQ5I82yUhGdsKrcYox6p7FfL1LbK2J4V01F9TGlepTIhnK24t7koZibmg82KGglhA1XK5IsLQ==}
     engines: {node: '>=10'}
@@ -4757,6 +4805,10 @@ packages:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
+  tar@7.5.22:
+    resolution: {integrity: sha512-MFO/QzvtAOmJbkhOaCTvbGcFN9L9b+JunIsDwaKljSOdcLMea3NJ1k9Usz/rjdfSXTq4dfzfeS7W4p4YOAAHeA==}
+    engines: {node: '>=18'}
+
   tiff@7.1.3:
     resolution: {integrity: sha512-YEEq3fT++2pdta/9P/vGG4QRMdZQoe6W6JNaWnIi6NvAsbeNITwFCtmWwL/BZvOi+uo2I3ohyOkD3sZfme+c6g==}
 
@@ -5060,6 +5112,10 @@ packages:
 
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
+
+  yallist@5.0.0:
+    resolution: {integrity: sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw==}
+    engines: {node: '>=18'}
 
   yaml@2.9.0:
     resolution: {integrity: sha512-2AvhNX3mb8zd6Zy7INTtSpl1F15HW6Wnqj0srWlkKLcpYl/gMIMJiyuGq2KeI2YFxUPjdlB+3Lc10seMLtL4cA==}
@@ -5803,6 +5859,10 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
+  '@isaacs/fs-minipass@4.0.1':
+    dependencies:
+      minipass: 7.1.3
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -6169,7 +6229,7 @@ snapshots:
       react-dom: 19.3.0(react@19.3.0)
       shiki: 4.2.0
 
-  '@pierre/trees@1.0.0(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)':
+  '@pierre/trees@1.0.0(patch_hash=fccf9082148350770770aeeff5bea37630c15a2509a71fa1067b1255c53a2eb8)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)':
     dependencies:
       '@pierre/theming': 1.0.2(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
       preact: 11.0.0-beta.0
@@ -6182,7 +6242,7 @@ snapshots:
       - '@shikijs/themes'
       - shiki
 
-  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-t3.8-5c62bf54.tgz(@pierre/highlights@0.5.1)(react@19.3.0)':
+  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz(@pierre/highlights@0.5.1)(react@19.3.0)':
     optionalDependencies:
       '@pierre/highlights': 0.5.1
       react: 19.3.0
@@ -7121,6 +7181,8 @@ snapshots:
   chokidar@5.0.0:
     dependencies:
       readdirp: 5.0.0
+
+  chownr@3.0.0: {}
 
   class-variance-authority@0.7.1:
     dependencies:
@@ -8139,6 +8201,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  minipass@7.1.3: {}
+
+  minizlib@3.1.0:
+    dependencies:
+      minipass: 7.1.3
+
   mrmime@2.0.1: {}
 
   ms@2.1.3: {}
@@ -8813,6 +8881,14 @@ snapshots:
 
   tapable@2.3.3: {}
 
+  tar@7.5.22:
+    dependencies:
+      '@isaacs/fs-minipass': 4.0.1
+      chownr: 3.0.0
+      minipass: 7.1.3
+      minizlib: 3.1.0
+      yallist: 5.0.0
+
   tiff@7.1.3:
     dependencies:
       fflate: 0.8.3
@@ -9224,6 +9300,8 @@ snapshots:
   y18n@5.0.8: {}
 
   yallist@3.1.1: {}
+
+  yallist@5.0.0: {}
 
   yaml@2.9.0: {}
 

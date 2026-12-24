@@ -27,7 +27,7 @@ import {
   shortcutForContext,
   shortcutKeyFromEvent,
 } from "../../keybindings";
-import { getKeyboardLayoutMap } from "../../keyboardLayout";
+import { getKeyboardLayoutMap } from "@t3tools/shared/keyboardLayout";
 import { isMacPlatform } from "../../lib/utils";
 
 // Coder: no Usage page, so no Usage command block in the ordering.

@@ -1,4 +1,4 @@
-// Coder: only the MP3 frame lookup Codex audio detection uses; read-aloud speech is not carried.
+// Coder: only the MP3 frame parsing Codex audio detection uses; read-aloud speech is not carried.
 const MPEG1_LAYER3_KBPS = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 const MPEG2_LAYER3_KBPS = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 const MPEG1_RATES = [44100, 48000, 32000];
@@ -45,4 +45,50 @@ export function mp3FrameAt(bytes: Uint8Array, seconds: number) {
     at += frame.length;
   }
   return undefined;
+}
+
+/**
+ * Counts the playing time of an MP3 stream from its frame headers as chunks arrive. Word timings
+ * of later synthesis pieces start where the earlier pieces' audio ends.
+ */
+export function mp3Duration() {
+  let carry = new Uint8Array(0);
+  let skip = 0;
+  let started = false;
+  let seconds = 0;
+  return {
+    push(chunk: Uint8Array) {
+      let bytes = new Uint8Array(carry.length + chunk.length);
+      bytes.set(carry);
+      bytes.set(chunk, carry.length);
+      if (!started) {
+        if (bytes.length < 10) {
+          carry = bytes;
+          return;
+        }
+        started = true;
+        // An ID3v2 tag holds metadata, not audio; its size is four 7-bit bytes.
+        if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33)
+          skip = 10 + ((bytes[6]! << 21) | (bytes[7]! << 14) | (bytes[8]! << 7) | bytes[9]!);
+      }
+      const skipped = Math.min(skip, bytes.length);
+      skip -= skipped;
+      bytes = bytes.subarray(skipped);
+      let at = 0;
+      while (at + 4 <= bytes.length) {
+        const frame = frameAt(bytes, at);
+        if (!frame) {
+          at++;
+          continue;
+        }
+        if (at + frame.length > bytes.length) break;
+        seconds += frame.seconds;
+        at += frame.length;
+      }
+      carry = bytes.slice(at);
+    },
+    get seconds() {
+      return seconds;
+    },
+  };
 }

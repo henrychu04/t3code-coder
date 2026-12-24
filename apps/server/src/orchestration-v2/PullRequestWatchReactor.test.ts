@@ -17,6 +17,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { fakePullRequestProvider } from "@t3tools/source-control-testing/fakeSourceControlDriver";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -37,6 +38,7 @@ import * as PullRequestWatchReactor from "./PullRequestWatchReactor.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import * as ProjectionReplay from "../../testkit/ProjectionReplay.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import { makePullRequestServiceHarness } from "../../testkit/PullRequestServiceHarness.ts";
 
 const modelSelection = {
   instanceId: ProviderInstanceId.make("codex"),
@@ -98,6 +100,8 @@ const layerWatchSource = (
         commits: [],
       }),
     threadComments: () => Effect.succeed({ comments: [], nextCursor: null, hasMore: false }),
+    checks: () => Effect.die("unused PullRequestWatchSource.checks"),
+    pollsChecks: () => false,
     watchFingerprint: () => Effect.succeed(null),
     invalidate: () => Effect.void,
     withSharedProjectReads: (effect) => effect,
@@ -108,53 +112,54 @@ const watchedPullRequestDetail = (input: {
   readonly projectId: ProjectId;
   readonly number: number;
   readonly at: string;
-}): PullRequestDetail => ({
-  provider: SourceControlProviderKind.make("github"),
-  capabilities: {
-    diff: true,
-    comment: true,
-    actions: [],
-    mergeMethods: [],
-    search: false,
-    checksAlwaysReport: true,
-    review: { inlineComment: false, reply: false, resolve: false, verdicts: [] },
-    reviewers: { request: false, listCandidates: false },
-  },
-  viewerPermissions: {
-    actions: [],
-    comment: true,
-    resolve: true,
-    verdicts: [],
-    requestReviewers: false,
-  },
-  projectId: input.projectId,
-  projectTitle: "Watch wake",
-  workspaceRoot: "/workspace/watch",
-  repository: "pingdotgg/t3code",
-  number: input.number,
-  title: "Watched pull request",
-  body: "",
-  url: `https://github.com/pingdotgg/t3code/pull/${input.number}`,
-  author: { login: "agent-user", name: null, avatarUrl: null },
-  state: "open",
-  isDraft: false,
-  mergeability: "mergeable",
-  additions: 1,
-  deletions: 0,
-  changedFiles: 1,
-  headBranch: "feature",
-  headSha: "abc1234def",
-  baseBranch: "main",
-  createdAt: input.at,
-  updatedAt: input.at,
-  mergedAt: null,
-  closedAt: null,
-  reviewers: [],
-  labels: [],
-  checks: [{ name: "lint", status: "failure", description: null, url: null }],
-  mergeCapabilities: { merge: true, squash: true, rebase: true },
-  viewer: "agent-user",
-});
+}) =>
+  ({
+    provider: SourceControlProviderKind.make("github"),
+    capabilities: {
+      diff: true,
+      comment: true,
+      actions: [],
+      mergeMethods: [],
+      search: false,
+      checksAlwaysReport: true,
+      review: { inlineComment: false, reply: false, resolve: false, verdicts: [] },
+      reviewers: { request: false, listCandidates: false },
+    },
+    viewerPermissions: {
+      actions: [],
+      comment: true,
+      resolve: true,
+      verdicts: [],
+      requestReviewers: false,
+    },
+    projectId: input.projectId,
+    projectTitle: "Watch wake",
+    workspaceRoot: "/workspace/watch",
+    repository: "pingdotgg/t3code",
+    number: input.number,
+    title: "Watched pull request",
+    body: "",
+    url: `https://github.com/pingdotgg/t3code/pull/${input.number}`,
+    author: { login: "agent-user", name: null, avatarUrl: null },
+    state: "open",
+    isDraft: false,
+    mergeability: "mergeable",
+    additions: 1,
+    deletions: 0,
+    changedFiles: 1,
+    headBranch: "feature",
+    headSha: "abc1234def",
+    baseBranch: "main",
+    createdAt: input.at,
+    updatedAt: input.at,
+    mergedAt: null,
+    closedAt: null,
+    reviewers: [],
+    labels: [],
+    checks: [{ name: "lint", status: "failure", description: null, url: null }],
+    mergeCapabilities: { merge: true, squash: true, rebase: true },
+    viewer: "agent-user",
+  }) satisfies PullRequestDetail;
 
 const seedProject = (input: {
   readonly projectId: ProjectId;
@@ -774,6 +779,141 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         [],
       );
       yield* watch(false, "end");
+    }),
+  );
+
+  // Coder: GitLab stands in for upstream's Forgejo case; there are no hosts with a live feed.
+  it.effect("polls running checks even with cached PR detail", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+      const threadId = ThreadId.make("watch-gitlab-checks");
+      const projectId = ProjectId.make("watch-gitlab-project");
+      const at = "2026-10-01T00:00:00.000Z";
+      const project = {
+        title: "Watched checks",
+        workspaceRoot: "/workspace/watch-gitlab",
+        defaultModelSelection: null,
+        createdAt: at,
+      };
+      yield* seedProject({ ...project, projectId });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make(`${threadId}-create`),
+        threadId,
+        projectId,
+        title: project.title,
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      const key = {
+        host: "gitlab.com",
+        repository: "team/repo",
+        number: 470,
+      };
+      const url = `https://${key.host}/${key.repository}/-/merge_requests/${key.number}`;
+      const setWatching = (watching: boolean) =>
+        orchestrator.dispatch({
+          type: "thread.pull-request.watch",
+          commandId: CommandId.make(`${threadId}-${watching}`),
+          threadId,
+          ...key,
+          watching,
+          link: { url, source: "agent" },
+        });
+      const watch = Effect.map(
+        orchestrator.getThreadShell(threadId),
+        (thread) => thread?.pullRequests?.[0]?.watch,
+      );
+      const review: PullRequestComment = {
+        id: "review",
+        kind: "review",
+        body: "Looks good.",
+        author: { login: "reviewer", name: null, avatarUrl: null },
+        createdAt: at,
+        url: null,
+        path: null,
+        reviewState: null,
+      };
+      let status: "pending" | "success" = "pending";
+      const checks = () => [{ name: "ci", status, description: null, url: null }];
+      let probes = 0;
+      let details = 0;
+      const provider = fakePullRequestProvider("gitlab", {
+        getChangeRequest: () => {
+          details++;
+          return Effect.succeed({
+            ...watchedPullRequestDetail({ projectId, number: key.number, at }),
+            url,
+            reviewRequestLogins: [],
+            checks: checks(),
+          });
+        },
+        getChangeRequestChecks: () => {
+          probes++;
+          return Effect.succeed({ state: "open", checks: checks() });
+        },
+        getChangeRequestActivity: () =>
+          Effect.succeed({
+            comments: [review],
+            commentCount: 1,
+            commentsTruncated: false,
+            reviewThreads: [],
+            commits: [],
+          }),
+      });
+      const { service } = yield* makePullRequestServiceHarness({
+        projects: [
+          {
+            ...project,
+            id: projectId,
+            updatedAt: at,
+            scripts: [],
+            repositoryIdentity: {
+              canonicalKey: `${key.host}/${key.repository}`,
+              displayName: key.repository,
+              provider: provider.kind,
+              locator: {
+                source: "git-remote",
+                remoteName: "origin",
+                remoteUrl: `https://${key.host}/${key.repository}.git`,
+              },
+            },
+          },
+        ],
+        providers: [provider],
+      });
+      const reactor = yield* PullRequestWatchReactor.makeWithSource(service).pipe(
+        Effect.provide(NodeCrypto.layer),
+      );
+      const summaries = Effect.map(
+        orchestrator.getThreadRecords(threadId, ["messages"]),
+        ({ messages }) => messages.flatMap((message) => message.notification?.summary ?? []),
+      );
+      yield* reactor.start();
+      // A watch started between sweeps sees a review and a still-running job.
+      yield* TestClock.adjust("10 seconds");
+      yield* setWatching(true);
+      yield* TestClock.adjust("33 seconds");
+      yield* worker.drain();
+      assert.isTrue((yield* watch)?.checksPending);
+      assert.deepEqual(yield* summaries, ["!470: new comments"]);
+      assert.equal(probes, 1);
+      assert.equal(details, 1);
+      // Only the commit status changes. At t=60 the detail cached at t=10 is still valid.
+      status = "success";
+      yield* TestClock.adjust("17 seconds");
+      yield* worker.drain();
+      assert.isFalse((yield* watch)?.checksPending);
+      assert.deepEqual(yield* summaries, ["!470: new comments", "!470: checks passed"]);
+      yield* TestClock.adjust("30 seconds");
+      assert.equal(probes, 2);
+      yield* setWatching(false);
     }),
   );
 

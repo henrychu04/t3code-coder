@@ -100,4 +100,18 @@ describe("parsePullRequestReference", () => {
     expect(parsePullRequestReference("az repos pr checkout --id 42")).toBeNull();
     expect(parsePullRequestReference("feature/my-branch")).toBeNull();
   });
+
+  it.each([
+    "#0",
+    "gh pr checkout 0",
+    "9007199254740992",
+    "https://github.com/acme/web/pull/0",
+    "https://gitlab.com/acme/web/-/merge_requests/0",
+  ])("rejects %s, which names no pull request", (input) => {
+    expect(parsePullRequestReference(input)).toBeNull();
+  });
+
+  it("accepts the largest safe pull request number", () => {
+    expect(parsePullRequestReference("9007199254740991")).toBe("9007199254740991");
+  });
 });

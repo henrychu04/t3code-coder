@@ -299,6 +299,9 @@ in that turn.
 
 Send `/compact` in an existing conversation to reduce context usage when the provider supports it.
 
+Send `/fork` on its own to open a new thread with the conversation through the last completed agent
+reply.
+
 Send `/clear` on its own, or pick it from the slash menu, to start a fresh session
 in the same thread. Your next message goes to a new provider session that doesn't see the
 earlier messages, and the thread marks where it began with **New session**.

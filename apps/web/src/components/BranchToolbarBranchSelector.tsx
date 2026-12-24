@@ -503,19 +503,15 @@ export function BranchToolbarBranchSelector({
   const [renameBranchName, setRenameBranchName] = useState("");
   const [renameWorktreeFolder, setRenameWorktreeFolder] = useState(false);
   const totalBranchCount = branchRefState.data?.totalCount ?? 0;
-  const branchStatusText = branchRefState.isLoadingFirstPage
-    ? gt`Loading refs...`
-    : isFetchingNextPage
-      ? gt`Loading more refs...`
-      : hasNextPage
-        ? gt`${plural(
-            { total: totalBranchCount },
-            {
-              one: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} refs`,
-              other: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} refs`,
-            },
-          )}`
-        : null;
+  const branchStatusText = hasNextPage
+    ? gt`${plural(
+        { total: totalBranchCount },
+        {
+          one: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} refs`,
+          other: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} refs`,
+        },
+      )}`
+    : null;
 
   const copyBranchName = (branchName: string) => {
     void writeTextToClipboard(branchName, {

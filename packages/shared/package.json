@@ -17,6 +17,18 @@
       "types": "./src/themePalettes.ts",
       "import": "./src/themePalettes.ts"
     },
+    "./themeColors": {
+      "types": "./src/themeColors.ts",
+      "import": "./src/themeColors.ts"
+    },
+    "./themeFile": {
+      "types": "./src/themeFile.ts",
+      "import": "./src/themeFile.ts"
+    },
+    "./vscodeThemeImport": {
+      "types": "./src/vscodeThemeImport.ts",
+      "import": "./src/vscodeThemeImport.ts"
+    },
     "./sidebarRowLayout": {
       "types": "./src/sidebarRowLayout.ts",
       "import": "./src/sidebarRowLayout.ts"
@@ -193,6 +205,10 @@
       "types": "./src/keybindings.ts",
       "import": "./src/keybindings.ts"
     },
+    "./keyboardLayout": {
+      "types": "./src/keyboardLayout.ts",
+      "import": "./src/keyboardLayout.ts"
+    },
     "./keybindingMatching": {
       "types": "./src/keybindingMatching.ts",
       "import": "./src/keybindingMatching.ts"
@@ -256,6 +272,10 @@
     "./imageDimensions": {
       "types": "./src/imageDimensions.ts",
       "import": "./src/imageDimensions.ts"
+    },
+    "./fileTreeIcons": {
+      "types": "./src/fileTreeIcons.ts",
+      "import": "./src/fileTreeIcons.ts"
     },
     "./assistantCitations": {
       "types": "./src/assistantCitations.ts",
@@ -469,6 +489,10 @@
       "types": "./src/threadSearch.ts",
       "import": "./src/threadSearch.ts"
     },
+    "./markdownClipboard": {
+      "types": "./src/markdownClipboard.ts",
+      "import": "./src/markdownClipboard.ts"
+    },
     "./markdownLinks": {
       "types": "./src/markdownLinks.ts",
       "import": "./src/markdownLinks.ts"
@@ -573,10 +597,12 @@
   "dependencies": {
     "@noble/hashes": "catalog:",
     "@t3tools/contracts": "workspace:*",
+    "culori": "catalog:",
     "effect": "catalog:",
     "get-east-asian-width": "^1.6.0",
     "gt-i18n": "12.0.0-samsara.21",
     "hast-util-sanitize": "^5.0.2",
+    "jsonc-parser": "catalog:",
     "mdast-util-directive": "catalog:",
     "mdast-util-to-hast": "^13.2.1",
     "micromark-extension-directive": "catalog:",
@@ -599,6 +625,7 @@
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@types/culori": "catalog:",
     "@types/hast": "^3.0.5",
     "@types/mdast": "^4.0.4",
     "@types/node": "catalog:",

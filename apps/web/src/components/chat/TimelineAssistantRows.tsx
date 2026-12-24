@@ -37,10 +37,8 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     row.projectedItem?.item.id,
   );
   const text = liveText ?? row.message.text;
-  const messageText =
-    !row.message.streaming && !row.suppressEmptyResponse && text.trim().length === 0
-      ? gt`(empty response)`
-      : text;
+  const emptyResponse = !row.message.streaming && text.trim().length === 0;
+  const messageText = emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text;
 
   return (
     <>

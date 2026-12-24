@@ -1,6 +1,6 @@
 {
   "name": "t3",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -30,6 +30,7 @@
     "smol-toml": "1.9.1",
     "stream-chain": "^4.2.5",
     "stream-json": "3.7.0",
+    "tar": "7.5.22",
     "tldts": "catalog:",
     "yaml": "catalog:",
     "yauzl": "^3.4.0"

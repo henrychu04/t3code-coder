@@ -44,7 +44,7 @@ vi.mock("../state/entities", () => ({
 }));
 vi.mock("../state/threadWorkspace", () => ({
   openThreadWorkspaceDialog: vi.fn(),
-  readCanMoveThreadWorkspace: () => false,
+  canMoveThreadWorkspace: () => false,
 }));
 vi.mock("../localApi", () => ({
   readLocalApi: () => ({

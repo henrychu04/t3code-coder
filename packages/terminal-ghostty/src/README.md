@@ -1,0 +1,22 @@
+# Ghostty web terminal
+
+This package is the browser adapter for the same official `libghostty-vt` C ABI used by Android.
+It is intentionally not an xterm compatibility layer.
+
+- `runtime.ts` owns the singleton WebAssembly instance and runtime ABI layouts.
+- `vendor/ghostty-write-pty.wasm` is a tiny callback trampoline for terminal-generated PTY replies.
+- `core.ts` owns per-terminal Ghostty handles and translates the C ABI into render snapshots.
+- `renderer.ts` batches backgrounds and style runs into a Canvas 2D frame.
+- `surface.ts` owns browser input, IME, selection, scrolling, sizing, links, and cursor blinking.
+- `host.ts` is what the surface takes from its app: labels, resize batching, the font probe.
+  apps/web sets it in `apps/web/src/terminal/ghostty/host.ts`; other apps get plain defaults.
+- `links.ts` finds URLs and file paths in terminal text.
+- `fonts/` vendors the symbols-only Nerd Font (MIT) the surface registers lazily, so
+  prompt glyphs render without a locally installed Nerd Font.
+- `vendor/` holds only the two required artifacts plus the upstream revision and MIT license. The
+  networked upstream checkout and rebuild tooling are deliberately not included in T3 Coder.
+
+Keep browser behavior here and terminal transport in the existing client runtime. Do not add React
+state to the render loop. Both WASM artifacts are ordinary read-only assets, not executables.
+
+The tests stay in `apps/web/src/terminal/ghostty/`, which runs them under its browser setup.

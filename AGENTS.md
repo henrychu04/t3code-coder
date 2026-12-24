@@ -40,7 +40,7 @@ runtime boundary or syncing upstream.
    over stdio. T3 tools reach agents over the workspace file bridge, never an MCP server, because
    work Claude Code and Codex policies block custom MCP servers. The gateway subscribes to each
    helper's hub outbox and forwards calls between connected helpers per workspace link rules. A
-   hub transfer (a handoff's git bundle) moves in `CODER_HUB_TRANSFER_CHUNK_BYTES` chunks through
+   hub transfer (a handoff's git bundle or No project folder) moves in `CODER_HUB_TRANSFER_CHUNK_BYTES` chunks through
    gateway memory, at most `CODER_HUB_TRANSFER_MAX_BYTES`, only over a link rule, and is refused
    when the target is not connected.
 7. Codex, Claude Code, Pi, and Kilo Code are the only providers; they exist only in the workspace,

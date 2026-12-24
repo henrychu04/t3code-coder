@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 
-import { useEnvironment } from "../../state/environments";
+import { useEnvironmentLabel } from "../../state/environments";
 
 /**
  * Coder: no linked-thread relay (#39406 is cut), so a thread opens only through this client's own
@@ -16,7 +16,7 @@ export function useWorkflowThreadOpen(
   viaEnvironmentId: EnvironmentId,
   environmentId: EnvironmentId,
 ): { readonly open: WorkflowThreadOpen; readonly label: string | null } {
-  const own = useEnvironment(environmentId);
-  const open = environmentId === viaEnvironmentId || own !== null ? "direct" : "unavailable";
-  return { open, label: own?.label ?? null };
+  const ownLabel = useEnvironmentLabel(environmentId);
+  const open = environmentId === viaEnvironmentId || ownLabel !== null ? "direct" : "unavailable";
+  return { open, label: ownLabel };
 }

@@ -11,6 +11,8 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { shallow } from "zustand/shallow";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   deriveLogicalProjectKeyFromSettings,
@@ -23,6 +25,7 @@ import type { DraftSessionState } from "../../composerDraftStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
 import { vcsEnvironment } from "../../state/vcs";
+import { readInitialBranchRefs } from "../../state/queries";
 import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
@@ -86,6 +89,14 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   const allProjects = useProjects();
   const { openScratchProject } = useScratchProject();
   const readRefs = useAtomCommand(vcsEnvironment.readRefs, { reportFailure: false });
+  const mountedRoutingScope = useRef<object | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- identifies the mounted draft and project so a refs read for another one is dropped
+  useLayoutEffect(() => {
+    mountedRoutingScope.current = { draftId, activeProjectKey };
+    return () => {
+      mountedRoutingScope.current = null;
+    };
+  }, [draftId, activeProjectKey]);
   const readWorktreeBase = async (projectRef: ScopedProjectRef, branch: string | null) => {
     const cwd = readProject(projectRef)?.workspaceRoot;
     if (!cwd) return null;
@@ -115,6 +126,48 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     }
     const result = await readRefs({ environmentId, input: { cwd, limit: 2 } }, call);
     return result._tag === "Success" ? resolveDefaultWorktreeBaseBranch(result.value.refs) : null;
+  };
+  // A first send can beat the branch picker even when the machine is already chosen.
+  // Coder: upstream's half without load balancing; a draft's machine is always picked by hand.
+  const refreshBeforeSend = (isGitRepo: boolean) => {
+    const scope = mountedRoutingScope.current;
+    const originalDraft = draftId ? getDraftSession(draftId) : null;
+    if (
+      !draftId ||
+      !originalDraft ||
+      originalDraft.promotedTo ||
+      !scope ||
+      !isGitRepo ||
+      activeProjectIsScratch ||
+      originalDraft.envMode !== "worktree" ||
+      originalDraft.worktreePath !== null ||
+      originalDraft.branch !== null
+    )
+      return null;
+    const { environmentId, projectId } = originalDraft;
+    const cwd = readProject(scopeProjectRef(environmentId, projectId))?.workspaceRoot;
+    if (!cwd) return null;
+    return readInitialBranchRefs(environmentId, cwd).then((refs): true | "changed" => {
+      const latestDraft = getDraftSession(draftId);
+      // The picker may fill an empty base while the refs are read.
+      const draftMatches =
+        latestDraft === originalDraft ||
+        (latestDraft?.branch != null &&
+          shallow(latestDraft, {
+            ...originalDraft,
+            branch: latestDraft.branch,
+            ...(latestDraft.environmentSelection === undefined
+              ? {}
+              : { environmentSelection: latestDraft.environmentSelection }),
+          }));
+      if (mountedRoutingScope.current !== scope || !draftMatches) return "changed";
+      const branch = resolveDefaultWorktreeBaseBranch(refs);
+      // A failed or empty lookup cannot contradict a base the user has already picked.
+      if (latestDraft?.branch != null)
+        return branch === null || latestDraft.branch === branch ? true : "changed";
+      if (branch !== null) flushSync(() => setDraftThreadContext(draftId, { branch }));
+      return true;
+    });
   };
 
   // A change in flight belongs to the draft and project it started on.
@@ -289,6 +342,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   const onEnvironmentChangeStable = useStableCallback(onEnvironmentChange);
 
   return {
+    refreshBeforeSend,
     isEnvironmentChanging,
     readPendingEnvironmentChange,
     onEnvironmentChangeStable,

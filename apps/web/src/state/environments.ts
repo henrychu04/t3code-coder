@@ -3,7 +3,8 @@ import {
   connectionCatalogDisplayUrl,
   type EnvironmentPresentation as BaseEnvironmentPresentation,
 } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 
 import { environmentCatalog } from "../connection/catalog";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -101,6 +102,41 @@ export function useEnvironment(
     : projectEnvironmentPresentation(environmentId, presentation);
 }
 
+const NO_ENVIRONMENT_CATALOG_ATOM = Atom.make<null>(null);
+const NO_ENVIRONMENT_PRESENTATION_ATOM = Atom.make<null>(null);
+const NO_CONNECTION_PHASE_ATOM = Atom.make<undefined>(undefined);
+
+/** The environment's label, or null when this client has no such environment. Connection changes do not re-render. */
+export function useEnvironmentLabel(environmentId: EnvironmentId | null): string | null {
+  return useAtomValue(
+    environmentId === null ? NO_ENVIRONMENT_CATALOG_ATOM : environmentCatalog.catalogValueAtom,
+    (catalog) =>
+      environmentId === null || catalog === null
+        ? null
+        : (catalog.entries.get(environmentId)?.target.label ?? null),
+  );
+}
+
+/** Whether `environmentId` is connected. Unrelated config updates do not re-render. */
+export function useEnvironmentConnected(environmentId: EnvironmentId | null): boolean {
+  return useAtomValue(
+    environmentId === null
+      ? NO_CONNECTION_PHASE_ATOM
+      : environmentPresentations.connectionPhaseAtom(environmentId),
+    (phase) => phase === "connected",
+  );
+}
+
+/** The machine kind the environment reports, for its icon. Unrelated config updates do not re-render. */
+export function useEnvironmentMachineKind(environmentId: EnvironmentId | null) {
+  return useAtomValue(
+    environmentId === null
+      ? NO_ENVIRONMENT_PRESENTATION_ATOM
+      : environmentPresentations.presentationAtom(environmentId),
+    (presentation) => resolveEnvironmentMachineKind(presentation?.serverConfig ?? null),
+  );
+}
+
 export function usePrimaryEnvironment(): EnvironmentPresentation | null {
   return useEnvironment(usePrimaryEnvironmentId());
 }
@@ -119,6 +155,12 @@ export function useIssuesSupported() {
 
 export function useEnvironmentMachines() {
   return useAtomValue(environmentSummaries.machineByIdAtom);
+}
+
+export function useEnvironmentMachine(environmentId: EnvironmentId | null) {
+  return useAtomValue(environmentSummaries.machineByIdAtom, (machines) =>
+    environmentId === null ? "server" : (machines.get(environmentId) ?? "server"),
+  );
 }
 
 export function useConnectedEnvironmentIds() {

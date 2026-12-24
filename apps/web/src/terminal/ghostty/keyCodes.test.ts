@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ghosttyConsumedMods, ghosttyKeyForCode, ghosttyUnshiftedCodepoint } from "./keyCodes";
+import {
+  ghosttyConsumedMods,
+  ghosttyKeyForCode,
+  ghosttyUnshiftedCodepoint,
+} from "@t3tools/terminal-ghostty/keyCodes";
 
 describe("ghosttyKeyForCode", () => {
   // Coder: no native/ directory, so the order is checked without upstream's pinned header.

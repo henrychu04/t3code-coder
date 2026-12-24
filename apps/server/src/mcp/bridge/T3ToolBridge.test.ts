@@ -27,6 +27,7 @@ import * as ServerConfig from "../../config.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadLaunchService from "../../orchestration-v2/ThreadLaunchService.ts";
+import * as PullRequestSyncReactor from "../../orchestration-v2/PullRequestSyncReactor.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as RemoteDelegation from "../../peer/RemoteDelegation.ts";
@@ -155,6 +156,7 @@ const harness = (options: {
       // The watch service (#33389) captures it; the link tools read the addressed project (#41414).
       Layer.mock(PullRequestService.PullRequestService)({
         addressedProject: () => Effect.succeed(project),
+        pollsChecks: () => false,
       }),
       // The issue tools (#19270) capture these; the cases here call none.
       Layer.mock(IssueService.IssueService)({}),
@@ -165,6 +167,7 @@ const harness = (options: {
       // The merge request tools (#26751) and the worktree tools (#35925) capture these.
       Layer.mock(GitManager.GitManager)({}),
       Layer.mock(TaskFolders.TaskFolders)({}),
+      Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
       // Coder: the bridge carries the workflow tool (#38882), which captures this.
       Layer.mock(Workflows.Workflows)({}),
       // The merge request tools resolve a thread's checkout through this (#45153).

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import wasmDataUrl from "./vendor/ghostty-vt.wasm?inline";
+import wasmDataUrl from "@t3tools/terminal-ghostty/vendor/ghostty-vt.wasm?inline";
 
 function decodeWasmDataUrl(dataUrl: string): Uint8Array {
   const encoded = dataUrl.split(",", 2)[1];

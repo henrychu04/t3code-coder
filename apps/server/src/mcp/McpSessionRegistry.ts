@@ -99,6 +99,11 @@ class T3ToolBridgeUnavailableError extends Schema.TaggedError<T3ToolBridgeUnavai
 const idleMs = (since: AliveMark, now: AliveMark): number =>
   Math.max(now.wallMs - since.wallMs, now.monotonicMs - since.monotonicMs);
 
+const latestAliveMark = (previous: AliveMark, next: AliveMark): AliveMark => ({
+  wallMs: next.wallMs,
+  monotonicMs: Math.max(previous.monotonicMs, next.monotonicMs),
+});
+
 const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
   options: { readonly livenessWindowMs?: number; readonly bridgeParent?: string } = {},
 ) {
@@ -229,34 +234,39 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
     attributes: routineSpan,
   })(function* (rawToken) {
     if (rawToken.length === 0) return undefined;
-    const alive = yield* currentAliveMark;
-    return yield* SynchronizedRef.modify(state, (records) => {
-      const record = records.get(rawToken);
-      if (record === undefined || record.expired) return [undefined, records] as const;
-      if (idleMs(record.lastAlive, alive) > livenessWindowMs) {
-        return [undefined, new Map(records).set(rawToken, { ...record, expired: true })] as const;
-      }
-      return [
-        record.scope,
-        new Map(records).set(rawToken, { ...record, lastAlive: alive }),
-      ] as const;
-    });
+    return yield* SynchronizedRef.modifyEffect(state, (records) =>
+      Effect.gen(function* () {
+        const record = records.get(rawToken);
+        if (record === undefined || record.expired) return [undefined, records] as const;
+        const alive = yield* currentAliveMark;
+        if (idleMs(record.lastAlive, alive) > livenessWindowMs) {
+          return [undefined, new Map(records).set(rawToken, { ...record, expired: true })] as const;
+        }
+        return [
+          record.scope,
+          new Map(records).set(rawToken, {
+            ...record,
+            lastAlive: latestAliveMark(record.lastAlive, alive),
+          }),
+        ] as const;
+      }),
+    );
   });
 
   const touch: McpSessionRegistryShape["touch"] = Effect.fn("McpSessionRegistry.touch")(
     function* (threadId) {
-      const alive = yield* currentAliveMark;
-      yield* SynchronizedRef.update(
-        state,
-        (records) =>
-          new Map(
+      yield* SynchronizedRef.updateEffect(state, (records) =>
+        Effect.gen(function* () {
+          const alive = yield* currentAliveMark;
+          return new Map(
             [...records].map(([token, record]) => [
               token,
               record.scope.thread.threadId === threadId
-                ? { ...record, lastAlive: alive, expired: false }
+                ? { ...record, lastAlive: latestAliveMark(record.lastAlive, alive), expired: false }
                 : record,
             ]),
-          ),
+          );
+        }),
       );
     },
   );

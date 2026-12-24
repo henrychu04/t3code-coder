@@ -4,7 +4,7 @@ import { isLoopbackHost } from "@t3tools/shared/preview";
 import { msg, useMessages } from "gt-react";
 
 import { readLocalApi } from "~/localApi";
-import { useEnvironment } from "~/state/environments";
+import { useEnvironmentConnected } from "~/state/environments";
 import { useEnvironmentScope } from "~/state/session";
 // Coder: a workspace's loopback reaches this computer only through a saved `coder port-forward`
 // rule, the one the Servers panel's Forward button saves. There is no desktop forward and no
@@ -39,12 +39,10 @@ export function useOpenInSystemBrowser(
   environmentId: EnvironmentId | null,
 ): (url: string) => Promise<void> {
   const m = useMessages();
-  const environment = useEnvironment(environmentId);
+  const connected = useEnvironmentConnected(environmentId);
   const coder = useOptionalCoderForwards();
   const forwardable =
-    useEnvironmentScope(environmentId, AuthTerminalOperateScope) &&
-    environment?.connection.phase === "connected" &&
-    coder !== null;
+    useEnvironmentScope(environmentId, AuthTerminalOperateScope) && connected && coder !== null;
   return async (url) => {
     const api = readLocalApi();
     if (!api) throw new Error(m(msg("Link opening is unavailable.")));

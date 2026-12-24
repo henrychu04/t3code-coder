@@ -23,6 +23,7 @@ function makeRegistryLayer(cleared: { cache: EnvironmentId[]; owned: Environment
             saveShell: () => Effect.void,
             loadThread: () => noValue,
             saveThread: () => Effect.void,
+            saveThreadIfNewer: () => Effect.succeed(false),
             removeThread: () => Effect.void,
             loadServerConfig: () => noValue,
             saveServerConfig: () => Effect.void,

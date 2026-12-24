@@ -6,12 +6,19 @@ import {
   isMovedThreadId,
   linkOriginIsFenced,
   type OrchestrationV2ThreadShell,
+  type ScopedThreadRef,
   WS_METHODS,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import type { Atom } from "effect/reactivity";
+import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
+import {
+  lazyScopedThreadKeySet,
+  parseScopedThreadKey,
+  scopeThreadRef,
+} from "../environment/scoped.ts";
+import type { EnvironmentThreadShell } from "./models.ts";
 import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
 
 /** Moving threads to linked environments, as one environment's server does it. */
@@ -74,9 +81,54 @@ export const threadAwaitsAdoption = (thread: {
 }): boolean =>
   isMovedThreadId(thread.id) && thread.linkOrigin != null && linkOriginIsFenced(thread.linkOrigin);
 
+/**
+ * Takes unsent drafts along when their thread moves to another machine. The thread continues
+ * under a new key there and the copy left behind redirects to it, so a draft that stayed could
+ * not be reached. Coder: a deployment cannot be switched off, so every machine is followed.
+ */
+export function subscribeMovedThreadDrafts(input: {
+  readonly registry: AtomRegistry.AtomRegistry;
+  /** Keys of drafts holding something the user wrote. */
+  readonly draftKeysAtom: Atom.Atom<ReadonlyArray<string>>;
+  readonly threadRefsAtom: Atom.Atom<ReadonlyArray<ScopedThreadRef>>;
+  readonly threadShellAtom: (
+    ref: ScopedThreadRef,
+  ) => Atom.Atom<Pick<EnvironmentThreadShell, "handoff"> | null>;
+  /** Leaves both drafts alone when `to` already has one of its own. */
+  readonly move: (from: ScopedThreadRef, to: ScopedThreadRef) => void;
+}): () => void {
+  const threadKeysAtom = Atom.map(input.threadRefsAtom, lazyScopedThreadKeySet);
+  const movesAtom = Atom.make((get) => {
+    const threadKeys = get(threadKeysAtom);
+    const moves: Array<readonly [ScopedThreadRef, ScopedThreadRef]> = [];
+    for (const key of get(input.draftKeysAtom)) {
+      const ref = parseScopedThreadKey(key);
+      if (!ref || !threadKeys.has(key)) continue;
+      const handoff = get(input.threadShellAtom(ref))?.handoff;
+      if (handoff?.state !== "departed") continue;
+      moves.push([ref, scopeThreadRef(handoff.environmentId, handoff.threadId)]);
+    }
+    return moves;
+  });
+  return input.registry.subscribe(
+    movesAtom,
+    (moves) => {
+      for (const [from, to] of moves) input.move(from, to);
+    },
+    { immediate: true },
+  );
+}
+
 /** A thread can start a move unless one is waiting, under way or done. */
 export const threadCanStartHandoff = (handoff: ThreadHandoff | null | undefined): boolean =>
   handoff == null || handoff.state === "failed";
+
+export const threadCanChangeProject = (
+  thread: Pick<EnvironmentThreadShell, "lineage" | "handoff">,
+): boolean =>
+  thread.lineage.sideChat !== true &&
+  thread.lineage.relationshipToParent !== "subagent" &&
+  threadCanStartHandoff(thread.handoff);
 
 /**
  * The machine a move starts on before the user picks: `preferred` while it can take the thread,
