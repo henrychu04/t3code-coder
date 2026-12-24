@@ -484,7 +484,6 @@ export function SidebarProjectScopeMenu({
             environments={environments}
             excludedEnvironmentIds={excludedEnvironmentIds}
             machineByEnvironmentId={environmentMachineById}
-            primaryEnvironmentId={primaryEnvironmentId}
             onChange={onChangeEnvironmentFilter}
           />
         ) : null}

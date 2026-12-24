@@ -1499,6 +1499,8 @@ checks that every name here still exists and that every modified upstream file i
   author or read-aloud state. Client-runtime `state/peerLinks.ts`'s `subscribeMovedThreadDrafts`
   (#59951) follows every workspace, since none can be switched off.
   `useDraftEnvironmentRouting.ts` takes #59486 without load balancing.
+  `SidebarEnvironmentFilter.tsx` (#25069; passed no primary id by `SidebarProjectScopeMenu.tsx`)
+  labels no workspace "This machine", since every one is remote.
 
 ### Web state and persistence
 
@@ -2643,9 +2645,11 @@ them, the file is named here.
     `composerDraftStore.ts`). Audio attachments to Codex are carried, with
     `speech/synthesisTimings.ts` trimmed to its MP3 frame parsing.
   - Accounts of source-control hosts (#21581, #21582): the settings rows, `accountRules`,
-    `credentialNamespace`, and contracts `pullRequest.ts`'s `repository` routing field. The per-agent `agentEnvironment` hook (#21583:
+    `credentialNamespace`, and contracts `pullRequest.ts`'s `repository` routing field. The per-agent
+    `agentEnvironment` hook (#21583:
     `AgentSourceControlEnvironment.ts`, `RuntimePolicy.ts`, source-control-core `driver.ts`) is kept
-    as upstream's generic code; only GitHub sets it.
+    as upstream's generic code, but only GitHub sets it, so `runtimeLayer.ts` provides `layerNone` and
+    a turn looks up no repository.
   - Merging usage-limit accounts (#60580: shared `usageLimits.ts`), the issue page's filter for machines expected
     offline (#59112: `IssuesPage.tsx`), and the owner check for a base directory shared by several
     SSH hosts (#60407: `serverOwnerMachine.ts`).

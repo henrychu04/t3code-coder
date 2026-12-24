@@ -15,7 +15,7 @@ export function SidebarEnvironmentFilter(props: {
   }[];
   readonly excludedEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly machineByEnvironmentId: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
-  readonly primaryEnvironmentId: EnvironmentId | null;
+  // Coder: no `primaryEnvironmentId` for a "This machine" label; every workspace is remote.
   readonly onChange: (excludedIds: ReadonlySet<EnvironmentId>) => void;
 }) {
   const gt = useGT();
@@ -84,9 +84,6 @@ export function SidebarEnvironmentFilter(props: {
                 className="size-3.5 shrink-0 text-muted-foreground"
               />
               <span className="min-w-0 flex-1 truncate">{environment.label}</span>
-              {environment.environmentId === props.primaryEnvironmentId ? (
-                <span className="text-xs text-muted-foreground">{gt`This machine`}</span>
-              ) : null}
             </label>
           ))}
         </div>
