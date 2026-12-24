@@ -349,6 +349,12 @@ git -c diff.renameLimit=0 diff --no-renames --name-status "$MB" origin/coder-onl
 
 ## 4. Conflict magnets
 
+On a case-insensitive checkout, check the index for differently cased names before resolving a
+delete/add conflict. In 7b52a9bfdb, upstream's `gitLabMediaFetch.ts` and the fork's
+`GitLabMediaFetch.ts` shared a path on disk. Remove the retired spelling from the index only
+and verify the surviving blob against the chosen revision. Check fixes that moved into fork
+modules too, such as the project pull loop in `projectAutoPull.ts`.
+
 - `apps/server/src/server.ts`: upstream's file minus the cut surfaces. Upstream's edits to the
   carried declarations merge; keep their `Coder:` changes and the export block. Conflicts
   sit in regions the fork deletes (`layerMakeServer`, `layerRuntimeCoreDependencies*`, HTTP,

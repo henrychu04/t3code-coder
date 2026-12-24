@@ -93,8 +93,11 @@ that point. Checkpoints are the local, workspace-side safety net; nothing is pus
 
 ## GitLab access
 
-GitLab authentication remains entirely owned by `glab` in the workspace. T3 Coder never asks for,
-reads, stores, or logs a GitLab token. GitLab write actions run directly; if workspace policy or
+Run `glab auth login` in the workspace. On GitLab 17.4 and later the workspace helper uses that
+host's saved login to load images and videos uploaded to private merge requests over HTTPS.
+Older GitLab versions may show those uploads as unavailable. Credentials stay in the workspace.
+
+GitLab write actions run directly. If workspace policy or
 GitLab rejects one, that action fails with an error. Raw `glab` output is never sent to the
 browser. T3 Coder does not register GitHub, Bitbucket, Azure DevOps, or another hosted provider.
 
