@@ -1148,11 +1148,9 @@ checks that every name here still exists and that every modified upstream file i
 - `pullRequestEditing.ts` has no `canEditPullRequestMaintainerEdits`, and keeps
   `maintainerEditsChoiceInForce` unexported; GitHub maintainer edits (#25588) have no web control.
 - `GitManager.ts`: merge request wording in its ref fetch and uncommitted-changes errors.
-- GitHub emoji shortcodes (#39315) are carried as upstream's, which turns them on only for GitHub
-  changes (upstream keeps GitLab comments literal), so they never run here;
-  `pullRequestMarkdown.logic.test.ts` and `pullRequestDetail.logic.test.ts` (#52551) drop the GitHub
-  cases. Cutting them would add seams to three
-  carried files for no visible change. Likewise `2576936451`'s retired-Grok messages in
+- Emoji shortcodes (#39315) are carried as upstream's, which turns them on for GitLab too
+  (`githubEmoji`, #62541); `pullRequestMarkdown.logic.test.ts` and
+  `pullRequestDetail.logic.test.ts` (#52551) drop the GitHub cases. `2576936451`'s retired-Grok messages in
   `ProviderAdapterRegistry.ts` and `ProviderInstanceRegistry.ts` are carried as upstream's,
   unreachable because no Grok driver is carried.
 - Too-large files (#37007, #37898) load their diff on demand as upstream's do. A withheld file's
@@ -2340,7 +2338,7 @@ them, the file is named here.
     client-runtime `rpc/client.ts` have no linked-thread surface; `V2LifecycleRow.tsx` and
     `ThreadRelationshipsControl.tsx` open a delegated task in another workspace through
     `coder/remoteThreadOpener.ts` (in place when that workspace is connected, else a hint to
-    connect it), as does `BackgroundWorkDetails.tsx`'s Open subagent button (#44393); `SettingsPanels.tsx`'s side-thread description names no linked environment.
+    connect it; the delegated parent's row does the same), as does `BackgroundWorkDetails.tsx`'s Open subagent button (#44393); `SettingsPanels.tsx`'s side-thread description names no linked environment.
   - Later voice and preview commits that build on cut code: #40553's detached dictation send
     (`useComposerSend.ts`, `ChatComposer.tsx`, `ChatView.tsx` keep its route guards only), #40253's
     `speechInput` checks in `ChatComposer.tsx`, and #40390's forwarded remote-server click

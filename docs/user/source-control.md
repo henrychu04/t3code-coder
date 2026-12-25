@@ -183,7 +183,7 @@ through T3 Coder's own tools, which use the workspace's `glab` login as the Merg
 does. An agent merges only the commit it last read: if someone pushed since, the merge is refused.
 While the pipeline of a watched merge request runs, T3 Coder also checks it every 30 seconds.
 Watching wakes the agent when a check fails, required checks pass, someone else comments or reviews,
-a conflict appears, the merge request leaves its merge train, or it merges or closes.
+a conflict appears, or the merge request merges or closes.
 
 No MCP setup is needed: Codex, Claude, Pi, and Kilo Code run T3 tools through a workspace command that T3 supplies
 to each provider session and removes when the session stops. URLs must identify a GitLab host

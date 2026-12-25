@@ -434,7 +434,8 @@ function RemoteSubagentRow(props: {
 
 /**
  * The thread on a linked environment whose agent delegated this one. It opens
- * there when this client is connected to that environment, else read-only.
+ * there when this client is connected to that environment.
+ * Coder: upstream opens an unconnected one read-only (#62957, cut); here the row asks to connect.
  */
 function DelegatedFromRow(props: {
   readonly delegatedFrom: OrchestrationV2DelegatedFrom;
@@ -490,7 +491,11 @@ function DelegatedFromRow(props: {
               size="sm"
               variant="ghost"
               part="row"
-              onClick={() => void openParent()}
+              aria-disabled={environmentLabel === null || undefined}
+              onClick={() => {
+                if (environmentLabel === null) return;
+                void openParent();
+              }}
             />
           }
         >
@@ -519,9 +524,11 @@ function DelegatedFromRow(props: {
           <LineageTooltipContent
             title={title}
             hint={
-              label
-                ? gt`Open parent agent on ${{ label }}`
-                : gt`Open parent agent on a linked environment`
+              environmentLabel === null
+                ? label
+                  ? gt`Delegated from ${{ label }}. Connect to it to open the parent thread.`
+                  : gt`Delegated from a linked environment. Connect to it to open the parent thread.`
+                : gt`Open parent agent on ${{ label: environmentLabel }}`
             }
           />
         </TooltipPopup>
