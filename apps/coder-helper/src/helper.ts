@@ -90,5 +90,7 @@ export const coderHelperMain = Effect.gen(function* () {
   Effect.provide(coderServerConfigLayer.pipe(Layer.provideMerge(NodeServices.layer))),
   // Keep Effect logs, including DefectReporter's and the repair's, off stdout, which carries the
   // NDJSON RPC transport. The helper launch discards stderr, so these logs are not kept anywhere.
+  // runMain's report of a startup failure is logged outside this setting, on stdout; the gateway
+  // shows it as the connection error (see `summarizeHelperStartupFailure` in @t3tools/coder-cli).
   Effect.provideService(Logger.LogToStderr, true),
 );

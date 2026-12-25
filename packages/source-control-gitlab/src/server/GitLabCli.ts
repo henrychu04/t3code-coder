@@ -316,6 +316,9 @@ export class GitLabCli extends Context.Service<
       readonly maxOutputBytes?: number;
     }) => Effect.Effect<SourceControlHost.SourceControlProcessOutput, GitLabCliError>;
 
+    /** Coder: `GitLabCliMediaFetch` withholds an environment token by the same rule. */
+    readonly checkoutHasOtherHost: (cwd: string) => Effect.Effect<boolean>;
+
     readonly listMergeRequests: (input: {
       readonly cwd: string;
       readonly headSelector: string;
@@ -689,6 +692,7 @@ export const make = Effect.gen(function* () {
 
   return GitLabCli.of({
     execute,
+    checkoutHasOtherHost,
     listMergeRequests: Effect.fn("GitLabCli.listMergeRequests")(function* (input) {
       const limit = input.limit ?? 20;
       let pageSize = limit;
