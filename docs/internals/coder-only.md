@@ -1087,7 +1087,8 @@ checks that every name here still exists and that every modified upstream file i
   Where it cannot read an upload, fork-only `server/GitLabCliMediaFetch.ts` runs a buffered
   `glab api` in the media's repository (`SourceControlMediaRequest.cwd`): a login held only in an
   environment token, a stored login GitLab refuses, a separate API host, or a GitLab whose private CA
-  or proxy only `glab` trusts.
+  or proxy only `glab` trusts. An environment token is withheld as in `GitLabCli.ts`, whose
+  `checkoutHasOtherHost` is exposed for this.
   When that fails too, the browser is sent to the upload's own URL, so the gateway forwards
   `location`. Uploads on a plain `http://` GitLab load from their own host, as upstream.
   `shared/gitLabMedia.ts` also handles direct,
