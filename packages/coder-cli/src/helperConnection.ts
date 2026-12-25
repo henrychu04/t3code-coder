@@ -41,6 +41,29 @@ const PREFLIGHT_TIMEOUT_MESSAGE =
   "Coder workspace preflight timed out. Check that the workspace is running. On first connection, its configured nixpkgs and Nix substituters must be reachable.";
 const DEFAULT_TERMINATION_GRACE_MS = 5_000;
 const NEGOTIATION_TIMEOUT_MESSAGE = "Timed out while negotiating with the Coder workspace helper.";
+// A helper that fails to start prints a multi-line report and exits; wait this long for the rest.
+const STARTUP_FAILURE_GRACE_MS = 1_000;
+const STARTUP_FAILURE_REPORT_CHARS = 8 * 1024;
+const STARTUP_FAILURE_MESSAGE_CHARS = 500;
+const LOG_HEADER = /^\[[\d:.]+\] [A-Z]+ \(#\d+\): /;
+
+/**
+ * A helper that fails to start reports its error on stdout: Effect's runMain logs it outside the
+ * helper's LogToStderr setting, and the launch discards stderr. Keeps the first line and the
+ * innermost `[cause]:` line of that report.
+ */
+function summarizeHelperStartupFailure(report: string): string {
+  const lines = report.split("\n").map((line) => line.trim());
+  const first = (lines.find((line) => line.length > 0) ?? "").replace(LOG_HEADER, "");
+  const cause = lines
+    .findLast((line) => line.startsWith("[cause]:"))
+    ?.slice("[cause]:".length)
+    .trim();
+  return `Coder helper failed to start: ${first}${cause === undefined || cause.length === 0 ? "" : ` (${cause})`}`.slice(
+    0,
+    STARTUP_FAILURE_MESSAGE_CHARS,
+  );
+}
 
 // oxlint-disable-next-line effecttsgo/extends-native-error -- Coder: native error the gateway matches with instanceof and renders by message at the HTTP boundary.
 export class CoderHelperConnectionError extends Error {
@@ -283,6 +306,10 @@ export function connectCoderHelper(
         let preambleBytes = 0;
         let preambleTail = "";
         let helperInfo: CoderHelperInfo | undefined;
+        // Set once a pre-negotiation line is not JSON: the helper's startup failure report.
+        let startupFailureReport: string | undefined;
+        const startupFailureMessage = () =>
+          summarizeHelperStartupFailure(`${startupFailureReport ?? ""}${stdout}`);
 
         let negotiationTimer: ReturnType<typeof setTimeout> | undefined;
         const cleanupNegotiation = () => {
@@ -342,6 +369,10 @@ export function connectCoderHelper(
                   `Coder workspace preflight exited with code ${String(code)} (${String(signal)}).${detail.length === 0 ? "" : ` ${detail}`}`,
                 ),
               );
+              return;
+            }
+            if (startupFailureReport !== undefined) {
+              fail(new Error(startupFailureMessage()));
               return;
             }
             const detail = process.stderr.trim();
@@ -426,17 +457,31 @@ export function connectCoderHelper(
               newline = stdout.indexOf("\n");
               continue;
             }
+            if (startupFailureReport !== undefined) {
+              startupFailureReport = `${startupFailureReport}${line}\n`.slice(
+                0,
+                STARTUP_FAILURE_REPORT_CHARS,
+              );
+              newline = stdout.indexOf("\n");
+              continue;
+            }
             let message: unknown;
             try {
               message = JSON.parse(line) as unknown;
             } catch (cause) {
-              terminateForFailure(
-                negotiated
-                  ? "Coder helper emitted a malformed RPC message."
-                  : "Coder helper returned an invalid negotiation response.",
-                cause,
-              );
-              return;
+              if (negotiated) {
+                terminateForFailure("Coder helper emitted a malformed RPC message.", cause);
+                return;
+              }
+              // Read the rest of the report until the helper exits or the grace period ends.
+              startupFailureReport = `${line}\n`;
+              if (negotiationTimer !== undefined) clearTimeout(negotiationTimer);
+              negotiationTimer = setTimeout(() => {
+                negotiationTimer = undefined;
+                terminateForFailure(startupFailureMessage());
+              }, STARTUP_FAILURE_GRACE_MS);
+              newline = stdout.indexOf("\n");
+              continue;
             }
             if (!negotiated) {
               try {
