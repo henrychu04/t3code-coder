@@ -53,6 +53,7 @@ import { WorkflowToolkit } from "../toolkits/workflow/tools.ts";
 import * as HtmlRender from "../../htmlRender/HtmlRender.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as WorktreeMcpService from "../WorktreeMcpService.ts";
+import { decodeAsAdvertised } from "./advertisedArguments.ts";
 import {
   type FileBridgeCatalogEntry,
   type FileBridgeRequest,
@@ -154,7 +155,9 @@ interface BridgeJob {
 export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
   options: { readonly inlineBudgetMs?: number } = {},
 ) {
-  const toolkit = yield* BridgedToolkit.pipe(Effect.provide(BridgedHandlersLive));
+  const toolkit = yield* decodeAsAdvertised(BridgedToolkit).pipe(
+    Effect.provide(BridgedHandlersLive),
+  );
   // Handlers also read services when they run, as upstream's MCP server provides them.
   const services = yield* Effect.context<never>();
   const engine = yield* Orchestrator.OrchestratorV2;

@@ -988,6 +988,8 @@ checks that every name here still exists and that every modified upstream file i
   `htmlPreviewTheme`, `CoderWsRpcGroup` omits `subscribeHtmlPreviewTheme` (`ws.ts` keeps no
   handler for it), and web `ThreadVisitWatermark.tsx` and `useHtmlRenderTheme.ts` keep their form
   from before it.
+- `mcp/bridge/advertisedArguments.ts` holds the argument checks of upstream's cut `McpHttpServer.ts`
+  (#63189, #63651), so the bridge also refuses unknown arguments and accepts null for optional ones.
 - `send_to_user` (#36384) is a bridged tool too: `T3ToolBridge.ts` registers upstream's
   `MessageToolkit`, bridge sessions also get `CLAUDE_SEND_TO_USER_INSTRUCTIONS`, shared
   `toolOutput.ts`'s `sentMessageFromBridgeCommand` and `sentMessageFromTurnItem` recognize a
@@ -1617,7 +1619,8 @@ checks that every name here still exists and that every modified upstream file i
   (#62732) checks no managed policy. `pullRequestActivityFilter.ts` keeps only the comment rules the
   web reads (#36318).
 - Labs' Beta section carries **Delete old tool calls** (#63120), off by default; `coderEnvironment.ts`
-  advertises `deleteOldToolCalls`.
+  advertises `deleteOldToolCalls`. `StepRetention.ts` keeps bridged `send_to_user` and `html_render`
+  commands, which no `inline_work_output` mark protects as it does upstream's tool items.
 - Background activity uses upstream's profiles without power-monitor intervals or lock pauses.
   `hooks/useEnvironmentDisconnectDelay.ts` keeps only `useEnvironmentStateHeldFor`.
 - Scheduled tasks: no "On webhook" option, URL, token rotation, signature, filter, replay, or

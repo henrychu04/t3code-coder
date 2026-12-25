@@ -86,7 +86,11 @@ export const makeStepRetention = (sql: SqlClient.SqlClient) => {
   const unread = sql`status IN ('completed', 'interrupted', 'cancelled')
     AND inline_work_output = 0
     AND NOT (type = 'dynamic_tool'
-      AND COALESCE(json_extract(payload_json, '$.toolName'), '') LIKE '%preview_recording_stop')`;
+      AND COALESCE(json_extract(payload_json, '$.toolName'), '') LIKE '%preview_recording_stop')
+    -- Coder: a bridged tool call is a shell command, so nothing marks its shown page or message.
+    AND NOT (type = 'command_execution'
+      AND (COALESCE(json_extract(payload_json, '$.input'), '') LIKE '%/t3-tools-%/t3.mjs%html_render%'
+        OR COALESCE(json_extract(payload_json, '$.input'), '') LIKE '%/t3-tools-%/t3.mjs%send_to_user%'))`;
 
   const deleteIdleSteps = Effect.fnUntraced(function* (
     now: DateTime.Utc,
