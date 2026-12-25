@@ -62,6 +62,12 @@ output, and exit status Kilo Code reports but does not run or stop its terminals
 Kilo Code can use T3 tools, such as delegated tasks and scheduled work, through the thread's T3
 tool command, which T3 Coder describes in the first prompt of each thread.
 
+## Token usage
+
+T3 Coder records per-turn token counts when Kilo Code supplies ACP `PromptResponse.usage`.
+If the response omits usage, the turn shows no count. Older agents that report cumulative session
+totals in this field can overstate per-turn usage.
+
 ## Checkpoints
 
 Checkpoint rollback restores your files as usual. Kilo Code cannot rewind its own conversation

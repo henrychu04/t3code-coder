@@ -119,12 +119,17 @@ it.effect("lends a transfer's bytes to the gateway in chunks until it answers", 
     const hub = yield* CoderHub.CoderHub;
     const gateway = yield* subscribe(hub);
     const bytes = new Uint8Array(CODER_HUB_TRANSFER_CHUNK_BYTES * 2 + 5).map((_, i) => i % 251);
+    let recorded: string | undefined;
     const transfer = yield* hub
       .transfer({
         environmentId: target,
         name: "a.bundle",
         mimeType: "application/x-git-bundle",
         bytes,
+        beforeSend: (id) =>
+          Effect.sync(() => {
+            recorded = id;
+          }),
       })
       .pipe(Effect.forkChild);
     const sent = yield* Queue.take(gateway);
@@ -138,7 +143,8 @@ it.effect("lends a transfer's bytes to the gateway in chunks until it answers", 
         sizeBytes: bytes.byteLength,
       },
     });
-    const chunks = yield* Stream.runCollect(hub.transferRead(sent.id));
+    const chunks = yield* Stream.runCollect(hub.transferRead(sent.id, "pending-1"));
+    assert.strictEqual(recorded, "pending-1");
     assert.strictEqual(chunks.length, 3);
     assert.deepStrictEqual(
       new Uint8Array(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk.dataBase64, "base64")))),
@@ -151,7 +157,44 @@ it.effect("lends a transfer's bytes to the gateway in chunks until it answers", 
     });
     assert.strictEqual(yield* Fiber.join(transfer), "pending-1");
     // Answered, so the bytes are gone.
-    assert.strictEqual((yield* Stream.runCollect(hub.transferRead(sent.id))).length, 0);
+    assert.strictEqual(
+      (yield* Stream.runCollect(hub.transferRead(sent.id, "pending-1"))).length,
+      0,
+    );
+  }).pipe(Effect.provide(CoderHub.layer)),
+);
+
+it.effect("sends no bytes if recording the replacement attachment fails", () =>
+  Effect.gen(function* () {
+    const hub = yield* CoderHub.CoderHub;
+    const gateway = yield* subscribe(hub);
+    const failure = new OrchestratorMcpFailure({
+      code: "capability_denied",
+      message: "Cannot save.",
+    });
+    const transfer = yield* hub
+      .transfer({
+        environmentId: target,
+        name: "a.bundle",
+        mimeType: "application/x-git-bundle",
+        bytes: new Uint8Array(3),
+        beforeSend: () => Effect.fail(failure),
+      })
+      .pipe(Effect.flip, Effect.forkChild);
+    const sent = yield* Queue.take(gateway);
+    let chunks = 0;
+    const refused = yield* hub.transferRead(sent.id, "replacement").pipe(
+      Stream.runForEach(() =>
+        Effect.sync(() => {
+          chunks += 1;
+        }),
+      ),
+      Effect.flip,
+    );
+    assert.deepStrictEqual(refused, failure);
+    assert.strictEqual(chunks, 0);
+    yield* hub.reply({ _tag: "Transfer", id: sent.id, outcome: { _tag: "Failure", failure } });
+    assert.deepStrictEqual(yield* Fiber.join(transfer), failure);
   }).pipe(Effect.provide(CoderHub.layer)),
 );
 

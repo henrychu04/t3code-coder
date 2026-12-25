@@ -20,7 +20,7 @@ import type {
 } from "@t3tools/contracts";
 import { MAX_REVIEW_DIFF_FILE_CHUNK_BYTES } from "@t3tools/contracts";
 
-import { resolveFileDiffPath } from "./diffRendering";
+import { GIT_IGNORED_WHITESPACE, resolveFileDiffPath } from "./diffRendering";
 
 interface GitDiffFileContentsSource {
   readonly environmentId: EnvironmentId;
@@ -153,7 +153,9 @@ function sameLine(patchLine: string | undefined, fileLine: string | undefined): 
   return (
     patchLine !== undefined &&
     fileLine !== undefined &&
-    (patchLine === fileLine || patchLine.replace(/\s/g, "") === fileLine.replace(/\s/g, ""))
+    (patchLine === fileLine ||
+      patchLine.replace(GIT_IGNORED_WHITESPACE, "") ===
+        fileLine.replace(GIT_IGNORED_WHITESPACE, ""))
   );
 }
 

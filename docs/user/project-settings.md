@@ -144,7 +144,8 @@ authentication and GitLab preferences remain under global settings.
 
 In **Settings → Worktrees → Worktree branch naming**, choose a static prefix, a model-selected semantic prefix such as
 `feat/` or `fix/`, or custom instructions for the complete name. The static prefix defaults to
-`t3code/`; a trailing slash is optional, and an empty prefix adds nothing. Invalid characters in a
+`t3/`. When a thread or task already has a title, static naming uses that title for the branch.
+A trailing slash is optional, and an empty prefix adds nothing. Invalid characters in a
 static prefix are replaced with hyphens. Custom instructions are appended to the naming prompt and
 can specify issue IDs, namespaces, and casing.
 
@@ -309,7 +310,7 @@ temporary copy, so it needs free space of about twice the data still in use (the
 the reclaimable space): once in the workspace's temporary directory (`TMPDIR`, or `/var/tmp` when it
 is not set) and once next to the database for its write-ahead log.
 
-Choose **Delete now** to run the enabled rules immediately. The latest results show which
+Choose **Settings → Maintenance → Cleanup → Delete now** to run the enabled rules immediately. The latest results show which
 worktrees were removed or kept and why, plus any failures. Results also list folders in the
 worktree folder that no thread uses, with their sizes; cleanup never removes them, so remove them
 manually if you want.

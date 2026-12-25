@@ -51,7 +51,7 @@ import {
   sortAgentMcpServers,
   type McpServerNote,
   type McpServerNoteTone,
-} from "./toolsSettings.logic";
+} from "@t3tools/client-runtime/tools-settings";
 
 const TOOLS_GRID_ACTIONS =
   "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_max-content_max-content]";

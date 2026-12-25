@@ -117,8 +117,26 @@ export async function buildCoderHelper(
     NodePath.join(outputDirectory, "build-info.json"),
     JSON.stringify({ version }),
   );
+  // Coder: mirror the server build. Neither the worker scripts nor Pi's extension have a source tree in the workspace.
+  const sourceDir = fileURLToPath(new URL("../../server/src/", import.meta.url));
+  const assets: Record<string, string> = {};
+  for await (const file of NodeFS.glob("**/*.raw.{html,js,mjs,cjs}", { cwd: sourceDir })) {
+    assets[file.replaceAll("\\", "/")] = await NodeFS.readFile(
+      NodePath.join(sourceDir, file),
+      "utf8",
+    );
+  }
   await build({
-    define: { "process.env.T3_CODER_BUILD_VERSION": JSON.stringify(version) },
+    define: {
+      "process.env.T3_CODER_BUILD_VERSION": JSON.stringify(version),
+      __T3CODE_SERVER_ASSETS__: JSON.stringify(assets),
+      __T3CODE_PI_MCP_EXTENSION__: JSON.stringify(
+        await NodeFS.readFile(
+          new URL("../../../packages/provider-pi/src/server/mcpExtension.ts", import.meta.url),
+          "utf8",
+        ),
+      ),
+    },
     entryPoints: [entryPoint],
     outfile: NodePath.join(outputDirectory, "index.mjs"),
     bundle: true,

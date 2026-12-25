@@ -60,6 +60,7 @@ import * as PullRequestRefreshes from "./pullRequestRefreshes.ts";
 import type { PullRequestRefreshLog } from "./pullRequestRefreshes.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { requestGuarded } from "../rpc/client.ts";
+import { canPerformPullRequestAction } from "../pullRequestActions.ts";
 import { isStalePullRequestReply } from "../pullRequestReply.ts";
 import { sourceControlClients } from "../sourceControlClients.ts";
 import { reuseUnchanged } from "./serverConfigProjection.ts";
@@ -1753,12 +1754,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       const { projectId, host, repository, number } = actionInput;
       const reference = { projectId, host, repository, number, allowStale: false };
       const detail = yield* requestGuarded(WS_METHODS.pullRequestsDetail, reference);
-      if (
-        detail.state !== "open" ||
-        detail.isDraft ||
-        !detail.capabilities.actions.includes("merge") ||
-        !detail.viewerPermissions.actions.includes("merge")
-      ) {
+      if (!canPerformPullRequestAction(detail, "merge")) {
         return yield* new PullRequestOperationError({
           operation: "runAction",
           detail: "This merge request cannot be merged.",

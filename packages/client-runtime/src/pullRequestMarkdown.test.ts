@@ -19,28 +19,23 @@ import {
 const definitionParser = unified().use(remarkParse).use(remarkGfm);
 
 // The finder a client passes: each first definition, joined onto one line out of its quote.
-// Coder: the repository resolves GitLab's root-relative `/uploads/…` links.
-const split = (body: string, repositoryUrl?: string | null) =>
-  splitPullRequestBody(
-    body,
-    (markdown) => {
-      const definitions = new Map<string, string>();
-      const visit = (node: Root | RootContent, quotes: number) => {
-        if (node.type === "definition" && !definitions.has(node.identifier)) {
-          const wrap = new RegExp(`(?:\\r\\n|\\r|\\n)(?:[ \\t]*>){0,${quotes}}[ \\t]*`, "gu");
-          const source = markdown.slice(node.position?.start.offset, node.position?.end.offset);
-          definitions.set(node.identifier, source.replace(wrap, " "));
-        }
-        if ("children" in node) {
-          for (const child of node.children)
-            visit(child, quotes + (node.type === "blockquote" ? 1 : 0));
-        }
-      };
-      visit(definitionParser.parse(markdown), 0);
-      return [...definitions.values()];
-    },
-    repositoryUrl,
-  );
+const split = (body: string) =>
+  splitPullRequestBody(body, (markdown) => {
+    const definitions = new Map<string, string>();
+    const visit = (node: Root | RootContent, quotes: number) => {
+      if (node.type === "definition" && !definitions.has(node.identifier)) {
+        const wrap = new RegExp(`(?:\\r\\n|\\r|\\n)(?:[ \\t]*>){0,${quotes}}[ \\t]*`, "gu");
+        const source = markdown.slice(node.position?.start.offset, node.position?.end.offset);
+        definitions.set(node.identifier, source.replace(wrap, " "));
+      }
+      if ("children" in node) {
+        for (const child of node.children)
+          visit(child, quotes + (node.type === "blockquote" ? 1 : 0));
+      }
+    };
+    visit(definitionParser.parse(markdown), 0);
+    return [...definitions.values()];
+  });
 
 describe("pull request body segmentation", () => {
   // Coder: GitHub's extensionless media URLs are not carried, so the video is a GitLab upload.
@@ -64,7 +59,15 @@ describe("pull request body segmentation", () => {
 
   it("resolves a GitLab-relative upload against the merge request's project", () => {
     expect(
-      split("/uploads/0123456789abcdef/report.pdf", "https://gitlab.example/group/project/"),
+      splitPullRequestBody(
+        "/uploads/0123456789abcdef/report.pdf",
+        () => [],
+        (url) =>
+          resolveChangeRequestMediaUrl(url, {
+            provider: "gitlab",
+            url: "https://gitlab.example/group/project/-/merge_requests/7",
+          }),
+      ),
     ).toEqual([
       {
         id: "attachment:0",
@@ -348,6 +351,16 @@ describe("pull request body segmentation", () => {
     ]);
   });
 
+  it("hides media in a comment after many short paragraphs with any line ending", () => {
+    const old = "https://example.org/old.mp4";
+    for (const eol of ["\n", "\r"]) {
+      const paragraphs = Array.from({ length: 400 }, () => "text <!").join(eol + eol);
+      const body = `${paragraphs}${eol}${eol}Prose <!--${eol}${old}${eol}-->`;
+      const media = split(body).filter((segment) => segment.kind === "attachment");
+      expect(media, JSON.stringify(eol)).toEqual([]);
+    }
+  });
+
   it("settles a comment without spending the parse budget of a later code span", () => {
     const old = "https://example.org/old.mp4";
     const hostLabel = "example.org";
@@ -552,8 +565,53 @@ describe("change request media urls", () => {
     ["/api/attachments/attach_1", "https://git.cafe/api/attachments/attach_1"],
     ["docs/a.png", "docs/a.png"],
   ])("resolves %s against the forge", (url, expected) => {
-    expect(resolveChangeRequestMediaUrl(url, "https://git.cafe/pingdotgg/t3code/pulls/31251")).toBe(
-      expected,
-    );
+    const changeRequest = {
+      provider: "gitcafe",
+      url: "https://git.cafe/pingdotgg/t3code/pulls/31251",
+    };
+    expect(resolveChangeRequestMediaUrl(url, changeRequest)).toBe(expected);
+  });
+
+  // regression: GitLab's project-relative `/uploads/<secret>/<name>` resolved against the origin
+  it.each([
+    [
+      "merge_requests/7",
+      `/uploads/${"0".repeat(32)}/shot.png`,
+      `https://gitlab.example.com/group/Sub/app/uploads/${"0".repeat(32)}/shot.png`,
+    ],
+    [
+      "merge_requests/7",
+      "/-/project/42/uploads/x/a.png",
+      "https://gitlab.example.com/-/project/42/uploads/x/a.png",
+    ],
+    [
+      "issues/3",
+      `/uploads/${"0".repeat(32)}/shot.png`,
+      `https://gitlab.example.com/group/Sub/app/uploads/${"0".repeat(32)}/shot.png`,
+    ],
+  ])("resolves GitLab's %s page link %s against the project", (page, url, expected) => {
+    const changeRequest = {
+      provider: "gitlab",
+      url: `https://gitlab.example.com/group/Sub/app/-/${page}`,
+    };
+    expect(resolveChangeRequestMediaUrl(url, changeRequest)).toBe(expected);
+  });
+
+  it("lifts a video GitLab writes as an image, for clients whose image view cannot play it", () => {
+    const upload = (name: string) => `/uploads/${"0".repeat(32)}/${name}`;
+    const project = "https://gitlab.example.com/group/app";
+    const changeRequest = { provider: "gitlab", url: `${project}/-/merge_requests/7` };
+    const body = `![clip](${upload("clip.mp4")})\n\n![shot](${upload("shot.png")})`;
+    expect(
+      splitPullRequestBody(
+        body,
+        () => [],
+        (url) => resolveChangeRequestMediaUrl(url, changeRequest),
+      ),
+    ).toMatchObject([
+      { kind: "attachment", media: "video", label: "clip", url: project + upload("clip.mp4") },
+      { kind: "markdown", text: `![shot](${upload("shot.png")})` },
+    ]);
+    expect(splitPullRequestBody(body, () => [])).toMatchObject([{ kind: "markdown", text: body }]);
   });
 });

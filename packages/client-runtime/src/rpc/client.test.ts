@@ -1,6 +1,7 @@
 import {
   EnvironmentId,
   GitManagerError,
+  ThreadId,
   type ServerConfig,
   type ServerLifecycleStreamEvent,
   WS_METHODS,
@@ -18,6 +19,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
+import { AsyncResult } from "effect/reactivity";
+import { reportAtomCommandResult } from "../state/runtime.ts";
 import { RpcClientError } from "effect/rpc";
 
 import {
@@ -80,6 +83,32 @@ const makeHarness = Effect.fn("TestEnvironmentRpc.makeHarness")(function* () {
 });
 
 describe("environment RPC", () => {
+  // Coder: a failed save can echo the typed value. Both reporting layers must withhold it.
+  it.effect("keeps composer secrets out of RPC and command diagnostics", () =>
+    Effect.gen(function* () {
+      const diagnostics: ErrorDiagnostic[] = [];
+      const restore = setErrorDiagnosticReporter((event) => diagnostics.push(event));
+      yield* Effect.addFinalizer(() => Effect.sync(restore));
+      const value = "typed-value-sentinel";
+      const failure = new Error(value);
+      const client = {
+        [WS_METHODS.secretsStorePasted]: () => Effect.fail(failure),
+      } as unknown as WsRpcProtocolClient;
+      const { activeSession, supervisor } = yield* makeHarness();
+      yield* SubscriptionRef.set(activeSession, Option.some(session(client)));
+      const result = yield* requestGuarded(WS_METHODS.secretsStorePasted, {
+        threadId: ThreadId.make("test-thread"),
+        value,
+      }).pipe(
+        Effect.flip,
+        Effect.provideService(RpcPermissionGuard, { authorize: () => Effect.void }),
+        Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+      );
+      expect(result).toBe(failure);
+      reportAtomCommandResult(AsyncResult.failure(Cause.fail(result)));
+      expect(diagnostics).toEqual([]);
+    }),
+  );
   it.effect(
     "records unary, streamed, and recovered subscription failures before callers handle them",
     () =>

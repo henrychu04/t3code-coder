@@ -7,7 +7,15 @@ import type {
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { T, useGT, useMessages, plural, part } from "gt-react";
-import { CircleAlertIcon, ImageIcon, PaperclipIcon, PlayIcon, XIcon } from "lucide-react";
+import {
+  CircleAlertIcon,
+  FileIcon,
+  ImageIcon,
+  KeyRoundIcon,
+  PaperclipIcon,
+  PlayIcon,
+  XIcon,
+} from "lucide-react";
 import { type Ref } from "react";
 
 import {
@@ -30,6 +38,7 @@ import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { ComposerImageThumbnail } from "./ComposerImageThumbnail";
 import { fileFitsUploadLimit } from "./composerAttachmentFiles";
@@ -672,28 +681,67 @@ export function ComposerAttachInput({
   );
 }
 
-export function ComposerAttachButton({ onOpenPicker }: { readonly onOpenPicker: () => void }) {
+export function ComposerAttachButton({
+  onOpenPicker,
+  onAddSecret,
+}: {
+  readonly onOpenPicker: () => void;
+  /** Present when the environment can keep a key out of chat; the button then opens a menu. */
+  readonly onAddSecret?: (() => void) | undefined;
+}) {
   const gt = useGT();
+  // The clip's weight sits in its upper loop; 1px down reads as centered on the row.
+  const icon = <PaperclipIcon className="translate-y-px" />;
+  if (onAddSecret === undefined) {
+    return (
+      <SharedTooltipTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={onOpenPicker}
+            aria-label={gt`Attach files`}
+          />
+        }
+        label={
+          <>
+            <T>Attach files</T>
+          </>
+        }
+      >
+        {icon}
+      </SharedTooltipTrigger>
+    );
+  }
+  const label = gt`Attach files or a secret`;
   return (
-    <SharedTooltipTrigger
-      render={
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={onOpenPicker}
-          aria-label={gt`Attach files`}
-        />
-      }
-      label={
-        <>
-          <T>Attach files</T>
-        </>
-      }
-    >
-      {/* The clip's weight sits in its upper loop; 1px down reads as centered on the row. */}
-      <PaperclipIcon className="translate-y-px" />
-    </SharedTooltipTrigger>
+    <Menu>
+      <SharedTooltipTrigger
+        render={
+          <MenuTrigger
+            render={<Button type="button" variant="ghost" size="icon-sm" aria-label={label} />}
+          />
+        }
+        label={label}
+      >
+        {icon}
+      </SharedTooltipTrigger>
+      <MenuPopup align="start" {...composerFloatingLayerProps}>
+        <MenuItem onClick={onOpenPicker}>
+          <FileIcon />
+          <T context="attach menu item, opens a file picker">Files…</T>
+        </MenuItem>
+        {onAddSecret ? (
+          <MenuItem onClick={onAddSecret}>
+            <KeyRoundIcon />
+            <T context="attach menu item, opens a dialog to add an API key or password to the message">
+              Secret…
+            </T>
+          </MenuItem>
+        ) : null}
+      </MenuPopup>
+    </Menu>
   );
 }

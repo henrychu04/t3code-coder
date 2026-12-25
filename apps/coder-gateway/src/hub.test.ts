@@ -287,7 +287,7 @@ test("carries a transfer to the target's upload route one acknowledged chunk at 
 
   await eventually(() => assert.equal(api.requests(CODER_HUB_TRANSFER_READ_METHOD).length, 1));
   const read = api.requests(CODER_HUB_TRANSFER_READ_METHOD)[0]!;
-  assert.deepEqual(read.payload, { id: "t-1" });
+  assert.deepEqual(read.payload, { id: "t-1", attachmentId: "pending-1" });
   const upload = web.requests(WS_METHODS.coderServeAsset)[0]!;
   const bodyId = upload.payload?.bodyId;
   assert.deepEqual(upload.payload, {

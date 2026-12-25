@@ -12,7 +12,7 @@ import {
 import { unknownThreadLinkLabel } from "@t3tools/shared/threadLinksCopy";
 
 import { useThreadRefs } from "../../state/entities";
-import { useEnvironmentIdentities } from "../../state/environments";
+import { useEnvironmentSaved } from "../../state/environments";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentThreadShells } from "../../state/threads";
@@ -44,10 +44,8 @@ export function MarkdownThreadLink(props: {
   const candidates = threadLinkCandidates(props.link, props.environmentId);
   const writtenRef = candidates[0]!;
   const written = useThreadLinkShellSummary(writtenRef);
-  // A linked machine's threads are reachable only through its server, not from this client.
-  const reachable = useEnvironmentIdentities().some(
-    (environment) => environment.environmentId === writtenRef.environmentId,
-  );
+  // Coder: a direct link requires a workspace saved in this gateway.
+  const reachable = useEnvironmentSaved(writtenRef.environmentId);
   const lookup = useEnvironmentQuery(
     written === null && reachable
       ? orchestrationEnvironment.threadLinkMetadata({

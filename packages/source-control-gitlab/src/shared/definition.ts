@@ -12,7 +12,7 @@ import {
   projectChangeRequestHost,
   remoteWebOrigin,
 } from "@t3tools/source-control-core/shared/definition";
-import { gitLabMediaUrl } from "./gitLabMedia.ts";
+import { gitLabMediaUrl, isGitLabProjectRelativePath } from "./gitLabMedia.ts";
 import { icon } from "./icon.ts";
 import { gitLabReferenceAutolinks } from "./referenceAutolinks.ts";
 
@@ -137,6 +137,6 @@ export const definition = defineSourceControl({
     const identity = withCanonicalKey(saved);
     return isChangeRequestOnProjectHost(projectChangeRequestHost(identity, KIND), identity, link);
   },
-  // Coder: Markdown uploads load through the workspace's `glab` login.
+  isRepositoryRelativePath: isGitLabProjectRelativePath,
   mediaUrl: gitLabMediaUrl,
 });

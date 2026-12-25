@@ -1,59 +1,87 @@
 import type { SourceControlMediaUrl } from "@t3tools/source-control-core/shared/definition";
 
 /**
- * Coder: GitLab serves Markdown uploads only to a signed-in session, so a browser with none gets
- * a 404. Each spelling of an upload, below the project's path, below its numeric id, or the API
- * route itself, maps to that API route, which reads it with `glab`'s credential.
+ * GitLab writes uploads into a merge request as project-relative `/uploads/<secret>/<name>` links,
+ * and a private project serves them only to a signed-in request.
  */
-const PROJECT_PATH_UPLOAD_PATTERN = /^\/((?:[^/]+\/)*[^/]+)\/uploads\/([0-9a-f]{32})\/([^/]+)$/u;
-const PROJECT_ID_UPLOAD_PATTERN = /^\/-\/project\/(\d+)\/uploads\/([0-9a-f]{32})\/([^/]+)$/u;
-const API_UPLOAD_PATTERN = /^\/api\/v4\/projects\/([^/]+)\/uploads\/([0-9a-f]{32})\/([^/]+)$/u;
+const UPLOAD_PATH_PATTERN =
+  /^\/(?:-\/project\/(\d+)|((?:[\w.-]+\/)*[\w.-]+))\/uploads\/([0-9a-f]{32})\/([^/]+)$/iu;
+/** GitLab writes uploads into text as `/uploads/<secret>/<name>`, relative to the project. */
+// Coder: resolve even short and legacy upload links below the project; only valid ones get credentials.
+const PROJECT_RELATIVE_UPLOAD_PATTERN = /^\/uploads\//iu;
 
-function decode(segment: string): string | null {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return null;
+export interface GitLabUpload {
+  readonly origin: string;
+  /** A numeric project id or the full project path, as the API's `:id` accepts either. */
+  readonly project: string;
+  readonly secret: string;
+  /** The file name segment, still percent-encoded. */
+  readonly fileSegment: string;
+}
+
+export function parseGitLabUpload(url: URL): GitLabUpload | null {
+  if (url.protocol !== "https:" || url.username || url.password) return null;
+  // Coder: self-hosted projects also link directly to the uploads API. Normalize its
+  // already-encoded project id before building the API URL, including nested groups.
+  const api = /^\/api\/v4\/projects\/([^/]+)\/uploads\/([0-9a-f]{32})\/([^/]+)$/iu.exec(
+    url.pathname,
+  );
+  if (api) {
+    let project: string;
+    try {
+      project = decodeURIComponent(api[1]!);
+    } catch {
+      return null;
+    }
+    if (
+      !/^[\w.-]+(?:\/[\w.-]+)*$/u.test(project) ||
+      project.split("/").some((part) => ["-", ".", ".."].includes(part))
+    )
+      return null;
+    return { origin: url.origin, project, secret: api[2]!, fileSegment: api[3]! };
   }
-}
-
-function fileName(encoded: string): string {
-  const name = (decode(encoded) ?? encoded).replace(/[\p{Cc}\\/]/gu, "");
-  return name.length > 0 ? name : "gitlab-upload";
-}
-
-function projectFromPath(path: string): string | null {
-  const segments = path.split("/");
-  // `/-/` routes, the API, and group uploads are not project uploads.
-  if (segments.includes("-") || segments[0] === "api" || segments[0] === "groups") return null;
-  const decoded = decode(path);
-  return decoded === null ? null : encodeURIComponent(decoded);
-}
-
-export function gitLabMediaUrl(url: URL): SourceControlMediaUrl | null {
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  const byApi = API_UPLOAD_PATTERN.exec(url.pathname);
-  const byId = byApi ?? PROJECT_ID_UPLOAD_PATTERN.exec(url.pathname);
-  const match = byId ?? PROJECT_PATH_UPLOAD_PATTERN.exec(url.pathname);
-  if (!match) return null;
-  const project = byId ? match[1]! : projectFromPath(match[1]!);
-  if (project === null) return null;
+  const match = UPLOAD_PATH_PATTERN.exec(url.pathname);
+  if (match === null) return null;
+  const [, projectId, projectPath, secret, fileSegment] = match;
+  // `-` separates a project path from its routes, so it is never part of one.
+  if (projectPath?.split("/").includes("-") || /^(?:api|groups)\//u.test(projectPath ?? ""))
+    return null;
   return {
-    fetchUrl: `${url.protocol}//${url.host}/api/v4/projects/${project}/uploads/${match[2]}/${match[3]}`,
-    fileName: fileName(match[3]!),
-    // An upload path carries its own secret and never changes, so the browser may keep it.
-    immutable: true,
+    origin: url.origin,
+    project: projectId ?? projectPath!,
+    secret: secret!,
+    fileSegment: fileSegment!,
   };
 }
 
-/** The `glab api` endpoint for a `fetchUrl` `gitLabMediaUrl` returned. Null for any other URL. */
-export function gitLabMediaApiEndpoint(fetchUrl: string): string | null {
-  let url: URL;
+/** The API route that serves the upload to any project member (GitLab 17.4+). */
+export function gitLabUploadApiUrl(upload: GitLabUpload): string {
+  return `${upload.origin}/api/v4/projects/${encodeURIComponent(upload.project)}/uploads/${upload.secret}/${upload.fileSegment}`;
+}
+
+function fileName(fileSegment: string): string {
+  let decoded: string;
   try {
-    url = new URL(fetchUrl);
+    decoded = decodeURIComponent(fileSegment);
   } catch {
-    return null;
+    decoded = fileSegment;
   }
-  const match = API_UPLOAD_PATTERN.exec(url.pathname);
-  return match ? `projects/${match[1]}/uploads/${match[2]}/${match[3]}` : null;
+  const name = decoded.replace(/[\p{Cc}\\/]/gu, "");
+  return name.length > 0 ? name : "gitlab-upload";
+}
+
+export function gitLabMediaUrl(url: URL): SourceControlMediaUrl | null {
+  const upload = parseGitLabUpload(url);
+  return upload === null
+    ? null
+    : {
+        fetchUrl: `${upload.origin}${url.pathname}`,
+        fileName: fileName(upload.fileSegment),
+        // The secret is minted per upload, so a URL never names different bytes.
+        immutable: true,
+      };
+}
+
+export function isGitLabProjectRelativePath(path: string): boolean {
+  return PROJECT_RELATIVE_UPLOAD_PATTERN.test(path);
 }

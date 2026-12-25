@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
+import { isServerConfigPending } from "@t3tools/client-runtime/state/shared-settings";
 import { scheduledTaskDestinationRows } from "@t3tools/client-runtime/scheduled-task-destination";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { AsyncResult } from "effect/reactivity";
@@ -33,6 +34,11 @@ import type {
   ScheduledTaskUpsertInput,
   ThreadId,
 } from "@t3tools/contracts";
+import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
+import {
+  SCHEDULED_TASK_TEMPLATES,
+  type ScheduledTaskTemplate,
+} from "@t3tools/client-runtime/scheduled-task-templates";
 import {
   MIN_SCHEDULED_TASK_INTERVAL_MS,
   ProviderInstanceId,
@@ -49,6 +55,7 @@ import {
 import {
   cannotInheritWebhookSettings,
   parseWebhookFilterDrafts,
+  webhookFilterDraftsChanged,
 } from "@t3tools/client-runtime/scheduled-task-webhook";
 import {
   nextLocalHour,
@@ -93,7 +100,6 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { EnvironmentRow, useEnvironmentTransportLabel } from "./EnvironmentRow";
 import { SettingsGroup } from "./SettingsGroup";
 import { settingsScopeEnvironmentLabel, settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
-import { isConfigPending } from "./scopedSettings";
 import {
   WEBHOOK_SIGNATURE_DEFAULTS,
   changeDraftProject,
@@ -103,7 +109,6 @@ import {
   matchesScheduledTaskScope,
   scheduleFromDraft,
   scheduleLabel,
-  scheduledTaskDefaultModel,
   weekdayShortLabel,
   taskToDraft,
   unbindDraftFromThread,
@@ -218,36 +223,21 @@ const EMPTY_DRAFT: DraftState = {
   savedFilters: [],
 };
 
-/** Starting points offered while an environment has no tasks; each opens the editor prefilled. */
-const TASK_TEMPLATES = [
-  {
-    icon: PackageIcon,
-    badge: msg("Daily at 02:00"),
-    title: msg("Nightly dependency check"),
-    description: msg("Update outdated dependencies and open an MR if tests pass."),
-    draft: { timeOfDay: "02:00", weekdays: new Set([0, 1, 2, 3, 4, 5, 6]) },
-  },
-  {
-    icon: InboxIcon,
-    badge: msg("Weekdays at 09:30"),
-    title: msg("Triage new issues"),
-    description: msg("Label and summarize issues opened since yesterday."),
-    draft: { timeOfDay: "09:30" },
-  },
-  {
-    icon: FlaskConicalIcon,
-    badge: msg("Every 6 hours"),
-    title: msg("Watch flaky tests"),
-    description: msg("Rerun the flaky suite and report tests that failed twice."),
-    draft: { scheduleMode: "interval", intervalMinutes: "360" },
-  },
-] as const satisfies readonly {
-  icon: typeof PackageIcon;
-  badge: string;
-  title: string;
-  description: string;
-  draft: Partial<DraftState>;
-}[];
+const TASK_TEMPLATE_ICONS: Record<ScheduledTaskTemplate["id"], ReactNode> = {
+  "dependency-check": <PackageIcon />,
+  "triage-issues": <InboxIcon />,
+  "flaky-tests": <FlaskConicalIcon />,
+};
+
+function templateDraft(template: ScheduledTaskTemplate): Partial<DraftState> {
+  return template.schedule.type === "interval"
+    ? { scheduleMode: "interval", intervalMinutes: String(template.schedule.everyMs / 60_000) }
+    : {
+        scheduleMode: "fixed",
+        timeOfDay: template.schedule.timeOfDay,
+        weekdays: new Set(template.schedule.weekdays ?? []),
+      };
+}
 
 function Field({
   label,
@@ -468,7 +458,7 @@ function ScheduledTaskEnvironmentList({
     return {
       environment,
       connected: index >= 0,
-      pending: isConfigPending(environment),
+      pending: isServerConfigPending(environment),
       timeZone: data?.timeZone,
       hasAnyTask: (data?.tasks.length ?? 0) > 0,
       tasks: data?.tasks.filter((task) =>
@@ -649,7 +639,7 @@ function ScheduledTaskEnvironmentSection({
           />
         }
       >
-        {isConfigPending(environment) ? (
+        {isServerConfigPending(environment) ? (
           <ScheduledTaskRowsSkeleton />
         ) : !connected ? (
           <SettingsRow
@@ -714,10 +704,10 @@ function ScheduledTaskTemplates({
   const messages = useMessages();
   return (
     <PageEmptyTiles title={gt`Start from an example`} wide>
-      {TASK_TEMPLATES.map((template) => (
+      {SCHEDULED_TASK_TEMPLATES.map((template) => (
         <PageEmptyTile
-          key={template.title}
-          icon={<template.icon />}
+          key={template.id}
+          icon={TASK_TEMPLATE_ICONS[template.id]}
           title={messages(template.title)}
           description={messages(template.description)}
           aside={<Badge variant="secondary">{messages(template.badge)}</Badge>}
@@ -727,7 +717,7 @@ function ScheduledTaskTemplates({
             variant="ghost"
             onClick={() =>
               onUseTemplate({
-                ...template.draft,
+                ...templateDraft(template),
                 title: messages(template.title),
                 prompt: template.description,
               })
@@ -1293,7 +1283,7 @@ function ScheduledTaskEditorForm({
     draftSelection &&
     instanceEntries.some((entry) => entry.instanceId === draftSelection.instanceId && entry.enabled)
       ? draftSelection
-      : scheduledTaskDefaultModel(settings, selectedProject ?? null, instanceEntries);
+      : scheduledTaskDefaultModel({ settings, providers }, selectedProject ?? null);
   const activeInstanceId =
     activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
   const activeModel = activeSelection?.model ?? "";
@@ -1349,16 +1339,21 @@ function ScheduledTaskEditorForm({
       reportFailure(gt`Scheduled task is incomplete`, gt`Add a title, prompt, project, and model.`);
       return;
     }
-    const parsedFilters = parseWebhookFilterDrafts(draft.filters, messages);
-    if (draft.scheduleMode === "webhook" && "error" in parsedFilters) {
-      reportFailure(gt`Invalid filter`, parsedFilters.error);
-      return;
-    }
-    const schedule = scheduleFromDraft(
-      draft,
-      messages,
-      cannotInheritWebhookSettings(task?.schedule.type, liveTask?.schedule.type),
+    const sendWebhookSettings = cannotInheritWebhookSettings(
+      task?.schedule.type,
+      liveTask?.schedule.type,
     );
+    if (
+      draft.scheduleMode === "webhook" &&
+      (sendWebhookSettings || webhookFilterDraftsChanged(draft.savedFilters, draft.filters))
+    ) {
+      const parsedFilters = parseWebhookFilterDrafts(draft.filters, messages);
+      if ("error" in parsedFilters) {
+        reportFailure(gt`Invalid filter`, parsedFilters.error);
+        return;
+      }
+    }
+    const schedule = scheduleFromDraft(draft, messages, sendWebhookSettings);
     if (schedule === null) {
       for (const error of scheduleDraftErrors(draft, messages))
         reportFailure(error.title, error.description);

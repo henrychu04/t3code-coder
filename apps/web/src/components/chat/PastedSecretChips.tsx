@@ -1,5 +1,5 @@
 import {
-  detectPastedSecret,
+  pastedSecretNameProblem,
   secretRequestPrivacyNote,
 } from "@t3tools/client-runtime/secret-request";
 import { T, useGT, useMessages } from "gt-react";
@@ -15,6 +15,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 
+// Coder: only the typed secret lives in page memory, never a provider reference.
 export type PastedKey = {
   readonly id: number;
   readonly name: string;
@@ -81,10 +82,8 @@ function KeyDetails(props: PastedSecretChipsProps & { item: PastedKey; duplicate
   const [name, setName] = useState(item.name);
   const canRename =
     name !== item.name &&
-    /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name) &&
-    !detectPastedSecret(name) &&
-    !props.savedNames.includes(name) &&
-    !props.items.some((key) => key.name === name);
+    pastedSecretNameProblem(name, [...props.savedNames, ...props.items.map((key) => key.name)]) ===
+      null;
   if (confirming)
     return (
       <div className="space-y-2 text-xs">

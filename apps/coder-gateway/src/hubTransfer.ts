@@ -199,7 +199,7 @@ export async function transferBetweenHelpers(
       _tag: "Request",
       id: readId,
       tag: CODER_HUB_TRANSFER_READ_METHOD,
-      payload: { id: input.transferId },
+      payload: { id: input.transferId, attachmentId },
       headers: [],
     });
     if (signal.aborted) onAbort();

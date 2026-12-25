@@ -1,3 +1,4 @@
+import type { OptimisticProjectFile } from "@t3tools/client-runtime/state/projects";
 import {
   EnvironmentId,
   ProjectReadFileError,
@@ -106,8 +107,9 @@ describe("project query refresh", () => {
     const read = Atom.make<AsyncResult.AsyncResult<ProjectReadFileResult, ProjectReadFileError>>(
       AsyncResult.success(file("cached contents")),
     ).pipe(Atom.keepAlive);
+    const optimistic = Atom.make<OptimisticProjectFile | null>(null).pipe(Atom.keepAlive);
     projectMocks.readFile.mockReturnValue(read);
-    projectMocks.optimisticFile.mockReturnValue(Atom.make(null));
+    projectMocks.optimisticFile.mockReturnValue(optimistic);
     const registry = AtomRegistry.make();
     atomHooks.registry = registry;
     try {
@@ -133,6 +135,22 @@ describe("project query refresh", () => {
       expect(query.error).not.toBeNull();
       // Keeping the old contents leaves the editor live, and its autosave recreates the file.
       expect(query.data).toBeNull();
+
+      // A confirmed saved overlay kept for a closed preview must not mask the same error.
+      registry.set(optimistic, {
+        saved: true,
+        confirmingQuery: read,
+        data: file("saved contents"),
+      });
+      const savedQuery = useProjectFileQuery(environmentId, "/repo", "src/preview.ts");
+      expect(savedQuery.error).not.toBeNull();
+      expect(savedQuery.data).toBeNull();
+
+      // An unsaved draft stays visible so the user does not lose edits.
+      registry.set(optimistic, { saved: false, data: file("unsaved draft") });
+      expect(useProjectFileQuery(environmentId, "/repo", "src/preview.ts").data?.contents).toBe(
+        "unsaved draft",
+      );
     } finally {
       registry.dispose();
       atomHooks.registry = null;

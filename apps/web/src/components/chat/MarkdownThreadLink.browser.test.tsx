@@ -2,13 +2,26 @@ import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { Profiler } from "react";
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
 import { MarkdownThreadLink } from "./MarkdownThreadLink";
 
+type TestCatalogEntry = { readonly target: { readonly label: string } };
+type TestCatalogState = {
+  readonly isReady: boolean;
+  readonly entries: ReadonlyMap<EnvironmentId, TestCatalogEntry>;
+};
+
+const makeCatalogEntries = (
+  entries: ReadonlyArray<readonly [string, string]>,
+): ReadonlyMap<EnvironmentId, TestCatalogEntry> =>
+  new Map(entries.map(([id, label]) => [EnvironmentId.make(id), { target: { label } }]));
+
 const state = vi.hoisted(() => ({
   reply: null as unknown,
+  catalogAtom: null as Atom.Writable<TestCatalogState> | null,
   remote: null as unknown,
 }));
 vi.mock(import("../../state/threads"), async () => {
@@ -38,15 +51,30 @@ vi.mock(import("../../state/entities"), () => ({
   useProject: (ref: { projectId: string } | null) =>
     ref?.projectId === "essay-project" ? ({ title: "Essays" } as never) : null,
 }));
-vi.mock(import("../../state/environments"), () => ({
-  // The click rule reads the client setting, whose module asks for these.
-  useEnvironments: (() => []) as never,
-  usePrimaryEnvironment: (() => null) as never,
-  useEnvironmentIdentities: () => [
-    { environmentId: EnvironmentId.make("environment"), label: "Here" },
-    { environmentId: EnvironmentId.make("remote"), label: "Remote" },
-  ],
-}));
+vi.mock(import("../../connection/catalog"), async (importOriginal) => {
+  const { Atom: EffectAtom } = await import("effect/reactivity");
+  const actual = await importOriginal();
+  const catalogAtom = EffectAtom.make<TestCatalogState>({ isReady: true, entries: new Map() }).pipe(
+    EffectAtom.keepAlive,
+  );
+  state.catalogAtom = catalogAtom;
+  return {
+    ...actual,
+    environmentCatalog: {
+      ...actual.environmentCatalog,
+      catalogValueAtom: catalogAtom as never,
+    },
+  };
+});
+vi.mock(import("../../state/environments"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    // The click rule reads the client setting, whose module asks for these.
+    useEnvironments: (() => []) as never,
+    usePrimaryEnvironment: (() => null) as never,
+  };
+});
 vi.mock(import("../ProjectFavicon"), () => ({
   ProjectFavicon: () => (
     <span role="img" aria-label="Essays project icon">
@@ -66,7 +94,17 @@ function setup() {
   const reply = Atom.make<
     AsyncResult.AsyncResult<Record<string, { title: string; projectId: ProjectId | null }>, string>
   >(AsyncResult.initial());
+  const registry = AtomRegistry.make();
   state.reply = reply;
+  registry.set(state.catalogAtom!, {
+    isReady: true,
+    entries: makeCatalogEntries([
+      ["environment", "Here"],
+      ["remote", "Remote"],
+      ["saved-vm", "Saved VM"],
+    ]),
+  });
+
   state.remote = {
     environmentId: EnvironmentId.make("remote"),
     id: ThreadId.make("older-thread"),
@@ -78,7 +116,7 @@ function setup() {
       relationshipToParent: null,
     },
   };
-  return { reply, registry: AtomRegistry.make() };
+  return { reply, registry };
 }
 
 it.each([{ legacy: false, encoded: false }])(
@@ -160,3 +198,79 @@ it.each([{ legacy: false, encoded: false }])(
     }
   },
 );
+
+it("becomes unreachable when its target environment is removed", async () => {
+  const { registry } = setup();
+  using _registry = { [Symbol.dispose]: () => registry.dispose() };
+  const environmentId = EnvironmentId.make("environment");
+  const link = {
+    environmentId: EnvironmentId.make("saved-vm"),
+    threadId: ThreadId.make("there"),
+  };
+  await using screen = await render(
+    <RegistryContext value={registry}>
+      <MarkdownThreadLink environmentId={environmentId} link={link} label={null} />
+    </RegistryContext>,
+  );
+
+  // Saved in catalog (no peer links, metadata lookup still pending): stays a thread link.
+  await expect.element(screen.getByRole("link", { name: "Thread, Thread" })).toBeVisible();
+
+  // Removed from catalog: becomes unreachable and renders the unresolved chip.
+  await act(() => {
+    registry.set(state.catalogAtom!, {
+      isReady: true,
+      entries: makeCatalogEntries([
+        ["environment", "Here"],
+        ["remote", "Remote"],
+      ]),
+    });
+  });
+  await expect
+    .element(screen.getByRole("link", { name: "Thread, Thread" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(screen.getByText("Thread on another machine", { exact: true }))
+    .toBeVisible();
+});
+
+// Coder: saved workspace links do not have a peer-reader fallback.
+it("skips re-renders on unrelated environment changes", async () => {
+  const { registry } = setup();
+  using _registry = { [Symbol.dispose]: () => registry.dispose() };
+  let renders = 0;
+  const environmentId = EnvironmentId.make("environment");
+  const link = {
+    environmentId: EnvironmentId.make("saved-vm"),
+    threadId: ThreadId.make("there"),
+  };
+  await using screen = await render(
+    <RegistryContext value={registry}>
+      <Profiler
+        id="markdown-thread-link"
+        onRender={() => {
+          renders += 1;
+        }}
+      >
+        <MarkdownThreadLink environmentId={environmentId} link={link} label={null} />
+      </Profiler>
+    </RegistryContext>,
+  );
+
+  // Saved in catalog (no peer links, metadata lookup still pending): stays a thread link.
+  await expect.element(screen.getByRole("link", { name: "Thread, Thread" })).toBeVisible();
+
+  renders = 0;
+  await act(() => {
+    registry.set(state.catalogAtom!, {
+      isReady: true,
+      entries: makeCatalogEntries([
+        ["environment", "Here"],
+        ["remote", "Remote"],
+        ["saved-vm", "Saved"],
+        ["other", "Other"],
+      ]),
+    });
+  });
+  expect(renders).toBe(0);
+});

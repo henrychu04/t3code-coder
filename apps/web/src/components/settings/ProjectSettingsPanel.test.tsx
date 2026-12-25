@@ -28,7 +28,8 @@ vi.mock("../../state/environments", () => ({
 }));
 vi.mock("../../state/entities", () => ({
   useProjects: () => [],
-  useServerConfigs: () => new Map(),
+  useProjectOrganizationEnvironmentIds: () =>
+    new Set(members.map((member) => member.environmentId)),
   readThreadShells: () => [],
   waitForProjectRemoval: async () => true,
 }));

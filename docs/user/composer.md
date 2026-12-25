@@ -163,6 +163,11 @@ screenshots Codex or Claude produces during a turn.
 
 ## Pasted API keys
 
+To add a password or key directly, open the attachment menu and choose **Secret…** or type
+`/secret`. Enter the value and a name, then choose **Add to message**. This saves it immediately
+in a private workspace file and inserts the name and file reference at the cursor. If saving
+fails, the unsecured value stays in the open page until you retry, remove it or reload.
+
 Paste one key per line, on its own or as `NAME=value`. Recognized keys appear as chips. Other lines
 stay in the draft, so check them before sending. Detection covers common key formats, including
 OpenRouter, Anthropic, OpenAI and GitHub. It can miss unfamiliar formats and keys embedded in prose.

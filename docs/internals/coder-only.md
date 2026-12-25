@@ -81,7 +81,7 @@ shows synchronization progress if replay changes its contents. The marker follow
 events accumulated during snapshot or replay loading. The browser and helper are built from the
 same checkout, and the gateway requires the helper's exact protocol version
 (`CODER_HELPER_PROTOCOL_VERSION`; version 3 adds the gateway hub methods and version 5 its
-transfers; see the linked-environments entry).
+transfers, with the pending attachment id required since version 6; see the linked-environments entry).
 
 Live shell and thread subscriptions are bounded (`LiveStreamBudget.ts`), including batches awaiting
 an RPC acknowledgement; overflow detaches that live source, and reconnect uses the existing
@@ -494,6 +494,8 @@ checks that every name here still exists and that every modified upstream file i
   is the fork's web build. A shell or thread snapshot that cannot fit one helper stdio frame
   (`exceedsHelperStdioFrame`) fails its subscription instead of ending the helper connection; the
   shell snapshot is measured as the RPC encodes it, after negotiated compaction.
+  `reviewGetDiffPreview` answers a file group (#62390) that cannot fit one frame without patches, and
+  the client then reads each file alone.
 - `persistence/DatabaseStorage.ts` is built beside `StorageCleanup` once startup completes. The
   helper has no `t3` CLI, so `compactCommand` is empty instead of a `t3 doctor` command; Settings
   always offers **Reclaim** instead (the helper provides `ServerRestart` and every scope is granted).
@@ -574,7 +576,9 @@ checks that every name here still exists and that every modified upstream file i
   upstream's attachment upload URL and records it in `PendingUploadOwners` under the link's
   request namespace (`client:coder-link:<link id>`, the owner `t3_thread_import` checks over the
   same link, #49264), and the source's `coder.hub.transferRead` streams the bytes it
-  holds for that request. The gateway (`hubTransfer.ts`) checks the link rule and that the target
+  holds for that request. In v6 the gateway supplies the receiver's attachment id to that read.
+  The source records a replacement scratch id before releasing any bytes (#60673), and pending
+  uploads stay available until import commits (#59535). The gateway (`hubTransfer.ts`) checks the link rule and that the target
   is connected, posts to the target's upload route through `coder.serveAsset`, and writes each
   `CODER_HUB_TRANSFER_CHUNK_BYTES` chunk with `coder.writeRequestBody` before acknowledging the
   next, so at most one chunk sits in gateway memory and nothing is staged on disk (a chunk that
@@ -689,7 +693,7 @@ checks that every name here still exists and that every modified upstream file i
   (contracts `provider.ts` keeps only `McpServerIcons`, `rpc.ts` its `WsMcpServerIconsRpc`), and
   `coderServer.ts` provides `AgentMcpServers` and `McpServerIcons`. #49729's server table is
   carried with rows from the settings' servers and their icons (no gateway rows, groups, or
-  turned-off row), and `toolsSettings.logic.ts` replaces the gateway classification with
+  turned-off row), and `toolsSettings.ts` replaces the gateway classification with
   `mcpServerNote`, a note read from the server's own config. `AgentMcpServers.ts` reads
   only Claude's and Codex's configs, and its import list shows each discovered server's URL or
   command and arguments in the browser as upstream does (owner choice, 2026-12-09, as with the
@@ -742,8 +746,9 @@ checks that every name here still exists and that every modified upstream file i
   `T3_TOOL_CATALOG`); it registers the catalog's tools under upstream's names, runs each through the
   bridge with arguments on stdin, returns the printed JSON as `structuredContent`, and maps
   `readOnly` to `readOnlyHint`. The bridge launch in `mcpInjection.ts` sets `T3_MCP_BROWSER_TOOLS`
-  to `0` because preview is cut. `mcpExtensionSource.ts` keeps upstream's HTTP MCP client dormant
-  (never given `T3_MCP_URL`).
+  to `0` because preview is cut. With #61862, `mcpExtension.ts` holds the typed bridge client.
+  The HTTP client stays dormant. The helper build embeds the extension for `mcpExtensionSource.ts`
+  and the raw worker sources for snapshot and spawn (#61881).
 - Pi text generation (`provider-pi/src/server/textGeneration.ts`) loads the workspace's Pi
   extensions (no `--no-extensions`), since one may register the only reachable model providers.
   For the same reason `status.ts` runs no extension-free model listing (#24110), so no Pi model
@@ -1071,21 +1076,25 @@ checks that every name here still exists and that every modified upstream file i
   `canonicalizeGitCafePullRequestUrl` is an identity.
 - source-control-core drops the driver's `signIn` and `isRepositoryStarred`, the definition's
   `appSignIn` and `signIns`, and `SourceControlHost.settings.update` and `getWithSecrets` (also from
-  the test host); core's `SourceControlMediaRequest` adds `cwd` beside upstream's `repository`
-  (#21631), which `sourceControlMediaResponse.ts` passes from the claim; `coderAssets.ts` provides
+  the test host). With #23501 upstream’s media request needs no extra `cwd` field. `coderAssets.ts` provides
   `RepositoryIdentityResolver` for upstream's fallback from `cwd` to `repository`.
 - `sourceControlHostSecrets.ts` has no secret-reference resolution or invalidation, so
   `server.refreshProviders`' `reloadSecrets` invalidates nothing.
 - GitLab's definition (`source-control-gitlab/src/shared/definition.ts`) keeps upstream's author
-  links and reference autolinks (#30418, #30524, which replaced the fork's own); `mediaUrl`
-  (`shared/gitLabMedia.ts`) claims
-  Markdown uploads, marks them `immutable` (an upload path carries its own secret and never
-  changes, so #46476's response keeps them for the signed URL's life as upstream's commit files),
-  and maps them to the projects uploads API, which the driver's `fetchMedia`
-  (`server/GitLabMediaFetch.ts`) reads with `glab api` in the minted `cwd` (no `--hostname`),
-  buffering at most `GITLAB_MEDIA_MAX_BYTES`. The package also exports `server/GitLabCli`, which
-  `ws.projects.test.ts` stubs.
-- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream `main` 48308f146c): merge
+  links and reference autolinks (#30418, #30524) and its private uploads support (#23501).
+  `server/gitLabMediaFetch.ts` streams the uploads API response with the host's workspace
+  `glab` login from `GitLabCredentials.ts`, withholding authentication on cross-origin redirects.
+  Where it cannot read an upload, fork-only `server/GitLabCliMediaFetch.ts` runs a buffered
+  `glab api` in the media's repository (`SourceControlMediaRequest.cwd`): a login held only in an
+  environment token, a stored login GitLab refuses, a separate API host, or a GitLab whose private CA
+  or proxy only `glab` trusts. An environment token is withheld as in `GitLabCli.ts`, whose
+  `checkoutHasOtherHost` is exposed for this.
+  When that fails too, the browser is sent to the upload's own URL, so the gateway forwards
+  `location`. Uploads on a plain `http://` GitLab load from their own host, as upstream.
+  `shared/gitLabMedia.ts` also handles direct,
+  already-encoded uploads API paths and resolves legacy short `/uploads/` paths under the project.
+  The package exports `server/GitLabCli`, which `ws.projects.test.ts` stubs.
+- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream 7b52a9bfdb): merge
   request URLs reach `glab` as `--repo <url> … -- <iid>`. `glab auth status` lines with a token
   label or `glpat-` token are never surfaced; clones accept only GitLab URLs without credentials,
   query, or fragment and pass `--` before the URL; diff output is capped (`DIFF_MAX_OUTPUT_BYTES`)
@@ -1110,12 +1119,9 @@ checks that every name here still exists and that every modified upstream file i
 - The pull-request T3 tools accept only merge requests on a GitLab host a workspace project uses.
 - Web merge requests: diffs come over `pullRequests.diff` without GitHub routing; a project's
   default merge method is a workspace setting whose `null` means "last selected"; client-runtime
-  `pullRequestMarkdown.ts`'s `resolveGitLabUploadUrl` resolves `/uploads/` below the repository, and
-  web `markdown/wordsHast.ts` applies it to `a` and `img` ahead of upstream's root-relative media
-  resolution (#31741, which would resolve `/uploads/` against the host root; #27866 moved Markdown
-  to `@pierre/words`), and `PullRequestMarkdown.tsx` and `splitPullRequestBody` (a third
-  `repositoryUrl` parameter in client-runtime and the web wrapper; including table cells, #25988)
-  split the body against the context's `repositoryUrl`; `PullRequestRef` and the action
+  `pullRequestMarkdown.ts`, web `markdown/wordsHast.ts` and `PullRequestMarkdown.tsx` use upstream's
+  project-relative resolver (#23501). `splitPullRequestBody` still accepts bare GitLab uploads and
+  keeps the host label, including in table cells. `PullRequestRef` and the action
   reply patching (#25761) carry no `expectedAccountId`, and `PullRequestService`'s listed-preview
   seeding (#27798) has no pinned-account case; video
   uploads play inline.
@@ -1181,7 +1187,8 @@ checks that every name here still exists and that every modified upstream file i
   interval pull of unviewed auto-pull roots (#43077) after the startup pull, with #54184's back-off
   (`AutoPullPacing`, ported with `autoPullProjects`).
 - `review/ReviewService.ts` replaces `getDiffFileContents` with chunked file snapshots
-  (`openDiffFileContents`, `readDiffFileChunk`) held in bounded helper memory.
+  (`openDiffFileContents`, `readDiffFileChunk`) held in bounded helper memory. The helper advertises
+  `reviewFileGroups` for #62390's grouped patch reads over `review.getDiffPreview`.
 
 ### Web shell and connections
 
@@ -1442,7 +1449,9 @@ checks that every name here still exists and that every modified upstream file i
   show/hide without the provider-reference answer (`SecretRequestReply` saves or declines), and
   server `SecretRequests.ts` declines any other answer; client-runtime `rpc/session.ts` takes
   #21667 and #41037 without the relay hint or location in socket failures.
-- Pasted API keys (#57906) are carried whole. `secrets.storePasted` goes over helper RPC to
+- Pasted API keys (#57906) and typed secrets (#60929) share the same path. The attachment menu
+  and `/secret` open `AddSecretDialog.tsx`. `PastedSecretChips.tsx` and the dialog take values only,
+  without a provider picker, reference input or reference capability. `secrets.storePasted` goes over helper RPC to
   `ws.ts`, which writes each key to a private file in the workspace's secret request store, with no
   secret resolver. Unsecured keys live only in `chat/pendingKeys.ts`'s page memory: they never reach
   the draft store, the prompt stash, the queue, the browser's storage, the gateway's disk, or a log.
@@ -1493,6 +1502,20 @@ checks that every name here still exists and that every modified upstream file i
   with the page's origin (#54976). `scopedSettings.ts` keeps the fork's "does not support this
   setting" text (#55503 compares app versions, and the gateway installs every helper).
   `PullRequestRow.tsx` has no private mark (#53307's row).
+- From the 7b52a9bfdb sync, `RemoteDelegation.ts` coordinates shared answers per parent through
+  the hub (#60670). `projectAutoPull.ts` carries #62302's backoff for missing project folders.
+  `gitIndexStat.ts` reads index flags for checkpoints without local clone restats. The large
+  import test in `GitVcsDriver.test.ts` uses more, shorter paths on macOS for the same byte budget.
+  `OutputProtocol.ts` adapts the send window with one acknowledgement per chunk (#62384).
+  `CodexAdapter.ts` applies #62394 to user-supplied servers. T3 tools still use the file bridge.
+  `scheduledTaskModel.ts` applies the workspace provider switches without managed policy.
+  `pullRequestStack.ts` carries saved stack navigation without stack actions. The task templates
+  and thread search description use merge-request wording. `sharedSettings.ts` retains the loading
+  checks, and `attachmentUploads.ts` takes the retry predicate without the mobile outbox.
+  `MarkdownThreadLink.tsx` subscribes to its saved workspace without peer readers.
+  `revealThreadTerminal.ts` and `closeRightPanel.ts` have no floating preview. `visibleClock.ts`
+  runs in the browser. `composerFocusRedirect.ts` has no WSL paste bridge, and the file preview
+  suite omits the encrypted ODT fixture.
 - From the d39a0b1a31 sync: the shared client code of #58484 is upstream's packages, with the fork's
   seams moved with it: `terminal/ghostty/host.ts` hosts `packages/terminal-ghostty`.
   `TimelineRowParts.tsx`, `timelineRowContext.ts`, and `TimelineUserMessageRow.tsx` have no guest
@@ -1535,6 +1558,8 @@ checks that every name here still exists and that every modified upstream file i
   helper session, where upstream uses its HTTP snapshot route.
 - Mobile's steady thread list (#34596) is not carried: no `state/steadyShells.ts`, its `shell.ts`
   re-export, or `threadCommands.ts`'s `rowActionsAtom`; `threadInbox.ts`'s stale-exit fix is.
+  `state/runtime.ts` has no `queryConnectionAtoms` (#59475): a successful resume probe publishes no
+  new connection state here, so no query refetches for it.
 - `state/server.ts` (client-runtime) and the web provider list stay limited to the helper's methods
   and the four drivers (`isCoderProviderDriver`); `providerClients.ts` registers only those, and the
   Add provider dialog shows all four with no "Show more" fold or ACP Registry search (#25753).

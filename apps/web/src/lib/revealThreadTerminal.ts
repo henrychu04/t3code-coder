@@ -1,12 +1,24 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 
-import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
+import {
+  selectThreadRightPanelState,
+  useRightPanelStore,
+  withoutConversationSurfaces,
+} from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
+import { isThreadPoppedOut } from "../threadPopoutStore";
+import { closeRightPanel } from "./closeRightPanel";
 import { focusTerminalOnNavigation } from "./terminalFocus";
 
-export function revealThreadTerminal(threadRef: ScopedThreadRef, terminalId: string) {
+/** `sheetLayout`: whether the window that shows the thread draws its panel as a sheet. */
+export function revealThreadTerminal(
+  threadRef: ScopedThreadRef,
+  terminalId: string,
+  options: { readonly sheetLayout: boolean },
+) {
   const panels = useRightPanelStore.getState();
-  const surface = selectThreadRightPanelState(panels.byThreadKey, threadRef).surfaces.find(
+  const stored = selectThreadRightPanelState(panels.byThreadKey, threadRef);
+  const surface = stored.surfaces.find(
     (surface) => surface.kind === "terminal" && surface.terminalIds.includes(terminalId),
   );
   if (surface) {
@@ -14,6 +26,17 @@ export function revealThreadTerminal(threadRef: ScopedThreadRef, terminalId: str
     panels.activateSurface(threadRef, surface.id);
     focusTerminalOnNavigation(threadRef, terminalId);
     return;
+  }
+  // The drawer is in the chat column: a maximized panel hides it and a sheet covers it. A pop-out
+  // draws no conversation tabs, so a stored panel that holds only those is not in the way.
+  const shown = isThreadPoppedOut(threadRef) ? withoutConversationSurfaces(stored) : stored;
+  if (shown.isOpen) {
+    if (options.sheetLayout) {
+      // Coder: no floating preview or device to preserve.
+      closeRightPanel(threadRef);
+    } else if (shown.maximized) {
+      panels.setMaximized(threadRef, false);
+    }
   }
   useTerminalUiStateStore.getState().ensureTerminal(threadRef, terminalId, {
     open: true,
