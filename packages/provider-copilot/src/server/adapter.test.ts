@@ -1,9 +1,10 @@
 import { CopilotClient } from "@microsoft/copilot-sdk";
 import { assert, describe, it, vi } from "@effect/vitest";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { McpProviderSessions } from "@t3tools/provider-core/server/McpProviderSessions";
 import { ProviderContinuationRequests } from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
@@ -26,16 +27,31 @@ import {
 } from "./sdk.ts";
 
 const CWD = "/work/project";
+const THREAD_ID = ThreadId.make("thread:copilot-test");
 const MODEL = { instanceId: ProviderInstanceId.make("copilot-test"), model: "auto" };
 
 const open = (options: {
   readonly runtimeMode?: RuntimeMode;
+  readonly toolCommand?: string;
   readonly onSend?: (session: FakeCopilotSession, message: CopilotMessageOptions) => void;
 }) =>
   Effect.gen(function* () {
     const copilot = new FakeCopilotRuntime();
     if (options.onSend !== undefined) copilot.onSend = options.onSend;
+    if (options.toolCommand !== undefined) {
+      yield* (yield* McpProviderSessions).set({
+        environmentId: EnvironmentId.make("environment-copilot-test"),
+        threadId: THREAD_ID,
+        providerSessionId: "tools",
+        providerInstanceId: MODEL.instanceId,
+        endpoint: "/tmp/t3-tools-abc",
+        authorizationHeader: "Bearer tools",
+        browserToolsAvailable: false,
+        toolCommand: options.toolCommand,
+      });
+    }
     const harness = yield* AdapterHarness.open(yield* makeFakeCopilotAdapter(copilot), {
+      threadId: THREAD_ID,
       cwd: CWD,
       model: "auto",
       ...(options.runtimeMode === undefined ? {} : { runtimeMode: options.runtimeMode }),
@@ -211,35 +227,102 @@ describe("CopilotAdapter", () => {
       ),
     );
 
+    // Coder: the workspace's own COPILOT_GITHUB_TOKEN stays; upstream drops every inherited token.
     it.effect.each([
-      { name: "Copilot's own sign-in", token: undefined, expected: undefined },
+      { name: "Copilot's own sign-in", inherited: {}, own: [], copilot: undefined, gh: undefined },
+      {
+        name: "the workspace's Copilot token",
+        inherited: { COPILOT_GITHUB_TOKEN: "workspace-token" },
+        own: [],
+        copilot: "workspace-token",
+        gh: "repository-token",
+      },
       {
         name: "an instance token",
-        token: "copilot-token",
-        expected: "repository-token",
+        inherited: { COPILOT_GITHUB_TOKEN: "workspace-token" },
+        own: [{ name: "COPILOT_GITHUB_TOKEN", value: "copilot-token", sensitive: true }],
+        copilot: "copilot-token",
+        gh: "repository-token",
       },
-    ])("a repository's GitHub login never replaces $name", ({ token, expected }) =>
-      Effect.gen(function* () {
-        const copilot = new FakeCopilotRuntime();
-        const instance = yield* copilotInstanceEnvironment(
-          token === undefined
-            ? []
-            : [{ name: "COPILOT_GITHUB_TOKEN", value: token, sensitive: true }],
-        ).pipe(
-          Effect.provideService(HostProcess.Environment, {
-            GH_TOKEN: "server-token",
-            GITHUB_TOKEN: "server-token",
-            COPILOT_GITHUB_TOKEN: "server-token",
-          }),
-        );
-        yield* AdapterHarness.open(yield* makeFakeCopilotAdapter(copilot, instance), {
-          cwd: CWD,
-          runtimePolicy: { environment: { GH_TOKEN: Redacted.make("repository-token") } },
-        });
-        assert.strictEqual(copilot.environment.GH_TOKEN, expected);
-        assert.strictEqual(copilot.environment.COPILOT_GITHUB_TOKEN, token);
-        assert.isUndefined(copilot.environment.GITHUB_TOKEN);
-      }),
+    ])(
+      "a repository's GitHub login never replaces $name",
+      ({ inherited, own, copilot: token, gh }) =>
+        Effect.gen(function* () {
+          const copilot = new FakeCopilotRuntime();
+          const instance = yield* copilotInstanceEnvironment(own).pipe(
+            Effect.provideService(HostProcess.Environment, {
+              GH_TOKEN: "server-token",
+              GITHUB_TOKEN: "server-token",
+              GH_HOST: "company.ghe.com",
+              COPILOT_HOME: "/home/dev/.copilot",
+              ...inherited,
+            }),
+          );
+          yield* AdapterHarness.open(yield* makeFakeCopilotAdapter(copilot, instance), {
+            cwd: CWD,
+            runtimePolicy: { environment: { GH_TOKEN: Redacted.make("repository-token") } },
+          });
+          assert.strictEqual(copilot.environment.GH_TOKEN, gh);
+          assert.strictEqual(copilot.environment.COPILOT_GITHUB_TOKEN, token);
+          assert.isUndefined(copilot.environment.GITHUB_TOKEN);
+          assert.strictEqual(copilot.environment.GH_HOST, "company.ghe.com");
+          assert.strictEqual(copilot.environment.COPILOT_HOME, "/home/dev/.copilot");
+        }),
+    );
+
+    // Coder: T3 tools reach Copilot over the workspace file bridge, never as an MCP server.
+    it.effect("names the bridge command, registers no T3 server, and approves only its calls", () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const toolCommand = "/usr/bin/node /tmp/t3-tools-abc/t3.mjs";
+          const approved: Array<string> = [];
+          const ask = (session: FakeCopilotSession, fullCommandText: string) => {
+            const promptRequest = { kind: "commands", fullCommandText, commandIdentifiers: [] };
+            const invocation = {
+              sessionId: session.sessionId,
+              requestId: fullCommandText,
+              promptRequest,
+            };
+            void Promise.resolve(
+              session.options.permissions?.onRequest?.(promptRequest as never, invocation as never),
+            ).then((answer) => {
+              if (answer?.kind === "approve-once") approved.push(fullCommandText);
+            });
+          };
+          const calls = [
+            "--list",
+            "task_status --schema",
+            `send_to_user '{"message":"it'\\''s done; $(ok)"}'`,
+            `delegate_task - <<'JSON'\n{"task":"a && b"}\nJSON`,
+          ].map((call) => `${toolCommand} ${call}`);
+          const others = [
+            "--list; rm -rf .",
+            "--list && touch a",
+            "--list $(touch a)",
+            "--list > a",
+            `send_to_user "$(touch a)"`,
+            "delegate_task - <<'JSON'\n{}\nJSON\ntouch a\nJSON",
+          ].map((call) => `${toolCommand} ${call}`);
+          const { copilot, harness, thread } = yield* open({
+            runtimeMode: "approval-required",
+            toolCommand,
+            onSend: (session, message) => {
+              session.readPrompt(message);
+              for (const command of [...calls, ...others, "touch a"]) ask(session, command);
+            },
+          });
+          const turn = yield* thread.startTurn("Hello");
+          yield* harness.awaitEventOf(
+            "runtime_request.updated",
+            () => harness.requests().length === others.length + 1,
+          );
+          assert.deepEqual(approved, calls);
+          const { options } = copilot.session;
+          assert.deepEqual(options.mcp?.servers, {});
+          assert.include(options.systemMessage?.content, `${toolCommand} <tool>`);
+          yield* turn.interrupt();
+        }),
+      ),
     );
 
     it.effect("interrupting the answer keeps its background agent and delivers the result", () =>

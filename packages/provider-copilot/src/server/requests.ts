@@ -15,7 +15,22 @@ import type {
   CopilotUserInputRequest,
 } from "./sdk.ts";
 
-export const T3_MCP_SERVER = "t3-code";
+// Coder: T3 tools are a shell command (the workspace file bridge), not an MCP server, so upstream's
+// `T3_MCP_SERVER` is gone and its automatic approval applies to that command alone.
+const INLINE_CALL = /^[a-z0-9_-]+(?: (?:'[^']*'(?:(?:\\'|"'")'[^']*')*|[A-Za-z0-9_:.-]+))*$/u;
+const STDIN_CALL = /^[a-z0-9_]+ - <<'([A-Za-z0-9_]+)'\n([\s\S]*)\n\1$/u;
+
+/**
+ * Whether a shell command only runs T3's own bridge command. Arguments must be plain words, single
+ * quoted, or a quoted here-document, so nothing else can run beside it or expand inside it.
+ */
+export function isT3ToolCommand(command: string, toolCommand: string | undefined): boolean {
+  if (toolCommand === undefined || !command.startsWith(`${toolCommand} `)) return false;
+  const call = command.slice(toolCommand.length + 1).trim();
+  if (INLINE_CALL.test(call)) return true;
+  const [, delimiter, body] = STDIN_CALL.exec(call) ?? [];
+  return delimiter !== undefined && body !== undefined && !body.split("\n").includes(delimiter);
+}
 
 type PromptRequest = NonNullable<CopilotPermissionInvocation["promptRequest"]>;
 type SessionGrant = Extract<

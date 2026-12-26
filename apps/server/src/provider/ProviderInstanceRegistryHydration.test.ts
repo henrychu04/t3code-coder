@@ -51,7 +51,13 @@ describe("deriveProviderInstanceConfigMap", () => {
     const instances = deriveProviderInstanceConfigMap(DEFAULT_SERVER_SETTINGS);
 
     // Coder: Kilo Code (acpRegistry) has a default instance, as Pi does.
-    expect(Object.keys(instances)).toEqual(["codex", "claudeAgent", "pi", "acpRegistry"]);
+    expect(Object.keys(instances)).toEqual([
+      "codex",
+      "claudeAgent",
+      "githubCopilot",
+      "pi",
+      "acpRegistry",
+    ]);
     expect(instances[CODEX_INSTANCE_ID]).toEqual({ driver: "codex" });
     expect(instances[CLAUDE_INSTANCE_ID]).toEqual({ driver: "claudeAgent" });
   });

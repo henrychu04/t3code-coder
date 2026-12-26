@@ -14,8 +14,8 @@ import { cn } from "~/lib/utils";
 
 import { ProviderPackageIcon } from "./ProviderPackageIcon";
 import { providerClients } from "../settings/providerDriverMeta";
-// Coder: Codex and Claude use these icons; Pi and Kilo Code use their package icons, and Kilo
-// Code's is inlined rather than loaded from the ACP Registry CDN.
+// Coder: Codex and Claude use these icons; Copilot, Pi and Kilo Code use their package icons, and
+// Kilo Code's is inlined rather than loaded from the ACP Registry CDN.
 const PROVIDER_ICON_BY_PROVIDER: Partial<Record<ProviderDriverKind, Icon>> = {
   [ProviderDriverKind.make("codex")]: OpenAI,
   [ProviderDriverKind.make("claudeAgent")]: ClaudeAI,

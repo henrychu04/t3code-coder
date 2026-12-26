@@ -7,7 +7,7 @@ import * as CodexAdapterSupport from "../orchestration-v2/Adapters/CodexAdapterS
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 
-// Coder: only the Codex, Claude, and Pi adapters are carried; Pi needs no shared infrastructure.
+// Coder: only the Codex, Claude, Copilot, Pi, and Kilo Code adapters are carried; the last three need no shared infrastructure.
 export type ProviderOrchestrationAdapterInfrastructure =
   | ClaudeAdapterSupport.ClaudeAgentSdkQueryRunner
   | CodexAdapterSupport.CodexAppServerClientFactory

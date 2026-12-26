@@ -8,13 +8,7 @@ export const copilotClient = defineProviderClient({
   label: "GitHub Copilot",
   acpRegistryAgentIds: ["github-copilot-cli"],
   settingsSchema: CopilotSettings,
-  signInKey: {
-    name: "COPILOT_GITHUB_TOKEN",
-    label: "GitHub token",
-    placeholder: "Paste token",
-    action: "Use GitHub token",
-    choice: "Sign in, or use a GitHub token.",
-  },
+  // Coder: no `signInKey`; the user signs in with `copilot login` in the workspace.
   icon: {
     viewBox: "0 0 24 24",
     fill: { light: "#0F0F0F", dark: "#F5F5F5" },

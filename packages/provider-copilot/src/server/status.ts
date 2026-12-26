@@ -41,7 +41,6 @@ import {
   type CopilotSkill,
   hasGitHubToken,
 } from "./sdk.ts";
-import { copilotUsageLimits } from "./usageLimits.ts";
 
 const PROBE_TIMEOUT_MS = 20_000;
 
@@ -124,7 +123,7 @@ export const makePendingCopilotProvider = Effect.fn("makePendingCopilotProvider"
     auth: { status: "unknown" },
     message: settings.enabled
       ? "Checking GitHub Copilot CLI availability..."
-      : "GitHub Copilot is disabled in T3 Code settings.",
+      : "GitHub Copilot is disabled in T3 Coder settings.",
   });
 });
 
@@ -143,8 +142,6 @@ const signedInAuth = (
   auth: Awaited<ReturnType<CopilotClientHandle["auth"]>>,
 ): ServerProvider["auth"] => ({
   status: "authenticated",
-  // The GitHub CLI's login and an instance's own token are not Copilot's to sign out of.
-  canLogout: auth.authType === "user",
   // The account's name; clients hide this field until asked, as they do an address.
   ...(auth.login?.trim() ? { email: auth.login.trim() } : {}),
 });
@@ -157,7 +154,6 @@ const readAccount = Effect.fnUntraced(function* (client: CopilotClientHandle, cw
     auth,
     models: yield* copilotCall("models.own", () => client.ownModels()),
     autoTiers: [],
-    quota: undefined,
     account: undefined,
   };
   if (!auth.isAuthenticated) {
@@ -173,12 +169,11 @@ const readAccount = Effect.fnUntraced(function* (client: CopilotClientHandle, cw
     );
     return { ...own, skills, agents };
   }
-  const [models, autoTiers, quota, account, skills, agents] = yield* Effect.all(
+  const [models, autoTiers, account, skills, agents] = yield* Effect.all(
     [
       copilotCall("models.list", () => client.models()).pipe(Effect.result),
       // Without its tiers Fusion would turn back into "Auto", so a failure fails the check.
       copilotCall("models.autoTiers", () => client.autoTiers()).pipe(Effect.result),
-      optional("account.getQuota", () => client.quota()),
       optional("account.getCurrentAuth", () => client.account()),
       optional("skills.discover", () => client.skills(cwd)),
       optional("agents.discover", () => client.agents(cwd)),
@@ -198,7 +193,7 @@ const readAccount = Effect.fnUntraced(function* (client: CopilotClientHandle, cw
     }
     if (Result.isFailure(listed)) return yield* listed.failure;
   }
-  return { auth, ...listed.success, quota, account, skills, agents };
+  return { auth, ...listed.success, account, skills, agents };
 });
 
 /** `models` holds the full catalog, and is absent when Copilot could not list it. */
@@ -257,7 +252,7 @@ export const checkCopilotProvider = Effect.fn("checkCopilotProvider")(function* 
     const signedOut = error.reason === "not_signed_in";
     return failed(
       signedOut && hasGitHubToken(environment)
-        ? "GitHub Copilot did not accept this provider's GitHub token. Check it under Environment variables."
+        ? "GitHub Copilot did not accept its GitHub token. Check `COPILOT_GITHUB_TOKEN` in the workspace environment."
         : error.message,
       {
         installed: error.reason !== "not_installed",
@@ -273,11 +268,10 @@ export const checkCopilotProvider = Effect.fn("checkCopilotProvider")(function* 
   if (found.noAccess !== undefined) {
     return failed(found.noAccess, { auth: signedInAuth(found.auth) });
   }
-  const { auth, models, autoTiers, quota, account, skills, agents } = found;
+  const { auth, models, autoTiers, account, skills, agents } = found;
   const plan = account?.plan;
   const label = plan === undefined ? undefined : PLAN_LABELS[plan];
-  const usageLimits =
-    quota === undefined ? undefined : copilotUsageLimits(quota, checkedAt, account?.quotaReset);
+  // Coder: the plan names the account; its quotas are not read, as no plan limits are shown.
   const probe: ProviderProbeResult = {
     installed: true,
     version,
@@ -288,9 +282,11 @@ export const checkCopilotProvider = Effect.fn("checkCopilotProvider")(function* 
     ...(models.length > 0
       ? auth.isAuthenticated
         ? {}
-        : { message: "Using your own models. Sign in to use GitHub's models too." }
+        : {
+            message:
+              "Using your own models. Run `copilot login` in a workspace terminal to use GitHub's models too.",
+          }
       : { message: "GitHub Copilot returned no models." }),
-    ...(usageLimits === undefined ? {} : { usageLimits }),
   };
   return {
     provider: snapshot(settings, checkedAt, probe, {

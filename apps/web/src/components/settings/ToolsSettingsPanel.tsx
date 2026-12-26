@@ -636,15 +636,15 @@ function mcpServerNoteCopy(
       return {
         label: gt({ context: "MCP server authenticates via custom HTTP headers" })`Uses headers`,
         detail: project
-          ? gt`Uses the headers set here. Claude Code and Codex get it in this project.`
-          : gt`Uses the headers set here. Claude Code and Codex get it.`,
+          ? gt`Uses the headers set here. Claude Code, Codex, and GitHub Copilot get it in this project.`
+          : gt`Uses the headers set here. Claude Code, Codex, and GitHub Copilot get it.`,
       };
     case "no-headers":
       return {
         label: gt({ context: "MCP server has no custom HTTP headers" })`No headers`,
         detail: project
-          ? gt`No headers set here. Claude Code and Codex get it in this project.`
-          : gt`No headers set here. Claude Code and Codex get it.`,
+          ? gt`No headers set here. Claude Code, Codex, and GitHub Copilot get it in this project.`
+          : gt`No headers set here. Claude Code, Codex, and GitHub Copilot get it.`,
       };
   }
 }
@@ -751,7 +751,8 @@ function AgentMcpServerRows({
       description={
         <T>
           Servers from your agents' own configs. Adding one copies it to T3 Coder without changing
-          their files; Claude Code and Codex get it, and Kilo Code too if it runs a command.
+          their files; Claude Code, Codex, and GitHub Copilot get it, and Kilo Code too if it runs a
+          command.
         </T>
       }
       headerAction={filter}

@@ -36,7 +36,7 @@ import {
 import { ModelEsque } from "./components/chat/providerIconUtils";
 import {
   type ProviderInstanceEntry,
-  // Coder: pickers and fallbacks only offer Codex, Claude, Pi, and Kilo Code instances.
+  // Coder: pickers and fallbacks only offer Codex, Claude, Copilot, Pi, and Kilo Code instances.
   deriveCoderProviderInstanceEntries,
   deriveProviderInstanceEntries,
   NO_PROVIDER_MODEL_SELECTION,

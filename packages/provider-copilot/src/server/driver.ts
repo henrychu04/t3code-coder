@@ -27,7 +27,6 @@ import {
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
-import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -37,23 +36,16 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { CopilotSettings } from "../settings.ts";
 import type { CopilotAdapterDriverEnv } from "./adapter.ts";
-import { makeCopilotAuth } from "./auth.ts";
 import { CopilotProviderCapabilities } from "./capabilities.ts";
 import { CopilotMaintenanceResolver } from "./maintenance.ts";
 import { withCopilotAgents } from "./models.ts";
-import {
-  COPILOT_PROVIDER,
-  copilotInstanceEnvironment,
-  hasGitHubToken,
-  type CopilotModel,
-} from "./sdk.ts";
+import { COPILOT_PROVIDER, copilotInstanceEnvironment, type CopilotModel } from "./sdk.ts";
 import {
   checkCopilotProvider,
   discoverCopilotWorkspace,
   enrichCopilotSnapshot,
   makePendingCopilotProvider,
 } from "./status.ts";
-import { copilotUsageReader } from "./usage.ts";
 
 const decodeSettings = Schema.decodeSync(CopilotSettings);
 
@@ -61,16 +53,15 @@ export type CopilotDriverEnv =
   | CopilotAdapterDriverEnv
   | ChildProcessSpawner.ChildProcessSpawner
   | HttpClient.HttpClient
-  | ProviderLatestVersions.ProviderLatestVersions
-  | SecureRandom.SecureRandom;
+  | ProviderLatestVersions.ProviderLatestVersions;
 
 export const CopilotDriver: ProviderDriver<CopilotSettings, CopilotDriverEnv, Path.Path> = {
-  usage: copilotUsageReader,
   driverKind: COPILOT_PROVIDER,
   metadata: {
     displayName: "GitHub Copilot",
     supportsMultipleInstances: true,
   },
+  // Coder: no usage page, so Copilot registers no usage reader.
   configSchema: CopilotSettings,
   defaultConfig: () => decodeSettings({}),
   create: Effect.fn("CopilotDriver.create")(function* ({
@@ -91,7 +82,6 @@ export const CopilotDriver: ProviderDriver<CopilotSettings, CopilotDriverEnv, Pa
     // Copilot scans its directory for skills; the server's own is $HOME on packaged desktop.
     const probeCwd = path.join(host.paths.providerStatusCacheDir, "copilot-status-probe");
     const processEnv = yield* copilotInstanceEnvironment(environment);
-    const usesOwnToken = hasGitHubToken(processEnv);
     const continuationIdentity = defaultProviderContinuationIdentity({
       driverKind: COPILOT_PROVIDER,
       instanceId,
@@ -102,7 +92,7 @@ export const CopilotDriver: ProviderDriver<CopilotSettings, CopilotDriverEnv, Pa
       driver: COPILOT_PROVIDER,
       ...(displayName ? { displayName } : {}),
       ...(accentColor ? { accentColor } : {}),
-      setup: { canAuthenticate: !usesOwnToken, canInstall: false },
+      // Coder: no `setup`; the user signs in with `copilot login` in the workspace.
       continuation: { groupKey: continuationIdentity.continuationKey },
     });
     const settings = {
@@ -136,7 +126,6 @@ export const CopilotDriver: ProviderDriver<CopilotSettings, CopilotDriverEnv, Pa
             binaryPath: settings.binaryPath,
             environment: processEnv,
             getModels: () => models,
-            onUsageLimits: (update) => snapshot.applyUsageLimits(update),
           }),
       });
     const textGeneration = yield* makeLazyProviderTextGeneration({
@@ -197,15 +186,6 @@ export const CopilotDriver: ProviderDriver<CopilotSettings, CopilotDriverEnv, Pa
       ),
     );
 
-    const auth = yield* makeCopilotAuth({
-      instanceId,
-      usesOwnToken,
-      binaryPath: settings.binaryPath,
-      environment: processEnv,
-      cwd: probeCwd,
-      onChanged: snapshot.refresh.pipe(Effect.ignore),
-    });
-
     return {
       instanceId,
       driverKind: COPILOT_PROVIDER,
@@ -252,7 +232,6 @@ export const CopilotDriver: ProviderDriver<CopilotSettings, CopilotDriverEnv, Pa
       listsWorkspaceModels: true,
       orchestrationAdapter,
       textGeneration,
-      auth,
     } satisfies ProviderInstance;
   }),
 };

@@ -1,4 +1,4 @@
-// Coder: only Codex, Claude Code, Pi, and Kilo Code (upstream's ACP Registry driver, limited to
+// Coder: only Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code (upstream's ACP Registry driver, limited to
 // its local command) are registered; upstream's other drivers are not carried.
 import {
   AcpRegistryDriver,

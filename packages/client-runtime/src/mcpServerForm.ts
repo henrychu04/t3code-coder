@@ -68,7 +68,7 @@ export const siblingServers = (settings: ServerSettings | null, mode: McpServerF
     : (settings?.mcpServers ?? {});
 
 export const EVERY_AGENT_NOTE = msg(
-  "Claude Code and Codex in this workspace get it, and Kilo Code too if it runs a command.",
+  "Claude Code, Codex, and GitHub Copilot in this workspace get it, and Kilo Code too if it runs a command.",
 );
 export const PROJECT_AGENTS_NOTE = msg("Only agents working in this project get it.");
 

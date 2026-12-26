@@ -21,14 +21,13 @@ import {
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import { t3OrchestrationSystemPrompt } from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
-import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+import { t3ToolBridgeInstructions } from "@t3tools/provider-core/server/t3ToolBridgeInstructions";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
 import * as DateTime from "effect/DateTime";
@@ -45,7 +44,6 @@ import * as Stream from "effect/Stream";
 
 import { CopilotProviderCapabilities } from "./capabilities.ts";
 import { copilotImages } from "./images.ts";
-import { makeMcpSignIn } from "./mcpSignIn.ts";
 import {
   COPILOT_AUTO_MODEL,
   copilotAgent,
@@ -73,7 +71,7 @@ import {
   copilotQuestion,
   copilotQuestionAnswer,
   describeCopilotApproval,
-  T3_MCP_SERVER,
+  isT3ToolCommand,
   USER_ANSWER,
 } from "./requests.ts";
 import {
@@ -101,12 +99,10 @@ import {
   type CopilotUserInputRequest,
 } from "./sdk.ts";
 import { copilotBackgroundShell, copilotTodoSteps, isHiddenTool } from "./toolItems.ts";
-import { copilotUsageLimits } from "./usageLimits.ts";
 import { copilotUserSettings, type CopilotUserSettings } from "./userSettings.ts";
 
 const OPEN_TIMEOUT = "30 seconds";
 const MODELS_TIMEOUT = "10 seconds";
-const USAGE_INTERVAL_MS = 60_000;
 const INTERRUPT_TIMEOUT_MS = 10_000;
 const TEXT_FLUSH_INTERVAL = "50 millis";
 // The SDK reports a dead runtime only to requests, so running work needs one to notice.
@@ -135,7 +131,7 @@ const PLAN_REVIEW_FEEDBACK =
 type RequestItem =
   | Pick<
       Extract<OrchestrationV2TurnItem, { readonly type: "approval_request" }>,
-      "type" | "requestKind" | "prompt" | "reason" | "appName" | "options" | "pushHooks"
+      "type" | "requestKind" | "prompt" | "reason" | "appName" | "options"
     >
   | Pick<
       Extract<OrchestrationV2TurnItem, { readonly type: "user_input_request" }>,
@@ -322,8 +318,9 @@ const COPILOT_REQUEST_ERROR_CLASS: Partial<
 const REMEDIATION: Partial<
   Record<NonNullable<CopilotEventOf<"session.warning">["data"]["remediation"]>, string>
 > = {
-  sign_in: "Sign in from Settings > Providers.",
-  switch_account: "Sign in with another account from Settings > Providers.",
+  // Coder: T3 starts no Copilot sign-in.
+  sign_in: "Run `copilot login` in a workspace terminal.",
+  switch_account: "Sign in with another account: run `copilot login` in a workspace terminal.",
   rewind_conversation: "Rewind the conversation to continue.",
 };
 
@@ -443,9 +440,11 @@ const callFailure = (cause: unknown) =>
 
 type McpServers = NonNullable<NonNullable<CopilotSessionOptions["mcp"]>["servers"]>;
 
+// Coder: the user's own servers only. T3 tools run over the workspace file bridge, whose command
+// the system message names.
 function mcpServers(session: McpProviderSession.McpProviderSessionConfig): McpServers {
-  return Object.fromEntries([
-    ...(session.tools?.servers ?? []).map((server): [string, McpServers[string]] => [
+  return Object.fromEntries(
+    (session.tools?.servers ?? []).map((server): [string, McpServers[string]] => [
       server.name,
       server.transport.type === "stdio"
         ? {
@@ -462,16 +461,7 @@ function mcpServers(session: McpProviderSession.McpProviderSessionConfig): McpSe
             tools: ["*"],
           },
     ]),
-    [
-      T3_MCP_SERVER,
-      {
-        type: "http",
-        url: session.endpoint,
-        headers: { Authorization: session.authorizationHeader },
-        tools: ["*"],
-      },
-    ],
-  ]);
+  );
 }
 
 interface SessionConfig {
@@ -493,8 +483,6 @@ const sessionConfigKey = ({ cwd, trusted, extraRoots, systemMessage, mcp, user }
     extraRoots,
     systemMessage,
     user,
-    mcp?.endpoint,
-    mcp?.authorizationHeader,
     mcp?.tools?.fingerprint,
     mcp?.tools?.servers,
     mcp?.tools?.disabledAgentMcpServers,
@@ -586,7 +574,6 @@ export interface CopilotAdapterOptions {
   readonly environment: NodeJS.ProcessEnv;
   /** The last catalog Copilot listed, which holds each model's context sizes. */
   readonly getModels?: () => ReadonlyArray<CopilotModel>;
-  readonly onUsageLimits?: ManagedServerProvider["applyUsageLimits"];
 }
 
 /**
@@ -613,12 +600,10 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
   const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
   const sdk = yield* CopilotSdk;
   const agentScope = yield* AgentScope;
-  yield* mcpSessions.showsApprovalRequests(options.instanceId);
 
   const openSession = Effect.fn("CopilotAdapter.openSession")(
     function* (input: ProviderAdapter.ProviderAdapterOpenSessionInput) {
       const scope = yield* Effect.scope;
-      const runPromise = Effect.runPromiseWith(yield* Effect.context());
       const createdAt = yield* DateTime.now;
       const cwd = input.runtimePolicy.cwd ?? process.cwd();
       const environment: NodeJS.ProcessEnv = {
@@ -895,32 +880,6 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         yield* cancelTasks(state, stopped);
       });
 
-      let usageReadAt = 0;
-      /** A turn spends the allowance, which T3 otherwise reads only every few minutes. */
-      const refreshUsageLimits = Effect.gen(function* () {
-        const { onUsageLimits } = options;
-        const now = yield* DateTime.now;
-        const at = DateTime.toEpochMillis(now);
-        if (onUsageLimits === undefined || lost || at - usageReadAt < USAGE_INTERVAL_MS) return;
-        usageReadAt = at;
-        yield* copilotCall("account.getQuota", () =>
-          Promise.all([client.quota(), client.account()]),
-        ).pipe(
-          Effect.flatMap(([quota, { quotaReset }]) => {
-            const limits = copilotUsageLimits(quota, DateTime.formatIso(now), quotaReset);
-            return limits === undefined
-              ? Effect.void
-              : onUsageLimits({
-                  checkedAt: limits.checkedAt,
-                  windows: limits.windows,
-                  complete: true,
-                });
-          }),
-          Effect.ignore({ log: true }),
-          Effect.forkIn(scope),
-        );
-      });
-
       // Callers hold the permit.
       const finalizeTurn = Effect.fnUntraced(function* (
         state: ThreadState,
@@ -996,7 +955,6 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         );
         state.turn = null;
         yield* Deferred.succeed(turn.completed, undefined);
-        yield* refreshUsageLimits;
       });
 
       const settleTurn = (state: ThreadState, turn: ActiveTurn) =>
@@ -1645,23 +1603,12 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         if (status === "pending") return;
         const threadId = state.appThreadId;
         const failed = status === "failed" || status === "needs-auth";
-        const gateway = failed
-          ? (yield* mcpSessions.read(threadId))?.gatewaySignInRequired
-          : undefined;
-        const signIn =
-          status === "needs-auth" || (gateway !== undefined && (yield* gateway(server)));
         yield* mcpSessions.reportStartup(
           threadId,
           options.instanceId,
           server,
-          failed
-            ? {
-                canDisable: true,
-                ...(signIn
-                  ? { signIn: { threadId, providerThreadId: state.providerThread.id } }
-                  : {}),
-              }
-            : null,
+          // Coder: no `signIn`; MCP sign-in is cut.
+          failed ? { canDisable: true } : null,
         );
       });
 
@@ -1947,13 +1894,16 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
           )
             return false;
           switch (promptRequest?.kind) {
-            case "mcp":
-              return promptRequest.serverName === T3_MCP_SERVER;
+            // Coder: the file bridge's command stands in for upstream's `t3-code` MCP server.
+            case "commands":
+              return isT3ToolCommand(promptRequest.fullCommandText, config.mcp?.toolCommand);
             // Accepting edits leaves the folder out of Copilot's own list, which would open it to writes.
             case "read":
               return isAttachment(promptRequest.resolvedPath ?? promptRequest.path);
             case "path":
-              return promptRequest.accessKind === "read" && promptRequest.paths.every(isAttachment);
+              return promptRequest.accessKind === "shell"
+                ? isT3ToolCommand(promptRequest.fullCommandText ?? "", config.mcp?.toolCommand)
+                : promptRequest.accessKind === "read" && promptRequest.paths.every(isAttachment);
             default:
               return false;
           }
@@ -2072,10 +2022,6 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             onElicitationRequest: async (
               request: CopilotElicitation,
             ): Promise<CopilotElicitationResult> => {
-              // T3 Code's own tools ask for approval this way, and only the user can give it.
-              const own = await runPromise(
-                mcpSessions.findApprovalRequest(state.appThreadId, request.message),
-              );
               const { url } = request;
               const form =
                 request.mode === "url"
@@ -2087,15 +2033,11 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
               if (request.mode === "url" ? url === undefined : form === undefined) {
                 return { action: "decline" };
               }
-              if (own !== undefined || form === undefined || form.questions.length === 0) {
-                if (
-                  own === undefined &&
-                  request.mode !== "url" &&
-                  state.applied.permissionMode === "full-access"
-                ) {
+              if (form === undefined || form.questions.length === 0) {
+                if (request.mode !== "url" && state.applied.permissionMode === "full-access") {
                   return { action: "accept", content: {} };
                 }
-                const result = await ask<CopilotElicitationResult>(
+                return ask<CopilotElicitationResult>(
                   request.requestId,
                   { action: "cancel" },
                   (resolve) => ({
@@ -2105,13 +2047,9 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
                       requestKind: "mcp-elicitation",
                       prompt: request.message,
                       ...(request.mode === "url" && url !== undefined ? { reason: url } : {}),
-                      ...(own === undefined
-                        ? request.elicitationSource?.trim()
-                          ? { appName: request.elicitationSource }
-                          : {}
-                        : own.pushHooks === undefined
-                          ? {}
-                          : { pushHooks: own.pushHooks }),
+                      ...(request.elicitationSource?.trim()
+                        ? { appName: request.elicitationSource }
+                        : {}),
                       options: CONSENT_OPTIONS,
                     },
                     answer: ({ decision }) => {
@@ -2125,16 +2063,6 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
                     },
                   }),
                 );
-                if (own !== undefined) {
-                  await runPromise(
-                    mcpSessions.answerApprovalRequests(
-                      state.appThreadId,
-                      request.message,
-                      result.action === "accept",
-                    ),
-                  );
-                }
-                return result;
               }
               return ask<CopilotElicitationResult>(
                 request.requestId,
@@ -2245,14 +2173,8 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
       ) {
         state.policy = policy;
         const threadCwd = policy.cwd ?? cwd;
-        const mcp = yield* McpProviderSession.withCommandsOnFirstUse(
-          yield* mcpSessions.read(state.appThreadId),
-          { agent: "copilot", cwd: threadCwd, environment },
-        );
-        const agentFeedback = yield* host.settings.get.pipe(
-          Effect.map((settings) => settings.agentFeedback.mode),
-          Effect.orElseSucceed(() => "off" as const),
-        );
+        const mcp = yield* mcpSessions.read(state.appThreadId);
+        const toolCommand = mcp?.toolCommand;
         const config: SessionConfig = {
           cwd: threadCwd,
           trusted: policy.runtimeMode === "full-access",
@@ -2262,20 +2184,15 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             yield* copilotCall("user.settings.get", () => client.settings()),
           ),
           systemMessage: [
-            t3OrchestrationSystemPrompt(
-              mcp !== undefined,
-              mcp?.capabilities?.has("device") === true,
-              mcp?.capabilities?.has("preview") === true,
-            ),
-            mcp === undefined ? undefined : BACKGROUND_WAIT_INSTRUCTIONS,
+            // Coder: T3 tools are the thread's bridge command, not an MCP server.
+            ...(toolCommand === undefined
+              ? []
+              : [t3ToolBridgeInstructions(toolCommand).trim(), BACKGROUND_WAIT_INSTRUCTIONS]),
             buildRuntimeInstructions({
               harness: "GitHub Copilot CLI",
-              agentFeedback: mcp === undefined ? "off" : agentFeedback,
               runtimePolicy: policy,
             }),
-          ]
-            .filter((part) => part !== undefined)
-            .join("\n\n"),
+          ].join("\n\n"),
         };
         const configKey = sessionConfigKey(config);
         if (state.session !== null) {
@@ -3157,19 +3074,6 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
                   }),
               ),
             ),
-        ),
-        mcpSignIn: makeMcpSignIn((providerThread) =>
-          Effect.gen(function* () {
-            const state = yield* registerExisting(providerThread);
-            return (
-              state.session ??
-              (yield* permit.withPermit(load(state, input.modelSelection, state.policy)))
-            );
-          }).pipe(
-            Effect.mapError((cause) =>
-              protocolError("GitHub Copilot could not open this conversation", { cause }),
-            ),
-          ),
         ),
         rollbackThread: Effect.fn("CopilotAdapter.rollbackThread")(
           function* (rollback: ProviderAdapter.ProviderAdapterRollbackThreadInput) {
