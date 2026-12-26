@@ -1,3 +1,4 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Coder: the SDK reads a Node stream.
 import * as NodeStream from "node:stream";
 
 import type * as CopilotSdkModule from "@microsoft/copilot-sdk";
