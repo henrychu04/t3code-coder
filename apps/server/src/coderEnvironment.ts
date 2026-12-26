@@ -70,6 +70,7 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   storageCleanupRun: true,
   // Settings' Reclaim restarts the helper; the browser's reconnect starts it again (coderServer.ts).
   databaseStorage: true,
+  deleteOldToolCalls: true,
   settledWorktreeCleanup: true,
   threadAutoSettlementScope: true,
   commandOutputStreaming: true,

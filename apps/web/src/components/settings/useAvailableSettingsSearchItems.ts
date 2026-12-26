@@ -18,6 +18,12 @@ export function useAvailableSettingsSearchItems() {
       (environment) =>
         environment.connection.phase === "connected" && environment.serverConfig !== null,
     ) === true;
+  const hasDeleteOldToolCallsEnvironment =
+    environments.some(
+      (environment) =>
+        environment.connection.phase === "connected" &&
+        environment.serverConfig?.environment.capabilities.deleteOldToolCalls === true,
+    ) === true;
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
 
@@ -29,6 +35,7 @@ export function useAvailableSettingsSearchItems() {
     canManageLocalBackend: false,
     isWslSettingsRowVisible: false,
     hasThreadAutoSettlement,
+    hasDeleteOldToolCallsEnvironment,
     // Coder: there is no T3 Connect managed tunnel.
     managedTunnelActive: false,
   });

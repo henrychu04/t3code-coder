@@ -42,6 +42,32 @@ export function currentHelperNativeTarget(): HelperNativeTarget {
   throw new Error(`Unsupported helper build host: ${process.platform}/${process.arch}.`);
 }
 
+/**
+ * The engines BetterOffice's document exports load, as each package places them beside its code.
+ * The bundle keeps those relative URLs, so the helper ships them beside `index.mjs`.
+ */
+const officeEngines = [
+  ["@betteroffice/docx", "generated/edit/docx_edit_bg.wasm"],
+  ["@betteroffice/xlsx", "generated/xlsx_wasm_bg.wasm"],
+  ["@betteroffice/pptx", "generated/pptx_wasm_bg.wasm"],
+] as const;
+
+async function copyOfficeEngines(outputDirectory: string): Promise<void> {
+  const bundle = await NodeFS.readFile(NodePath.join(outputDirectory, "index.mjs"), "utf8");
+  await Promise.all(
+    officeEngines.map(async ([packageName, engine]) => {
+      if (!bundle.includes(`new URL("./${engine}", import.meta.url)`))
+        throw new Error("BetterOffice changed how it locates its engines.");
+      const destination = NodePath.join(outputDirectory, engine);
+      await NodeFS.mkdir(NodePath.dirname(destination), { recursive: true });
+      await NodeFS.copyFile(
+        new URL(`../../server/node_modules/${packageName}/dist/${engine}`, import.meta.url),
+        destination,
+      );
+    }),
+  );
+}
+
 async function copyRuntimePackages(
   outputDirectory: string,
   nativeTarget: HelperNativeTarget,
@@ -156,6 +182,7 @@ export async function buildCoderHelper(
       ].join("\n"),
     },
   });
+  await copyOfficeEngines(outputDirectory);
   await copyRuntimePackages(outputDirectory, nativeTarget);
 }
 

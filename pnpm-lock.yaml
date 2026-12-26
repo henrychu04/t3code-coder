@@ -303,7 +303,7 @@ patchedDependencies:
   '@effect/vitest@4.2.0': ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0
   '@ff-labs/fff-node@0.11.0': 3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6
   '@legendapp/list@3.9.0': 3dc242f478d91f79c29691d2ef19f55dc74b0744fa2a56080a9af166ef0f886c
-  '@pierre/diffs@1.7.0-beta.4': 4f9a440ef6f079dfe6d42ab9b8f172c5504d228f98583659f422b5efdb35624f
+  '@pierre/diffs@1.7.0-beta.4': 38cca3d1f1a9ccaa24f6e1238c0d5775ad46b41fcd50b5e51ad43045af3b0061
   '@pierre/trees@1.0.0': fccf9082148350770770aeeff5bea37630c15a2509a71fa1067b1255c53a2eb8
   '@vitest/browser@5.1.2': 92f36cbf5b1f90691fa696db358eaaf7be96c34fb051b218348437998005cf36
   mdast-util-math@3.0.0: afe6b2c89e1eaddfd3c90cf2723f12c9a17d513e65beff51653781486013251c
@@ -394,6 +394,15 @@ importers:
 
   apps/server:
     dependencies:
+      '@betteroffice/docx':
+        specifier: 0.7.1
+        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
+      '@betteroffice/pptx':
+        specifier: 0.7.1
+        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
+      '@betteroffice/xlsx':
+        specifier: 0.7.1
+        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)
@@ -448,9 +457,6 @@ importers:
       proper-lockfile:
         specifier: 4.1.2
         version: 4.1.2
-      saxes:
-        specifier: 6.0.0
-        version: 6.0.0
       smol-toml:
         specifier: 1.9.1
         version: 1.9.1
@@ -474,8 +480,8 @@ importers:
         version: 3.4.0
     devDependencies:
       '@anthropic-ai/claude-agent-sdk':
-        specifier: 0.3.321
-        version: 0.3.321(@anthropic-ai/sdk@0.93.0(zod@4.4.3))(zod@4.4.3)
+        specifier: 0.3.326
+        version: 0.3.326(@anthropic-ai/sdk@0.93.0(zod@4.4.3))(zod@4.4.3)
       '@anthropic-ai/sdk':
         specifier: 0.93.0
         version: 0.93.0(zod@4.4.3)
@@ -519,20 +525,20 @@ importers:
         specifier: ^1.9.0
         version: 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@betteroffice/docx':
-        specifier: 0.6.1
-        version: 0.6.1(@betteroffice/fonts-cjk@0.5.0)
+        specifier: 0.7.1
+        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
       '@betteroffice/fonts':
-        specifier: 0.5.0
-        version: 0.5.0(@betteroffice/fonts-cjk@0.5.0)
+        specifier: 0.6.0
+        version: 0.6.0(@betteroffice/fonts-cjk@0.6.0)
       '@betteroffice/fonts-cjk':
-        specifier: 0.5.0
-        version: 0.5.0
+        specifier: 0.6.0
+        version: 0.6.0
       '@betteroffice/pptx':
-        specifier: 0.6.1
-        version: 0.6.1(@betteroffice/fonts-cjk@0.5.0)
+        specifier: 0.7.1
+        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
       '@betteroffice/xlsx':
-        specifier: 0.6.1
-        version: 0.6.1(@betteroffice/fonts-cjk@0.5.0)
+        specifier: 0.7.1
+        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
       '@daypicker/react':
         specifier: ^10.0.1
         version: 10.0.1(@types/react@19.3.0)(react@19.3.0)
@@ -565,7 +571,7 @@ importers:
         version: 1.8.0
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
-        version: 1.7.0-beta.4(patch_hash=4f9a440ef6f079dfe6d42ab9b8f172c5504d228f98583659f422b5efdb35624f)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 1.7.0-beta.4(patch_hash=38cca3d1f1a9ccaa24f6e1238c0d5775ad46b41fcd50b5e51ad43045af3b0061)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@pierre/trees':
         specifier: 1.0.0
         version: 1.0.0(patch_hash=fccf9082148350770770aeeff5bea37630c15a2509a71fa1067b1255c53a2eb8)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
@@ -633,8 +639,8 @@ importers:
         specifier: 5.7.3
         version: 5.7.3
       gt-react:
-        specifier: 12.0.0-samsara.21
-        version: 12.0.0-samsara.21(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(react@19.3.0)(typescript@7.1.2)
+        specifier: 12.0.0
+        version: 12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(react@19.3.0)(typescript@7.1.2)
       hast-util-to-html:
         specifier: ^9.0.5
         version: 9.0.5
@@ -697,8 +703,8 @@ importers:
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(effect@4.2.0)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@7.1.2)(vitest@5.1.2)(yaml@2.9.0)
       '@generaltranslation/compiler':
-        specifier: 12.0.0-samsara.21
-        version: 12.0.0-samsara.21(typescript@7.1.2)
+        specifier: 12.0.0
+        version: 12.0.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(typescript@7.1.2)
       '@tailwindcss/vite':
         specifier: 4.3.3
         version: 4.3.3(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))
@@ -758,7 +764,7 @@ importers:
     dependencies:
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
-        version: 1.7.0-beta.4(patch_hash=4f9a440ef6f079dfe6d42ab9b8f172c5504d228f98583659f422b5efdb35624f)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 1.7.0-beta.4(patch_hash=38cca3d1f1a9ccaa24f6e1238c0d5775ad46b41fcd50b5e51ad43045af3b0061)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -825,12 +831,15 @@ importers:
       effect:
         specifier: 4.2.0
         version: 4.2.0
+      emojibase-data:
+        specifier: 18.0.0
+        version: 18.0.0(emojibase@18.0.0)
       entities:
         specifier: 8.1.0
         version: 8.1.0
       gt-i18n:
-        specifier: 12.0.0-samsara.21
-        version: 12.0.0-samsara.21(typescript@7.1.2)
+        specifier: 12.0.0
+        version: 12.0.0(typescript@7.1.2)
       jszip:
         specifier: 3.10.1
         version: 3.10.1
@@ -844,6 +853,9 @@ importers:
       '@types/mdast':
         specifier: ^4.0.4
         version: 4.0.4
+      emojibase:
+        specifier: 18.0.0
+        version: 18.0.0
       remark-gfm:
         specifier: 'catalog:'
         version: 4.0.1
@@ -1040,7 +1052,7 @@ importers:
     devDependencies:
       '@earendil-works/pi-coding-agent':
         specifier: 1.10.0
-        version: 1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(ws@8.22.0)(zod@4.6.7)
+        version: 1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(ws@8.22.0)(zod@4.4.3)
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)
@@ -1106,8 +1118,8 @@ importers:
         specifier: ^1.6.0
         version: 1.6.0
       gt-i18n:
-        specifier: 12.0.0-samsara.21
-        version: 12.0.0-samsara.21(typescript@7.1.2)
+        specifier: 12.0.0
+        version: 12.0.0(typescript@7.1.2)
       hast-util-sanitize:
         specifier: ^5.0.2
         version: 5.0.2
@@ -1289,8 +1301,8 @@ importers:
 
 packages:
 
-  '@anthropic-ai/claude-agent-sdk@0.3.321':
-    resolution: {integrity: sha512-Smer/h/jQLTtT+l4sxaAUwZq7wif/9RzzuqltS5Gy+kAFo/iP89H7JHa8avhVT0xGkPBvBD/1Bbdg3pcArhQcw==}
+  '@anthropic-ai/claude-agent-sdk@0.3.326':
+    resolution: {integrity: sha512-BUTSky/4YWfL/MxC+4kV0NDbJFjbJPoQMFEk/s9G6hV9LUfYPMbsWz94bFQ7ZIo2ubj2xwJ2c2NVxkNlQhVw+Q==}
     engines: {node: '>=18.14.0'}
     peerDependencies:
       '@anthropic-ai/sdk': '>=0.93.0'
@@ -1554,17 +1566,17 @@ packages:
       '@types/react':
         optional: true
 
-  '@betteroffice/docx@0.6.1':
-    resolution: {integrity: sha512-CXOiqGF20cloKkw+ej3qktFB8Hl+vsBOZIEGrkdMF3aLcURtBhslhcNBiC32vvwFWsX2DQm/F9PxL000ite6qA==}
+  '@betteroffice/docx@0.7.1':
+    resolution: {integrity: sha512-FudlzEIaxTW/4o21+sN7x9t89m1G/yiNzr8Q6SGzI/4sSOwOFxC+/KlpGiMzAzxV0gCsEn1eN7dOFEpmMiE2BA==}
 
-  '@betteroffice/fonts-cjk@0.5.0':
-    resolution: {integrity: sha512-8Om42yT5vpWqEgjhLkTrmuRkZKsys4grolwYOhCpOj9Mj/rM6KCOMdPwuaoOGPRSq6xP1Fsk0z5ZVtDoLRjhfg==}
+  '@betteroffice/fonts-cjk@0.6.0':
+    resolution: {integrity: sha512-2yRb2rW5KgCA76FLVoBTgna+VRJ42vVZXrBca9pICDFm4cm9kUZw/isP90hUyIi4lOAC/AvEzXRKsH+WqEsnkw==}
 
-  '@betteroffice/fonts-latin@0.5.0':
-    resolution: {integrity: sha512-5UJ1dXI16BP6CpyX+JDJgLb4zrKLIkjts6GUj+mGiSTHMJ2yv4EYn/Ln3zRkOVrJD/I9365+5ORJtwwqi/3U2Q==}
+  '@betteroffice/fonts-latin@0.6.0':
+    resolution: {integrity: sha512-UYjd2sZ7ntJLgkD8TPOxjZlzckBImEzl7gHzat+sbOpzveVVSrPyTCM5y9FUGYunQRqcrapdHHWMdHOh3DJcMg==}
 
-  '@betteroffice/fonts@0.5.0':
-    resolution: {integrity: sha512-Oa4J36vIht33HG9FMZ+JYpxeE7mqUc9osCCdQSBBoYe1+LuD0K6loT5FZ0AF+i/YamA1D8M/6sXnzcZOBzGUaQ==}
+  '@betteroffice/fonts@0.6.0':
+    resolution: {integrity: sha512-BhSo1j8uvR8P8BRhzUVA6mdZVT0YlKeX1dgAvHlH9+5J26QEq/zQJcb3p1RdXY5MNO2edx5RBGK7WIxa3k5P5Q==}
     peerDependencies:
       '@betteroffice/fonts-cjk': ^0
       '@betteroffice/fonts-intl': ^0
@@ -1574,11 +1586,11 @@ packages:
       '@betteroffice/fonts-intl':
         optional: true
 
-  '@betteroffice/pptx@0.6.1':
-    resolution: {integrity: sha512-bq8Js9wCIezSRKXf95/yBlT2Wn7oOiZLqIVFXLPfv7S6uVVwwGXYI2ELNMbCreHmagYfJXHduL7wp7zDfH9nbw==}
+  '@betteroffice/pptx@0.7.1':
+    resolution: {integrity: sha512-URWRz8+dL4GeuaRkCDX9ptbrZkChP/qFS6X/QjWCxFruA/Xz0eRMuO+/MPltg9Ey2vkqKL5ikN2LaMOb6t9XiQ==}
 
-  '@betteroffice/xlsx@0.6.1':
-    resolution: {integrity: sha512-KxN1EA/QuBd8pQgxyNUS7ASqicUOREp/MV5lkLOYzzFD8RsxsPymI5RAJ+xnFFNlbLYUzjYqzy+tUQPJxafpJQ==}
+  '@betteroffice/xlsx@0.7.1':
+    resolution: {integrity: sha512-S2L6JoYQJ1o6vX0ubgM/a2SDMNwj2FKZ9wiH0VFfkzM948ybiJBQ1zyA2aQaVJ86dPtBMf1vIqAZ+VZZFSQhyQ==}
 
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
@@ -2032,26 +2044,34 @@ packages:
   '@fontsource-variable/inter@5.3.0':
     resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
 
-  '@generaltranslation/api@12.0.0-samsara.21':
-    resolution: {integrity: sha512-vLFRrRR440WTlkMa24oR7R9WFoh/p5ZvFvcn7n9zCYB8Fetqk4Y22GHunLtOso8cXHE4i1OLeOwAHfk9WCCbxQ==}
+  '@generaltranslation/api@12.0.0':
+    resolution: {integrity: sha512-eVzApw3dZxCErBjck84l+t6UqYbub8GeRDpOhO380TbFllISiVIllC/fcvMRq1wr1y+zdFzBYzEhanBJAwD5FQ==}
 
-  '@generaltranslation/compiler@12.0.0-samsara.21':
-    resolution: {integrity: sha512-OQLYDKpZA80KIaS6LL0+w3l3j31OTDd7JyqkJjVJCa8m6c2lE2rMWtP1kpvrUiJQH5Fpa9RuLP4yzG9dif/yJw==}
+  '@generaltranslation/compiler@12.0.0':
+    resolution: {integrity: sha512-2HqVhRabBlesgwMO8OEipzrBWVpKfQo+Q/ks0BMiWUtvGjaU/I3lTy+EcrBKFfTb1lIoXt6a44EAQ13hHhlztw==}
     engines: {node: '>=16.0.0'}
 
-  '@generaltranslation/format@12.0.0-samsara.21':
-    resolution: {integrity: sha512-NkXPgssCCjvvmI8I3It+KK/uHaOxRQ6GTB0yZ9IlU87HiD5wsgH9E9x99SNNP/nG7RdrVm3w2OpNfhB+4BfxMQ==}
+  '@generaltranslation/format@12.0.0':
+    resolution: {integrity: sha512-iuMTBpEDvbGKzXedQWYzrNkw2Gzfi2q0eePmnER1WwmxyZLPApKR63Qlq44yHGEdRRAVASew6+SRZv+UqYeSMw==}
 
-  '@generaltranslation/icu@12.0.0-samsara.21':
-    resolution: {integrity: sha512-28XqReLasmL47wufYfRrQotpTM85eec58dbTJZWg7y7LjyHWC060VaFlWZBGZ060lU7SCCLeShZwSKQ21vLzVw==}
+  '@generaltranslation/icu@12.0.0':
+    resolution: {integrity: sha512-OYO7hZP0htJolM6X8kJh5H/l3T+X3Gz0+gXizvAdpJWlulUccZ+LeCdQRQncOeqnG4zxFxlSXETkiMYE+YBLjg==}
 
-  '@generaltranslation/react-core@12.0.0-samsara.21':
-    resolution: {integrity: sha512-9IF5345cI/90qnROOQO/OP8z2SLeJ1Z0TDtwwkKTyT2WVqUEoGgQ3RD01hcLN6NF9/MPmXoMxla14029AFD4Yw==}
+  '@generaltranslation/react-core@12.0.0':
+    resolution: {integrity: sha512-WChuaTrbLXFtjg3NYAclm/iE3nMNbbAeQm4X/PpDmO2oucR3gsdp97YvkNqFevxyqWCuw76QL32vfeWkwemHBQ==}
     peerDependencies:
       '@types/react': '>=18.2.8'
       react: '>=18.0.0'
     peerDependenciesMeta:
       '@types/react':
+        optional: true
+
+  '@generaltranslation/web@12.0.0':
+    resolution: {integrity: sha512-0qAq46atElK3CpfPBcKeqSBzzOaZdKpp4oaYzU/B3xY0zgt/V6YhlXI9hB6FieWRJKnM2WMwGZ0Rdt20n91Q7Q==}
+    peerDependencies:
+      vite: '>=6.0.0'
+    peerDependenciesMeta:
+      vite:
         optional: true
 
   '@google/genai@3.6.1':
@@ -3975,6 +3995,15 @@ packages:
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
 
+  emojibase-data@18.0.0:
+    resolution: {integrity: sha512-TPPRRYv2zPd0jKI+pTpMquwWNZXYAsC3IVsCMeg2X8y8fEzKwOks4/5bz0YavF5r6d71aGPpb6oDnUEwSLLMoA==}
+    peerDependencies:
+      emojibase: '*'
+
+  emojibase@18.0.0:
+    resolution: {integrity: sha512-5PG+EEt5zQ9qvqdHZw61+T9iz96g+r621QS/w8jEzPg+3mjzAdjl8LPLc+e9ABv/yboNfMwEair7aK9qKnwAbQ==}
+    engines: {node: '>=20.0.0'}
+
   enhanced-resolve@5.24.5:
     resolution: {integrity: sha512-L1l8TNvomm6UVW5B253AGxQagSQr+vGwhMlrrfRS2qmhx46AMpMVJKQYLvWYbysTMY8VoicOvzHzoHMbyzB+4A==}
     engines: {node: '>=10.13.0'}
@@ -4087,8 +4116,8 @@ packages:
     resolution: {integrity: sha512-zV/5HKTfCeKWnxG0Dmrw51hEWFGfcF2xiXqcA3+J90WDuP0SvoiSO5ORvcBsifmx/FoIjgQN3oNOGaQ5PhLFkg==}
     engines: {node: '>=18'}
 
-  generaltranslation@12.0.0-samsara.21:
-    resolution: {integrity: sha512-nY1g3orrvLiAAm8RCYRebZfeVC3LE03TdS/IUEN5/sDU724s5bKOyjtXYA/m5xHC1TqMzGeUG47j0Eyrsqg5fA==}
+  generaltranslation@12.0.0:
+    resolution: {integrity: sha512-+dUoedFsoN/kEfrtGIs5mI0zpNM6ZMiJwXVczImNIBHaz2oI9ED7meLvBbH8h5Ky/AoKZf2+r7SPgOiBwC4uzQ==}
 
   gensync@1.0.0-beta.2:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
@@ -4120,11 +4149,11 @@ packages:
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
 
-  gt-i18n@12.0.0-samsara.21:
-    resolution: {integrity: sha512-iY4crSJyqJyhGT0SBq/d7Tn6r3pQuiu8tB5g1mQxqSK4AhftduDXB6QO18kDGyT00tcU7Ok2fC/NoB60/dMsLA==}
+  gt-i18n@12.0.0:
+    resolution: {integrity: sha512-KU+FkdLqXbZ5JRr7rl9FuSYKk2AXZAeS9jO8bIurG6P7MlscuKOofByLtujZC1x9z/HG7IuD17LUj/YmTlQH9w==}
 
-  gt-react@12.0.0-samsara.21:
-    resolution: {integrity: sha512-FJNDrJEu7pWOr76Fh7BkGeSz/6uiV67Rlgd217xjq7qT+jRAncxCCHgu4Ld8WTcepJZ/ZMujZwsshDOTPuIC7w==}
+  gt-react@12.0.0:
+    resolution: {integrity: sha512-PvxGT86emzMfryBrgemLTIq8mDZi/VY8fBBTzA37Q94pQYn697Fw2R3v8MgK5LeHbn8jx+I0c6ufsd55asEGCg==}
     peerDependencies:
       '@types/react': '>=18.2.8'
       react: '>=18.0.0'
@@ -5599,9 +5628,6 @@ packages:
   zod@4.4.3:
     resolution: {integrity: sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==}
 
-  zod@4.6.7:
-    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
-
   zustand@5.0.14:
     resolution: {integrity: sha512-/8tAspM5LMPr28b3fwLYrtdj77ECpfZviaP75CMTnwO8ISyaE4GDIG/9rDDYq/cH9D2Xw2A2RXglLInmVBQB/g==}
     engines: {node: '>=12.20.0'}
@@ -5636,17 +5662,17 @@ ignoredOptionalDependencies:
 
 snapshots:
 
-  '@anthropic-ai/claude-agent-sdk@0.3.321(@anthropic-ai/sdk@0.93.0(zod@4.4.3))(zod@4.4.3)':
+  '@anthropic-ai/claude-agent-sdk@0.3.326(@anthropic-ai/sdk@0.93.0(zod@4.4.3))(zod@4.4.3)':
     dependencies:
       '@anthropic-ai/sdk': 0.93.0(zod@4.4.3)
       zod: 4.4.3
 
-  '@anthropic-ai/sdk@0.129.0(zod@4.6.7)':
+  '@anthropic-ai/sdk@0.129.0(zod@4.4.3)':
     dependencies:
       json-schema-to-ts: 3.1.1
       standardwebhooks: 1.0.0
     optionalDependencies:
-      zod: 4.6.7
+      zod: 4.4.3
 
   '@anthropic-ai/sdk@0.93.0(zod@4.4.3)':
     dependencies:
@@ -6037,33 +6063,33 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@betteroffice/docx@0.6.1(@betteroffice/fonts-cjk@0.5.0)':
+  '@betteroffice/docx@0.7.1(@betteroffice/fonts-cjk@0.6.0)':
     dependencies:
-      '@betteroffice/fonts': 0.5.0(@betteroffice/fonts-cjk@0.5.0)
+      '@betteroffice/fonts': 0.6.0(@betteroffice/fonts-cjk@0.6.0)
     transitivePeerDependencies:
       - '@betteroffice/fonts-cjk'
       - '@betteroffice/fonts-intl'
 
-  '@betteroffice/fonts-cjk@0.5.0': {}
+  '@betteroffice/fonts-cjk@0.6.0': {}
 
-  '@betteroffice/fonts-latin@0.5.0': {}
+  '@betteroffice/fonts-latin@0.6.0': {}
 
-  '@betteroffice/fonts@0.5.0(@betteroffice/fonts-cjk@0.5.0)':
+  '@betteroffice/fonts@0.6.0(@betteroffice/fonts-cjk@0.6.0)':
     dependencies:
-      '@betteroffice/fonts-latin': 0.5.0
+      '@betteroffice/fonts-latin': 0.6.0
     optionalDependencies:
-      '@betteroffice/fonts-cjk': 0.5.0
+      '@betteroffice/fonts-cjk': 0.6.0
 
-  '@betteroffice/pptx@0.6.1(@betteroffice/fonts-cjk@0.5.0)':
+  '@betteroffice/pptx@0.7.1(@betteroffice/fonts-cjk@0.6.0)':
     dependencies:
-      '@betteroffice/fonts': 0.5.0(@betteroffice/fonts-cjk@0.5.0)
+      '@betteroffice/fonts': 0.6.0(@betteroffice/fonts-cjk@0.6.0)
     transitivePeerDependencies:
       - '@betteroffice/fonts-cjk'
       - '@betteroffice/fonts-intl'
 
-  '@betteroffice/xlsx@0.6.1(@betteroffice/fonts-cjk@0.5.0)':
+  '@betteroffice/xlsx@0.7.1(@betteroffice/fonts-cjk@0.6.0)':
     dependencies:
-      '@betteroffice/fonts': 0.5.0(@betteroffice/fonts-cjk@0.5.0)
+      '@betteroffice/fonts': 0.6.0(@betteroffice/fonts-cjk@0.6.0)
     transitivePeerDependencies:
       - '@betteroffice/fonts-cjk'
       - '@betteroffice/fonts-intl'
@@ -6139,9 +6165,9 @@ snapshots:
       react: 19.3.0
       tslib: 2.8.1
 
-  '@earendil-works/pi-agent-core@1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.6.7)':
+  '@earendil-works/pi-agent-core@1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.4.3)':
     dependencies:
-      '@earendil-works/pi-ai': 1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.6.7)
+      '@earendil-works/pi-ai': 1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.4.3)
       '@earendil-works/pi-schema': 1.10.0
     transitivePeerDependencies:
       - '@modelcontextprotocol/sdk'
@@ -6156,9 +6182,9 @@ snapshots:
       - ws
       - zod
 
-  '@earendil-works/pi-ai@1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.6.7)':
+  '@earendil-works/pi-ai@1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.4.3)':
     dependencies:
-      '@anthropic-ai/sdk': 0.129.0(zod@4.6.7)
+      '@anthropic-ai/sdk': 0.129.0(zod@4.4.3)
       '@aws-sdk/client-bedrock-runtime': 3.1127.0
       '@aws-sdk/credential-provider-node': 3.972.82
       '@earendil-works/pi-schema': 1.10.0
@@ -6167,7 +6193,7 @@ snapshots:
       '@smithy/node-http-handler': 4.12.1
       http-proxy-agent: 9.1.0
       https-proxy-agent: 9.1.0
-      openai: 7.59.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.6.7)
+      openai: 7.59.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.4.3)
       partial-json: 0.1.7
     transitivePeerDependencies:
       - '@modelcontextprotocol/sdk'
@@ -6186,10 +6212,10 @@ snapshots:
     dependencies:
       quickjs-wasi: 3.6.2
 
-  '@earendil-works/pi-coding-agent@1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(ws@8.22.0)(zod@4.6.7)':
+  '@earendil-works/pi-coding-agent@1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(ws@8.22.0)(zod@4.4.3)':
     dependencies:
-      '@earendil-works/pi-agent-core': 1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.6.7)
-      '@earendil-works/pi-ai': 1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.6.7)
+      '@earendil-works/pi-agent-core': 1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.4.3)
+      '@earendil-works/pi-ai': 1.10.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.4.3)
       '@earendil-works/pi-codemode': 1.10.0
       '@earendil-works/pi-mcp': 1.10.0
       '@earendil-works/pi-schema': 1.10.0
@@ -6567,39 +6593,51 @@ snapshots:
 
   '@fontsource-variable/inter@5.3.0': {}
 
-  '@generaltranslation/api@12.0.0-samsara.21': {}
+  '@generaltranslation/api@12.0.0': {}
 
-  '@generaltranslation/compiler@12.0.0-samsara.21(typescript@7.1.2)':
+  '@generaltranslation/compiler@12.0.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(typescript@7.1.2)':
     dependencies:
       '@babel/generator': 7.29.21
       '@babel/parser': 7.29.21
       '@babel/traverse': 7.29.20
       '@babel/types': 7.29.20
-      '@generaltranslation/format': 12.0.0-samsara.21
-      '@generaltranslation/icu': 12.0.0-samsara.21
+      '@generaltranslation/format': 12.0.0
+      '@generaltranslation/icu': 12.0.0
+      '@generaltranslation/web': 12.0.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(typescript@7.1.2)
       '@jridgewell/sourcemap-codec': 1.6.0
-      generaltranslation: 12.0.0-samsara.21(typescript@7.1.2)
-      gt-i18n: 12.0.0-samsara.21(typescript@7.1.2)
+      generaltranslation: 12.0.0(typescript@7.1.2)
       magic-string: 0.30.21
       unplugin: 2.3.11
     transitivePeerDependencies:
       - supports-color
       - typescript
+      - vite
 
-  '@generaltranslation/format@12.0.0-samsara.21':
+  '@generaltranslation/format@12.0.0':
     dependencies:
-      '@generaltranslation/icu': 12.0.0-samsara.21
+      '@generaltranslation/icu': 12.0.0
 
-  '@generaltranslation/icu@12.0.0-samsara.21': {}
+  '@generaltranslation/icu@12.0.0': {}
 
-  '@generaltranslation/react-core@12.0.0-samsara.21(@types/react@19.3.0)(react@19.3.0)(typescript@7.1.2)':
+  '@generaltranslation/react-core@12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(react@19.3.0)(typescript@7.1.2)':
     dependencies:
-      '@generaltranslation/format': 12.0.0-samsara.21
-      generaltranslation: 12.0.0-samsara.21(typescript@7.1.2)
-      gt-i18n: 12.0.0-samsara.21(typescript@7.1.2)
+      '@generaltranslation/format': 12.0.0
+      '@generaltranslation/web': 12.0.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(typescript@7.1.2)
+      generaltranslation: 12.0.0(typescript@7.1.2)
+      gt-i18n: 12.0.0(typescript@7.1.2)
       react: 19.3.0
     optionalDependencies:
       '@types/react': 19.3.0
+    transitivePeerDependencies:
+      - typescript
+      - vite
+
+  '@generaltranslation/web@12.0.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(typescript@7.1.2)':
+    dependencies:
+      generaltranslation: 12.0.0(typescript@7.1.2)
+      gt-i18n: 12.0.0(typescript@7.1.2)
+    optionalDependencies:
+      vite: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0)'
     transitivePeerDependencies:
       - typescript
 
@@ -6956,7 +6994,7 @@ snapshots:
 
   '@oxlint/plugins@1.96.0': {}
 
-  '@pierre/diffs@1.7.0-beta.4(patch_hash=4f9a440ef6f079dfe6d42ab9b8f172c5504d228f98583659f422b5efdb35624f)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@pierre/diffs@1.7.0-beta.4(patch_hash=38cca3d1f1a9ccaa24f6e1238c0d5775ad46b41fcd50b5e51ad43045af3b0061)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@pierre/highlights': 0.5.1
       '@pierre/patches': 0.0.1
@@ -8122,6 +8160,12 @@ snapshots:
 
   emoji-regex@8.0.0: {}
 
+  emojibase-data@18.0.0(emojibase@18.0.0):
+    dependencies:
+      emojibase: 18.0.0
+
+  emojibase@18.0.0: {}
+
   enhanced-resolve@5.24.5:
     dependencies:
       graceful-fs: 4.2.11
@@ -8262,11 +8306,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  generaltranslation@12.0.0-samsara.21(typescript@7.1.2):
+  generaltranslation@12.0.0(typescript@7.1.2):
     dependencies:
-      '@generaltranslation/api': 12.0.0-samsara.21
-      '@generaltranslation/format': 12.0.0-samsara.21
-      '@generaltranslation/icu': 12.0.0-samsara.21
+      '@generaltranslation/api': 12.0.0
+      '@generaltranslation/format': 12.0.0
+      '@generaltranslation/icu': 12.0.0
       '@noble/hashes': 2.4.0
       valibot: 1.5.0(typescript@7.1.2)
     transitivePeerDependencies:
@@ -8301,20 +8345,21 @@ snapshots:
 
   graceful-fs@4.2.11: {}
 
-  gt-i18n@12.0.0-samsara.21(typescript@7.1.2):
+  gt-i18n@12.0.0(typescript@7.1.2):
     dependencies:
-      '@generaltranslation/format': 12.0.0-samsara.21
-      '@generaltranslation/icu': 12.0.0-samsara.21
-      generaltranslation: 12.0.0-samsara.21(typescript@7.1.2)
+      '@generaltranslation/format': 12.0.0
+      '@generaltranslation/icu': 12.0.0
+      generaltranslation: 12.0.0(typescript@7.1.2)
     transitivePeerDependencies:
       - typescript
 
-  gt-react@12.0.0-samsara.21(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(react@19.3.0)(typescript@7.1.2):
+  gt-react@12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(react@19.3.0)(typescript@7.1.2):
     dependencies:
-      '@generaltranslation/format': 12.0.0-samsara.21
-      '@generaltranslation/react-core': 12.0.0-samsara.21(@types/react@19.3.0)(react@19.3.0)(typescript@7.1.2)
-      generaltranslation: 12.0.0-samsara.21(typescript@7.1.2)
-      gt-i18n: 12.0.0-samsara.21(typescript@7.1.2)
+      '@generaltranslation/format': 12.0.0
+      '@generaltranslation/react-core': 12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(react@19.3.0)(typescript@7.1.2)
+      '@generaltranslation/web': 12.0.0(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@6.0.3)(yaml@2.9.0))(typescript@7.1.2)
+      generaltranslation: 12.0.0(typescript@7.1.2)
+      gt-i18n: 12.0.0(typescript@7.1.2)
       react: 19.3.0
     optionalDependencies:
       '@types/react': 19.3.0
@@ -9246,14 +9291,14 @@ snapshots:
       regex: 6.1.0
       regex-recursion: 6.0.2
 
-  openai@7.59.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.6.7):
+  openai@7.59.0(@aws-sdk/credential-provider-node@3.972.82)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.22.0)(zod@4.4.3):
     optionalDependencies:
       '@aws-sdk/credential-provider-node': 3.972.82
       '@smithy/signature-v4': 5.7.6
       google-auth-library: 10.9.1
       undici: 8.12.4
       ws: 8.22.0
-      zod: 4.6.7
+      zod: 4.4.3
 
   orderedmap@2.1.1: {}
 
@@ -10365,8 +10410,6 @@ snapshots:
       '@yuku-toolchain/win32-x64': 0.29.0
 
   zod@4.4.3: {}
-
-  zod@4.6.7: {}
 
   zustand@5.0.14(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.6.0(react@19.3.0)):
     optionalDependencies:

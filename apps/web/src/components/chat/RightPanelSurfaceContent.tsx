@@ -16,6 +16,7 @@ import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
 import type { DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
 import { trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
+import { lazyPanel } from "../../lib/lazyPanel";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import {
   type FileTabMode,
@@ -32,16 +33,14 @@ import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
 import { isOfficeDocumentSurface, keptDocumentSurfaceIds } from "./rightPanelKeptDocuments.logic";
 import {
-  loadIssueDetailPanel,
+  IssueDetailPanel,
   loadPullRequestDetailPanel,
-  loadThreadPullRequestsPanel,
+  ThreadPullRequestsPanel,
 } from "./rightPanelSurfacePreload";
 
-const DiffPanel = lazy(() => import("../DiffPanel"));
-const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
+const DiffPanel = lazyPanel(() => import("../DiffPanel"));
+const FilePreviewPanel = lazyPanel(() => import("../files/FilePreviewPanel"));
 const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
-const IssueDetailPanel = lazy(() => trackRequiredChunkLoad(loadIssueDetailPanel));
-const ThreadPullRequestsPanel = lazy(() => trackRequiredChunkLoad(loadThreadPullRequestsPanel));
 
 type RightPanelTerminalProps = Omit<
   PersistentThreadTerminalPanelProps,

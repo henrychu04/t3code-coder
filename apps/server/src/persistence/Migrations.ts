@@ -17,7 +17,8 @@ import { adoptedHistory, reconcileCoderMigrationHistory } from "./CoderMigration
 // Coder: migrations of features that are not carried keep upstream's IDs, so later ones stay
 // aligned, and create nothing: auth sessions and pairing (20-22, 31, 32, 41, 90, 91), peer links
 // (70, 71, 120), Linear's bindings, teams, and accounts (97, 103, 109), agent feedback (108, 121),
-// Home Screen widgets (148, 149), guest sharing (152), and usage history (153).
+// Home Screen widgets (148, 149), guest sharing (152), usage history (153), and automatic provider
+// updates (177).
 const omittedMigration = () => Promise.resolve({ default: Effect.void });
 
 // Coder: exported for the fork's legacy-history migration tests.
@@ -480,6 +481,18 @@ export const migrationEntries = [
     () => import("./Migrations/172_PullRequestWatchCandidateIndex.ts"),
   ],
   [173, "RemoteResultIndex", () => import("./Migrations/173_RemoteResultIndex.ts")],
+  [174, "DeletedThreadIndex", () => import("./Migrations/174_DeletedThreadIndex.ts")],
+  [175, "RunProviderInstanceIndex", () => import("./Migrations/175_RunProviderInstanceIndex.ts")],
+  [176, "WorkflowStepThreadIndexes", () => import("./Migrations/176_WorkflowStepThreadIndexes.ts")],
+  [177, "ProviderAutoUpdateReleases", omittedMigration],
+  [178, "ScheduledTaskCreatedFrom", () => import("./Migrations/178_ScheduledTaskCreatedFrom.ts")],
+  [179, "ContextHandoffWindowIndex", () => import("./Migrations/179_ContextHandoffWindowIndex.ts")],
+  [
+    180,
+    "ScopedMessageSearchThreadTriggers",
+    () => import("./Migrations/180_ScopedMessageSearchThreadTriggers.ts"),
+  ],
+  [181, "RefreshEscapeSearchText", () => import("./Migrations/181_RefreshEscapeSearchText.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

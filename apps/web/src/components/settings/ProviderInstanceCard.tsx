@@ -1,4 +1,23 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  nextProviderEnvironmentWithFieldValue,
+  providerEnvironmentWithoutNames,
+} from "@t3tools/client-runtime/provider-environment-variables";
+import {
+  readProviderConfigText,
+  withProviderAccentColor,
+  withProviderConfig,
+  withProviderDisplayName,
+  withProviderEnabled,
+  withProviderEnvironment,
+} from "@t3tools/client-runtime/provider-instance-settings";
+import { deriveProviderSettingsFields } from "@t3tools/client-runtime/provider-settings-form";
+import {
+  getProviderInstanceSummary,
+  getProviderStatusKey,
+  getProviderVersionLabel,
+  providerAuthLabel,
+} from "@t3tools/client-runtime/provider-status";
 import { Spinner } from "~/components/ui/spinner";
 
 import {
@@ -48,7 +67,7 @@ import type {
   ProviderClientDefinition,
   ProviderEnvironmentField,
 } from "@t3tools/provider-core/client";
-import { deriveProviderSettingsFields, ProviderSettingsForm } from "./ProviderSettingsForm";
+import { ProviderSettingsForm } from "./ProviderSettingsForm";
 import { ProviderModelsSection } from "./ProviderModelsSection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
@@ -66,10 +85,6 @@ import {
   getProviderReinstallCommand,
   getProviderVersionAdvisoryPresentation,
   PROVIDER_STATUS_STYLES,
-  getProviderStatusKey,
-  getProviderSummary,
-  getProviderVersionLabel,
-  providerAuthLabel,
 } from "./providerStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -82,12 +97,6 @@ function ProviderStatusDiagnostic({
 }) {
   if (!detail) return children;
   return <SharedTooltipTrigger render={children} label={detail} />;
-}
-
-function readConfigString(config: unknown, key: string): string | null {
-  if (config === null || typeof config !== "object") return null;
-  const value = (config as Record<string, unknown>)[key];
-  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
 /** Preserve explicit empty arrays/objects; clearing a custom list differs from selecting driver defaults. */
@@ -203,48 +212,6 @@ function readProviderEnvironmentVariable(
   return environment?.find((variable) => variable.name === name);
 }
 
-function providerEnvironmentWithoutNames(
-  environment: ReadonlyArray<ProviderInstanceEnvironmentVariable> | undefined,
-  names: ReadonlySet<string>,
-): ReadonlyArray<ProviderInstanceEnvironmentVariable> {
-  return (environment ?? []).filter((variable) => !names.has(variable.name));
-}
-
-export function nextProviderEnvironmentWithFieldValue(
-  environment: ReadonlyArray<ProviderInstanceEnvironmentVariable> | undefined,
-  field: ProviderEnvironmentField,
-  value: string,
-): ReadonlyArray<ProviderInstanceEnvironmentVariable> {
-  const trimmed = value.trim();
-  const next: ProviderInstanceEnvironmentVariable[] = [];
-  let found = false;
-
-  for (const variable of environment ?? []) {
-    if (variable.name !== field.name) {
-      next.push(variable);
-      continue;
-    }
-    found = true;
-    if (trimmed.length > 0) {
-      next.push({
-        name: variable.name,
-        value: trimmed,
-        sensitive: field.sensitive ?? true,
-      });
-    }
-  }
-
-  if (!found && trimmed.length > 0) {
-    next.push({
-      name: field.name,
-      value: trimmed,
-      sensitive: field.sensitive ?? true,
-    });
-  }
-
-  return next;
-}
-
 function ProviderEnvironmentFieldRow(props: {
   readonly field: ProviderEnvironmentField;
   readonly variable: ProviderInstanceEnvironmentVariable | undefined;
@@ -266,6 +233,7 @@ function ProviderEnvironmentFieldRow(props: {
         <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-56">
           {props.field.sensitive === false ? (
             <DraftInput
+              dir="ltr"
               id={inputId}
               size="sm"
               className="min-w-0 flex-1"
@@ -308,7 +276,8 @@ function ProjectOverrideInheritance({
   projectEnabled,
   deviceEnabled,
 }: {
-  readonly projectEnabled: boolean;
+  /** Null when the project's checkouts disagree. */
+  readonly projectEnabled: boolean | null;
   readonly deviceEnabled: boolean;
 }) {
   const gt = useGT();
@@ -372,9 +341,11 @@ function ProjectOverrideInheritance({
                   layer.effective ? "text-foreground" : "text-muted-foreground",
                 )}
               >
-                {layer.enabled
-                  ? gt({ context: "setting state" })`On`
-                  : gt({ context: "setting state" })`Off`}
+                {layer.enabled === null
+                  ? gt({ context: "values differ across targets" })`Mixed`
+                  : layer.enabled
+                    ? gt({ context: "setting state" })`On`
+                    : gt({ context: "setting state" })`Off`}
                 {layer.effective ? (
                   <CheckIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
                 ) : (
@@ -390,8 +361,10 @@ function ProjectOverrideInheritance({
 }
 
 interface ProjectOverrideControl {
-  readonly value: boolean | undefined;
+  readonly overridden: boolean;
+  readonly mixed: boolean;
   readonly effectiveEnabled: boolean;
+  readonly disabled: boolean;
   readonly onChange: (next: boolean) => void;
   readonly onReset: () => void;
 }
@@ -497,14 +470,14 @@ export function ProviderInstanceCard({
 }: ProviderInstanceCardProps) {
   const gt = useGT();
   const m = useMessages();
-  const enabled = projectOverride?.effectiveEnabled ?? resolveProviderInstanceEnabled(instance);
+  const switchedOn = projectOverride?.effectiveEnabled ?? resolveProviderInstanceEnabled(instance);
+  // On in some of a project's checkouts still runs there, so its status shows.
+  const enabled = switchedOn || projectOverride?.mixed === true;
   const effectiveProvider = liveProvider && { ...liveProvider, enabled };
   const compatibility = enabled ? liveProvider?.compatibilityAdvisory : undefined;
   const statusKey = enabled ? getProviderStatusKey(effectiveProvider) : "disabled";
   const statusStyle = PROVIDER_STATUS_STYLES[statusKey];
-  const summary = enabled
-    ? getProviderSummary(effectiveProvider, m)
-    : { headline: gt({ context: "provider status" })`Disabled`, detail: null };
+  const summary = getProviderInstanceSummary(liveProvider, enabled, m);
   const authEmail = liveProvider?.auth.email?.trim();
   const isAuthenticated = enabled && liveProvider?.auth.status === "authenticated";
   const authLabel =
@@ -604,52 +577,21 @@ export function ProviderInstanceCard({
     liveModels: liveProvider?.models,
     customModels,
   });
-  const updateDisplayName = (value: string) => {
-    const trimmed = value.trim();
-    const { displayName: _omit, ...rest } = instance;
-    onUpdate(
-      trimmed.length > 0
-        ? ({ ...rest, displayName: trimmed } as ProviderInstanceConfig)
-        : (rest as ProviderInstanceConfig),
-    );
-  };
+  const updateDisplayName = (value: string) => onUpdate(withProviderDisplayName(instance, value));
 
   const updateEnabled = (value: boolean) => {
     if (projectOverride) {
       projectOverride.onChange(value);
       return;
     }
-    onUpdate({ ...instance, enabled: value });
+    onUpdate(withProviderEnabled(instance, value));
   };
 
-  const updateAccentColor = (value: string) => {
-    const normalized = normalizeProviderAccentColor(value);
-    const { accentColor: _omit, ...rest } = instance;
-    onUpdate(
-      normalized
-        ? ({ ...rest, accentColor: normalized } as ProviderInstanceConfig)
-        : (rest as ProviderInstanceConfig),
-    );
-  };
-
-  const updateConfig = (nextConfig: Record<string, unknown> | undefined) => {
-    const { config: _omit, ...rest } = instance;
-    onUpdate(
-      nextConfig !== undefined
-        ? ({ ...rest, config: nextConfig } as ProviderInstanceConfig)
-        : (rest as ProviderInstanceConfig),
-    );
-  };
-
-  const updateEnvironment = (environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>) => {
-    const cleaned = environment.filter((variable) => variable.name.trim().length > 0);
-    const { environment: _omit, ...rest } = instance;
-    onUpdate(
-      cleaned.length > 0
-        ? ({ ...rest, environment: cleaned } as ProviderInstanceConfig)
-        : (rest as ProviderInstanceConfig),
-    );
-  };
+  const updateAccentColor = (value: string) => onUpdate(withProviderAccentColor(instance, value));
+  const updateConfig = (config: Record<string, unknown> | undefined) =>
+    onUpdate(withProviderConfig(instance, config));
+  const updateEnvironment = (environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>) =>
+    onUpdate(withProviderEnvironment(instance, environment));
   const environmentFields = driverOption?.environmentFields ?? [];
   const updateEnvironmentField = (field: ProviderEnvironmentField, value: string) => {
     updateEnvironment(nextProviderEnvironmentWithFieldValue(instance.environment, field, value));
@@ -664,14 +606,14 @@ export function ProviderInstanceCard({
       displayName={displayName}
       accentColor={accentColor}
       acpRegistryAgentId={
-        readConfigString(instance.config, "source") === "local"
+        readProviderConfigText(instance.config, "source") === "local"
           ? undefined
-          : (readConfigString(instance.config, "agentId") ?? undefined)
+          : (readProviderConfigText(instance.config, "agentId") ?? undefined)
       }
       acpRegistryIconUrl={
-        readConfigString(instance.config, "source") === "local"
+        readProviderConfigText(instance.config, "source") === "local"
           ? undefined
-          : (readConfigString(instance.config, "registryIconUrl") ?? undefined)
+          : (readProviderConfigText(instance.config, "registryIconUrl") ?? undefined)
       }
       showBadge={Boolean(accentColor)}
       className="h-5 min-w-5"
@@ -881,23 +823,24 @@ export function ProviderInstanceCard({
           </span>
         </div>
         <span className="pointer-events-none relative flex h-5 shrink-0 items-center gap-1 *:pointer-events-auto">
-          {projectOverride?.value !== undefined ? (
+          {projectOverride?.overridden ? (
             <span className="flex items-center">
               <ProjectOverrideInheritance
-                projectEnabled={projectOverride.value}
+                projectEnabled={projectOverride.mixed ? null : projectOverride.effectiveEnabled}
                 deviceEnabled={resolveProviderInstanceEnabled(instance)}
               />
               <SettingResetButton
                 ariaLabel={gt`Reset ${{ provider: displayName }} enablement to default`}
                 tooltip={gt`Reset to the device setting`}
-                disabled={readOnly || !canWriteSettings}
+                disabled={projectOverride.disabled}
                 onClick={projectOverride.onReset}
               />
             </span>
           ) : null}
           <Switch
-            checked={enabled}
-            disabled={readOnly || (projectOverride !== undefined && !canWriteSettings)}
+            checked={switchedOn}
+            mixed={projectOverride?.mixed === true}
+            disabled={projectOverride ? projectOverride.disabled : readOnly}
             onCheckedChange={(checked) => updateEnabled(Boolean(checked))}
             aria-label={gt`Enable ${{ provider: displayName }}`}
           />
@@ -975,7 +918,6 @@ export function ProviderInstanceCard({
       definition={driverOption}
       value={instance.config}
       idPrefix={`provider-instance-${instanceId}`}
-      variant="settings"
       onChange={updateConfig}
     />
   ) : (
@@ -1021,7 +963,6 @@ export function ProviderInstanceCard({
               <DraftInput
                 id={`provider-instance-${instanceId}-display-name`}
                 aria-label={gt`Display name`}
-                dir="auto"
                 size="sm"
                 className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
                 value={instance.displayName ?? ""}

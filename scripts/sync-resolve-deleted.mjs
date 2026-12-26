@@ -60,15 +60,15 @@ const DELETED_PATHS = {
   // Preview and browser: no in-app browser, preview panel, or headless browser automation.
   // web's browser/ keeps only useOpenInSystemBrowser.ts (#44452), useOpenLink.ts, and webUrl.ts
   // (#36392), and components/preview/ only the panel shell, the resize handle, and thumb-button
-  // handling (#30882). The server's preview/ keeps PortScanner.ts for port discovery, and the
-  // preview state modules keep only its atoms and loopback checks.
+  // handling (#30882). The server's preview/ keeps PortScanner.ts and its worker for port discovery,
+  // and the preview state modules keep only its atoms and loopback checks.
   "preview and browser": [
     "apps/server/src/mcp/PreviewAutomationBroker.ts",
     "apps/server/src/htmlRender/headlessChrome.ts",
     "apps/server/src/htmlRender/HtmlRender.test.ts",
     "apps/server/src/mcp/toolkits/preview/",
     "apps/server/src/mcp/toolkits/previewControls/",
-    /^apps\/server\/src\/preview\/(?!PortScanner\.)/,
+    /^apps\/server\/src\/preview\/(?!PortScanner\.|procSocketOwners\.)/,
     /^apps\/web\/src\/browser\/(?!useOpenInSystemBrowser\.ts$|useOpenLink\.ts$|webUrl\.ts$)/,
     "apps/web/src/components/preview/",
     "apps/web/src/components/settings/IntegrationsSettings.tsx",
@@ -821,7 +821,7 @@ const DELETED_PATHS = {
     /^apps\/web\/src\/wslPaths\./,
     "packages/client-runtime/src/guideDiffFocus.test.ts",
     "packages/client-runtime/src/issueListFilters.test.ts",
-    /^packages\/client-runtime\/src\/(?:pullRequestActivityFilter|pullRequestReviewDrafts)\./,
+    /^packages\/client-runtime\/src\/(?:pullRequestActivityFilter\.test|pullRequestReviewDrafts)\./,
     /^packages\/client-runtime\/src\/state\/(?:guestShare|resumeThread)\./,
     /^packages\/client-runtime\/src\/work-log\/threadFeed\./,
     "packages/shared/src/formatBytes.ts",
@@ -1244,6 +1244,7 @@ const DELETED_PATHS = {
     "apps/server/src/orchestration-v2/RunMetrics.ts",
     "apps/server/src/persistence/Migrations/152_GuestShareLookupIndex.ts",
     "apps/server/src/persistence/Migrations/153_RunUpdatedEventIndex.ts",
+    "apps/server/src/persistence/Migrations/177_ProviderAutoUpdateReleases.ts",
     "apps/web/src/components/pullRequest/PullRequestArtifactsTab.tsx",
     "apps/web/src/components/settings/AuthorizedClientsSettings.browser.test.tsx",
     "apps/web/src/components/settings/CaptureShortcutConfig.tsx",
@@ -1277,8 +1278,35 @@ const DELETED_PATHS = {
     "apps/server/src/serverOwnerMachine.ts",
     "packages/client-runtime/src/githubStarPrompt.ts",
     "packages/shared/src/markdownNativeAutolinks.ts",
-    "packages/shared/src/png.ts",
     "scripts/dev-fake-github.ts",
+  ],
+  // 6620d0316d sync: tiered telemetry and client error reports (#56412), LAN listeners for linked
+  // devices (#62720), the MCP gateway's Claude relay (#59040), macOS process environments (#63250),
+  // the desktop's Copy file (#63576), the prepared server start (#63185), T3 Connect sign-in
+  // recovery (#56953), mobile's provider, MCP server and draft forms (#62888, #62876, #63522) and
+  // zip tree, upstream's per-package Vite+ test tasks (#63523), and the users page browser harness.
+  "6620d0316d sync": [
+    "apps/server/scripts/claudeReplayRecordingConfig.ts",
+    /^apps\/server\/src\/environment\/PrivateNetworkListener\./,
+    "apps/server/src/environment/ServerEnvironmentMachine.ts",
+    "apps/server/src/mcp/StdioMcp.ts",
+    "apps/server/src/orchestration-v2/Adapters/ClaudeStdio.ts",
+    "apps/server/src/process/macProcessEnvironment.ts",
+    "apps/server/src/serverStartup.ts",
+    "apps/server/testkit/AnalyticsFixtures.ts",
+    "apps/server/testkit/enabledPlugins.ts",
+    /^apps\/web\/src\/components\/files\/useFile(?:Copy|Url)\./,
+    "apps/web/src/components/settings/TelemetrySettings.tsx",
+    "apps/web/src/components/ui/discovery-list.tsx",
+    /^apps\/web\/src\/lib\/(?:clientErrorReporting|telemetryFleet)\./,
+    "apps/web/test/openApp.tsx",
+    /^packages\/client-runtime\/src\/(?:providerInstanceDraft|providerInstanceSaves|providerSecretForms|threadJumpHints)\./,
+    /^packages\/client-runtime\/src\/state\/(?:savedDrafts|triageTarget)\./,
+    "packages/client-runtime/src/zip/zipTree.ts",
+    "packages/contracts/src/environmentConnectHttp.ts",
+    /^packages\/(?:contracts|provider-core|shared|source-control-gitlab)\/vite\.config\.ts$/,
+    "packages/shared/src/telemetryScrub.ts",
+    /^patches\/(?:dbus-next|expo-image-manipulator)@/,
   ],
 };
 

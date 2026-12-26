@@ -5,30 +5,21 @@ import * as Schema from "effect/Schema";
 import { ALL_RUNTIME_MODES, SAFE_RUNTIME_MODES } from "./runtimeModeCapabilities.ts";
 
 export type CodexRuntimeModeConfig = {
-  readonly approvalPolicy: CodexSchema.V2ThreadStartParams__AskForApproval;
-  readonly sandbox: CodexSchema.V2ThreadStartParams__SandboxMode;
-  readonly approvalsReviewer: CodexSchema.V2ThreadStartParams__ApprovalsReviewer;
-  readonly turnSandboxPolicy: CodexSchema.V2TurnStartParams__SandboxPolicy;
+  readonly approvalPolicy: CodexSchema.V2AskForApproval;
+  readonly sandbox: CodexSchema.V2SandboxMode;
+  readonly approvalsReviewer: CodexSchema.V2ApprovalsReviewer;
+  readonly turnSandboxPolicy: CodexSchema.V2SandboxPolicy;
 };
 
 const CodexRuntimeRequirements = Schema.Struct({
   allowedApprovalPolicies: Schema.optionalKey(
-    Schema.Union([
-      Schema.Array(CodexSchema.V2ConfigRequirementsReadResponse__AskForApproval),
-      Schema.Null,
-    ]),
+    Schema.Union([Schema.Array(CodexSchema.V2AskForApproval), Schema.Null]),
   ),
   allowedApprovalsReviewers: Schema.optionalKey(
-    Schema.Union([
-      Schema.Array(CodexSchema.V2ConfigRequirementsReadResponse__ApprovalsReviewer),
-      Schema.Null,
-    ]),
+    Schema.Union([Schema.Array(CodexSchema.V2ApprovalsReviewer), Schema.Null]),
   ),
   allowedSandboxModes: Schema.optionalKey(
-    Schema.Union([
-      Schema.Array(CodexSchema.V2ConfigRequirementsReadResponse__SandboxMode),
-      Schema.Null,
-    ]),
+    Schema.Union([Schema.Array(CodexSchema.V2SandboxMode), Schema.Null]),
   ),
 });
 

@@ -54,6 +54,7 @@ import {
   createEnvironmentQueryAtomFamily,
   queryPersistenceKey,
   type QueryAnswerHandler,
+  revalidateOnMount,
 } from "./runtime.ts";
 import { resendAfterSocketLoss } from "../operations/commands.ts";
 import * as PullRequestRefreshes from "./pullRequestRefreshes.ts";
@@ -236,12 +237,11 @@ function loadedValue<A>(registry: AtomRegistry.AtomRegistry, atom: Atom.Atom<unk
   );
 }
 
-// Coder: no `mergeQueue` (GitHub only).
 function clearDisabledAutoMerge<
-  T extends Pick<PullRequestSummary, "autoMergeEnabled" | "autoMergeMethod">,
+  T extends Pick<PullRequestSummary, "autoMergeEnabled" | "autoMergeMethod" | "mergeQueue">,
 >(value: T) {
   if (value.autoMergeEnabled !== false) return value;
-  const { autoMergeMethod: _disarmed, ...rest } = value;
+  const { autoMergeMethod: _disarmed, mergeQueue: _dequeued, ...rest } = value;
   return rest;
 }
 
@@ -258,8 +258,11 @@ function withEdit<T extends object>(
     changed.length === 0
       ? held
       : { ...held, ...Object.fromEntries(changed.map((field) => [field, edit[field]])) };
-  if (edit.autoMergeEnabled === false && next.autoMergeMethod !== undefined) {
-    const { autoMergeMethod: _disarmed, ...withoutAutoMerge } = next;
+  if (
+    edit.autoMergeEnabled === false &&
+    (next.autoMergeMethod !== undefined || next.mergeQueue !== undefined)
+  ) {
+    const { autoMergeMethod: _disarmed, mergeQueue: _dequeued, ...withoutAutoMerge } = next;
     next = withoutAutoMerge;
   }
   return next as T;
@@ -1511,7 +1514,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
     mode: "serial",
     key: ({ environmentId }: { readonly environmentId: string }) => environmentId,
   } as const;
-  const activity = writableQueryFamily(
+  const heldActivity = writableQueryFamily(
     createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:pull-requests:activity",
       persistence: persistQuery(PullRequestActivity),
@@ -1520,6 +1523,16 @@ export function createPullRequestEnvironmentAtoms<R, E>(
       refreshTrigger: refRefreshTrigger,
     }),
   );
+  // The held reader keeps the query built for its idle TTL, so the query's own check on mount
+  // does not run when a view returns. Nothing polls activity: without this layer a returning
+  // view shows the comments it left with until a refresh event arrives.
+  const activityReaders = Atom.family(
+    (held: ReturnType<typeof heldActivity>) =>
+      // `Atom.transform` forwards writes to a writable source; the layer's signature drops that.
+      held.pipe(revalidateOnMount(PULL_REQUEST_ACTIVITY_STALE_TIME_MS)) as typeof held,
+  );
+  const activity = (target: Parameters<typeof heldActivity>[0]) =>
+    activityReaders(heldActivity(target));
   const detailAnswerAtoms = Atom.family((_key: string) =>
     Atom.make<{ readonly value: PullRequestDetail; readonly version: number } | null>(null).pipe(
       Atom.setIdleTTL(5 * 60_000),
@@ -1590,6 +1603,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
               "closedAt",
               "autoMergeEnabled",
               "autoMergeMethod",
+              "mergeQueue",
             ]),
           };
           return clearDisabledAutoMerge(patched);

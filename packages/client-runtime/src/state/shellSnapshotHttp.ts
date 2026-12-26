@@ -10,6 +10,8 @@ export interface ShellSnapshotOptions {
   readonly omitOlderSettled?: boolean;
   /** The cursor of held rows loaded with these omissions; the server may answer `resumable`. */
   readonly resumeFrom?: number;
+  /** The `eventLogId` that came with that cursor. */
+  readonly eventLogId?: string;
   readonly compactShell?: boolean;
   readonly compactIds?: boolean;
 }

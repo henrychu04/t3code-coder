@@ -1,3 +1,4 @@
+import { resolveTextGenerationProvider } from "@t3tools/client-runtime/provider-instance-settings";
 import {
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
@@ -9,6 +10,7 @@ import {
   type ServerProvider,
   type ServerSettings,
 } from "@t3tools/contracts";
+import { isCoderProviderDriver } from "@t3tools/shared/coderProviders";
 import {
   type CustomModelDefinition,
   createModelSelection,
@@ -34,6 +36,7 @@ import {
   type ProviderInstanceEntry,
   // Coder: pickers and fallbacks only offer Codex, Claude, Pi, and Kilo Code instances.
   deriveCoderProviderInstanceEntries,
+  deriveProviderInstanceEntries,
   NO_PROVIDER_MODEL_SELECTION,
   resolveDefaultProviderModelSelection,
   resolveProjectDefaultProviderModelSelection,
@@ -426,19 +429,20 @@ export function resolveAppModelSelectionState(
     instanceId: DEFAULT_TEXT_GENERATION_INSTANCE_ID,
     model: DEFAULT_TEXT_GENERATION_MODEL,
   };
-  const supportedProviders = providers.filter(
-    (provider) => provider.supportsTextGeneration !== false,
+  const provider = resolveTextGenerationProvider(
+    selection.instanceId,
+    // Coder: `deriveCoderProviderInstanceEntries`' drivers only, as in every provider picker.
+    providers.filter(
+      (candidate) =>
+        isCoderProviderDriver(candidate.driver) &&
+        (!scopedEntries ||
+          scopedEntries.some(
+            (scoped) => scoped.instanceId === candidate.instanceId && scoped.enabled,
+          )),
+    ),
   );
-  const entries = deriveCoderProviderInstanceEntries(supportedProviders).filter(
-    (entry) =>
-      !scopedEntries ||
-      scopedEntries.some((scoped) => scoped.instanceId === entry.instanceId && scoped.enabled),
-  );
-  const selectedEntry = entries.find(
-    (entry) => entry.instanceId === selection.instanceId && entry.enabled && entry.isAvailable,
-  );
-  const entry =
-    selectedEntry ?? entries.find((candidate) => candidate.enabled && candidate.isAvailable);
+  const entry = provider && deriveProviderInstanceEntries([provider])[0];
+  const selectedEntry = entry?.instanceId === selection.instanceId ? entry : undefined;
   if (entry) {
     const selectedModel = selectedEntry ? selection.model : null;
     // Use the cheap generation default; the catalog default is the expensive chat flagship.

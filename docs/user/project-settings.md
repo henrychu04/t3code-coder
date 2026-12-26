@@ -292,6 +292,24 @@ counts as untracked, so only **Edited tracked files** removes a folder that hold
 than `node_modules`; the other two rules remove only empty folders. Folders that no thread uses
 are listed here too.
 
+## Delete old tool calls
+
+To keep a large workspace database small, turn on **Settings → Labs → Delete old tool calls**. It is
+off by default. Once the database passes 1 GiB, T3 Coder permanently deletes tool calls, their
+output, and reasoning that nobody has needed for a while:
+
+- **Subagents:** after 2 days without activity. The parent thread keeps the prompt and the answer.
+- **Other threads:** after 30 days without activity.
+- **Compacted threads:** 2 days after a compaction, long tool input and output from before it goes.
+  The calls stay with the start and end of a long input, and commands keep the last 2,000 characters
+  of their output.
+
+Messages, answers, plans, failed steps, checkpoints, rendered pages, side chats, and anything a live
+fork still shows stay. Turning it off stops the deletion but does not bring anything back. The
+provider's own session files are separate and are not changed.
+
+With or without it, very long tool input and output is shortened when it is saved.
+
 ## Reclaim database space
 
 The workspace helper removes internal history older than a day on its own while it runs; your
@@ -299,7 +317,7 @@ conversations are kept. Databases created before this shrank automatically still
 space on disk until a one-time offline repair returns it and turns on automatic shrinking.
 **Settings → Maintenance** suggests the repair when at least 1 GiB can be reclaimed.
 
-Select **Reclaim**. T3 Code checks for free disk space in the workspace, then stops the helper,
+Select **Reclaim**. T3 Coder checks for free disk space in the workspace, then stops the helper,
 repairs the database, and connects the workspace again. It is offline while the repair runs, and
 running agents stop. While it runs the workspace shows as not responding; it reconnects on its
 own after the repair, or as soon as you switch back to the window. If the repair fails, Settings

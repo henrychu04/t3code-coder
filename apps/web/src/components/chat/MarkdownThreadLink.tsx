@@ -12,12 +12,20 @@ import {
 import { unknownThreadLinkLabel } from "@t3tools/shared/threadLinksCopy";
 
 import { useThreadRefs } from "../../state/entities";
+import { readPreparedConnection } from "../../state/session";
 import { useEnvironmentSaved } from "../../state/environments";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentThreadShells } from "../../state/threads";
 import { UnresolvedChip } from "../contextChipParts";
 import { ThreadContextChip } from "../ThreadContextChip";
+
+/** Origins whose thread routes show as chips: this page's and the message's server's. */
+// Coder: no hosted app to configure.
+export const threadLinkOrigins = (environmentId: EnvironmentId | null) => [
+  window.location.origin,
+  ...(environmentId ? [readPreparedConnection(environmentId)?.httpBaseUrl ?? ""] : []),
+];
 
 const NO_THREAD_SHELL = Atom.make<EnvironmentThreadShell | null>(null);
 const selectShellTitle = (shell: EnvironmentThreadShell | null) =>

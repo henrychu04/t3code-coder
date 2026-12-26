@@ -37,7 +37,8 @@ import { providerClients } from "./providerDriverMeta";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsRow } from "./settingsLayout";
-import { ProviderSettingsForm, deriveProviderSettingsFields } from "./ProviderSettingsForm";
+import { deriveProviderSettingsFields } from "@t3tools/client-runtime/provider-settings-form";
+import { ProviderSettingsForm } from "./ProviderSettingsForm";
 import { WizardPanel, WizardPopup, WizardHeader, WizardFooter } from "../ui/wizard";
 import {
   ADD_PROVIDER_WIZARD_STEPS,
@@ -330,7 +331,6 @@ export function AddProviderInstanceDialog({
                 control={
                   <Input
                     id="add-provider-label"
-                    dir="auto"
                     aria-describedby="add-provider-label-description"
                     size="sm"
                     className="w-full @min-[32rem]/settings-row:w-56"
@@ -403,7 +403,6 @@ export function AddProviderInstanceDialog({
                   definition={driverOption}
                   value={configDraft}
                   idPrefix={`add-provider-${driver}`}
-                  variant="settings"
                   onChange={setConfigDraft}
                 />
               </SettingsGroup>

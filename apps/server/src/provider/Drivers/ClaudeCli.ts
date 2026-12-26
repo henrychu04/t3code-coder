@@ -79,8 +79,10 @@ export type Options = {
   readonly includePartialMessages?: boolean;
   readonly thinking?: { readonly type: "adaptive"; readonly display: "summarized" };
   readonly model?: string;
-  /** External MCP server configurations, passed as `--mcp-config` as the SDK does. */
+  /** External MCP server configurations, passed as `--mcp-config` or in `initialize`. */
   readonly mcpServers?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** How `mcpServers` reach the CLI; `argv` by default, as in the SDK. */
+  readonly mcpServersDelivery?: "argv" | "initialize";
   readonly strictMcpConfig?: boolean;
   readonly onElicitation?: NonNullable<Sdk.Options["onElicitation"]>;
   readonly onUserDialog?: NonNullable<Sdk.Options["onUserDialog"]>;
@@ -392,6 +394,14 @@ function stringifyError(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
+/** The servers sent in `initialize` rather than on the command line, as the SDK decides it. */
+function initializeMcpServers(options: Options) {
+  return options.mcpServersDelivery === "initialize" &&
+    Object.keys(options.mcpServers ?? {}).length > 0
+    ? options.mcpServers
+    : undefined;
+}
+
 export function buildClaudeCliArgs(options: Options): Array<string> {
   const args = [
     "--output-format",
@@ -417,7 +427,8 @@ export function buildClaudeCliArgs(options: Options): Array<string> {
       "type" in options.tools ? "default" : (options.tools as ReadonlyArray<string>).join(","),
     );
   }
-  if (options.mcpServers && Object.keys(options.mcpServers).length > 0) {
+  if (initializeMcpServers(options) !== undefined) args.push("--await-initialize");
+  else if (options.mcpServers && Object.keys(options.mcpServers).length > 0) {
     args.push("--mcp-config", JSON.stringify({ mcpServers: options.mcpServers }));
   }
   if (options.settingSources) args.push(`--setting-sources=${options.settingSources.join(",")}`);
@@ -581,18 +592,34 @@ class ClaudeCliQuery implements Query {
         onFailure: matcher.onFailure,
       }));
     }
-    this.initialization = this.request({
-      subtype: "initialize",
-      hooks,
-      ...(options.systemPrompt?.append ? { appendSystemPrompt: options.systemPrompt.append } : {}),
-      ...(options.supportedDialogKinds
-        ? { supportedDialogKinds: options.supportedDialogKinds }
-        : {}),
-      ...(options.title !== undefined ? { title: options.title } : {}),
-      ...(options.promptSuggestions !== undefined
-        ? { promptSuggestions: options.promptSuggestions }
-        : {}),
-    }).then((response) => response as SDKControlInitializeResponse);
+    const mcpServers = initializeMcpServers(options);
+    // The SDK puts no deadline on boot either; the caller bounds the wait.
+    this.initialization = this.request(
+      {
+        subtype: "initialize",
+        hooks,
+        ...(options.systemPrompt?.append
+          ? { appendSystemPrompt: options.systemPrompt.append }
+          : {}),
+        ...(options.supportedDialogKinds
+          ? { supportedDialogKinds: options.supportedDialogKinds }
+          : {}),
+        ...(options.title !== undefined ? { title: options.title } : {}),
+        ...(options.promptSuggestions !== undefined
+          ? { promptSuggestions: options.promptSuggestions }
+          : {}),
+        ...(mcpServers === undefined ? {} : { mcpServers }),
+      },
+      null,
+    ).then((response) => {
+      // As the SDK does: a CLI too old for this delivery started without the servers.
+      if (mcpServers !== undefined && typeof response.mcp_servers_applied !== "boolean") {
+        const error = new Error("Claude Code is too old to read MCP servers from initialize.");
+        this.fail(error);
+        throw error;
+      }
+      return response as SDKControlInitializeResponse;
+    });
     this.initialization.catch(() => undefined);
     this.pumpPrompt(prompt);
   }

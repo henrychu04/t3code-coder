@@ -435,6 +435,7 @@ function RemoteSubagentRow(props: {
 /**
  * The thread on a linked environment whose agent delegated this one. It opens
  * there when this client is connected to that environment.
+ * Coder: upstream opens an unconnected one read-only (#62957, cut); here the row asks to connect.
  */
 function DelegatedFromRow(props: {
   readonly delegatedFrom: OrchestrationV2DelegatedFrom;
