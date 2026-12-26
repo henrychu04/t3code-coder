@@ -826,6 +826,8 @@ checks that every name here still exists and that every modified upstream file i
     `t3ToolBridgeInstructions`. Upstream approves its own MCP server's calls; `requests.ts`'s
     `isT3ToolCommand` approves a shell command only when it is exactly one bridge call, with nothing
     beside it and nothing the shell would expand.
+  - `openClient` (`sdk.ts`) drops up to `STARTUP_PREAMBLE_MAX_BYTES` that a workspace launcher prints
+    on stdout before the first protocol message (`dropStartupPreamble`); the SDK would hang on it.
   - No agent feedback, project commands on first use, tool approval requests, push hooks, or
     `trackAgentProcess`, as for the other providers.
   - No native binary: `pnpm-workspace.yaml` drops the SDK's platform packages as upstream does, and
@@ -1591,7 +1593,8 @@ checks that every name here still exists and that every modified upstream file i
   and the five drivers (`isCoderProviderDriver`); `providerClients.ts` registers only those, and the
   Add provider dialog shows all five with no "Show more" fold or ACP Registry search (#25753).
 - `ProviderSettingsPanel`'s `ProviderInstanceRow` passes no ACP sign-in, managed Codex runtime, or
-  provider setup section (it passes `acpProjects` for Kilo Code's native sessions), and
+  provider setup section (`ProviderInstanceDetail` gets `acpProjects` for Kilo Code's native
+  sessions), and
   `ProviderSettingsPanel.tsx` grants operate access (`operateAccess`) without the remote-session check.
 - Favorite environments (#49354) keep upstream's pin UI (`BranchToolbarEnvironmentSelector.tsx`,
   `CommandPalette.tsx`, the sidebar), but upstream stores pins in the connection catalog document,

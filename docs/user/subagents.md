@@ -16,7 +16,7 @@ T3 Coder supports running parallel agents—either spawned natively by a provide
 - **Inspect**: Expand the work duration and select a subagent to see its timeline. Use **Show more** to reveal the remaining agents in place and **Show less** to shorten the list.
 - **Side panel vs. main view**: Subagents open as a tab in the right panel by default (`Cmd`/`Ctrl`-click or middle-click opens in the main view). Change the default in **Settings → Chat → Open subagents and side chats in**.
 - **Stopping & archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel active delegated tasks before archiving the parent thread.
-- **Deleting**: On web and desktop, open the subagent in the main view and choose **Delete** from its title menu. On mobile, touch and hold a finished subagent in **Agents** and choose **Delete**.
+- **Deleting**: Open the subagent in the main view and choose **Delete** from its title menu.
 - **Permissions**: A delegated subagent can never exceed its parent thread's [permission mode](./permission-modes.md).
 - **Merge request watching**: Subagents cannot watch merge requests—the parent thread watches them instead.
 - **Linked workspaces**: Delegating to a linked workspace runs a regular thread in that workspace and wakes the parent when done. T3 Coder routes the call through the gateway between the two connected workspaces; open the child thread while connected to that workspace.

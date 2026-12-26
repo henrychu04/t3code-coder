@@ -2,7 +2,8 @@
 
 T3 Coder can use the [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli)
 installed in your Coder workspace, with the login or models that CLI already has. The CLI runs only
-in the workspace; T3 Coder never installs it, updates it, or asks for its credentials.
+in the workspace; T3 Coder never installs it or asks for its credentials, and
+updates it only when you choose to.
 
 ## Set up GitHub Copilot
 

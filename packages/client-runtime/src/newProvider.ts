@@ -1,4 +1,4 @@
-// Coder: the four workspace drivers use the web form, without account or registry setup.
+// Coder: the five workspace drivers use the web form, without account or registry setup.
 import {
   defaultInstanceIdForDriver,
   type ProviderDriverKind,

@@ -167,7 +167,7 @@ identifiable package manager, the workspace helper checks the npm registry (`reg
 for its latest version. Manual installations are not checked. To turn these checks off, disable
 **Settings → Maintenance → Provider update checks** for the workspace.
 
-**Update all** in the sidebar updates outdated Codex, Claude, and Pi installations on connected Coder
+**Update all** in the sidebar updates outdated Codex, Claude, GitHub Copilot, and Pi installations on connected Coder
 workspaces by running each provider’s identified installer inside its workspace. Hover it to see
 which installations will update. Only installations whose updater can be identified are included;
 manual-only installations must be updated in their workspace terminal.

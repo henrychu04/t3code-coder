@@ -1,3 +1,5 @@
+import * as NodeStream from "node:stream";
+
 import type * as CopilotSdkModule from "@microsoft/copilot-sdk";
 import {
   ProviderDriverKind,
@@ -709,6 +711,33 @@ function parseCopilotVersion(output: string): string | null {
   return output.match(/\bv?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\b/)?.[1] ?? null;
 }
 
+// Coder: a workspace launcher's startup banner, as for Codex (`startupPreambleMaxBytes`).
+const STARTUP_PREAMBLE_MAX_BYTES = 16 * 1024;
+
+/**
+ * Coder: drops what a workspace-managed `copilot` launcher prints on stdout before the first
+ * protocol message. The SDK would read it as part of that message's header and wait forever.
+ */
+function dropStartupPreamble(stdout: NodeStream.Readable): NodeStream.Readable {
+  let pending: Buffer | undefined = Buffer.alloc(0);
+  return stdout.pipe(
+    new NodeStream.Transform({
+      transform(chunk: Buffer, _encoding, done) {
+        if (pending === undefined) return done(null, chunk);
+        pending = Buffer.concat([pending, chunk]);
+        const start = pending.toString("latin1").search(/Content-Length: *\d+\r\n/iu);
+        if (start === -1 && pending.length <= STARTUP_PREAMBLE_MAX_BYTES) return done();
+        const rest = start === -1 ? pending : pending.subarray(start);
+        pending = undefined;
+        done(null, rest);
+      },
+      flush(done) {
+        done(null, pending);
+      },
+    }),
+  );
+}
+
 /** The version the SDK gets from `executable`; a plain `--version` can name a newer download. */
 const installedVersion = (executable: string, input: CopilotClientInput) =>
   spawnAndCollect(
@@ -756,6 +785,8 @@ const openClient = Effect.fn("CopilotSdk.open")(function* (input: CopilotClientI
               child.once("exit", (_code, signal) =>
                 Deferred.doneUnsafe(exited, stopper.stop(signal === "SIGKILL")),
               );
+              // Coder: the SDK reads `child.stdout` only after this callback.
+              if (child.stdout) Object.assign(child, { stdout: dropStartupPreamble(child.stdout) });
               if (child.pid === undefined) return;
               // Coder: no native process monitor, so a process outside a scope is not registered.
               if (unit !== undefined) runSync(agentScope.hold(unit, child.pid));
