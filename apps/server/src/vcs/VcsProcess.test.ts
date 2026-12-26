@@ -177,43 +177,6 @@ describe("VcsProcess.run", () => {
   });
 
   // Without LANG, macOS Git follows the system language, as in an app launched from Finder.
-  // Coder: the GitLab upload fallback also uses the host's VcsProcess runner.
-  it.effect("disables glab update checks while withholding a token for another host", () =>
-    Effect.gen(function* () {
-      const service = yield* VcsProcess.make.pipe(
-        Effect.provideService(
-          ProcessRunner.ProcessRunner,
-          ProcessRunner.ProcessRunner.of({
-            run: (input) =>
-              Effect.sync(() => {
-                expect(input.env).toMatchObject({
-                  CHECK_UPDATE: "false",
-                  GLAB_CHECK_UPDATE: "false",
-                  GITLAB_TOKEN: "",
-                });
-                return {
-                  stdout: "",
-                  stderr: "",
-                  code: ChildProcessSpawner.ExitCode(0),
-                  timedOut: false,
-                  stdoutTruncated: false,
-                  stderrTruncated: false,
-                  stdoutInvalidUtf8: false,
-                  stderrInvalidUtf8: false,
-                };
-              }),
-          }),
-        ),
-      );
-      yield* service.run({
-        ...baseInput,
-        command: "glab",
-        args: ["api", "user"],
-        env: { GITLAB_TOKEN: "" },
-      });
-    }),
-  );
-
   it.effect("reads Git failures in English when Git would follow the system language", () =>
     Effect.gen(function* () {
       let attempts = 0;

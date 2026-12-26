@@ -198,8 +198,9 @@ usage and does not include subscription-quota dashboards. See [Usage and limits]
 ## Project management
 
 In **Settings → Projects**, use the trash icon beside a project to remove it from the selected
-workspace or from all workspaces in the selection. The confirmation lists the affected checkouts
-and threads. Provider sessions and repository files stay on disk.
+workspace or from all workspaces in the selection. The confirmation shows the checkout
+path or the number of grouped entries, and warns that removing them deletes their threads,
+including archived ones. Provider sessions and repository files stay on disk.
 
 Select a project with **All checkouts** to rename its selected checkouts together. Individual
 checkouts can be removed from the Checkouts section. The Danger section removes the selected

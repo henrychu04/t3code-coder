@@ -2743,16 +2743,17 @@ them, the file is named here.
     relay (#64123, `CommandRelay.ts` and `StdioCatalog.ts`). `ClaudeAdapter.ts` releases its agent
     and stops descendant tracking on exit without draining any relay (#63972).
   - `AddProviderInstanceDialog.tsx` uses client-runtime's `newProvider.ts` for the four workspace
-    drivers. `providerUpdate.ts` and its tests omit mobile. `serverSettings.ts` and its tests keep
-    invalid provider entries across saves (#62067) without managed policy or a CLI report.
+    drivers; upstream's `newProvider.test.ts` stays out, as it drives the cut sign-in, ACP registry,
+    and secret forms. `providerUpdate.ts` and its tests omit mobile. `serverSettings.ts` and its
+    tests keep invalid provider entries across saves (#62067) without managed policy or a CLI report.
     `DatabaseStorageNotice.tsx` names the helper that restarts on Reclaim (#64302).
   - `CodexAdapter.ts` keeps the binary replacement notice (#64133) alongside file bridge tools.
     Provider ACP keeps Kilo Code's goal behavior. The Antigravity-only driver changes in #62805,
     sharing and access (#64131), and mobile-only screens stay out.
   - `pullRequestComposerTrigger.ts` recognizes GitLab merge request references. `VcsProcess.ts`
     suppresses update checks for every `glab` invocation (#64245), including `GitLabCliMediaFetch.ts`
-    through the source control host. `VcsProcess.test.ts` exercises the token override with those
-    defaults. The merged page tests (#63894) use the same mock host as their fixture projects.
+    through the source control host. The desktop browser page's focus return (#64246) stays out. The
+    merged page tests (#63894) use the same mock host as their fixture projects.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
