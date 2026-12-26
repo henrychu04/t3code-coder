@@ -1,5 +1,5 @@
 // Coder: agent sign-in is not carried, so upstream's URL authentication consent is absent.
-import { type ProviderInstanceId } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

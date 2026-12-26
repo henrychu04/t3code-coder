@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { Cookies, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as Cookies from "effect/http/Cookies";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 describe("Effect HTTP response compatibility", () => {
   it("can inspect a rejected response when Headers has no getSetCookie", () => {

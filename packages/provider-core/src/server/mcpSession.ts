@@ -1,10 +1,6 @@
-import type {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ResolvedMcpServer,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { ResolvedMcpServer } from "@t3tools/contracts/agentTools";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type * as Effect from "effect/Effect";
 
 /**

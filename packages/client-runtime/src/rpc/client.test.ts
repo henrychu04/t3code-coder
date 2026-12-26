@@ -1,11 +1,7 @@
-import {
-  EnvironmentId,
-  GitManagerError,
-  ThreadId,
-  type ServerConfig,
-  type ServerLifecycleStreamEvent,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { GitManagerError } from "@t3tools/contracts/git";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { ServerConfig, ServerLifecycleStreamEvent } from "@t3tools/contracts/server";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -19,9 +15,9 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { reportAtomCommandResult } from "../state/runtime.ts";
-import { RpcClientError } from "effect/rpc";
+import * as RpcClientError from "effect/rpc/RpcClientError";
 
 import {
   AVAILABLE_CONNECTION_STATE,

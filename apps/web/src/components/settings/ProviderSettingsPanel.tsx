@@ -1,10 +1,11 @@
+import { isProviderUpdateActive } from "@t3tools/client-runtime/provider-update";
 import { SettingsGroup } from "./SettingsGroup";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
   AuthOrchestrationReadScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
@@ -28,16 +29,14 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import {
-  type EnvironmentId,
-  PROVIDER_DISPLAY_NAMES,
   ProviderDriverKind,
-  type ProjectId,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
-  type ServerProvider,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import { type ServerProvider, resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import type { UnifiedSettings } from "@t3tools/contracts/settings";
 import {
   getBackgroundActivityPresetSettings,
@@ -83,11 +82,6 @@ import {
   connectionPhaseDotClassName,
   connectionPhasePingClassName,
 } from "../ConnectionStatusDot";
-import {
-  isProviderSettingsUpdateCandidate,
-  isProviderUpdateActive,
-  type ProviderSettingsUpdateCandidate,
-} from "../ProviderUpdateLaunchNotification.logic";
 import { ProviderUpdatesAction } from "../ProviderUpdatesAction";
 import { Button } from "../ui/button";
 import { ImportAgentSessionsDialog } from "./ImportAgentSessionsDialog";
@@ -106,7 +100,6 @@ import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 import { ExpandableText } from "./ExpandableText";
 import { IntervalSecondsField } from "./IntervalSecondsField";
 import { ProviderInstanceCard } from "./ProviderInstanceCard";
-import { getProviderReinstallCommand } from "./providerStatus";
 import { providerClients } from "./providerDriverMeta";
 import { useSearchableSetting } from "./settingsSearch";
 import { CompactIdleThreadsRow } from "./SettingsPanels";
@@ -558,10 +551,7 @@ export function EnvironmentProviderSettings({
   };
 
   const runProviderUpdate = useStableCallback(
-    async (
-      candidate: Pick<ProviderSettingsUpdateCandidate, "driver" | "instanceId">,
-      targetVersion?: string,
-    ) => {
+    async (candidate: Pick<ServerProvider, "driver" | "instanceId">, targetVersion?: string) => {
       if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
       // Guard re-entry with a ref; deferred state updates cannot gate dispatch.
       if (updatingInstanceIdsRef.current.has(candidate.instanceId)) {
@@ -959,7 +949,7 @@ export function EnvironmentProviderSettings({
 
 interface ProviderInstanceRowActions {
   readonly runProviderUpdate: (
-    candidate: Pick<ProviderSettingsUpdateCandidate, "driver" | "instanceId">,
+    candidate: Pick<ServerProvider, "driver" | "instanceId">,
     targetVersion?: string,
   ) => Promise<void>;
   readonly updateInstance: (
@@ -1033,14 +1023,6 @@ function ProviderInstanceRow({
   const instance = explicitInstance ?? { driver };
   const row = { instanceId, driver, explicitInstance, isDefault };
   const driverOption = providerClients.get(driver);
-  const updateCandidate =
-    liveProvider !== undefined &&
-    (isProviderSettingsUpdateCandidate(liveProvider) ||
-      getProviderReinstallCommand(liveProvider) !== null)
-      ? liveProvider
-      : undefined;
-  const isInstanceUpdateRunning =
-    isUpdateDispatching || (liveProvider !== undefined && isProviderUpdateActive(liveProvider));
   const hiddenModels = modelPreferences?.hiddenModels ?? NO_MODELS;
   const modelOrder = modelPreferences?.modelOrder ?? NO_MODELS;
   const favoriteModels = Arr.filterMap(favorites, (favorite) =>
@@ -1057,14 +1039,6 @@ function ProviderInstanceRow({
         onReset: () => actions.writeProjectOverride(instanceId, undefined),
       }
     : undefined;
-  const recommendedVersion = liveProvider?.compatibilityAdvisory?.recommendedVersion;
-  const canInstallRecommended =
-    !readOnly &&
-    liveProvider !== undefined &&
-    Boolean(liveProvider.compatibilityAdvisory?.message) &&
-    Boolean(recommendedVersion) &&
-    liveProvider.versionAdvisory?.canInstallVersion === true;
-
   return (
     <ProviderInstanceCard
       environmentId={environmentId}
@@ -1120,21 +1094,16 @@ function ProviderInstanceRow({
           setProviderModelOrder: { provider: instanceId, modelOrder: nextOrder },
         });
       }}
-      onInstallRecommended={
-        canInstallRecommended
-          ? () => {
-              void actions.runProviderUpdate(liveProvider, recommendedVersion ?? undefined);
-            }
-          : undefined
-      }
       onRunUpdate={
-        !readOnly && updateCandidate
-          ? () => {
-              if (!isInstanceUpdateRunning) void actions.runProviderUpdate(updateCandidate);
+        readOnly || liveProvider === undefined
+          ? undefined
+          : (targetVersion) => {
+              if (!isUpdateDispatching && !isProviderUpdateActive(liveProvider)) {
+                void actions.runProviderUpdate(liveProvider, targetVersion);
+              }
             }
-          : undefined
       }
-      isUpdating={isInstanceUpdateRunning}
+      isUpdateDispatching={isUpdateDispatching}
     />
   );
 }

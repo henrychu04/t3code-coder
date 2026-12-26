@@ -1,16 +1,17 @@
 // Coder: upstream's thread handoff atoms and helpers only. The peer-link pairing atoms
 // (`createPeerLinkEnvironmentAtoms`), link health, and link-through routes are cut: links are the
 // gateway's workspace link rules, and linked threads are read through the gateway hub.
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  type EnvironmentId,
   isMovedThreadId,
   linkOriginIsFenced,
   type OrchestrationV2ThreadShell,
-  type ScopedThreadRef,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {

@@ -7,12 +7,8 @@
  *
  * @module peer/PeerLinks
  */
-import {
-  type EnvironmentId,
-  type PeerLink,
-  PeerLinkError,
-  type PeerLinkSummary,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type PeerLink, PeerLinkError, type PeerLinkSummary } from "@t3tools/contracts/peerLink";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

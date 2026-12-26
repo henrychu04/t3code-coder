@@ -1,10 +1,10 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
 import {
-  EnvironmentId,
   type ExecutionEnvironmentCapabilities,
   type ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_VERSION,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -76,6 +76,7 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   commandOutputStreaming: true,
   // Settings → Tools turns an agent's own MCP server off or on by name.
   agentMcpServerUpdates: true,
+  projectMcpServerEdits: true,
   projectWorktreeCleanup: true,
   worktreesDirectory: true,
   threadRestartContinuation: true,

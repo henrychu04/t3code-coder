@@ -19,7 +19,8 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
    MB=$(git merge-base "$PREV" "$SHA")
    ```
    `$MB` is the previous sync point. The seams doc's "checked against" lines name the upstream
-   commit each carried fix was last compared with.
+   commit each carried fix was last compared with. After the 7278b14c95 sync, expect that
+   commit as the next merge base.
 4. Create a worktree branch from `origin/coder-only` (in T3 Code, use a worktree workspace
    strategy): `git worktree add -b t3code/sync-upstream-<short sha> <path> origin/coder-only`.
    There, run `pnpm install --frozen-lockfile`.
@@ -29,6 +30,11 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
    reading the decisions back out of it costs hours.
 
 ## 2. Merge rules
+
+When upstream replaces barrel imports across the tree (as in #64050 and #64051), convert the fork
+first, including gateway and helper code. Compare the fork delta on both sides of the merge with
+imports factored out, then compare the imported names separately. Check Node's unbundled entry
+points as well as both bundles. Keep the contracts `coderGateway` export type-only.
 
 - `git -c merge.directoryRenames=false merge --no-ff --no-commit "$SHA"`. Without the
   setting, git infers directory renames from earlier upstream moves and files mobile adds under

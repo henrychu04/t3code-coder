@@ -1,5 +1,5 @@
 import { createFilesystemEnvironmentAtoms } from "@t3tools/client-runtime/state/filesystem";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { msg } from "gt-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";

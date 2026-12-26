@@ -1,7 +1,7 @@
 // Coder: favorite-environment pins (#49354) are kept in this browser's localStorage, since the
 // fork has no connection catalog. They are non-secret workspace ids; see docs/internals/coder-only.md.
 import type { Persistence } from "@t3tools/client-runtime/platform";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

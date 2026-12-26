@@ -12,11 +12,11 @@ import {
   CODER_HUB_TRANSFER_MAX_BYTES,
   CODER_HUB_TRANSFER_READ_METHOD,
 } from "@t3tools/coder-cli/rpc";
-import {
-  type CoderProfileConfig,
-  type CoderWorkspaceLinkProfile,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type {
+  CoderProfileConfig,
+  CoderWorkspaceLinkProfile,
+} from "@t3tools/contracts/coderGateway";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 

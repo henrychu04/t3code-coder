@@ -1,4 +1,4 @@
-import { AuthMcpClientAccess } from "@t3tools/contracts";
+import { AuthMcpClientAccess } from "@t3tools/contracts/auth";
 import { mSource, type Msg } from "gt-react";
 import { EyeIcon, type LucideIcon, MoreHorizontalIcon, PlusIcon } from "lucide-react";
 import { useId, useState } from "react";

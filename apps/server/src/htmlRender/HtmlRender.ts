@@ -3,7 +3,7 @@
  * measurement. T3 Coder downloads no preview browser, so pages publish at the agent's height and
  * the frame fits the page's own reported height, and `html_preview` is not carried.
  */
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { safeDecodeURIComponent } from "@t3tools/shared/markdownLinks";
 import { isNetworkPath } from "@t3tools/shared/path";

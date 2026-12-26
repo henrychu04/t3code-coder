@@ -1,4 +1,4 @@
-import type { OrchestrationV2ShellResumable } from "@t3tools/contracts";
+import type { OrchestrationV2ShellResumable } from "@t3tools/contracts/orchestrationV2";
 import type { DeferredShellSnapshot } from "./shellPullRequests.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

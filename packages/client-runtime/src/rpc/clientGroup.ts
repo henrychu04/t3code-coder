@@ -2,13 +2,12 @@ import {
   OrchestrationV2ShellStreamItemBase,
   OrchestrationV2ThreadShell,
   ORCHESTRATION_V2_WS_METHODS,
-  CoderWsRpcGroup,
   withCompactShellStreamItemWire,
-  WsOrchestrationV2SubscribeShellRpc,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { CoderWsRpcGroup, WsOrchestrationV2SubscribeShellRpc } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
-import { RpcSchema } from "effect/rpc";
+import * as RpcSchema from "effect/rpc/RpcSchema";
 import * as Schema from "effect/Schema";
 import * as SchemaParser from "effect/SchemaParser";
 

@@ -1,7 +1,8 @@
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { expect, it } from "vite-plus/test";
 
-import { getProviderVersionAdvisoryPresentation } from "./providerStatus";
+import { getProviderVersionAdvisoryPresentation } from "./providerUpdate.ts";
 
 const provider: ServerProvider = {
   instanceId: ProviderInstanceId.make("codex"),
@@ -86,3 +87,5 @@ it("shows compatibility in the version popover even when the installed version i
     targetVersion: null,
   });
 });
+
+// Coder: the mobile version row is not carried.

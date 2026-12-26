@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { removeCoderWorkspaceEnvironment, setCoderWorkspaceEnvironment } from "./environmentStore";
@@ -10,7 +10,7 @@ import {
   startCoderWorkspaceNetworkSampler,
   stopCoderWorkspaceNetworkSamplerForTests,
 } from "./workspaceNetwork";
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 
 const descriptor = (environmentId: string): ExecutionEnvironmentDescriptor => ({
   environmentId: EnvironmentId.make(environmentId),

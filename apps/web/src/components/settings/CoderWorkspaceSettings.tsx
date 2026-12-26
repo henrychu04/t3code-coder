@@ -1,4 +1,4 @@
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { type EnvironmentPresentation, useEnvironments } from "../../state/environments";
 import { coderWorkspaceIdForEnvironment } from "../../coder/environmentStore";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";

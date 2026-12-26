@@ -2,7 +2,10 @@
 // starts no `coder ssh` for it.
 import * as NodeOS from "node:os";
 
-import { CoderWorkspaceResourceUsage, CoderWorkspaceResourceUsageError } from "@t3tools/contracts";
+import {
+  CoderWorkspaceResourceUsage,
+  CoderWorkspaceResourceUsageError,
+} from "@t3tools/contracts/coderWorkspace";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

@@ -5,13 +5,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { GitCommandError } from "@t3tools/contracts/git";
 import {
-  GitCommandError,
   type SourceControlCloneProtocol,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 import { parseGitLabCloneSource } from "@t3tools/shared/sourceControl";
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";

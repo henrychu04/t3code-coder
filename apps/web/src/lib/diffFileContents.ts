@@ -6,19 +6,21 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestDiffFileContentsInput,
   PullRequestDiffFileContentsResult,
   PullRequestRef,
+} from "@t3tools/contracts/pullRequest";
+import type {
   ReviewDiffFileChunkInput,
   ReviewDiffFileChunkResult,
   ReviewDiffFileContentsInput,
   ReviewDiffFileSnapshotReference,
   ReviewDiffFileSnapshotResult,
   ReviewDiffPreviewSourceKind,
-} from "@t3tools/contracts";
-import { MAX_REVIEW_DIFF_FILE_CHUNK_BYTES } from "@t3tools/contracts";
+} from "@t3tools/contracts/review";
+import { MAX_REVIEW_DIFF_FILE_CHUNK_BYTES } from "@t3tools/contracts/review";
 
 import { GIT_IGNORED_WHITESPACE, resolveFileDiffPath } from "./diffRendering";
 

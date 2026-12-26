@@ -1,5 +1,5 @@
 import { reportErrorDiagnostic } from "@t3tools/client-runtime/errors";
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 
 import type {
   CoderProfileConfig,
@@ -8,7 +8,7 @@ import type {
   WorkspaceDiagnosticPhase,
   WorkspaceDiagnosticEvent,
   CoderDeploymentAuthenticationStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/coderGateway";
 export type {
   CoderDeploymentProfile,
   CoderWorkspaceProfile,
@@ -21,7 +21,7 @@ export type {
   WorkspaceDiagnosticPhase,
   WorkspaceDiagnosticEvent,
   CoderDeploymentAuthenticationStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/coderGateway";
 async function fetchCoder(path: string, init?: RequestInit): Promise<Response> {
   try {
     const response = await fetch(path, init);

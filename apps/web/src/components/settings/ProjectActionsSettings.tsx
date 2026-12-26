@@ -1,7 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { scopedSettingsTargetMember } from "./scopedSettings";
-import type { T3ProjectFileScript } from "@t3tools/contracts";
+import type { T3ProjectFileScript } from "@t3tools/contracts/t3ProjectFile";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -43,7 +43,7 @@ import { useSettingsScope } from "./SettingsScopeContext";
 
 const ACTION_SETTING_KEYS = ["defaultProjectScripts"] as const;
 
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 export function ProjectActionsSettings() {
   const m = useMessages();

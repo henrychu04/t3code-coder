@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import type { CoderWorkspaceResourceUsage, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CoderWorkspaceResourceUsage } from "@t3tools/contracts/coderWorkspace";
 import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   ActivityIcon,
   CpuIcon,

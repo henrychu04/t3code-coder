@@ -2,12 +2,12 @@
 // oxlint-disable effecttsgo/any-unknown-in-error-context -- Coder: route failures are rendered by message at the HTTP boundary.
 // oxlint-disable effecttsgo/global-error-in-effect-catch -- Coder: route failures are rendered by message at the HTTP boundary.
 // oxlint-disable effecttsgo/global-error-in-effect-failure -- Coder: route failures are rendered by message at the HTTP boundary.
-import type { DiscoveredCoderWorkspace } from "@t3tools/contracts";
+import type { DiscoveredCoderWorkspace } from "@t3tools/contracts/coderGateway";
 export type {
   DiscoveredCoderWorkspace,
   WorkspaceDiagnosticPhase,
   WorkspaceDiagnosticEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/coderGateway";
 // oxlint-disable effecttsgo/node-builtin-import -- Coder: the gateway is a plain Node process on the laptop
 import * as NodeHttp from "node:http";
 import * as NodePath from "node:path";

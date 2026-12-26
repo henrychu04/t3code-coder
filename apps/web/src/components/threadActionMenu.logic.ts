@@ -1,5 +1,6 @@
 // Coder: the browser-only context menu type; no guest sharing, so no "share-guest" action.
-import type { KeybindingCommand, ThreadGroup } from "@t3tools/contracts";
+import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import type { ContextMenuItem } from "../localApiTypes";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";

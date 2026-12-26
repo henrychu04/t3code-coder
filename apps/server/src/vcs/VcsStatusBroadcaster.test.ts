@@ -1,7 +1,7 @@
 import * as NodeV8 from "node:v8";
 import * as NodeVM from "node:vm";
 
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { assert, it, describe } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -24,16 +24,18 @@ import type {
   VcsStatusRemoteResult,
   VcsStatusResult,
   VcsStatusStreamEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
 // Coder: exercise the fork settings policy and lightweight ref-stream contract.
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  DEFAULT_SERVER_SETTINGS,
   GitCommandError,
   GitManagerError,
-  ProjectId,
-  type ServerSettings as ServerSettingsValue,
   type VcsRefStatusStreamEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  type ServerSettings as ServerSettingsValue,
+} from "@t3tools/contracts/settings";
 import { applyGitStatusStreamEvent } from "@t3tools/shared/git";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -49,7 +51,7 @@ import * as VcsProcess from "./VcsProcess.ts";
 import * as ServerConfig from "../config.ts";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 
-import type { BackgroundScope } from "@t3tools/contracts";
+import type { BackgroundScope } from "@t3tools/contracts/background";
 
 const baseLocalStatus: VcsStatusLocalResult = {
   isRepo: true,

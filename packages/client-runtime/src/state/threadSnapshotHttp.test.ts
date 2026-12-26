@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  ThreadId,
-  WS_METHODS,
-  type OrchestrationV2ThreadBoundedSnapshot,
-  type OrchestrationV2ThreadHistoryPage,
-} from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ThreadBoundedSnapshot,
+  OrchestrationV2ThreadHistoryPage,
+} from "@t3tools/contracts/orchestrationV2";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

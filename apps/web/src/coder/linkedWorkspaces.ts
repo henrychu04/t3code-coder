@@ -1,4 +1,6 @@
-import type { CoderWorkspaceLinkProfile, EnvironmentId, ServerConfig } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CoderWorkspaceLinkProfile } from "@t3tools/contracts/coderGateway";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { useSyncExternalStore } from "react";
 
 import { useServerConfigs } from "../state/entities";

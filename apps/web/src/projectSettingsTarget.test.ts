@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 import { isRedirect } from "@tanstack/react-router";
 import { Route } from "./routes/projects.$projectKey";

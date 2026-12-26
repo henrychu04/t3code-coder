@@ -2,7 +2,8 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { SourceControlMediaRequest } from "@t3tools/source-control-core/server/driver";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
 import * as Effect from "effect/Effect";
-import { HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { parseGitLabUpload } from "../shared/gitLabMedia.ts";
 

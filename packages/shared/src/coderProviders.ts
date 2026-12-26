@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
 const CODER_PROVIDER_DRIVERS: ReadonlySet<string> = new Set([
   "codex",

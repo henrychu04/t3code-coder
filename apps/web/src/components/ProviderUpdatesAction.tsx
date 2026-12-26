@@ -1,4 +1,5 @@
-import { AuthProvidersManageScope, PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { useRef, useState } from "react";
 import { T, useMessages } from "gt-react";

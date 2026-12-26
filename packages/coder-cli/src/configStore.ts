@@ -1,5 +1,5 @@
-import type { CoderProfileConfig } from "@t3tools/contracts";
-export type { CoderProfileConfig } from "@t3tools/contracts";
+import type { CoderProfileConfig } from "@t3tools/contracts/coderGateway";
+export type { CoderProfileConfig } from "@t3tools/contracts/coderGateway";
 // oxlint-disable effecttsgo/node-builtin-import -- Coder: Coder CLI plumbing that runs on plain Node
 import { randomUUID } from "node:crypto";
 import * as NodeFS from "node:fs/promises";

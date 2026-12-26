@@ -1,8 +1,9 @@
 import { render, fakeTimers } from "../../../test/render";
-import { EnvironmentId, ProjectWriteFileError } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProjectWriteFileError } from "@t3tools/contracts/project";
 import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
-import { Cause } from "effect";
-import { AsyncResult } from "effect/reactivity";
+import * as Cause from "effect/Cause";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";

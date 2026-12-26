@@ -1,7 +1,10 @@
-import type { McpServerConfig } from "@t3tools/contracts";
+import type { McpServerConfig } from "@t3tools/contracts/agentTools";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { draftConfig, draftOf, draftProblem } from "./mcpServerForm.ts";
+import { newArgumentRow } from "./argumentRows.ts";
+import { draftConfig, draftOf, draftProblem, saveServerDraft } from "./mcpServerForm.ts";
 
 const saved: McpServerConfig = {
   enabled: false,
@@ -36,9 +39,13 @@ describe("MCP server form", () => {
     const args = ["--label", "", "two\nlines"];
     const draft = draftOf("notes", { type: "stdio", command: "notes-mcp", args, env: [] });
     expect(draftConfig(draft).transport).toMatchObject({ args });
-    expect(draftConfig({ ...draft, args: "--label\nnew" }).transport).toMatchObject({
-      args: ["--label", "new"],
-    });
+    const edited = draft.args.map((row) =>
+      row.value === "--label" ? { ...row, value: " x " } : row,
+    );
+    expect(
+      draftConfig({ ...draft, args: [...edited, newArgumentRow("last"), newArgumentRow(" ")] })
+        .transport,
+    ).toMatchObject({ args: [" x ", "two\nlines", "last"] });
   });
 
   // Coder: no registered OAuth client case; #46510's client settings are not carried.
@@ -80,6 +87,20 @@ describe("MCP server form", () => {
     } finally {
       canParse.mockRestore();
     }
+  });
+
+  // Coder: project edits have no gateway startup or sign-in options.
+  it("saves the project's server without changing a workspace server of the same name", async () => {
+    const projectId = ProjectId.make("project");
+    const save = vi.fn(async () => AsyncResult.success(undefined));
+    await saveServerDraft(
+      { kind: "edit", projectId, name: "tracker", config: saved },
+      draftOf("tracker", saved.transport),
+      { save },
+    );
+    expect(save).toHaveBeenCalledWith({
+      setProjectMcpServer: { projectId, name: "tracker", server: saved },
+    });
   });
 
   // Coder: no sign-out case; T3 holds no MCP sign-ins (#47943 is cut).

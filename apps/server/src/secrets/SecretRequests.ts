@@ -5,12 +5,14 @@
 import {
   CommandId,
   SecretRef,
-  SecretRequestError,
-  type OrchestrationV2TurnItem,
   type ProjectId,
-  type SecretRequestAnswerInput,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import {
+  SecretRequestError,
+  type SecretRequestAnswerInput,
+} from "@t3tools/contracts/secretRequest";
 
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

@@ -1,5 +1,6 @@
 // Coder: upstream's testkit also stubs the peer HTTP endpoints; links here run through `coderHub.ts`.
-import { EnvironmentId, type ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 
 export const descriptorOf = (
   environmentId: string,

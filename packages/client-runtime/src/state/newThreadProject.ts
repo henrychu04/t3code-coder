@@ -1,9 +1,6 @@
-import {
-  resolveProjectProviderInstanceEnabled,
-  type ProjectId,
-  type ServerConfig,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
+import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
 
 import type { EnvironmentProject } from "./models.ts";
 import {

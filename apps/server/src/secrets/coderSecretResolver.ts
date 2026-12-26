@@ -2,7 +2,7 @@
 // upstream's `@t3tools/secret-provider-core` resolver and its server definitions. No provider can
 // read a reference, so the provider instance registry reports a variable that points at one as
 // unreadable, and settings writes reject every secret provider kind as unsupported.
-import type { SecretReference } from "@t3tools/contracts";
+import type { SecretReference } from "@t3tools/contracts/secretReference";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

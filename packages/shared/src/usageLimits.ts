@@ -1,6 +1,7 @@
 // Coder: the allowance helpers provider snapshots and delegate pacing read, without the cases for
 // drivers that are not carried. The usage page's own helpers are not carried.
-import type { ServerProvider, ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 // Seat-based Codex plans spend credits only after their plan windows. An empty
 // credit balance is a hard limit only on plans without those windows.

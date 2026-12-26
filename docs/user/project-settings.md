@@ -197,6 +197,11 @@ usage and does not include subscription-quota dashboards. See [Usage and limits]
 
 ## Project management
 
+In **Settings → Projects**, use the trash icon beside a project to remove it from the selected
+workspace or from all workspaces in the selection. The confirmation shows the checkout
+path or the number of grouped entries, and warns that removing them deletes their threads,
+including archived ones. Provider sessions and repository files stay on disk.
+
 Select a project with **All checkouts** to rename its selected checkouts together. Individual
 checkouts can be removed from the Checkouts section. The Danger section removes the selected
 checkout or the entire selected project group. Confirmation describes the entries and history
@@ -313,9 +318,10 @@ With or without it, very long tool input and output is shortened when it is save
 ## Reclaim database space
 
 The workspace helper removes internal history older than a day on its own while it runs; your
-conversations are kept. Databases created before this shrank automatically still hold the freed
-space on disk until a one-time offline repair returns it and turns on automatic shrinking.
-**Settings → Maintenance** suggests the repair when at least 1 GiB can be reclaimed.
+conversations are kept. Returning 1 GiB or more of freed space to disk in the background can take
+minutes to a few hours. **Settings → Maintenance** suggests **Reclaim** when at least 1 GiB is
+available. Use it to return the space immediately. Older databases need this one-time repair
+before they can shrink automatically.
 
 Select **Reclaim**. T3 Coder checks for free disk space in the workspace, then stops the helper,
 repairs the database, and connects the workspace again. It is offline while the repair runs, and

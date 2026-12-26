@@ -20,6 +20,9 @@ settings until the file is fixed. The server log says what it couldn't read.
 
 ## MCP servers
 
+In **Settings → Tools**, enter each command argument in its own row. Spaces inside a row stay
+in that argument. Blank rows in an edited list are skipped.
+
 Servers go under `mcpServers`, keyed by name. A name starts with a lowercase letter and uses only
 lowercase letters, digits, `-` and `_`, up to 48 characters. Otherwise the JSON from a server's docs
 works as written. Never put a key or token in this file. Name an environment variable instead, as
@@ -64,7 +67,7 @@ can still use it.
 ## Per project
 
 Ask an agent to add a server for one project only, or to switch one off there. Select the project
-in **Settings → Tools** to see or remove the servers it adds. In the file,
+in **Settings → Tools** to view, edit or remove the servers it adds. In the file,
 `projectSettingsOverrides`, keyed by project id, changes these for one project:
 
 ```json

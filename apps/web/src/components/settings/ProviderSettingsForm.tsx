@@ -1,9 +1,8 @@
 import { useState } from "react";
+import { type ArgumentRow, commandArgumentsEqual } from "@t3tools/client-runtime/argument-rows";
 import {
-  commandArgumentsEqual,
   configuredCommandArgs,
   deriveProviderSettingsFields,
-  makeCommandArgumentDraftRow,
   nextProviderConfigWithFieldValue,
   type ProviderSettingsFieldModel,
   readProviderConfigBoolean,
@@ -15,10 +14,11 @@ import {
   toCommandArgumentRows,
 } from "@t3tools/client-runtime/provider-settings-form";
 import { T, useGT, useMessages } from "gt-react";
-import { PlusIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 
 import { Button, InlineButton } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
+import { ArgumentRows } from "./ArgumentRows";
 import { SecretInput } from "./SecretInput";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -29,7 +29,6 @@ function ProviderCommandArguments({
   value,
   onChange,
 }: Pick<ProviderSettingsFormProps, "value" | "onChange">) {
-  const gt = useGT();
   const args = configuredCommandArgs(value);
   const [storedDraft, setDraft] = useState(() => seedRowsDraft(args, toCommandArgumentRows));
   const draft = reconcileRowsDraft(storedDraft, args, commandArgumentsEqual, (incoming) =>
@@ -38,7 +37,7 @@ function ProviderCommandArguments({
   if (draft !== storedDraft) setDraft(draft);
   const rows = draft.rows;
 
-  const updateArguments = (nextRows: typeof rows) => {
+  const updateArguments = (nextRows: ReadonlyArray<ArgumentRow>) => {
     const next = nextRows.map((row) => row.value);
     setDraft({ rows: nextRows, seen: draft.seen, lastPublished: next });
     const config =
@@ -47,55 +46,13 @@ function ProviderCommandArguments({
   };
 
   return (
-    <SettingsRow
-      title={gt`Arguments`}
-      description={gt`One literal argument per row, in launch order.`}
-      control={
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => updateArguments([...rows, makeCommandArgumentDraftRow("")])}
-        >
-          <PlusIcon />
-          <T>Add argument</T>
-        </Button>
-      }
-    >
-      {rows.length > 0 ? (
-        <div className="mt-3 min-w-0 space-y-2 pb-2">
-          {rows.map((argument, index) => (
-            <div key={argument.id} className="flex min-w-0 items-center gap-1.5">
-              <DraftInput
-                size="sm"
-                font="mono"
-                value={argument.value}
-                onCommit={(next) =>
-                  updateArguments(
-                    rows.map((current) =>
-                      current.id === argument.id ? { ...current, value: next } : current,
-                    ),
-                  )
-                }
-                aria-label={gt`Argument ${{ number: index + 1 }}`}
-                spellCheck={false}
-              />
-              <Button
-                type="button"
-                size="icon-micro"
-                variant="ghost-destructive"
-                onClick={() =>
-                  updateArguments(rows.filter((current) => current.id !== argument.id))
-                }
-                aria-label={gt`Remove argument ${{ number: index + 1 }}`}
-              >
-                <XIcon />
-              </Button>
-            </div>
-          ))}
-        </div>
-      ) : null}
-    </SettingsRow>
+    <ArgumentRows rows={rows} onChange={updateArguments} commitOnBlur>
+      {({ title, description, addButton, list }) => (
+        <SettingsRow title={title} description={description} control={addButton}>
+          {list === null ? null : <div className="mt-3 pb-2">{list}</div>}
+        </SettingsRow>
+      )}
+    </ArgumentRows>
   );
 }
 

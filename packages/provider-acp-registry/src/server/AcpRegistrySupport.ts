@@ -1,6 +1,9 @@
 // Coder: only upstream's local-command source is carried. The ACP Registry index, its search,
 // and its binary, npx, and uvx installs are not: Kilo Code is already installed in the workspace.
-import { AcpRegistryOperationError, AcpRegistryOperationErrorReason } from "@t3tools/contracts";
+import {
+  AcpRegistryOperationError,
+  AcpRegistryOperationErrorReason,
+} from "@t3tools/contracts/acpRegistry";
 import type { AcpRegistrySettings } from "../settings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";

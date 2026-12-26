@@ -11,9 +11,9 @@ import {
 import {
   trimAsciiWhitespace,
   type EnvironmentId,
-  type VcsRef,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { VcsRef } from "@t3tools/contracts/git";
 import type { ContextMenuItem } from "../localApiTypes";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 import { GitBranchIcon, PencilIcon } from "lucide-react";
@@ -99,8 +99,10 @@ import {
 } from "./ui/dialog";
 import { Input } from "./ui/input";
 
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { AuthSourceControlWriteScope } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
+} from "@t3tools/contracts/auth";
 export interface BranchToolbarBranchSelectorHandle {
   open: () => void;
 }

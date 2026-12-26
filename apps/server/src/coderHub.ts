@@ -29,11 +29,9 @@ import {
   CoderHubRpcGroup,
   type CoderHubTransferUpload,
 } from "@t3tools/coder-cli/rpc";
-import {
-  type EnvironmentId,
-  type OrchestrationV2LinkedSender,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2LinkedSender } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";

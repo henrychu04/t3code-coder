@@ -5,20 +5,17 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { CheckIcon } from "lucide-react";
 import { useState } from "react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
-import type { MessageResolver } from "../../i18n/messages";
+import { T, useGT, useMessages, Var } from "gt-react";
 import {
-  deriveAvailableInstanceId,
-  deriveInstanceId,
-} from "@t3tools/client-runtime/provider-instance-ids";
+  newProviderInstance,
+  newProviderInstanceId,
+  newProviderInstanceIdProblem,
+  takenProviderInstanceIds,
+} from "@t3tools/client-runtime/new-provider";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
-import {
-  ProviderInstanceId,
-  ProviderDriverKind,
-  type EnvironmentId,
-  type ProviderInstanceConfig,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
 import {
   useEnvironmentSettings,
@@ -26,7 +23,6 @@ import {
 } from "../../hooks/useSettings";
 
 import { cn } from "../../lib/utils";
-import { normalizeProviderAccentColor } from "../../providerInstances";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Badge } from "../ui/badge";
@@ -54,26 +50,9 @@ import { AddProviderInstanceWizardSteps } from "./AddProviderInstanceWizardSteps
 // or post-create sign-in step; API credentials are configured in the workspace. All four are
 // first-class, so upstream's Show more fold (#25753) has nothing to hold.
 
-const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
 const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
 const DEFAULT_DRIVER_OPTION = providerClients.definitions[0]!;
 const EMPTY_CONFIG_DRAFT: Record<string, unknown> = {};
-function validateInstanceId(
-  id: string,
-  existing: ReadonlySet<string>,
-  resolve: MessageResolver,
-): string | null {
-  if (id.length === 0) return resolve(msg("Instance ID is required."));
-  if (id.length > 64) return resolve(msg("Instance ID must be 64 characters or fewer."));
-  if (!INSTANCE_ID_PATTERN.test(id)) {
-    return resolve(
-      msg("Instance ID must start with a letter and use only letters, digits, '-', or '_'."),
-    );
-  }
-  if (existing.has(id)) return resolve(msg`An instance named '${{ id }}' already exists.`);
-  return null;
-}
-
 function ProviderOptionGrid({
   options,
   value,
@@ -158,11 +137,7 @@ export function AddProviderInstanceDialog({
 
   // Reserve Codex/Claude default ids because they run before configuration; other unconfigured slots are
   // available.
-  const existingIds = new Set([
-    "codex",
-    "claudeAgent",
-    ...Object.keys(settings.providerInstances ?? {}),
-  ]);
+  const existingIds = takenProviderInstanceIds(settings);
 
   const driverOption = providerClients.get(driver) ?? DEFAULT_DRIVER_OPTION;
   const defaultIdentity: ProviderIdentityDraft = {
@@ -171,18 +146,9 @@ export function AddProviderInstanceDialog({
     instanceIdOverride: null,
   };
   const { label, accentColor, instanceIdOverride } = identityByDriver[driver] ?? defaultIdentity;
-  const instanceId =
-    instanceIdOverride ??
-    deriveAvailableInstanceId(
-      (candidateLabel) => {
-        if (candidateLabel === driverOption.label) return driver;
-        return deriveInstanceId(driver, candidateLabel) || driver;
-      },
-      label,
-      existingIds,
-    );
+  const instanceId = newProviderInstanceId({ driver, label, instanceIdOverride }, existingIds);
   const driverSettingsFields = deriveProviderSettingsFields(driverOption, undefined, m);
-  const instanceIdError = validateInstanceId(instanceId, existingIds, m);
+  const instanceIdError = newProviderInstanceIdProblem(instanceId, existingIds, m);
   const showInstanceIdError = hasAttemptedSubmit && instanceIdError !== null;
   const identityStep = 1;
   const previewLabel = label.trim() || gt`${{ provider: driverOption.label }} Workspace`;
@@ -232,20 +198,13 @@ export function AddProviderInstanceDialog({
     setHasAttemptedSubmit(true);
     if (instanceIdError !== null) return;
 
-    const config =
-      driver === "codex"
-        ? { ...configByDriver[driver], setupMode: "existing" }
-        : (configByDriver[driver] ?? {});
-    const hasConfig = Object.keys(config).length > 0;
-    const normalizedAccentColor = normalizeProviderAccentColor(accentColor);
-
-    const nextInstance: ProviderInstanceConfig = {
+    const nextInstance = newProviderInstance({
       driver,
-      enabled: true,
-      ...(label.trim().length > 0 ? { displayName: label.trim() } : {}),
-      ...(normalizedAccentColor ? { accentColor: normalizedAccentColor } : {}),
-      ...(hasConfig ? { config } : {}),
-    };
+      label,
+      accentColor,
+      instanceIdOverride,
+      config: configByDriver[driver],
+    });
     const brandedId = ProviderInstanceId.make(instanceId);
     setIsSaving(true);
     const result = await persistProviderInstance({

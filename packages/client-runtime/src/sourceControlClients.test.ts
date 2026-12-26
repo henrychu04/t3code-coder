@@ -1,6 +1,6 @@
 // Coder: upstream's cases for the GitLab-only registry. Other hosts' URLs, remotes, and repository
 // spellings are no host's, so their upstream cases are not carried.
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { describe, expect, it } from "vite-plus/test";
 
 import { sourceControlClients } from "./sourceControlClients.ts";

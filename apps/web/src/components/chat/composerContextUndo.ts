@@ -1,9 +1,9 @@
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type {
-  ChatAttachment,
   ComposerContextId,
   EnvironmentContextRecord,
   ThreadContextRecord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
 import { useEffect, useState } from "react";
 
 import type { ComposerFileAttachment } from "../../composerDraftStore";

@@ -1,14 +1,13 @@
 // Upstream's RightPanelSurfaceContent. Coder: there are no browser or device surfaces, and pull
 // request copy names GitLab merge requests. See docs/internals/coder-only.md.
 import { useGT } from "gt-react";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { IssueTrackerKind } from "@t3tools/contracts/issue";
 import type {
-  EnvironmentId,
-  IssueTrackerKind,
-  ProjectId,
-  ScopedThreadRef,
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadPullRequest";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { lazy, Suspense, useState } from "react";
 import SideThreadPane from "./SideThreadPane";

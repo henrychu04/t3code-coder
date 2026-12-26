@@ -1,6 +1,7 @@
 import type { FileDiffMetadata } from "@pierre/diffs";
-import { EnvironmentId, type PullRequestRef } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createPullRequestDiffFileContentsLoader } from "./diffFileContents";

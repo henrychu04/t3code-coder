@@ -14,18 +14,16 @@ import {
   type CoderServeAssetInput,
   type CoderServeAssetPart,
   type CoderWriteRequestBodyInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/coderAssets";
 import * as Context from "effect/Context";
 import type * as Digest from "effect/crypto/Digest";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
-import {
-  HttpRouter,
-  HttpServerError,
-  HttpServerRequest,
-  type HttpServerResponse,
-} from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerError from "effect/http/HttpServerError";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Layer from "effect/Layer";
 import type * as Path from "effect/Path";
 import * as Stream from "effect/Stream";

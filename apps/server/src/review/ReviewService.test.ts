@@ -6,7 +6,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeZlib from "node:zlib";
-import { EventId, MAX_REVIEW_DIFF_FILE_BYTES, ProjectId } from "@t3tools/contracts";
+import { EventId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { MAX_REVIEW_DIFF_FILE_BYTES } from "@t3tools/contracts/review";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ServerConfig from "../config.ts";

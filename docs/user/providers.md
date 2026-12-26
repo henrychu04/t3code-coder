@@ -98,6 +98,13 @@ server, T3 gives each provider session a workspace command that runs these tools
 when the session stops. In plan mode, agents can use only the tools that read state. Browser
 preview and device tools are not available.
 
+## Import conversation history
+
+Use **Settings → Providers → History** to import sessions from the workspace. The scan skips your
+home directory, the system temporary directory and Downloads as standalone projects. To import
+their conversations, first add the folder as a project in T3 Coder. Codex chats in its scratch
+folder count toward their Codex project.
+
 ## Provider settings
 
 The Providers page always shows which workspace you are editing. On the first visit it selects the
@@ -116,6 +123,10 @@ disabled independently.
 Additional provider instances let a workspace expose another Codex, Claude, Pi, or Kilo Code installation,
 identity, or configuration without replacing the default. The same settings experience is used
 for every provider, while each provider shows only the choices it supports.
+
+For a second Claude instance, choose **Add provider** and set **CLAUDE_CONFIG_DIR path** to a
+separate directory such as `~/.claude_personal`. Leave it empty for the default directory.
+Keep `HOME` unchanged so system keychain paths stay intact.
 
 The Models section also lets you add, edit, and remove custom model IDs, give them display names,
 and configure the controls exposed for those models. Existing custom model IDs remain valid

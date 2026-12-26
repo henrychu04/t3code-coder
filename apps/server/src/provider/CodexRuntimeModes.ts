@@ -1,4 +1,4 @@
-import type { RuntimeMode } from "@t3tools/contracts";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as CodexSchema from "effect-codex-app-server/schema";
 import * as Schema from "effect/Schema";
 

@@ -1,17 +1,17 @@
-import {
-  AuthMcpClientAccess,
-  type CoderDeploymentProfile,
-  type CoderWorkspaceLinkProfile,
-  type CoderWorkspaceProfile,
-  type CoderPortForwardProfile,
-} from "@t3tools/contracts";
+import { AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import type {
+  CoderDeploymentProfile,
+  CoderWorkspaceLinkProfile,
+  CoderWorkspaceProfile,
+  CoderPortForwardProfile,
+} from "@t3tools/contracts/coderGateway";
 import * as Schema from "effect/Schema";
 export type {
   CoderDeploymentProfile,
   CoderWorkspaceLinkProfile,
   CoderWorkspaceProfile,
   CoderPortForwardProfile,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/coderGateway";
 
 const isLinkAccess = Schema.is(AuthMcpClientAccess);
 

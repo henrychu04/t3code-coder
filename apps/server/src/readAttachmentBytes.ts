@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Attachments live in the Linux workspace.
 import type { FileHandle } from "node:fs/promises";
 
-import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@t3tools/contracts";
+import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@t3tools/contracts/chatAttachment";
 
 /** Bounds allocation and reads even if another workspace process grows the opened file. */
 export async function readAttachmentBytes(

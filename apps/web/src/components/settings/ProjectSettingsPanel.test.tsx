@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { Cause } from "effect";
+import * as Cause from "effect/Cause";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { Input } from "../ui/input";
 const mocks = vi.hoisted(() => ({

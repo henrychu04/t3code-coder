@@ -8,15 +8,14 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as RpcGroup from "effect/rpc/RpcGroup";
+import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { VcsRenameThreadBranchError } from "@t3tools/contracts/git";
+import { OrchestrationV2GetThreadProjectionError } from "@t3tools/contracts/orchestrationV2";
 import {
-  CommandId,
   CoderWsRpcGroup,
-  OrchestrationV2GetThreadProjectionError,
   OrchestrationThreadTranscriptTooLargeError,
-  ThreadId,
-  VcsRenameThreadBranchError,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc";
 import { sanitizeBranchFragment } from "@t3tools/shared/git";
 
 import { makeServeAsset } from "./coderAssets.ts";

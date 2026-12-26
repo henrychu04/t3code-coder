@@ -8,7 +8,8 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 
 import type { CoderHelperConnection } from "@t3tools/coder-cli/helperConnection";
-import { CODER_ASSET_BODY_CHUNK_BYTES, WS_METHODS } from "@t3tools/contracts";
+import { CODER_ASSET_BODY_CHUNK_BYTES } from "@t3tools/contracts/coderAssets";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 
 import {

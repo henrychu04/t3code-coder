@@ -4,18 +4,31 @@ import {
   type McpServerConfig,
   type McpServerTransport,
   type McpServerVariable,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentTools";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { isWebUrl } from "@t3tools/shared/url";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 
+import { type ArgumentRow, commandArgumentsEqual, newArgumentRow } from "./argumentRows.ts";
 import type { AtomCommandResult } from "./state/runtime.ts";
-import type { McpServerCommands } from "./toolsSettings.ts";
+import {
+  projectMcpServerConfigs,
+  saveMcpServerPatch,
+  type McpServerCommands,
+} from "./toolsSettings.ts";
 
 /** What the form was opened for: a new server, a saved one, or one from an agent's own config. */
 export type McpServerFormMode =
   | { readonly kind: "add" }
-  | { readonly kind: "edit"; readonly name: string; readonly config: McpServerConfig }
+  | {
+      readonly kind: "edit";
+      readonly name: string;
+      readonly config: McpServerConfig;
+      /** Set for one project's own server; the environment's otherwise. */
+      readonly projectId?: ProjectId | undefined;
+    }
   | { readonly kind: "import"; readonly name: string; readonly server: AgentMcpServer };
 
 /** An environment variable or header being edited. */
@@ -32,9 +45,8 @@ export interface McpServerDraft {
   readonly name: string;
   readonly kind: "stdio" | "http";
   readonly command: string;
-  /** One argument per line, so an argument can hold spaces. */
-  readonly args: string;
-  /** The saved arguments, kept exactly while the text above is unchanged. */
+  readonly args: ReadonlyArray<ArgumentRow>;
+  /** The saved arguments, kept exactly while the rows above say the same. */
   readonly savedArgs?: ReadonlyArray<string>;
   readonly url: string;
   readonly variables: ReadonlyArray<McpVariableDraft>;
@@ -48,6 +60,17 @@ export const newVariableDraft = (): McpVariableDraft => ({
   value: "",
   sensitive: true,
 });
+
+/** The saved servers the form's belongs with: a project's own, or the environment's. */
+export const siblingServers = (settings: ServerSettings | null, mode: McpServerFormMode) =>
+  mode.kind === "edit" && mode.projectId !== undefined
+    ? projectMcpServerConfigs(settings, mode.projectId)
+    : (settings?.mcpServers ?? {});
+
+export const EVERY_AGENT_NOTE = msg(
+  "Claude Code and Codex in this workspace get it, and Kilo Code too if it runs a command.",
+);
+export const PROJECT_AGENTS_NOTE = msg("Only agents working in this project get it.");
 
 export function initialDraft(mode: McpServerFormMode): McpServerDraft {
   switch (mode.kind) {
@@ -82,7 +105,7 @@ export function draftOf(name: string, transport?: McpServerTransport): McpServer
     name,
     kind: transport?.type ?? "stdio",
     command: transport?.type === "stdio" ? transport.command : "",
-    args: transport?.type === "stdio" ? transport.args.join("\n") : "",
+    args: transport?.type === "stdio" ? transport.args.map((arg) => newArgumentRow(arg)) : [],
     ...(transport?.type === "stdio" ? { savedArgs: transport.args } : {}),
     url: transport?.type === "http" ? transport.url : "",
     variables,
@@ -186,6 +209,14 @@ function variableOf(serverName: string, variable: McpVariableDraft): McpServerVa
   };
 }
 
+/** A row left blank isn't an argument, but a saved server can have an empty one. */
+function argumentsOf({ args, savedArgs }: McpServerDraft): ReadonlyArray<string> {
+  const values = args.map(({ value }) => value);
+  return savedArgs !== undefined && commandArgumentsEqual(values, savedArgs)
+    ? savedArgs
+    : values.filter((value) => value.trim().length > 0);
+}
+
 /** The config to save. `previous` is the server being edited or imported: its switch carries over. */
 export function draftConfig(
   draft: McpServerDraft,
@@ -198,11 +229,7 @@ export function draftConfig(
       ? {
           type: "stdio",
           command: draft.command.trim(),
-          // Lines can't hold an empty argument or a line break, so untouched ones stay as saved.
-          args:
-            draft.savedArgs !== undefined && draft.args === draft.savedArgs.join("\n")
-              ? draft.savedArgs
-              : draft.args.split("\n").filter((arg) => arg.trim().length > 0),
+          args: argumentsOf(draft),
           env: variables,
         }
       : {
@@ -234,5 +261,6 @@ export async function saveServerDraft(
         ? { enabled: mode.server.sources.some((source) => source.disabled !== true) }
         : undefined,
   );
-  return { name, config, result: await save({ mcpServers: { [name]: config } }) };
+  const projectId = mode.kind === "edit" ? mode.projectId : undefined;
+  return { name, config, result: await save(saveMcpServerPatch(name, config, projectId)) };
 }
