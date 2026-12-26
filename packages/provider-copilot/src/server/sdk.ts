@@ -714,6 +714,8 @@ function parseCopilotVersion(output: string): string | null {
 
 // Coder: a workspace launcher's startup banner, as for Codex (`startupPreambleMaxBytes`).
 const STARTUP_PREAMBLE_MAX_BYTES = 16 * 1024;
+// Coder: room for the first header itself, which can arrive split after a banner of that size.
+const FIRST_HEADER_MAX_BYTES = 64;
 
 /**
  * Coder: drops what a workspace-managed `copilot` launcher prints on stdout before the first
@@ -727,8 +729,11 @@ function dropStartupPreamble(stdout: NodeStream.Readable): NodeStream.Readable {
         if (pending === undefined) return done(null, chunk);
         pending = Buffer.concat([pending, chunk]);
         const start = pending.toString("latin1").search(/Content-Length: *\d+\r\n/iu);
-        if (start === -1 && pending.length <= STARTUP_PREAMBLE_MAX_BYTES) return done();
-        const rest = start === -1 ? pending : pending.subarray(start);
+        if (start === -1 && pending.length < STARTUP_PREAMBLE_MAX_BYTES + FIRST_HEADER_MAX_BYTES) {
+          return done();
+        }
+        const rest =
+          start === -1 || start > STARTUP_PREAMBLE_MAX_BYTES ? pending : pending.subarray(start);
         pending = undefined;
         done(null, rest);
       },

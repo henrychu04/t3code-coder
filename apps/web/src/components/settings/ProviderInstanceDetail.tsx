@@ -398,29 +398,11 @@ export function ProviderInstanceDetail({
         ) : null}
       </div>
 
-      <SettingsSection
-        title={gt`Account`}
-        hideTitle
-        className="has-[>[data-slot=settings-group]:empty]:hidden"
-      >
-        {driverOption ? (
-          <div {...inertWhenReadOnly} className={cn("empty:hidden", inertWhenReadOnly.className)}>
-            <ProviderSettingsForm
-              definition={driverOption}
-              part="signIn"
-              value={instance.config}
-              idPrefix={`provider-instance-${instanceId}`}
-              onChange={(config) => onUpdate(withProviderConfig(instance, config))}
-            />
-          </div>
-        ) : null}
-      </SettingsSection>
-
+      {/* Coder: no Account section; no carried provider has sign-in fields or accounts here. */}
       <SettingsSection title={gt`Launch settings`} {...inertWhenReadOnly}>
         {driverOption ? (
           <ProviderSettingsForm
             definition={driverOption}
-            part="launch"
             value={instance.config}
             idPrefix={`provider-instance-${instanceId}`}
             onChange={(config) => onUpdate(withProviderConfig(instance, config))}

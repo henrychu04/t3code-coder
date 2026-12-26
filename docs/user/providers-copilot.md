@@ -10,8 +10,9 @@ updates it only when you choose to.
 1. Install the CLI in the Coder workspace, usually through its template, so `copilot` is on the
    workspace's `PATH`.
 2. If Copilot is not signed in there yet, sign in from a workspace terminal (see below).
-3. Open **Settings → Providers**, enable **GitHub Copilot**, and refresh the provider. Set
-   **Command** if `copilot` is not on `PATH`.
+3. Open **Settings → Providers → Add provider**, choose **GitHub Copilot**, and select **Add
+   provider**. Set **Advanced → Command** first if `copilot` is not on `PATH`. If GitHub Copilot is
+   already listed, turn it on there.
 
 ## Sign in
 

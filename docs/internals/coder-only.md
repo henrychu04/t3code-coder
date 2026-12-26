@@ -1590,7 +1590,8 @@ checks that every name here still exists and that every modified upstream file i
   `state/runtime.ts` has no `queryConnectionAtoms` (#59475): a successful resume probe publishes no
   new connection state here, so no query refetches for it.
 - `state/server.ts` (client-runtime) and the web provider list stay limited to the helper's methods
-  and the five drivers (`isCoderProviderDriver`); `providerClients.ts` registers only those, and the
+  and the five drivers (`isCoderProviderDriver`, shared `coderProviders.ts`: a driver missing there shows
+  in the composer, but picking its model does nothing); `providerClients.ts` registers only those, and the
   Add provider dialog shows all five with no "Show more" fold or ACP Registry search (#25753).
 - `ProviderSettingsPanel`'s `ProviderInstanceRow` passes no ACP sign-in, managed Codex runtime, or
   provider setup section (`ProviderInstanceDetail` gets `acpProjects` for Kilo Code's native
@@ -1640,7 +1641,8 @@ checks that every name here still exists and that every modified upstream file i
   environment variables, ACP registry, or usage-limit sources (`settingsSearch.ts` has no "ChatGPT
   account" term, #44547); Source Control appends GitLab workspace status; update checks and the health interval do not mention model catalog updates.
 - `ProviderSettingsPanel.tsx`, `ProviderInstanceDetail.tsx`, and `ProviderSettingsForm.tsx` keep the
-  plain value and `SecretInput` for secret fields (no secret sources).
+  plain value and `SecretInput` for secret fields (no secret sources). There is no Account section,
+  and the form takes no `part`: no carried provider has sign-in fields or accounts there.
 - Client-runtime's provider settings modules (#62888), which upstream shares with mobile, carry what
   the web page uses: `providerInstanceSettings.ts` has no managed policy, sign-in, account setup,
   managed ACP binaries, or session scopes; there is no `providerEnvironmentVariables.ts` (no variable

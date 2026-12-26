@@ -113,8 +113,7 @@ interface ProviderSettingsFormProps {
   readonly idPrefix: string;
   /** Returning whether the change was saved shows it beside the field. */
   readonly onChange: (nextConfig: Record<string, unknown> | undefined) => SaveResult;
-  /** Only the fields that decide how it signs in, or only the others. All without it. */
-  readonly part?: "signIn" | "launch" | undefined;
+  // Coder: no `part`; no carried provider has sign-in fields to show apart from the others.
   // Coder: secret providers are not carried, so there is no `environmentId` for a secret-source
   // picker and a `SettingsSecretValue` field keeps the plain `SecretInput` (#27746).
 }
@@ -355,14 +354,10 @@ export function ProviderSettingsForm({
   value,
   idPrefix,
   onChange,
-  part,
 }: ProviderSettingsFormProps) {
   const resolve = useMessages();
-  const fields = deriveProviderSettingsFields(definition, value ?? {}, resolve).filter(
-    (field) => part === undefined || (field.signIn === true) === (part === "signIn"),
-  );
+  const fields = deriveProviderSettingsFields(definition, value ?? {}, resolve);
   const isLocalAcp =
-    part !== "signIn" &&
     definition.driverKind === "acpRegistry" &&
     readProviderConfigString(value, "source") === "local";
 

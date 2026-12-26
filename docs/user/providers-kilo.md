@@ -11,8 +11,8 @@ Kilo Code runs only in the workspace; T3 Coder never installs it or asks for its
    the workspace's `PATH`.
 2. Run `kilo` once in a workspace terminal and finish the sign-in or API-key setup you normally
    use. Kilo Code keeps it in its own workspace configuration.
-3. Open **Settings → Providers**, enable Kilo Code, and refresh the provider. To add another
-   instance, select **Add provider** and choose **Kilo Code**.
+3. Open **Settings → Providers → Add provider**, choose **Kilo Code**, and select **Add
+   provider**. If Kilo Code is already listed, turn it on there.
 
 A workspace can connect with Kilo Code alone; the other providers are optional.
 
@@ -25,7 +25,7 @@ refresh the provider. T3 Coder has no Kilo Code sign-in or sign-out of its own.
 ## Models and options
 
 The model picker lists the models Kilo Code reports. If it reports none, or hides some, add your
-own model IDs under **Custom models** in the instance settings.
+own model IDs with **Models → Add custom model** in the instance settings.
 
 Other settings Kilo Code offers, such as reasoning effort or its mode, appear in the composer's
 model options menu like they do for the other providers. Kilo Code's own plan and build modes
