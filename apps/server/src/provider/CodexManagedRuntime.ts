@@ -4,7 +4,7 @@
  *
  * @module provider/CodexManagedRuntime
  */
-import type { CodexSettings } from "@t3tools/contracts";
+import type { CodexSettings } from "@t3tools/contracts/settings";
 
 export interface CodexEffectiveRuntime {
   readonly config: CodexSettings;

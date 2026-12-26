@@ -1,19 +1,20 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  SERVER_SETTINGS_DEFAULTS_DIGEST,
   ServerConfig,
   type ServerConfig as ServerConfigType,
   ServerConfigStreamEvent,
   type ServerConfigStreamEvent as ServerConfigStreamEventType,
   ServerProvider,
-  WS_METHODS,
   compactProviderModelCapabilities,
+} from "@t3tools/contracts/server";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  SERVER_SETTINGS_DEFAULTS_DIGEST,
   diffServerSettingsWire,
   encodeSparseServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
   KEYBINDINGS_DEFAULTS_DIGEST,

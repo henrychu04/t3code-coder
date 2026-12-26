@@ -6,11 +6,13 @@ import {
   type ProviderSettingsFormControl,
   type ProviderSettingsFormOption,
   type ProviderSettingsFormSchemaAnnotation,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 import { mSource, msg, type M, type Msg } from "gt-i18n";
 
 // Coder: no secret references; a secret field keeps its plain stored value.
+import { type ArgumentRow, newArgumentRow } from "./argumentRows.ts";
+
 export type SettingsFormDefinition = Pick<ProviderClientDefinition, "settingsSchema"> & {
   readonly driverKind?: ProviderClientDefinition["driverKind"];
 };
@@ -352,7 +354,6 @@ export function deriveProviderSettingsFields(
     });
 }
 
-let commandArgumentDraftId = 0;
 /**
  * Editable rows seeded from a configured value. `seen` is the value the rows
  * were last reconciled against; `lastPublished` is what the rows last sent to
@@ -383,17 +384,12 @@ export function reconcileRowsDraft<V, R>(
   return { rows: echo ? draft.rows : toRows(incoming), seen: incoming, lastPublished: undefined };
 }
 
-export const makeCommandArgumentDraftRow = (value: string) => ({
-  id: `provider-argument-${commandArgumentDraftId++}`,
-  value,
-});
-
 // A reseed keeps the id of the next unclaimed row with the same value, so another tab's edit
 // does not remount a row mid-typing and drop what it holds. A value that lost copies remounts:
 // nothing says which copy went, so a deleted row's unfinished edit must not land on a survivor.
 export function toCommandArgumentRows(
   args: ReadonlyArray<string>,
-  previousRows: ReadonlyArray<{ readonly id: string; readonly value: string }> = [],
+  previousRows: ReadonlyArray<ArgumentRow> = [],
 ) {
   const count = (values: ReadonlyArray<string>, value: string) =>
     values.filter((candidate) => candidate === value).length;
@@ -404,12 +400,8 @@ export function toCommandArgumentRows(
   return args.map((value) => {
     const match = unclaimed.findIndex((row) => row.value === value);
     const [previous] = match < 0 ? [] : unclaimed.splice(match, 1);
-    return previous === undefined ? makeCommandArgumentDraftRow(value) : { id: previous.id, value };
+    return previous === undefined ? newArgumentRow(value) : { id: previous.id, value };
   });
-}
-
-export function commandArgumentsEqual(left: ReadonlyArray<string>, right: ReadonlyArray<string>) {
-  return left.length === right.length && left.every((argument, index) => argument === right[index]);
 }
 
 export function configuredCommandArgs(value: unknown) {

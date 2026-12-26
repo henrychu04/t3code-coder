@@ -1,6 +1,6 @@
 // Forwards a dev server the thread's agent or terminals started to this computer as a normal saved
 // port-forward rule, the same shape Settings → Port forwarding edits.
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useCallback } from "react";
 
 import {

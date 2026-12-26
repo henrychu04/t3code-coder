@@ -9,14 +9,13 @@ import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   IDLE_COMPACTION_MODES,
   type IdleCompactionMode,
   globalIdleCompaction,
-  ProviderDriverKind,
-  type ProviderInstanceId,
   type SidebarProjectGroupingMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import {
   DEFAULT_UNIFIED_SETTINGS,
   type DiffLayout,

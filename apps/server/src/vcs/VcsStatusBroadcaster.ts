@@ -22,9 +22,11 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 import type {
-  GitManagerServiceError,
   // Coder: lightweight sidebar ref status uses the existing Coder RPC contract.
   VcsRefStatusStreamEvent,
+} from "@t3tools/contracts/git";
+import type {
+  GitManagerServiceError,
   VcsStatusInput,
   VcsBranchStatus,
   VcsStatusLocalResult,
@@ -33,8 +35,8 @@ import type {
   VcsStatusResult,
   VcsStatusStreamEvent,
   VcsStatusSubscriptionInput,
-} from "@t3tools/contracts";
-import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
+import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@t3tools/contracts/settings";
 import { mergeGitStatusParts } from "@t3tools/shared/git";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { routineSpan, withoutRoutineSpans } from "@t3tools/shared/observability";

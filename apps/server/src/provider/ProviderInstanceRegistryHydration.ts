@@ -1,12 +1,14 @@
 import {
   defaultInstanceIdForDriver,
-  providerInstanceConfigEnabledFlag,
-  resolveProviderInstanceEnabled,
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
   type ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
+import {
+  providerInstanceConfigEnabledFlag,
+  resolveProviderInstanceEnabled,
   ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as SqlClient from "effect/sql/SqlClient";

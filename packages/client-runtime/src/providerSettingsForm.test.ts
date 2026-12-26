@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { makeProviderSettingsSchema, ProviderDriverKind, TrimmedString } from "@t3tools/contracts";
+import { TrimmedString } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { makeProviderSettingsSchema } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 
 import { providerClients } from "./providerClients.ts";

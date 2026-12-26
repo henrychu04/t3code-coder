@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type { RepositoryIdentity } from "@t3tools/contracts";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as NodePtyAdapter from "./terminal/NodePtyAdapter.ts";

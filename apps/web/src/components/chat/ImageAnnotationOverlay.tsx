@@ -5,7 +5,8 @@ import {
   strokeBounds,
   type StrokeGeometry,
 } from "~/lib/annotationStroke";
-import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@t3tools/contracts";
+// Coder: the browser annotation geometry lives in preview without desktop IPC.
+import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@t3tools/contracts/preview";
 import { resolveEventKeys } from "@t3tools/shared/keybindingMatching";
 import { useGT } from "gt-react";
 import { EraserIcon, MoveUpRightIcon, PencilIcon, TypeIcon, Undo2Icon } from "lucide-react";

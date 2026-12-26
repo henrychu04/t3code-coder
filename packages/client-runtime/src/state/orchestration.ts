@@ -1,12 +1,11 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationGetTurnDiffResult } from "@t3tools/contracts/checkpointDiff";
 import {
   ORCHESTRATION_V2_WS_METHODS,
-  WS_METHODS,
-  type EnvironmentId,
-  type ThreadId,
   type OrchestrationV2ThreadLinkMetadata,
-  type OrchestrationGetTurnDiffResult,
   type OrchestrationV2GetTurnItemInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Record from "effect/Record";
@@ -14,7 +13,7 @@ import * as Request from "effect/Request";
 import * as RequestResolver from "effect/RequestResolver";
 import * as Stream from "effect/Stream";
 import * as Struct from "effect/Struct";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import {
   applyCommandOutputFrame,

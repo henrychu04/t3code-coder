@@ -1,11 +1,11 @@
 import { errorDisplayMessage } from "./errors/translatable.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import {
   secretRequestPageUrl,
-  type OrchestrationV2TurnItem,
   type SecretRequestAnswerInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/secretRequest";
 import {
   formatComposerContextHref,
   markdownLinkExclusionRanges,

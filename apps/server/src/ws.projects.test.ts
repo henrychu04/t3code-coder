@@ -8,16 +8,11 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  CoderWsRpcGroup,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  WS_METHODS,
-  type OrchestrationProjectShell,
-  type OrchestrationV2ThreadShell,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { CoderWsRpcGroup, WS_METHODS } from "@t3tools/contracts/rpc";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ProcessRunner from "./processRunner.ts";

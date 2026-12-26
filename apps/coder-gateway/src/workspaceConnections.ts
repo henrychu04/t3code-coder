@@ -2,7 +2,10 @@
 // oxlint-disable effecttsgo/global-error-in-effect-failure -- Coder: connection errors reach the settings UI by message.
 // oxlint-disable effecttsgo/any-unknown-in-error-context -- Coder: coder ssh and helper errors are untyped in coder-cli.
 // oxlint-disable effecttsgo/unknown-in-effect-catch -- Coder: start-is-current checks rethrow the conflict error unchanged.
-import type { WorkspaceDiagnosticEvent, WorkspaceDiagnosticPhase } from "@t3tools/contracts";
+import type {
+  WorkspaceDiagnosticEvent,
+  WorkspaceDiagnosticPhase,
+} from "@t3tools/contracts/coderGateway";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";

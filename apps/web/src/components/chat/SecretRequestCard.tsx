@@ -1,4 +1,4 @@
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import {
   secretRequestAnswerInput,
   secretRequestDisplay,
@@ -16,7 +16,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT, useMessages } from "gt-react";
 import {
   ArrowUpRightIcon,
@@ -181,7 +182,7 @@ function PendingSecretRequestForm(props: {
     if (result._tag === "Success") return;
     setValues(typed);
     if (!isAtomCommandInterrupted(result)) {
-      pipe(
+      Function.pipe(
         squashAtomCommandFailure(result),
         (failure) => secretRequestFailureMessage(failure, messages),
         setError,

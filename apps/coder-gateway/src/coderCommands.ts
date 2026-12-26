@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/global-date -- Coder: formats Coder's build deadline from `coder list` JSON synchronously.
 // oxlint-disable effecttsgo/global-error-in-effect-failure -- Coder: a cancelled connection fails with the message the settings UI shows.
 // oxlint-disable effecttsgo/global-json-in-effect -- Coder: parses `coder` CLI JSON output; the caller treats a parse failure as unavailable.
-import type { DiscoveredCoderWorkspace } from "@t3tools/contracts";
+import type { DiscoveredCoderWorkspace } from "@t3tools/contracts/coderGateway";
 import * as Effect from "effect/Effect";
 
 import type { CoderInvocation } from "@t3tools/coder-cli/command";

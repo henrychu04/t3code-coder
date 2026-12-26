@@ -25,17 +25,14 @@ import {
 } from "lucide-react";
 // Coder: context-menu items are a local browser type; there is no desktop bridge contract.
 import type { ContextMenuItem } from "../localApiTypes";
-import {
-  TerminalProcessChangedError,
-  type TerminalWriteInput,
-  type ProviderInstanceId,
-  type ResolvedKeybindingsConfig,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { TerminalProcessChangedError, type TerminalWriteInput } from "@t3tools/contracts/terminal";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -106,7 +103,7 @@ import {
 } from "../appearanceFonts";
 import { isPressMove } from "~/lib/pressPointer";
 
-import { AuthOrchestrationOperateScope, AuthTerminalOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
 import { readEnvironmentScope } from "../state/session";
 import { useEnvironmentScope } from "../state/session";
 const MIN_DRAWER_HEIGHT = 180;

@@ -1,8 +1,5 @@
-import type {
-  PullRequestActor,
-  PullRequestComment,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+import type { PullRequestActor, PullRequestComment } from "@t3tools/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 
 // Coder: the comment rules the web uses; upstream's `filterPullRequestActivity` is mobile-only.
 interface ActivityFilter {

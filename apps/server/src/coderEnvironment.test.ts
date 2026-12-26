@@ -1,5 +1,5 @@
 // Coder: the helper's capability set must account for every upstream capability.
-import { ExecutionEnvironmentCapabilities } from "@t3tools/contracts";
+import { ExecutionEnvironmentCapabilities } from "@t3tools/contracts/environment";
 import { describe, expect, it } from "vite-plus/test";
 
 import { CODER_ENVIRONMENT_CAPABILITIES, CODER_OMITTED_CAPABILITIES } from "./coderEnvironment.ts";

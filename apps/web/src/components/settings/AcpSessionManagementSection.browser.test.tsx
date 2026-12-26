@@ -1,15 +1,10 @@
 // Coder: only the native session list and import are carried, so the deletion, provider
 // configuration, and logout cases are not.
-import {
-  AcpRegistryOperationError,
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type ServerProvider,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AcpRegistryOperationError } from "@t3tools/contracts/acpRegistry";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 

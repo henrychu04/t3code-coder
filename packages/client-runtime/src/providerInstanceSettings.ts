@@ -1,19 +1,21 @@
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  DEFAULT_SERVER_SETTINGS,
   defaultInstanceIdForDriver,
-  type ProjectId,
-  type ProjectSettingsOverrides,
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   ProviderInstanceId,
   type ProviderInstanceMutation,
+} from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  type ProjectSettingsOverrides,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
-  type ServerProvider,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { mSource, msg, type M } from "gt-i18n";
 
 import {

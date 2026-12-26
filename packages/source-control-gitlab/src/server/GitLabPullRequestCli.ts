@@ -12,7 +12,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { resolvePullRequestAuthorFilter, VcsProcessExitError } from "@t3tools/contracts";
+import { resolvePullRequestAuthorFilter } from "@t3tools/contracts/pullRequest";
+import { VcsProcessExitError } from "@t3tools/contracts/vcs";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import type {
   PullRequestAction,
@@ -37,7 +38,7 @@ import type {
   PullRequestConversationThread,
   PullRequestReviewVerdict,
   PullRequestReviewerCandidateList,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 
 import * as GitLabCli from "./GitLabCli.ts";
 import {

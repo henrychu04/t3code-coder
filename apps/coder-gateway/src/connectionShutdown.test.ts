@@ -11,7 +11,7 @@ import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import * as Scope from "effect/Scope";
 import * as Exit from "effect/Exit";
-import { EnvironmentId, TrimmedNonEmptyString } from "@t3tools/contracts";
+import { EnvironmentId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import type { CoderHelperConnection } from "@t3tools/coder-cli/helperConnection";
 import { makeLocalCoderGateway } from "./server.ts";
 for (const kind of ["forward", "helper"] as const) {

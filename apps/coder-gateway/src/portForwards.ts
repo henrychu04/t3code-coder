@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/global-error-in-effect-failure -- Coder: port-forward errors reach the settings UI by message.
 // oxlint-disable effecttsgo/any-unknown-in-error-context -- Coder: coder port-forward process errors are untyped in coder-cli.
-import type { DiscoveredCoderWorkspace } from "@t3tools/contracts";
+import type { DiscoveredCoderWorkspace } from "@t3tools/contracts/coderGateway";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";

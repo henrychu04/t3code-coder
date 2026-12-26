@@ -1,28 +1,33 @@
 import type { ModelPreferences } from "@t3tools/contracts/settings";
+import type { McpServerName, McpServerProjectOverride } from "@t3tools/contracts/agentTools";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
+} from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
   defaultInstanceIdForDriver,
-  globalIdleCompaction,
-  type IdleCompactionMode,
-  isProviderAvailable,
-  isProviderCheckoutInvestigationCapable,
-  resolveProjectProviderInstanceEnabled,
-  isProviderTextGenerationCapable,
-  type McpServerName,
-  type McpServerProjectOverride,
-  type ModelSelection,
-  type ProjectId,
-  type ProjectScopedServerSettingKey,
-  ProjectSettingsOverrides,
   ProviderDriverKind,
   ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
+import {
+  isProviderAvailable,
+  isProviderCheckoutInvestigationCapable,
+  isProviderTextGenerationCapable,
   type ServerProvider,
+} from "@t3tools/contracts/server";
+import {
+  globalIdleCompaction,
+  type IdleCompactionMode,
+  resolveProjectProviderInstanceEnabled,
+  type ProjectScopedServerSettingKey,
+  ProjectSettingsOverrides,
   ServerSettings,
   type ServerSettingsPatch,
   withIdleCompaction,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -416,6 +421,7 @@ export function applyServerSettingsPatch(
     usageModelAliases: usageModelAliasesPatch,
     mcpServers: mcpServersPatch,
     removeProjectMcpServer,
+    setProjectMcpServer: projectMcpServer,
     setAgentMcpServerOff,
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
@@ -687,12 +693,14 @@ export function applyServerSettingsPatch(
     providerHealthRefreshInterval: resolvedBackgroundActivity.providerHealthRefreshInterval,
     backgroundActivityProfile: resolvedBackgroundActivity.profile,
   };
-  const nextWithReplacements = removeProjectMcpServer
+  const projectServer =
+    projectMcpServer ?? (removeProjectMcpServer && { ...removeProjectMcpServer, server: null });
+  const nextWithReplacements = projectServer
     ? setProjectMcpServer(
         updated,
-        removeProjectMcpServer.projectId,
-        removeProjectMcpServer.name,
-        null,
+        projectServer.projectId,
+        projectServer.name,
+        projectServer.server,
       )
     : updated;
   if (!selectionPatch) {

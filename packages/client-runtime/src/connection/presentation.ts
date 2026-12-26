@@ -1,5 +1,5 @@
 // Coder: every connection is a gateway target, so its address is the gateway URL.
-import type { ServerConfig } from "@t3tools/contracts";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 

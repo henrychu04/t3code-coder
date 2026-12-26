@@ -18,7 +18,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 import { WebSocket } from "ws";
-import { EnvironmentId, TrimmedNonEmptyString } from "@t3tools/contracts";
+import { EnvironmentId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 
 import {
   buildCoderHelperInvocation,

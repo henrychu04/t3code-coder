@@ -1,6 +1,6 @@
 import { useBroadcastMode } from "~/hooks/useBroadcastMode";
 import { ThemeEditorHost } from "../components/settings/ThemeEditorHost";
-import type { ServerConfig, ServerLifecycleWelcomePayload } from "@t3tools/contracts";
+import type { ServerConfig, ServerLifecycleWelcomePayload } from "@t3tools/contracts/server";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   Outlet,

@@ -1,18 +1,19 @@
+import { McpServerName } from "@t3tools/contracts/agentTools";
+import { ProjectId, SecretRef, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import {
+  OrchestratorMcpEnvironmentTarget,
+  OrchestratorMcpFailure,
+} from "@t3tools/contracts/orchestratorMcp";
 import {
   BackgroundActivityProfile,
   BackgroundActivityProfileSelection,
-  ExecutionEnvironmentDescriptor,
-  McpServerName,
-  OrchestratorMcpEnvironmentTarget,
-  OrchestratorMcpFailure,
-  ProjectId,
   ServerSettings,
-  SecretRef,
   ServerSettingsPatch,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 // Coder: the environment descriptor comes from the Linux Coder workspace.
 import * as CoderEnvironment from "../../../coderEnvironment.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";

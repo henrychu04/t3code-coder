@@ -1,10 +1,7 @@
 // Upstream's useRightPanelSurfaceClose. Coder: there are no browser surfaces, so no preview
 // session closes with a surface and no agent-controlled browser asks first.
-import {
-  AuthOrchestrationOperateScope,
-  AuthTerminalOperateScope,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useClosedViewStore } from "../closedViewStore";

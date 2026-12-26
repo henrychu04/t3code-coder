@@ -1,5 +1,5 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueListCursors,
   IssueListEntry,
   IssueListProjectError,
@@ -7,8 +7,8 @@ import type {
   IssueListSort,
   IssueScopeRef,
   IssueTrackerSummary,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
+import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 
 import { mergeIssueListPage } from "./state/issues.ts";
 import { sourceControlClients } from "./sourceControlClients.ts";

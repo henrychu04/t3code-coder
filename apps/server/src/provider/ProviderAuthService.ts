@@ -5,6 +5,7 @@
  *
  * @module provider/ProviderAuthService
  */
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   ProviderSetupError,
   type ChatGptReconnectProfile,
@@ -12,8 +13,7 @@ import {
   type ProviderAuthRespondInput,
   type ProviderAuthStartInput,
   type ProviderAuthState,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerSetup";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

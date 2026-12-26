@@ -10,7 +10,7 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   type ChatAttachment,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
 import { detectImageMimeType } from "@t3tools/shared/imageSignature";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

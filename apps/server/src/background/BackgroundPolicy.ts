@@ -1,7 +1,7 @@
 // Coder: VCS polling is already scoped to browser subscription demand. With no
 // client activity leases or host power monitor, scope, opportunistic, and host work are
 // always allowed; the workspace server runs only while the gateway holds its helper.
-import type { BackgroundScope } from "@t3tools/contracts";
+import type { BackgroundScope } from "@t3tools/contracts/background";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

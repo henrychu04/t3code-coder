@@ -1,4 +1,5 @@
-import type { ClaudeSettings, ProviderRuntimeModeLimitReason } from "@t3tools/contracts";
+import type { ProviderRuntimeModeLimitReason } from "@t3tools/contracts/server";
+import type { ClaudeSettings } from "@t3tools/contracts/settings";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";

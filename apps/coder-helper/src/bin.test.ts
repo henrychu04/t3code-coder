@@ -8,7 +8,8 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { CODER_HELPER_INFO_METHOD, CODER_HELPER_PROTOCOL_VERSION } from "@t3tools/coder-cli/rpc";
-import { ORCHESTRATION_V2_WS_METHODS, WS_METHODS } from "@t3tools/contracts";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 
 function makeNdjsonReader(stream: NodeJS.ReadableStream): () => Promise<unknown> {
   const queued: Array<unknown> = [];

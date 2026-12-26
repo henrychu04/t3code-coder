@@ -5,7 +5,7 @@
  *
  * @module provider/EventNdjsonLogger
  */
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type * as Effect from "effect/Effect";
 
 const MAX_RECORD_CHARACTERS = 64 * 1024;

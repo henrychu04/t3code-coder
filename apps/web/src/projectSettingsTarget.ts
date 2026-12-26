@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type ScopedProjectRef } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 
 export function projectSettingsTarget(project: { environmentId: EnvironmentId; id: ProjectId }) {
   return {

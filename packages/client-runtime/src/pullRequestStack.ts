@@ -1,5 +1,6 @@
 // Coder: only saved stack navigation is shared with the web.
-import type { PullRequestRef, PullRequestStack, ThreadPullRequestLink } from "@t3tools/contracts";
+import type { PullRequestRef, PullRequestStack } from "@t3tools/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 
 /** Saved membership supplies navigation while offline, never revisions for a merge. */
 export function savedPullRequestStack(

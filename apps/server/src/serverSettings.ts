@@ -1,29 +1,30 @@
+import type { McpServerName, McpServerProjectOverride } from "@t3tools/contracts/agentTools";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProjectScript } from "@t3tools/contracts/project";
 import {
-  DEFAULT_SERVER_SETTINGS,
-  type McpServerName,
-  type McpServerProjectOverride,
-  ModelSelection,
-  ProjectId,
-  ProjectScript,
-  PROVIDER_DISPLAY_NAMES,
-  keepUnknownOverrideKeys,
-  ProjectSettingsOverrides,
   type ProviderInstanceConfig,
   type ProviderInstanceMutation,
   defaultInstanceIdForDriver,
   isProviderDriverKind,
   ProviderDriverKind,
   ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
+import type { SecretReference } from "@t3tools/contracts/secretReference";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  keepUnknownOverrideKeys,
+  ProjectSettingsOverrides,
   resolveProviderInstanceEnabled,
   ResponseStreamingMode,
   ServerSettings,
   ServerSettingsError,
-  type ServerSettingsPatch,
   globalIdleCompaction,
-  isSecretReference,
-  type SecretReference,
   withIdleCompaction,
-} from "@t3tools/contracts";
+  type ServerSettingsPatch,
+} from "@t3tools/contracts/settings";
+import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -87,7 +88,9 @@ export {
 } from "@t3tools/shared/serverSettings";
 
 const encodeServerSettings = Schema.encodeEffect(ServerSettings);
+const encodeSparseServerSettings = Schema.encodeUnknownEffect(ServerSettings);
 const encodeServerSettingsJson = Schema.encodeUnknownEffect(fromJsonStringPretty(ServerSettings));
+const encodeUnknownJson = Schema.encodeUnknownEffect(fromJsonStringPretty(Schema.Unknown));
 const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 
 const textEncoder = new TextEncoder();
@@ -504,15 +507,8 @@ const PersistedServerSettings = Schema.Struct({
 });
 const decodeSettingsFileJsonExit = Schema.decodeUnknownExit(fromLenientJson(Schema.Unknown));
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(PersistedServerSettings);
-// Coder: no managed policy (#27197), so nothing sits between parsing and decoding.
-const decodeServerSettingsJsonExit = (raw: string) => {
-  const parsed = decodeSettingsFileJsonExit(raw);
-  return Exit.isFailure(parsed)
-    ? parsed
-    : decodePersistedServerSettingsExit(
-        readInstanceBinaryPaths(readMcpServerSnippets(parsed.value)),
-      );
-};
+const decodeProviderInstanceIdExit = Schema.decodeUnknownExit(ProviderInstanceId);
+// Coder: no managed policy overlay between parsing and decoding.
 const LegacyProviderSettingsJson = fromLenientJson(
   Schema.Struct({
     providers: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
@@ -586,6 +582,125 @@ function readMcpServerSnippets(file: unknown): unknown {
         )
       : projects,
   });
+}
+
+const PROVIDER_INSTANCE_MAP_KEYS = [
+  "providerInstances",
+  "providerModelPreferences",
+  "textGenerators",
+] as const;
+type ProviderInstanceMapKey = (typeof PROVIDER_INSTANCE_MAP_KEYS)[number];
+type SkippedRawEntries = ReadonlyArray<readonly [string, unknown]>;
+
+interface SkippedProviderInstances {
+  readonly ids: ReadonlyArray<string>;
+  readonly topLevel: ReadonlyArray<readonly [ProviderInstanceMapKey, SkippedRawEntries]>;
+  readonly projectProviderInstances: ReadonlyArray<readonly [string, SkippedRawEntries]>;
+}
+
+const EMPTY_SKIPPED_PROVIDER_INSTANCES: SkippedProviderInstances = {
+  ids: [],
+  topLevel: [],
+  projectProviderInstances: [],
+};
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  Predicate.isObject(value) && !Array.isArray(value);
+
+function filterValidProviderInstanceKeys(
+  record: unknown,
+  skippedIds: Set<string>,
+): { readonly value: unknown; readonly skipped: SkippedRawEntries } {
+  if (!isPlainRecord(record)) return { value: record, skipped: [] };
+  const kept: Array<readonly [string, unknown]> = [];
+  const skipped: Array<readonly [string, unknown]> = [];
+  for (const entry of Object.entries(record)) {
+    if (Exit.isSuccess(decodeProviderInstanceIdExit(entry[0]))) {
+      kept.push(entry);
+    } else {
+      skippedIds.add(entry[0]);
+      skipped.push(entry);
+    }
+  }
+  return skipped.length === 0
+    ? { value: record, skipped: [] }
+    : { value: Object.fromEntries(kept), skipped };
+}
+
+/** Drops invalid `ProviderInstanceId` keys so one bad entry does not discard the whole file. */
+function skipInvalidProviderInstances(file: unknown): {
+  readonly file: unknown;
+  readonly skipped: SkippedProviderInstances;
+} {
+  if (!isPlainRecord(file)) return { file, skipped: EMPTY_SKIPPED_PROVIDER_INSTANCES };
+  const skippedIds = new Set<string>();
+  const topLevel: Array<readonly [ProviderInstanceMapKey, SkippedRawEntries]> = [];
+  const nextFile: Record<string, unknown> = { ...file };
+  for (const key of PROVIDER_INSTANCE_MAP_KEYS) {
+    const filtered = filterValidProviderInstanceKeys(file[key], skippedIds);
+    if (filtered.skipped.length > 0) {
+      nextFile[key] = filtered.value;
+      topLevel.push([key, filtered.skipped]);
+    }
+  }
+  const projectProviderInstances: Array<readonly [string, SkippedRawEntries]> = [];
+  if (isPlainRecord(file.projectSettingsOverrides)) {
+    const nextProjects = Object.fromEntries(
+      Object.entries(file.projectSettingsOverrides).map(([projectId, overrides]) => {
+        if (!isPlainRecord(overrides)) return [projectId, overrides];
+        const filtered = filterValidProviderInstanceKeys(overrides.providerInstances, skippedIds);
+        if (filtered.skipped.length === 0) return [projectId, overrides];
+        projectProviderInstances.push([projectId, filtered.skipped]);
+        return [projectId, { ...overrides, providerInstances: filtered.value }];
+      }),
+    );
+    if (projectProviderInstances.length > 0) nextFile.projectSettingsOverrides = nextProjects;
+  }
+  if (skippedIds.size === 0) return { file, skipped: EMPTY_SKIPPED_PROVIDER_INSTANCES };
+  return {
+    file: nextFile,
+    skipped: { ids: [...skippedIds], topLevel, projectProviderInstances },
+  };
+}
+
+function mergeSkippedEntries(
+  existing: unknown,
+  skipped: SkippedRawEntries,
+): Record<string, unknown> {
+  const base = isPlainRecord(existing) ? existing : {};
+  return Object.fromEntries([
+    ...Object.entries(base),
+    ...skipped.filter(([id]) => !Object.hasOwn(base, id)),
+  ]);
+}
+
+/** Re-attaches skipped raw entries on write so migrations and saves do not erase them. */
+function restoreSkippedProviderInstances(
+  encoded: unknown,
+  skipped: SkippedProviderInstances,
+): unknown {
+  if (skipped.ids.length === 0 || !isPlainRecord(encoded)) return encoded;
+  const next: Record<string, unknown> = { ...encoded };
+  for (const [key, entries] of skipped.topLevel) {
+    next[key] = mergeSkippedEntries(next[key], entries);
+  }
+  if (skipped.projectProviderInstances.length > 0) {
+    const mergedProjects = new Map<string, unknown>(
+      Object.entries(
+        isPlainRecord(next.projectSettingsOverrides) ? next.projectSettingsOverrides : {},
+      ),
+    );
+    for (const [projectId, entries] of skipped.projectProviderInstances) {
+      const existing = mergedProjects.get(projectId);
+      const overrides = isPlainRecord(existing) ? existing : {};
+      mergedProjects.set(projectId, {
+        ...overrides,
+        providerInstances: mergeSkippedEntries(overrides.providerInstances, entries),
+      });
+    }
+    next.projectSettingsOverrides = Object.fromEntries(mergedProjects);
+  }
+  return next;
 }
 
 /** Drivers read `config.binaryPath` only, so one written beside `driver` moves into `config`. */
@@ -906,10 +1021,20 @@ const make = Effect.gen(function* () {
   );
 
   const writeSettingsAtomically = Effect.fnUntraced(
-    function* (settings: ServerSettings) {
-      const sparseSettingsJson = yield* encodeServerSettingsJson(
-        stripDefaultServerSettings(settings, DEFAULT_SERVER_SETTINGS) ?? {},
-      );
+    function* (
+      settings: ServerSettings,
+      skippedProviderInstances: SkippedProviderInstances = EMPTY_SKIPPED_PROVIDER_INSTANCES,
+    ) {
+      const sparseSettings = stripDefaultServerSettings(settings, DEFAULT_SERVER_SETTINGS) ?? {};
+      const sparseSettingsJson =
+        skippedProviderInstances.ids.length === 0
+          ? yield* encodeServerSettingsJson(sparseSettings)
+          : yield* encodeUnknownJson(
+              restoreSkippedProviderInstances(
+                yield* encodeSparseServerSettings(sparseSettings),
+                skippedProviderInstances,
+              ),
+            );
 
       return yield* writeFileStringAtomically({
         filePath: settingsPath,
@@ -981,10 +1106,19 @@ const make = Effect.gen(function* () {
     let legacyProviders: Readonly<Record<string, unknown>> | undefined;
     let legacySourceControl: Parameters<typeof migrateLegacySourceControlSettings>[1] = {};
     let parseFailure = Option.none<unknown>();
+    let skippedProviderInstances = EMPTY_SKIPPED_PROVIDER_INSTANCES;
 
     if (yield* readConfigExists) {
       const raw = yield* readRawConfig;
-      const decoded = decodeServerSettingsJsonExit(raw);
+      const parsed = decodeSettingsFileJsonExit(raw);
+      const sanitized = Exit.isFailure(parsed)
+        ? parsed
+        : Exit.succeed(skipInvalidProviderInstances(parsed.value));
+      const decoded = Exit.isFailure(sanitized)
+        ? sanitized
+        : decodePersistedServerSettingsExit(
+            readInstanceBinaryPaths(readMcpServerSnippets(sanitized.value.file)),
+          );
       const legacySettings = decodeLegacyProviderSettingsJsonExit(raw);
       if (legacySettings._tag === "Success") {
         legacyProviders = legacySettings.value.providers;
@@ -1015,6 +1149,16 @@ const make = Effect.gen(function* () {
         }
       } else {
         settings = decoded.value;
+        if (Exit.isSuccess(sanitized)) skippedProviderInstances = sanitized.value.skipped;
+        if (skippedProviderInstances.ids.length > 0) {
+          yield* Effect.logWarning("skipped invalid provider instance keys in settings.json", {
+            path: settingsPath,
+            skippedCount: skippedProviderInstances.ids.length,
+            instanceIds: skippedProviderInstances.ids
+              .slice(0, 20)
+              .map((id) => (id.length > 128 ? `${id.slice(0, 125)}...` : id)),
+          });
+        }
       }
     }
     // Settings saved by a server that kept the mode in `compactIdleThreads` move
@@ -1118,12 +1262,12 @@ const make = Effect.gen(function* () {
       (settingsFileTrusted && legacyProviders !== undefined) ||
       hasLegacySourceControl
     ) {
-      yield* writeSettingsAtomically(migrated);
+      yield* writeSettingsAtomically(migrated, skippedProviderInstances);
       for (const move of sourceControlMigration.secretMoves) {
         yield* secretStore.remove(move.from).pipe(Effect.ignore);
       }
     }
-    return { settings: migrated, parseFailure };
+    return { settings: migrated, parseFailure, skippedProviderInstances };
   });
 
   const settingsCache = yield* Cache.makeWith((_key: typeof cacheKey) => loadSettingsFromDisk, {
@@ -1432,7 +1576,7 @@ const make = Effect.gen(function* () {
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
-        const { settings: current, parseFailure } = yield* reloadSettings;
+        const { settings: current, parseFailure, skippedProviderInstances } = yield* reloadSettings;
         if (Option.isSome(parseFailure)) {
           return yield* new ServerSettingsError({
             settingsPath,
@@ -1457,7 +1601,9 @@ const make = Effect.gen(function* () {
               yield* rollbackSecretChanges;
               return yield* Effect.failCause(materializedExit.cause);
             }
-            const writeExit = yield* Effect.exit(writeSettingsAtomically(next));
+            const writeExit = yield* Effect.exit(
+              writeSettingsAtomically(next, skippedProviderInstances),
+            );
             if (Exit.isFailure(writeExit)) {
               yield* rollbackSecretChanges;
               return yield* Effect.failCause(writeExit.cause);
@@ -1465,6 +1611,7 @@ const make = Effect.gen(function* () {
             yield* Cache.set(settingsCache, cacheKey, {
               settings: next,
               parseFailure: Option.none(),
+              skippedProviderInstances,
             });
             materialized = {
               source: next,

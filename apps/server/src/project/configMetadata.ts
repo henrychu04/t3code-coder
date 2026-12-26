@@ -2,11 +2,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as Schema from "effect/Schema";
-import {
-  PROJECT_CONFIG_MAX_BYTES,
-  T3ProjectFile,
-  type ProjectGetConfigResult,
-} from "@t3tools/contracts";
+import { PROJECT_CONFIG_MAX_BYTES } from "@t3tools/contracts/project";
+import { T3ProjectFile, type ProjectGetConfigResult } from "@t3tools/contracts/t3ProjectFile";
 
 /**
  * Coder: return only fields Coder honors. Project icons never come from repository paths, and

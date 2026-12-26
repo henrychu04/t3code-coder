@@ -2,16 +2,16 @@
 import type * as NodeHttp from "node:http";
 
 import type { CoderHelperConnection } from "@t3tools/coder-cli/helperConnection";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
 import {
   CODER_ASSET_BODY_CHUNK_BYTES,
   CODER_ASSET_IF_NONE_MATCH_MAX_LENGTH,
   CODER_ASSET_ORIGIN_MAX_LENGTH,
   CODER_ASSET_SEC_FETCH_MAX_LENGTH,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type CoderServeAssetInput,
   type CoderWriteRequestBodyInput,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/coderAssets";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 

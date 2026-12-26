@@ -1,4 +1,4 @@
-import type { ProviderInstanceEnvironmentVariable } from "@t3tools/contracts";
+import type { ProviderInstanceEnvironmentVariable } from "@t3tools/contracts/providerInstance";
 import type { ProviderEnvironmentField } from "@t3tools/provider-core/client";
 
 type Environment = ReadonlyArray<ProviderInstanceEnvironmentVariable>;

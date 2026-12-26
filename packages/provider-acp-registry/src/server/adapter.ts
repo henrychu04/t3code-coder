@@ -3,7 +3,10 @@
 // carried, and T3 tools reach the agent over the workspace file bridge rather than a
 // self-invoked MCP bridge.
 import { extractAcpSubagentSessionEvent } from "./subagentSessions.ts";
-import { defaultInstanceIdForDriver, ProviderDriverKind } from "@t3tools/contracts";
+import {
+  defaultInstanceIdForDriver,
+  ProviderDriverKind,
+} from "@t3tools/contracts/providerInstance";
 import { readCustomModelEntries } from "@t3tools/shared/model";
 import type { AcpRegistrySettings } from "../settings.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";

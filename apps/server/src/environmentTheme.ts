@@ -14,7 +14,7 @@ import {
   EnvironmentThemeId,
   environmentThemeFileHasColors,
   THEME_CSS_MAX_LENGTH,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
 import { UNPUBLISHABLE_THEME_IDS } from "@t3tools/shared/themePalettes";
 import { readConfigMetadata } from "./project/configMetadata.ts";
 import * as Context from "effect/Context";

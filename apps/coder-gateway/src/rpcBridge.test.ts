@@ -146,6 +146,45 @@ test("translates browser request ids for the helper and restores them in respons
   });
 });
 
+test("forwards a failed live stream and accepts a fresh subscription on the same session", async () => {
+  await withBridge(async ({ bridge, helper }) => {
+    const transport = fakeTransport();
+    const session = await Effect.runPromise(bridge.attach(transport));
+    const subscribe = () =>
+      Effect.runPromise(
+        session.receive({
+          _tag: "Request",
+          id: 7,
+          tag: "test.stream",
+          payload: {},
+          headers: [],
+        }),
+      );
+    await subscribe();
+    const first = (helper.sent[0] as { id: string }).id;
+    const exit = {
+      _tag: "Failure",
+      cause: [{ _tag: "Fail", error: { _tag: "LiveStreamBufferError" } }],
+    };
+    helper.emit({ _tag: "Exit", requestId: first, exit });
+    await eventually(() =>
+      assert.deepEqual(transport.messages, [{ _tag: "Exit", requestId: 7, exit }]),
+    );
+    await subscribe();
+    const second = (helper.sent[1] as { id: string }).id;
+    assert.notEqual(second, first);
+    helper.emit({ _tag: "Chunk", requestId: second, values: ["replayed"] });
+    await eventually(() =>
+      assert.deepEqual(transport.messages[1], {
+        _tag: "Chunk",
+        requestId: 7,
+        values: ["replayed"],
+      }),
+    );
+    await Effect.runPromise(session.close);
+  });
+});
+
 test("refuses the gateway-only hub methods from the browser", async () => {
   await withBridge(async ({ bridge, helper }) => {
     const session = await Effect.runPromise(bridge.attach(fakeTransport()));

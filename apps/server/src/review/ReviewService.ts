@@ -10,14 +10,12 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as NodeZlib from "node:zlib";
 
+import { GitCommandError } from "@t3tools/contracts/git";
 import {
-  GitCommandError,
   MAX_REVIEW_DIFF_FILE_BYTES,
   ReviewDiffFileTooLargeError,
   type ReviewDiffFileChunkInput,
   type ReviewDiffFileChunkResult,
-  VcsRepositoryDetectionError,
-  VcsUnsupportedOperationError,
   type ReviewBranchCommitsInput,
   type ReviewBranchCommitsResult,
   type ReviewDiffFileContentsInput,
@@ -28,7 +26,8 @@ import {
   type ReviewDiffPreviewError,
   type ReviewDiffPreviewInput,
   type ReviewDiffPreviewResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/review";
+import { VcsRepositoryDetectionError, VcsUnsupportedOperationError } from "@t3tools/contracts/vcs";
 
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";

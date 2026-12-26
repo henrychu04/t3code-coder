@@ -1,8 +1,6 @@
-import {
-  AgentToolsListError,
-  GitCommandError,
-  OrchestrationDispatchCommandError,
-} from "@t3tools/contracts";
+import { AgentToolsListError } from "@t3tools/contracts/agentTools";
+import { GitCommandError } from "@t3tools/contracts/git";
+import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -30,31 +28,42 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { rpcInitialItems } from "./rpcInitialItems.ts";
+import type { ApplicationStoredEvent } from "@t3tools/contracts/applicationEvent";
 import {
-  CommandId,
-  WorkflowRequestError,
-  type GitActionProgressEvent,
-  type GitManagerServiceError,
-  type GitRunStackedActionInput,
-  type GitRunStackedActionResult,
+  AssetWorkspaceContextNotFoundError,
+  AssetWorkspaceContextResolutionError,
+  SOURCE_CONTROL_MEDIA_ASSET,
+} from "@t3tools/contracts/assets";
+import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
   OrchestrationGetFullThreadDiffError,
-  OrchestrationSearchThreadsError,
+  OrchestrationGetTurnDiffError,
+} from "@t3tools/contracts/checkpointDiff";
+import { type FilesystemBrowseFailure, FilesystemBrowseError } from "@t3tools/contracts/filesystem";
+import type {
+  GitActionProgressEvent,
+  GitManagerServiceError,
+  GitRunStackedActionInput,
+  GitRunStackedActionResult,
+} from "@t3tools/contracts/git";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import {
   OrchestrationV2SearchThreadError,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2ThreadProjection,
-  OrchestrationGetTurnDiffError,
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2DispatchCommandError,
   OrchestrationV2GetShellSnapshotError,
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2ThreadLaunchError,
-  type DiscoveredLocalServerList,
-  type OrchestrationProjectShell,
   type OrchestrationV2GetArchivedShellSnapshotInput,
   type OrchestrationV2ShellSnapshot,
   OrchestrationV2ShellStreamItem,
   type OrchestrationV2ThreadStreamItem,
-  type ApplicationStoredEvent,
+} from "@t3tools/contracts/orchestrationV2";
+import type { DiscoveredLocalServerList } from "@t3tools/contracts/preview";
+import {
   type ProjectEntriesFailure,
   type ProjectFileFailure,
   type ProjectFileOperation,
@@ -65,33 +74,32 @@ import {
   ProjectSearchEntriesError,
   ProjectWriteFileError,
   ProjectMutationError,
+} from "@t3tools/contracts/project";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import {
   type CompactServerConfig,
-  type ResolvedKeybindingsConfig,
-  SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig as ClientServerConfig,
   type ServerConfigStreamEvent,
   type ServerDirectEndpoint,
   type ServerLifecycleStreamEvent,
   type ServerProvider,
-  type ServerSettings as ContractServerSettings,
   compactProviderModelCapabilities,
-  diffServerSettingsWire,
-  encodeSparseServerSettings,
   serverConfigSnapshotDigest,
   serverConfigSnapshotUnchangedEvent,
   serverProviderCheckStamps,
   serverProviderDeltas,
-  type FilesystemBrowseFailure,
-  FilesystemBrowseError,
-  AssetWorkspaceContextNotFoundError,
-  AssetWorkspaceContextResolutionError,
-  SOURCE_CONTROL_MEDIA_ASSET,
-  ThreadId,
-  type TerminalMetadataStreamEvent,
-  type PullRequestRef,
-  WS_METHODS,
-} from "@t3tools/contracts";
-import { RpcGroup } from "effect/rpc";
+} from "@t3tools/contracts/server";
+import {
+  SERVER_SETTINGS_DEFAULTS_DIGEST,
+  type ServerSettings as ContractServerSettings,
+  diffServerSettingsWire,
+  encodeSparseServerSettings,
+} from "@t3tools/contracts/settings";
+import type { TerminalMetadataStreamEvent } from "@t3tools/contracts/terminal";
+import { OrchestrationSearchThreadsError } from "@t3tools/contracts/threadSearch";
+import { WorkflowRequestError } from "@t3tools/contracts/workflow";
+import * as RpcGroup from "effect/rpc/RpcGroup";
 
 import { isNetworkPath } from "@t3tools/shared/path";
 import { issueAssetUrl } from "./assets/AssetAccess.ts";
@@ -220,7 +228,7 @@ import * as SourceControlRateLimit from "@t3tools/source-control-core/server/Sou
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 // Coder: the helper's group, its Coder services, and the fork-only methods.
-import { CoderWsRpcGroup } from "@t3tools/contracts";
+import { CoderWsRpcGroup } from "@t3tools/contracts/rpc";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import * as CoderEnvironment from "./coderEnvironment.ts";
 import * as CoderRuntimeStartup from "./serverRuntimeStartup.ts";

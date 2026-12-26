@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 // Coder: context-menu types are the browser's local API types (`contracts/ipc.ts` is cut).
 import type { ContextMenuItem } from "~/localApiTypes";
 import {

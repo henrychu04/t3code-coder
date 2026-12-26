@@ -1,13 +1,10 @@
-import {
-  AuthMcpClientAccess,
-  CODER_RPC_FRAME_MAX_BYTES,
-  EnvironmentId,
-  OrchestrationV2LinkedSender,
-  OrchestratorMcpFailure,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@t3tools/contracts";
+import { AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
+import { CODER_RPC_FRAME_MAX_BYTES } from "@t3tools/contracts/coderAssets";
+import { OrchestrationV2LinkedSender } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";

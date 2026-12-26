@@ -8,11 +8,11 @@ import {
   CoderHubRequest,
   type CoderHubLink,
 } from "@t3tools/coder-cli/rpc";
-import {
-  type CoderProfileConfig,
-  type CoderWorkspaceLinkProfile,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+import type {
+  CoderProfileConfig,
+  CoderWorkspaceLinkProfile,
+} from "@t3tools/contracts/coderGateway";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";

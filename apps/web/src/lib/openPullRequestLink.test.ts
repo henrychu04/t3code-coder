@@ -5,7 +5,7 @@ import {
   findProjectOnChangeRequestHost,
 } from "@t3tools/client-runtime/change-request-links";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { RepositoryIdentity } from "@t3tools/contracts";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 
 import { gitLabMergeRequestBrowserUrl } from "./openPullRequestLink";
 

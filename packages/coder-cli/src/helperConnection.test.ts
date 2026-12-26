@@ -10,12 +10,8 @@ import * as NodePath from "node:path";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ServerSettings,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+import { EnvironmentId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS, ServerSettings } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";

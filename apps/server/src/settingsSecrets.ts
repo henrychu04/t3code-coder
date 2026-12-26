@@ -1,16 +1,17 @@
+import { EasDeviceHostConfig, SimlockDeviceHostConfig } from "@t3tools/contracts/device";
+import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
 import {
   AntigravitySettings,
   ClaudeSettings,
   CodexSettings,
-  EasDeviceHostConfig,
-  type ProviderInstanceConfig,
   type ServerSettings,
-  type SettingsSecretValue,
-  SimlockDeviceHostConfig,
   UsageLimitSourceConfig,
-  isSecretReference,
   secretSettingsFields,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
+import {
+  type SettingsSecretValue,
+  isSecretReference,
+} from "@t3tools/contracts/settingsSecretValue";
 import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
 import { piClient } from "@t3tools/provider-pi/client";
 import {

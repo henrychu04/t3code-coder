@@ -1,9 +1,5 @@
-import {
-  EnvironmentId,
-  MessageId,
-  OrchestrationMessageContext,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

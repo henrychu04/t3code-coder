@@ -1,20 +1,15 @@
 // Coder: upstream's welcome-wizard import step, offered from Settings → Providers. The wizard
 // itself is not carried. The helper scans only the workspace's own Claude Code, Codex, and Pi
 // session stores and imports their history over its stdio RPC.
-import type {
-  AgentSessionProjectCandidate,
-  EnvironmentId,
-  ProjectId,
-  ScopedProjectRef,
-} from "@t3tools/contracts";
+import type { AgentSessionProjectCandidate } from "@t3tools/contracts/agentSessions";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
-import {
-  AgentSessionSource,
-  AuthOrchestrationOperateScope,
-  CommandId,
-  ProviderDriverKind,
-} from "@t3tools/contracts";
+import { AgentSessionSource } from "@t3tools/contracts/agentSessions";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";

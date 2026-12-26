@@ -1,5 +1,6 @@
 import { providerRuntimeModeLimitMessage } from "@t3tools/client-runtime/contract-labels";
-import type { ProviderRuntimeModeLimit, RuntimeMode } from "@t3tools/contracts";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@t3tools/contracts/server";
 import { mSource, msg, type Msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import {

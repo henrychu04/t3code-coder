@@ -33,7 +33,7 @@ import {
   subscribeCoderWorkspaceNetwork,
   type CoderWorkspaceNetworkState,
 } from "./workspaceNetwork";
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import { CoderContext, CoderForwardsContext, type CoderForwardsValue } from "./coderContext";
 
 export interface CoderContextValue {
