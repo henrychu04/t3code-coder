@@ -16,8 +16,8 @@ export const AcpRegistrySettings = makeProviderSettingsSchema(
     commandPath: TrimmedString.pipe(
       Schema.withDecodingDefault(Effect.succeed("kilo")),
       Schema.annotateKey({
-        title: "Kilo executable",
-        description: "Kilo Code executable on the workspace PATH, or its absolute path.",
+        title: "Command",
+        description: "Program to run, as a name or a full path.",
         providerSettingsForm: { placeholder: "kilo", clearWhenEmpty: "omit" },
       }),
     ),

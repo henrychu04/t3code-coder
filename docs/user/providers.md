@@ -124,7 +124,7 @@ Additional provider instances let a workspace expose another Codex, Claude, Pi, 
 identity, or configuration without replacing the default. The same settings experience is used
 for every provider, while each provider shows only the choices it supports.
 
-For a second Claude instance, choose **Add provider** and set **CLAUDE_CONFIG_DIR path** to a
+For a second Claude instance, choose **Add provider** and set **Config folder** to a
 separate directory such as `~/.claude_personal`. Leave it empty for the default directory.
 Keep `HOME` unchanged so system keychain paths stay intact.
 
@@ -132,6 +132,8 @@ The Models section also lets you add, edit, and remove custom model IDs, give th
 and configure the controls exposed for those models. Existing custom model IDs remain valid
 without conversion. These definitions are stored in the selected workspace; they do not install
 a model or grant access to one that the workspace provider cannot use.
+
+A mark beside each setting shows when it is saved, or offers **Try again** when it was not.
 
 These settings change how T3 Coder uses software and state already present in the workspace. They
 do not install a provider, perform login, or copy provider state to the local computer.

@@ -1,3 +1,4 @@
+import { scopedIdleCompaction } from "@t3tools/client-runtime/provider-advanced";
 import { NotificationSettings } from "./NotificationSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
@@ -49,7 +50,6 @@ import {
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useClientSettings, useUpdatePrimarySettings } from "~/hooks/useSettings";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
-import { scopedIdleCompaction } from "./scopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
@@ -1798,9 +1798,9 @@ export function ThreadsSettingsPanel() {
     DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection ?? null,
   );
   const textGenerationModelDisabledReason = useScopedModelDisabledReason(
+    "textGenerationModelSelection",
     settings,
     textGenerationModelInstanceEntries,
-    true,
   );
   const mixedAddProjectBaseDirectory = useScopedSettingsMixed(["addProjectBaseDirectory"]);
   const mixedTextGenerationModel = useScopedSettingsMixed(["textGenerationModelSelection"]);

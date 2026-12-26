@@ -9,6 +9,7 @@ const ENTRY_FIXED_BYTES = 62;
 const SHA1_BYTES = 20;
 const MODE_TYPE_MASK = 0o170000;
 const MODE_DIRECTORY = 0o040000;
+const MODE_GITLINK = 0o160000;
 const FLAG_ASSUME_VALID = 0x8000;
 const FLAG_EXTENDED = 0x4000;
 const FLAG_STAGE = 0x3000;
@@ -21,19 +22,27 @@ const ENTRY_LIST_UNSAFE_EXTENSIONS = new Set(["link", "sdir"]);
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 const encoder = new TextEncoder();
 
+export interface IndexMetadata {
+  readonly flagged: boolean;
+  readonly hasGitlinks: boolean;
+}
+
 /**
- * Whether a SHA-1 v2/v3 index has an assume-unchanged or skip-worktree entry, read without
- * `git ls-files -v`. Allows cache extensions such as `UNTR` and `FSMN` that never hold entry
- * flags; returns null for conflicts, v4, split, or sparse indexes so callers ask Git.
+ * Inspects a SHA-1 v2/v3 index without spawning Git, reporting assume-unchanged / skip-worktree
+ * flags and gitlink entries. Allows cache extensions such as `UNTR` and `FSMN` that never hold
+ * entry flags or omit entries; returns null for conflicts, v4, split, or sparse indexes so
+ * callers ask Git.
  */
-export function indexHasFlaggedEntries(bytes: Uint8Array): boolean | null {
+export function inspectIndex(bytes: Uint8Array): IndexMetadata | null {
   // Coder: only the checkpoint scans run in Linux workspaces, never clonefile restats.
   const cursor = openIndex(bytes);
   if (cursor === null) return null;
   while (cursor.index < cursor.count) {
     if (!advanceIndexEntry(cursor, false)) return null;
   }
-  return validateIndexExtensions(cursor, ENTRY_LIST_UNSAFE_EXTENSIONS) ? cursor.flagged : null;
+  return validateIndexExtensions(cursor, ENTRY_LIST_UNSAFE_EXTENSIONS)
+    ? { flagged: cursor.flagged, hasGitlinks: cursor.hasGitlinks }
+    : null;
 }
 
 /**
@@ -190,6 +199,7 @@ interface IndexCursor {
   nameStart: number;
   nameEnd: number;
   flagged: boolean;
+  hasGitlinks: boolean;
 }
 
 function openIndex(bytes: Uint8Array): IndexCursor | null {
@@ -215,15 +225,18 @@ function openIndex(bytes: Uint8Array): IndexCursor | null {
     nameStart: 0,
     nameEnd: 0,
     flagged: false,
+    hasGitlinks: false,
   };
 }
 
 function advanceIndexEntry(cursor: IndexCursor, rejectDirectory: boolean): boolean {
   const { bytes, view, version, bodyEnd, offset } = cursor;
   if (offset + ENTRY_FIXED_BYTES > bodyEnd) return false;
-  if (rejectDirectory && (view.getUint32(offset + 24) & MODE_TYPE_MASK) === MODE_DIRECTORY) {
+  const modeType = view.getUint32(offset + 24) & MODE_TYPE_MASK;
+  if (rejectDirectory && modeType === MODE_DIRECTORY) {
     return false;
   }
+  if (modeType === MODE_GITLINK) cursor.hasGitlinks = true;
   const flags = view.getUint16(offset + 60);
   if (flags & FLAG_STAGE) return false;
   if (flags & FLAG_ASSUME_VALID) cursor.flagged = true;

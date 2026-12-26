@@ -437,7 +437,7 @@ describe("waitForRevertedMessage", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it("restores the rewound message's mentions, terminal excerpts and review comments beside the existing draft", async () => {
+  it("restores the rewound message's context and reply beside the existing draft", async () => {
     const { state, projection } = projectionAtom();
     vi.spyOn(session, "readPreparedConnection").mockReturnValue({
       httpBaseUrl: "http://localhost",
@@ -472,6 +472,21 @@ describe("waitForRevertedMessage", () => {
       text: "Verify the release date.",
       diff: "+New release note",
     });
+    const reply = responseContextRecord({
+      citation: {
+        version: 1,
+        environmentId: threadRef.environmentId,
+        threadId: threadRef.threadId,
+        messageId: MessageId.make("sent-reply"),
+        text: "Earlier response",
+        start: 0,
+        end: 16,
+        prefix: "",
+        suffix: "",
+      },
+      itemId: TurnItemId.make("item:sent-reply"),
+      subagents: [],
+    });
     useComposerDraftStore.getState().addThreadContexts(threadRef, [drafted]);
     const draftPrompt = useComposerDraftStore.getState().getComposerDraft(threadRef)!.prompt;
     const sentPrompt = ensureInlineContextReferences("Review", [
@@ -489,8 +504,11 @@ describe("waitForRevertedMessage", () => {
         streaming: false,
         createdAt: "2026-03-29T00:00:10.000Z",
         updatedAt: "2026-03-29T00:00:10.000Z",
-        text: sentPrompt,
-        context: { version: 1, records: [mentioned, machine, excerpt, review] },
+        text: `${formatInlineContextReference(responseContextReference(reply))} ${sentPrompt}`,
+        context: {
+          version: 1,
+          records: [mentioned, machine, excerpt, review, reply],
+        },
       },
       environmentId: threadRef.environmentId,
       routeThreadRef: threadRef,
@@ -528,6 +546,7 @@ describe("waitForRevertedMessage", () => {
       environmentContexts: [machine],
       terminalContexts: [{ id: "excerpt", terminalId: "default", text: excerpt.text }],
       reviewComments: [{ id: "review", filePath: "notes.txt", text: review.text }],
+      replyTo: reply,
     });
   });
 

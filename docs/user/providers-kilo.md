@@ -16,7 +16,7 @@ Kilo Code runs only in the workspace; T3 Coder never installs it or asks for its
 
 A workspace can connect with Kilo Code alone; Claude Code, Codex, and Pi are optional.
 
-If `kilo` is not on the workspace's `PATH`, set **Kilo executable** to its absolute path. T3 Coder
+If `kilo` is not on the workspace's `PATH`, set **Command** to its absolute path. T3 Coder
 launches it directly with `acp`, without expanding shell expressions.
 
 If Kilo Code reports that it is not signed in, sign in to Kilo Code in a workspace terminal and

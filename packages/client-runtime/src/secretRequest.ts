@@ -11,6 +11,7 @@ import {
   markdownLinkExclusionRanges,
   toComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
+import { textDirection, type TextDirection } from "@t3tools/shared/textDirection";
 
 export type SecretRequestItem = Extract<
   OrchestrationV2TurnItem,
@@ -45,6 +46,8 @@ export interface SecretRequestInput {
   /** Key in the card's values: the field name, or "" for a request without fields. */
   readonly key: string;
   readonly label: string;
+  /** Read from the agent's own words: "(optional)" would count towards the interface language. */
+  readonly labelDirection: TextDirection | undefined;
   readonly placeholder: string;
   /** Masked, with a toggle to show it. */
   readonly secret: boolean;
@@ -61,6 +64,7 @@ export function secretRequestInputs(
       {
         key: "",
         label: item.label,
+        labelDirection: textDirection(item.label),
         placeholder: item.placeholder ?? resolve(SECRET_REQUEST_DEFAULT_PLACEHOLDER),
         secret: true,
         optional: false,
@@ -72,6 +76,7 @@ export function secretRequestInputs(
     return {
       key: field.name,
       label: optional ? resolve(msg`${{ label: field.label }} (optional)`) : field.label,
+      labelDirection: textDirection(field.label),
       placeholder: field.placeholder ?? "",
       secret: field.secret !== false,
       optional,

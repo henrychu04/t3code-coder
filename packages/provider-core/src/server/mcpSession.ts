@@ -63,7 +63,7 @@ export interface McpProviderSessionConfig {
    * bridge. `endpoint` is then the bridge directory, not an MCP URL.
    */
   readonly toolCommand?: string;
-  /** True while a delegated task this thread started will wake it with its result. */
+  /** True while a delegated task, or a pull request watch the current goal asked for, will wake this thread. */
   readonly hasPendingWake?: Effect.Effect<boolean>;
   /** The user's servers and skill switches; absent means none. */
   readonly tools?: McpProviderSessionTools;

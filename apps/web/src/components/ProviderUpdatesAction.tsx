@@ -10,8 +10,8 @@ import { useEnvironmentsWithScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import {
   getProviderUpdateRunToastView,
-  type ProviderUpdateRun,
-} from "./ProviderUpdateLaunchNotification.logic";
+  updateProvidersOn,
+} from "@t3tools/client-runtime/provider-update-all";
 import { Button } from "./ui/button";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -42,19 +42,7 @@ export function useProviderUpdates() {
   });
 
   const updateAll = async () => {
-    const runs = await Promise.all(
-      machines.flatMap(({ environmentId, label, candidates }) =>
-        candidates.map(async (candidate): Promise<ProviderUpdateRun> => ({
-          machineLabel: label,
-          driver: candidate.driver,
-          instanceId: candidate.instanceId,
-          result: await updateProvider({
-            environmentId,
-            input: { provider: candidate.driver, instanceId: candidate.instanceId },
-          }),
-        })),
-      ),
-    );
+    const runs = await updateProvidersOn(machines, updateProvider);
     const view = getProviderUpdateRunToastView(runs, m);
     if (view) {
       toastManager.add(

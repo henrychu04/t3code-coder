@@ -493,6 +493,19 @@ export const migrationEntries = [
     () => import("./Migrations/180_ScopedMessageSearchThreadTriggers.ts"),
   ],
   [181, "RefreshEscapeSearchText", () => import("./Migrations/181_RefreshEscapeSearchText.ts")],
+  [182, "WorkflowStepMessage", () => import("./Migrations/182_WorkflowStepMessage.ts")],
+  [
+    183,
+    "DeletedThreadCleanupClaims",
+    () => import("./Migrations/183_DeletedThreadCleanupClaims.ts"),
+  ],
+  [
+    184,
+    "LatestAuthoredMessageIndex",
+    () => import("./Migrations/184_LatestAuthoredMessageIndex.ts"),
+  ],
+  [185, "FewerEventIndexWrites", () => import("./Migrations/185_FewerEventIndexWrites.ts")],
+  [186, "ResumingMessageIndex", () => import("./Migrations/186_ResumingMessageIndex.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -675,9 +688,9 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   // restart then resumes after the last finished migration instead of rolling all of them back.
   const executedMigrations: Array<readonly [id: number, name: string]> = [...previewMigrations];
   yield* Effect.gen(function* () {
-    // Coder: only 139 of upstream's three scanning migrations does any work here.
+    // Coder: of upstream's scanning migrations, only 139 and 185 do any work here.
     const prefetch =
-      latestRecordedId > 0 && pending.some(([id]) => id === 139)
+      latestRecordedId > 0 && pending.some(([id]) => id === 139 || id === 185)
         ? yield* migrationPrefetch()
         : undefined;
     for (const [index, [id, name]] of pending.entries()) {

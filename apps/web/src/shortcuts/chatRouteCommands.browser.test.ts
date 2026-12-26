@@ -20,7 +20,12 @@ type Match = {
 };
 
 function routerAt(matches: Match[]) {
-  const state = { matches: matches.map((match) => ({ ...match, params: match.params ?? {} })) };
+  const state = {
+    matches: matches.map((match) => ({ ...match, params: match.params ?? {} })),
+    get location() {
+      return { pathname: this.matches.at(-1)?.pathname ?? "/" };
+    },
+  };
   return {
     router: { state } as unknown as AnyRouter,
     navigate: (next: Match[]) => {

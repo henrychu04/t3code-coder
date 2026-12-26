@@ -26,10 +26,8 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { environmentSession } from "./session";
 import { reuseProvidersIgnoringCheckedAt } from "./serverProviders.logic";
-import {
-  reuseProviderUpdateCandidates,
-  type ProviderUpdateCandidate,
-} from "../components/ProviderUpdateLaunchNotification.logic";
+import { type ProviderUpdateCandidate } from "@t3tools/client-runtime/provider-update-all";
+import { reuseProviderUpdateCandidates } from "../components/ProviderUpdateLaunchNotification.logic";
 
 // Coder: the client runtime always opts into environment themes and has no usage-limit sources.
 export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {

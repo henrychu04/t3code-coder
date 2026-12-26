@@ -43,6 +43,7 @@ vi.mock("../../composerDraftStore", () => ({
   useComposerDraftStore: {
     getState: () => ({
       getDraftThreadByProjectRef: () => null,
+      draftThreadsByThreadKey: {},
       clearProjectDraftThreadId: mocks.clear,
     }),
   },
@@ -59,6 +60,9 @@ vi.mock("@tanstack/react-router", () => ({
     return null;
   },
   useNavigate: () => mocks.navigate,
+  useRouter: () => ({
+    state: { location: { pathname: "/settings/projects", search: { project: "group" } } },
+  }),
   useLocation: ({ select }: { select: (value: unknown) => unknown }) =>
     select({ pathname: "/settings/projects" }),
 }));

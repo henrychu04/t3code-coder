@@ -4,6 +4,7 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -17,6 +18,7 @@ import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestratio
 import * as Config from "./config.ts";
 import * as Workflow from "./git/GitManager.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
+import * as EventSink from "./orchestration-v2/EventSink.ts";
 import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
@@ -93,6 +95,9 @@ function fixtures(snapshot: Snapshot = emptySnapshot) {
       isPersisted: () => Effect.succeed(false),
       settle: () => Effect.void,
     }),
+    // Cleanup posts a notice when it deletes rebuildable folders; the cases here delete none.
+    Layer.mock(EventSink.EventSinkV2)({}),
+    IdAllocator.layer,
     ThreadCommandExecutor.layer,
     SqlitePersistence.layerMemory,
   );

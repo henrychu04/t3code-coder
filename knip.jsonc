@@ -281,6 +281,18 @@
     "packages/shared/src/composerContextLegacy.ts": ["exports", "nsExports"],
     "packages/shared/src/vscodeThemeImport.ts": ["exports", "nsExports"],
     "packages/terminal-ghostty/src/surface.ts": ["exports", "nsExports"],
+    // f6e88cec57 sync: mobile (cut) reads the ACP session, custom model, cite height, composer
+    // trigger, description reaction, and cutOffRun helpers; the update-everything flow (cut) reads
+    // the provider run outcomes, and cut provider pages packageFieldText and getProviderStatusKey.
+    "packages/client-runtime/src/acpSessions.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/composerEditor/triggerContinuation.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/customModelEditor.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/htmlRenderCitation.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/providerSettingsForm.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/providerStatus.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/providerUpdateAll.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/pullRequestReactions.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadHistoryMerge.ts": ["exports", "nsExports"],
   },
   "workspaces": {
     ".": {
@@ -306,7 +318,9 @@
     "packages/shared": {
       "includeEntryExports": true,
       // The source of `assets.generated.ts`, which upstream's uncarried generator bundles.
-      "entry": ["src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage}.js!"],
+      "entry": [
+        "src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage,selection}.js!",
+      ],
     },
     "packages/coder-cli": { "entry": ["src/*.test.ts"] },
     "packages/effect-codex-app-server": {

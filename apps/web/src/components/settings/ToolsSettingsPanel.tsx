@@ -797,7 +797,7 @@ function AgentMcpServerRows({
       <SettingsRow
         title={<T>No MCP servers found</T>}
         // Coder: only the carried agents' configs are read.
-        description={<T>Neither Claude nor Codex names one in its config.</T>}
+        description={<T>None of Claude, Codex, or GitHub Copilot names one in its config.</T>}
       />,
     );
   }

@@ -2,6 +2,7 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
 import type { ClosedView, ClosedViewEntry } from "./closedViewStore";
 import {
+  openPanelInPlace,
   rightPanelHostRef,
   type RightPanelSurface,
   selectThreadRightPanelState,
@@ -85,20 +86,27 @@ export function issuesSearchForRestore<S extends object>(
   };
 }
 
+/** Opens the view where it was and leaves the user in place: going there is the caller's. */
 export async function reopenClosedView(
   view: ClosedView,
   options: {
     workspaceAvailable: boolean;
   },
 ): Promise<boolean> {
-  const panels = useRightPanelStore.getState();
-  const ref = view.threadRef;
-
   // Coder: there are no browser, preview, or device surfaces to reopen.
   if (view.kind === "browser") return false;
+  return openPanelInPlace(() => reopenPanelTab(view, options.workspaceAvailable));
+}
+
+function reopenPanelTab(
+  view: Extract<ClosedView, { kind: "panel-tab" }>,
+  workspaceAvailable: boolean,
+): boolean {
+  const panels = useRightPanelStore.getState();
+  const ref = view.threadRef;
   const surface = view.surface;
   if (
-    !options.workspaceAvailable &&
+    !workspaceAvailable &&
     (surface.kind === "files" || (surface.kind === "file" && !surface.attachment))
   )
     return false;

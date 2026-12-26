@@ -48,6 +48,7 @@ import {
   asKnownContextRecord,
   fileContextReference,
   imageContextReference,
+  isResponseContextRecord,
   reviewCommentContextId,
   reviewCommentContextReference,
   reviewCommentFromRecord,
@@ -262,6 +263,7 @@ export async function rewindToMessage(input: {
         ),
       });
     }
+    const records = message.context?.records ?? [];
     const images: ComposerImageAttachment[] = [];
     const restoredFiles: ComposerFileAttachment[] = [];
     const chipsByAttachmentId = new Map<string, string>();
@@ -292,7 +294,7 @@ export async function rewindToMessage(input: {
     });
     // The sent text names attachments by their old chip ids; point those chips at the copies.
     const attachmentChips = new Map(
-      (message.context?.records ?? []).flatMap((record) => {
+      records.flatMap((record) => {
         const chip =
           (record.kind === "image" || record.kind === "file") && "attachmentId" in record
             ? chipsByAttachmentId.get(record.attachmentId)
@@ -365,6 +367,13 @@ export async function rewindToMessage(input: {
       if (restoredPrompt.includes(reviewCommentContextId(comment.id))) {
         store.addReviewComment(draftTarget, comment, { appendReference: false });
       }
+    }
+    // The reply shows above the composer, not in the text. One picked since then wins.
+    const reply = records
+      .filter(isResponseContextRecord)
+      .find((record) => message.text.includes(record.contextId));
+    if (reply && !store.getComposerDraft(draftTarget)?.replyTo) {
+      store.setReplyTo(draftTarget, reply);
     }
     store.addImages(draftTarget, images, { allowDuplicates: true });
     store.addFiles(draftTarget, restoredFiles, { allowDuplicates: true });

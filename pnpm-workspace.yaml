@@ -32,7 +32,7 @@ catalog:
   "@effect/atom-react": 4.2.0
   "@effect/openapi-generator": 4.2.0
   "@effect/platform-node": 4.2.0
-  "@effect/platform-node-shared": 4.2.0
+  "@effect/platform-node-shared": 4.2.2
   "@effect/vitest": 4.2.0
   "@legendapp/list": 3.9.0
   "@noble/hashes": 1.8.0
@@ -50,7 +50,7 @@ catalog:
   pele: ^1.8.0
   react: 19.3.0
   react-dom: 19.3.0
-  effect: 4.2.0
+  effect: 4.2.2
   jsonc-parser: 3.3.1
   lightningcss: 1.33.0
   tailwindcss: 4.3.3
@@ -61,9 +61,11 @@ catalog:
   # Markdown pipeline: the server counts find matches with the same parser the
   # web renders with, so both must resolve to one version.
   mdast-util-directive: 3.1.0
+  micromark: 4.0.2
   micromark-extension-directive: 4.0.0
   micromark-util-character: 2.1.1
   micromark-util-decode-string: 2.0.1
+  micromark-util-subtokenize: 2.1.0
   micromark-util-types: 2.0.2
   rehype-raw: 7.0.0
   rehype-sanitize: 6.0.0
@@ -93,6 +95,18 @@ overrides:
   "@vitest/browser": 5.1.2
   # Keep jsdom's optional peer consistent so Vite+ has one test-runner instance.
   "@exodus/bytes>@noble/hashes": "1.8.0"
+  # The SDK always launches the user's Copilot executable, so its bundled runtimes are unused.
+  "@microsoft/copilot-sdk>@microsoft/copilot-sdk-darwin-arm64": "-"
+  "@microsoft/copilot-sdk>@microsoft/copilot-sdk-darwin-x64": "-"
+  "@microsoft/copilot-sdk>@microsoft/copilot-sdk-linux-arm64": "-"
+  "@microsoft/copilot-sdk>@microsoft/copilot-sdk-linux-x64": "-"
+  "@microsoft/copilot-sdk>@microsoft/copilot-sdk-linuxmusl-arm64": "-"
+  "@microsoft/copilot-sdk>@microsoft/copilot-sdk-linuxmusl-x64": "-"
+  "@microsoft/copilot-sdk>@microsoft/copilot-sdk-win32-arm64": "-"
+  "@microsoft/copilot-sdk>@microsoft/copilot-sdk-win32-x64": "-"
+  # Coder: koffi loads the SDK's in-process runtime, which the fork never uses; no native binary
+  # lands on the laptop.
+  "@microsoft/copilot-sdk>koffi": "-"
   "@effect/atom-react": "catalog:"
   "@effect/platform-node": "catalog:"
   "@effect/platform-node-shared": "catalog:"
@@ -151,13 +165,15 @@ patchedDependencies:
   "@pierre/diffs@1.7.0-beta.4": patches/@pierre__diffs@1.7.0-beta.4.patch
   # The spawner takes an injected spawn function (and uses it for taskkill) so Windows launches
   # can run on worker threads: apps/server/src/process/SpawnWorker.ts.
-  "@effect/platform-node-shared@4.2.0": patches/@effect__platform-node-shared@4.2.0.patch
+  "@effect/platform-node-shared@4.2.2": patches/@effect__platform-node-shared@4.2.2.patch
   # A browser test's first tester socket can close before opening on a busy runner; the
   # reconnect then opens but the tester keeps waiting on the dead attempt and fails after 60s.
   # https://github.com/vitest-dev/vitest/issues/10166
   "@vitest/browser@5.1.2": patches/@vitest__browser@5.1.2.patch
   # Coder: lint takes the linter path `effect-tsgo` sets before resolving the dropped tsrs package.
   vite-plus@1.9.0: patches/vite-plus@1.9.0.patch
+  # The SDK spawns the CLI itself. The hook reports that process, so an agent scope can hold and reap it.
+  "@microsoft/copilot-sdk@2.0.16": patches/@microsoft__copilot-sdk@2.0.16.patch
 
 # Unmet peers fail resolution, so a pin outside a dependency's peer range is
 # caught when the lockfile changes instead of scrolling past as a warning.
@@ -206,10 +222,10 @@ minimumReleaseAgeExclude:
   - "@pierre/highlights@0.5.0"
   - "@effect/atom-react@4.2.0"
   - "@effect/openapi-generator@4.2.0"
-  - "@effect/platform-node-shared@4.2.0"
+  - "@effect/platform-node-shared@4.2.2"
   - "@effect/platform-node@4.2.0"
   - "@effect/vitest@4.2.0"
-  - effect@4.2.0
+  - effect@4.2.2
   - "@voidzero-dev/vite-plus-core@8.4.0"
   - "@voidzero-dev/vite-plus-darwin-arm64@1.9.0"
   - "@voidzero-dev/vite-plus-darwin-x64@1.9.0"

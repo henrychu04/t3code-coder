@@ -11,7 +11,7 @@ import type { ToolCallDiffTarget } from "../diffPanelStore";
 
 import { getClientSettings } from "../hooks/useSettings";
 import { isElementOfAnyWindow } from "./ownerWindow";
-import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
+import { openPanelInPlace, rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
 import { isThreadPoppedOut } from "../threadPopoutStore";
 
 /** Whether an event started in the side chat pane (`data-side-chat-pane`), which the main chat ignores. */
@@ -48,7 +48,8 @@ export function resolveThreadOpenRoute(
   if (isThreadPoppedOut(parentRef) || (fromPopout && isThreadPoppedOut(threadRef))) {
     return threadRef;
   }
-  useRightPanelStore.getState().openThread(parentRef, threadRef.threadId);
+  // The caller goes to the parent itself.
+  openPanelInPlace(() => useRightPanelStore.getState().openThread(parentRef, threadRef.threadId));
   return parentRef;
 }
 

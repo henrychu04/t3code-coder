@@ -24,6 +24,7 @@ import {
 import * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import { ACP_SESSION_MODE_OPTION_ID } from "@t3tools/provider-acp/server/sessionConfig";
 import {
+  acpRequestError,
   defaultAcpInitializeResult,
   makeFakeAcpRuntime,
   type FakeAcpRuntimeAttachment,
@@ -1107,6 +1108,58 @@ describe("AcpRegistryAdapter", () => {
         }).pipe(Effect.provide(layerTest)),
     );
 
+    it.effect.each(["config", "legacy"] as const)(
+      "keeps the current model when a %s catalog omits it",
+      (catalog) =>
+        Effect.gen(function* () {
+          const model = "current";
+          const { controller } = yield* openPicks({
+            storedModel: model,
+            turnModels: [model, model],
+            runtime:
+              catalog === "legacy"
+                ? { models: { currentModelId: model, availableModels: [] } }
+                : {
+                    configOptions: [modelOpt("model", model, false, [model])],
+                    onPrompt: (_p, _o, ctrl) =>
+                      ctrl
+                        .emitSessionUpdate({
+                          sessionUpdate: "config_option_update",
+                          configOptions: [modelOpt("model", model, false, [])],
+                        })
+                        .pipe(Effect.as(END_TURN)),
+                  },
+          });
+          assert.lengthOf(controller.prompts(), 2);
+          assert.isEmpty([...controller.configWrites(), ...controller.modelWrites()]);
+        }).pipe(Effect.provide(layerTest)),
+    );
+
+    it.effect.each(["initial", "changed"] as const)(
+      "checks %s against the last picker model after the agent withdraws the picker",
+      (next) =>
+        Effect.gen(function* () {
+          const { controller } = yield* openPicks({
+            storedModel: "initial",
+            turnModels: ["initial", next],
+            ...(next === "initial" ? { rejectedModel: next } : {}),
+            runtime: {
+              models: { currentModelId: "initial", availableModels: [] },
+              onPrompt: Effect.fn("pickers.onPrompt")(function* (_p, _o, ctrl) {
+                for (const configOptions of [[modelOpt("model", "changed")], []]) {
+                  yield* ctrl.emitSessionUpdate({
+                    sessionUpdate: "config_option_update",
+                    configOptions,
+                  });
+                }
+                return END_TURN;
+              }),
+            },
+          });
+          assert.lengthOf(controller.prompts(), next === "initial" ? 1 : 2);
+        }).pipe(Effect.provide(layerTest)),
+    );
+
     it.effect.each(["config", "legacy", "updated-config"] as const)(
       "rejects an unavailable explicit model in a %s catalog before inference",
       (catalog) => {
@@ -1384,6 +1437,34 @@ describe("AcpRegistryAdapter", () => {
       assert.isFalse(
         reg.harness.eventsOf("message.updated").some((e) => e.message.text === "nested-reply"),
       );
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("keeps the reset time when an ACP agent rejects a prompt for exceeding quota", () =>
+    Effect.gen(function* () {
+      const reg = yield* openRegistryHarness({
+        settings: "test-agent",
+        runtime: {
+          initializeResult: defaultAcpInitializeResult({ protocolVersion: 1 }),
+          onPrompt: () =>
+            Effect.fail(
+              acpRequestError({
+                code: -32003,
+                message: "Weekly limit reached",
+                data: { resetsAt: "2026-10-09T09:00:00Z" },
+              }),
+            ),
+        },
+      });
+      const { terminal } = yield* reg.thread.turn("test prompt");
+      assert.equal(terminal.status, "failed");
+      assert.deepEqual(terminal.failure, {
+        class: "usage_limit",
+        code: "-32003",
+        message: "Weekly limit reached",
+        retryable: null,
+        resetAt: "2026-10-09T09:00:00.000Z",
+      });
     }).pipe(Effect.provide(layerTest)),
   );
 
