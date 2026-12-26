@@ -1,6 +1,6 @@
 # Visual replies and MCP apps
 
-Agents can render self-contained HTML visuals (charts, diagrams, tables, image collages, mockups) and interactive MCP Apps inline in a thread, with Codex, Claude Code, Pi, and Kilo Code.
+Agents can render self-contained HTML visuals (charts, diagrams, tables, image collages, mockups) and interactive MCP Apps inline in a thread, with Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code.
 
 ## Visual replies (HTML renders)
 

@@ -14,7 +14,7 @@ Kilo Code runs only in the workspace; T3 Coder never installs it or asks for its
 3. Open **Settings → Providers**, enable Kilo Code, and refresh the provider. To add another
    instance, select **Add provider** and choose **Kilo Code**.
 
-A workspace can connect with Kilo Code alone; Claude Code, Codex, and Pi are optional.
+A workspace can connect with Kilo Code alone; the other providers are optional.
 
 If `kilo` is not on the workspace's `PATH`, set **Command** to its absolute path. T3 Coder
 launches it directly with `acp`, without expanding shell expressions.

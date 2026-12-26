@@ -13,6 +13,30 @@ import * as NodePath from "node:path";
 // and its siblings that share the stem (`project/http.ts` also covers `project/http.test.ts`). Derived from
 // `git diff --name-status <merge-base> origin/coder-only | grep ^D`.
 const DELETED_PATHS = {
+  "f6e88cec57 sync": [
+    "packages/source-control-bitbucket-data-center/",
+    // T3 Code Wrapped.
+    "apps/server/src/wrapped/",
+    "apps/web/src/components/wrapped/",
+    "apps/web/src/routes/wrapped.tsx",
+    /^apps\/web\/src\/state\/wrapped(?:Notice)?\./,
+    /^packages\/client-runtime\/src\/state\/wrapped/,
+    "packages/contracts/src/wrapped.ts",
+    /^packages\/shared\/src\/wrapped/,
+    "scripts/generate-mobile-wrapped.ts",
+    // GitHub Copilot's sign-in, usage, and plan limits; its driver is carried.
+    /^packages\/provider-copilot\/src\/server\/(?:auth|mcpSignIn|usage|usageLimits)\./,
+    // Provider settings' environment variables section, and sharing and access.
+    "apps/web/src/components/settings/ProviderEnvironmentSection.tsx",
+    "apps/web/src/components/settings/ProviderEnvironmentSection.browser.test.tsx",
+    "apps/web/src/components/settings/AccessSettingsSection.tsx",
+    "apps/web/src/components/settings/SettingsItemRow.tsx",
+    "apps/web/src/components/settings/accessEnvironments.ts",
+    "apps/web/src/hooks/useFinishedToast.ts",
+    // Client-runtime modules that only the mobile app or a cut settings page reads.
+    /^packages\/client-runtime\/src\/(?:accessSettings|cloudLink|createdPairingLinks|groupedRowDrag|machineSymbols|modelOptionMemory|providerEnvironmentVariables|providerSignIn|scopedChoice|scopedSwitch|t3ConnectState|textGenerators|threadMessageJump|usageSources)\./,
+    /^packages\/(?:effect-acp|provider-acp|provider-copilot|provider-pi|provider-testing)\/vite\.config\.ts$/,
+  ],
   "7278b14c95 sync": [
     "apps/server/scripts/fetch-expo-schema.ts",
     "apps/server/scripts/t3-sqlite-state.ts",
@@ -198,7 +222,8 @@ const DELETED_PATHS = {
     "apps/server/src/sourceControl/SourceControlSignIn.ts",
     "apps/web/src/components/settings/SourceControlHostSettings.tsx",
   ],
-  // Other provider packages: Codex, Claude Code, Pi, and Kilo Code are the only providers.
+  // Other provider packages: Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code are the only
+  // providers.
   "other provider packages": [
     "apps/server/src/provider/Drivers/antigravityUsageReader.ts",
     "apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.testkit.ts",
@@ -1375,7 +1400,7 @@ const DELETED_PATHS = {
     "apps/web/src/components/ui/discovery-list.tsx",
     /^apps\/web\/src\/lib\/(?:clientErrorReporting|telemetryFleet)\./,
     "apps/web/test/openApp.tsx",
-    /^packages\/client-runtime\/src\/(?:providerInstanceDraft|providerInstanceSaves|providerSecretForms|threadJumpHints)\./,
+    /^packages\/client-runtime\/src\/(?:providerInstanceDraft|providerSecretForms|threadJumpHints)\./,
     /^packages\/client-runtime\/src\/state\/(?:savedDrafts|triageTarget)\./,
     "packages/client-runtime/src/zip/zipTree.ts",
     "packages/contracts/src/environmentConnectHttp.ts",

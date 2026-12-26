@@ -740,9 +740,9 @@ checks that every name here still exists and that every modified upstream file i
   deletion and closes no preview sessions.
 - `attachmentStore.ts` resolves the fork's pre-upstream `<uuid>.<ext>` images as
   `legacy-<uuid>-<ext>` ids that are never claimable.
-- `provider/builtInDrivers.ts` registers only Codex, Claude, Pi, and Kilo Code, with no usage
-  driver list; `settingsSecrets.ts` reads secret fields from Pi's and the ACP Registry's client
-  definitions only; `ProviderOrchestrationAdapterInfrastructure.ts` provides only the Claude query
+- `provider/builtInDrivers.ts` registers only Codex, Claude, Copilot, Pi, and Kilo Code, with no
+  usage driver list; `settingsSecrets.ts` reads secret fields from Copilot's, Pi's, and the ACP
+  Registry's client definitions only; `ProviderOrchestrationAdapterInfrastructure.ts` provides only the Claude query
   runner and the Codex app-server factory; `ProviderInstanceRegistryHydration.ts` seeds no replay
   instance and needs no `Crypto`; `testkit/DormantProviderCapabilities.ts` keeps
   Cursor's capabilities for `CommandPolicy.test.ts`.
@@ -809,6 +809,31 @@ checks that every name here still exists and that every modified upstream file i
   `scripts/acp-mock-agent.ts` keeps `T3_ACP_COMMAND_ADVERTISEMENT_DELAY_MS` for the adapter test.
   The user guide is the fork's `docs/user/providers-kilo.md`, adapted from upstream's
   `providers-acp.md` (not carried).
+- GitHub Copilot is upstream's SDK driver (`@t3tools/provider-copilot`, kind `githubCopilot`), carried
+  since the f6e88cec57 sync. `driver.ts` starts the workspace's own `copilot` command over stdio.
+  Its seams:
+  - No sign-in, account switch, sign-out, usage, or plan limits: `auth.ts`, `usage.ts`,
+    `usageLimits.ts`, and `mcpSignIn.ts` are not carried, `client.ts` has no `signInKey`, `driver.ts`
+    reports no `usage`, `setup`, or `auth`, and `sdk.ts`'s client handle has no sign-in or quota calls.
+    `status.ts` still names the account and its plan. The texts for a signed-out Copilot name
+    `copilot login`, its `--host` form, and `COPILOT_GITHUB_TOKEN`.
+  - `copilotInstanceEnvironment` (`sdk.ts`) keeps an inherited `COPILOT_GITHUB_TOKEN`, which upstream
+    drops with `GH_TOKEN` and `GITHUB_TOKEN`: in a workspace it is the user's own Copilot setup. A
+    token in the instance's own `environment` wins. `COPILOT_HOME`, `COPILOT_GH_HOST`, and `GH_HOST`
+    pass through as upstream's, so saved, `gh`, and GitHub Enterprise Cloud logins work as they are.
+  - T3 tools are the thread's bridge command: `adapter.ts` registers only the user's own MCP servers
+    (upstream adds its `t3-code` HTTP server), and the system message carries
+    `t3ToolBridgeInstructions`. Upstream approves its own MCP server's calls; `requests.ts`'s
+    `isT3ToolCommand` approves a shell command only when it is exactly one bridge call, with nothing
+    beside it and nothing the shell would expand.
+  - No agent feedback, project commands on first use, tool approval requests, push hooks, or
+    `trackAgentProcess`, as for the other providers.
+  - No native binary: `pnpm-workspace.yaml` drops the SDK's platform packages as upstream does, and
+    also `koffi`, which only its in-process runtime loads. `apps/coder-helper/src/build.ts` replaces
+    that runtime's module with a stub (`copilotInProcessRuntimeStub`), as upstream's server build does. After a
+    sync that updates `@microsoft/copilot-sdk`, check that a fresh install holds neither.
+  - `adapter.test.ts` and `fakeCopilotSdk.ts` drop the cut cases and test the token and the bridge.
+  - The user guide is the fork's `docs/user/providers-copilot.md`, adapted from upstream's.
 - Background compaction (#53029 Claude, #52992 Codex, each behind its Labs switch) runs upstream's
   `BackgroundCompactionService.ts`; `coderServer.ts` provides `server.ts`'s
   `layerBackgroundCompactionWorker`. The CLI transport has no SDK `forkSession`, so
@@ -931,13 +956,11 @@ checks that every name here still exists and that every modified upstream file i
 - `coderServer.ts` provides upstream's `ProcessLauncher.layerServer` (#31488) in place of the
   non-blocking spawner; the helper's Node runs Effect's proxy process from inline source (#44095),
   so `apps/coder-helper/src/build.ts` bundles no launcher file. The proxy is spawned with stdin,
-  stdout and stderr ignored (`patches/@effect__platform-node-shared@4.2.0.patch`): the helper's
+  stdout and stderr ignored (`patches/@effect__platform-node-shared@4.2.2.patch`): the helper's
   stdio is its RPC transport, which an inherited fd would turn blocking and a command inheriting
   stdin would read. Upstream's #47067 (bba81027ff, taken early) ignores stdout and stderr only.
-  The same patch makes the proxy ignore `SIGHUP`: Coder 2.25 runs the helper on a remote PTY, and
-  the hangup when a killed helper's session ends reaches the proxy's process group before its
-  `disconnect` handler (#45965) can stop the helper's commands. A no-op handler rather than an ignored
-  signal, so launched commands still die of `SIGHUP` by default; tracked as an upstream bug in issue #331.
+  Upstream starts the proxy in a session of its own (#65487), so the hangup when a killed helper's
+  Coder 2.25 PTY closes cannot end it before it stops the helper's commands (issue #331).
 - `provider/ProviderHostPathWatcher.ts` (#31169: a desktop login-shell PATH that arrives after
   startup) is not carried; `ProviderRegistry.ts`'s `rebuildMissingAndRefresh` stays as upstream's.
 - Kilo Code runs text generation through upstream's explicit ACP text generation (#41289).
@@ -1565,11 +1588,11 @@ checks that every name here still exists and that every modified upstream file i
   `state/runtime.ts` has no `queryConnectionAtoms` (#59475): a successful resume probe publishes no
   new connection state here, so no query refetches for it.
 - `state/server.ts` (client-runtime) and the web provider list stay limited to the helper's methods
-  and the four drivers (`isCoderProviderDriver`); `providerClients.ts` registers only those, and the
-  Add provider dialog shows all four with no "Show more" fold or ACP Registry search (#25753).
+  and the five drivers (`isCoderProviderDriver`); `providerClients.ts` registers only those, and the
+  Add provider dialog shows all five with no "Show more" fold or ACP Registry search (#25753).
 - `ProviderSettingsPanel`'s `ProviderInstanceRow` passes no ACP sign-in, managed Codex runtime, or
   provider setup section (it passes `acpProjects` for Kilo Code's native sessions), and
-  `RemoteSessionGatedProviderSettings` grants operate access without the remote-session check.
+  `ProviderSettingsPanel.tsx` grants operate access (`operateAccess`) without the remote-session check.
 - Favorite environments (#49354) keep upstream's pin UI (`BranchToolbarEnvironmentSelector.tsx`,
   `CommandPalette.tsx`, the sidebar), but upstream stores pins in the connection catalog document,
   which the fork does not carry. client-runtime `platform/persistence.ts` adds an
@@ -1596,7 +1619,8 @@ checks that every name here still exists and that every modified upstream file i
   Coder deployments, workspaces, port forwards, and workspace links. `SettingsSidebarNav.tsx` and
   `useAvailableSettingsSearchItems.ts` take no settings scope search and have no T3 Connect sign-in,
   local backend, cloud, or WSL entries; `movedSettingsPath` never points at a cut page; Labs' Beta
-  section has no guest links, Simlock, or Fast worktree checkout row; About has no
+  section has no guest links or Simlock row, and its Fast worktree checkout row describes only the
+  prepared worktree, the half that runs on Linux; About has no
   mobile app row, Welcome page row (#33209), privacy link, or update track switch.
 - Search carries `sourceControlHostSearchItems` but not `SOURCE_CONTROL_HOST_LABELS`; the MR link
   target row lives on Diffs with GitLab search terms. Agent-credit removal applies only to GitHub
@@ -1609,15 +1633,15 @@ checks that every name here still exists and that every modified upstream file i
   resolve to its group.
 - `ProviderModelPicker.tsx` has no `ChatGptSharingControl`, inline or in the docked list footer
   (subscription plans are out of scope).
-- Providers lists only the four drivers, without sign-in, setup, managed install, per-instance
+- Providers lists only the five drivers, without sign-in, setup, managed install, per-instance
   environment variables, ACP registry, or usage-limit sources (`settingsSearch.ts` has no "ChatGPT
   account" term, #44547); Source Control appends GitLab workspace status; update checks and the health interval do not mention model catalog updates.
-- `ProviderInstanceCard.tsx`, `ProviderSettingsPanel.tsx`, and `ProviderSettingsForm.tsx` keep the
-  plain value and `SecretInput` for environment and secret fields (no secret sources).
+- `ProviderSettingsPanel.tsx`, `ProviderInstanceDetail.tsx`, and `ProviderSettingsForm.tsx` keep the
+  plain value and `SecretInput` for secret fields (no secret sources).
 - Client-runtime's provider settings modules (#62888), which upstream shares with mobile, carry what
   the web page uses: `providerInstanceSettings.ts` has no managed policy, sign-in, account setup,
-  managed ACP binaries, or session scopes; `providerEnvironmentVariables.ts` keeps two helpers and no
-  variable editor; `providerSettingsForm.ts` has no secret references; and `state/newThreadProject.ts`
+  managed ACP binaries, or session scopes; there is no `providerEnvironmentVariables.ts` (no variable
+  editor); `providerSettingsForm.ts` has no secret references; and `state/newThreadProject.ts`
   (#62732) checks no managed policy. `pullRequestActivityFilter.ts` keeps only the comment rules the
   web reads (#36318).
 - Labs' Beta section carries **Delete old tool calls** (#63120), off by default; `coderEnvironment.ts`
@@ -1634,7 +1658,7 @@ checks that every name here still exists and that every modified upstream file i
 - From the 99582d429f sync: `useSettingsSectionPrefetch.ts` (#42567) prefetches no peer links for
   Connections; `ProviderSettingsPanel.tsx`'s `readOnly` gate stands alone (no managed policy);
   `settingsSearch.ts` keeps `SETTINGS_NAV_GROUPS` (no secret-provider variant, as secret providers
-  are cut); `ProviderInstanceCard.tsx` has no `ProviderEnvironmentSection`.
+  are cut); `ProviderInstanceDetail.tsx` has no `ProviderEnvironmentSection`.
 
 ### Migrations
 
@@ -1644,7 +1668,7 @@ checks that every name here still exists and that every modified upstream file i
   feedback (108 and 121, #35871), Home Screen widgets (148 and 149, #56206 and #56597), the guest
   share index (152), the usage history index (153), and automatic provider updates (177, #62932)
   keep their IDs and create nothing. Of
-  upstream's scanning migrations, only 139 prefetches pages here. Entries
+  upstream's scanning migrations, only 139 and 185 prefetch pages here. Entries
   are `() => import()` loaders as upstream's (#57461), and the omitted ones share
   `omittedMigration`; the bundle inlines them. `CoderMigrationHistory.ts` finishes the
   fork's old renumbered registry (IDs 41–58 with the `CoderLegacy/` migrations 050 and 055) and
@@ -2159,7 +2183,7 @@ them, the file is named here.
   `server.ts`, `serverSettings.ts`, and `ws.ts`; web `ChatComposer.tsx`,
   `ComposerFooterControls.tsx`, `ModelPickerSidebar.tsx`, `ThreadAutomationsPanel.tsx`,
   `AddProviderInstanceDialog.tsx`, `LabsSettingsPanel.tsx`, `ProjectDefaultsSettings.tsx`,
-  `ProviderInstanceCard.tsx`, `ProviderSettingsForm.tsx`, `ProviderSettingsPanel.tsx`,
+  `ProviderInstanceDetail.tsx`, `ProviderSettingsForm.tsx`, `ProviderSettingsPanel.tsx`,
   `ScheduledTasksSettings.tsx`, `SettingsPanels.tsx`, `StorageSettings.tsx`, and
   `settingsLayout.tsx`; and `docs/user/install.md` and `permission-modes.md`. The later Group
   Policy template, Kiro coverage, and update mirror (#29862, #29915, #29911) are cut with it, so
@@ -2215,15 +2239,14 @@ them, the file is named here.
   (`primaryEnvironmentOnly`, `hasPrimaryEnvironment`). `AppSidebarLayout.tsx` keeps upstream's
   `showSidebar` prop, which `__root.tsx`'s minimal shell never sets, and
   `AddProviderInstanceDialog.tsx` takes no `showMoreProviders` (there is no "Show more" fold).
-- **Fast worktree checkout** (#32927). It clones new worktrees from a cached checkout with macOS
-  `clonefile`, so it never runs in a Linux workspace. `vcs/gitIndexStat.ts` carries only the index
-  flag scan that checkpoints use (#59340). Not carried: server `vcs/CheckoutCloner.ts` and
-  `worktreeCheckoutCache.ts`, the server's direct `ffi-rs` dependency, the
-  `fastWorktreeCheckout` setting and capability, `worktreeCheckoutCacheDir`, and the Labs row and
-  its search item. These carried files keep their form from before it: contracts `settings.ts` and
-  `environment.ts`; server `config.ts`, `GitManager.ts`, `GitVcsDriver.ts`, `GitVcsDriverCore.ts`,
-  and `ProviderReplayHarness.ts`; web `LabsSettingsPanel.tsx`, `settingsSearch.ts`, and
-  `useAvailableSettingsSearchItems.ts`.
+- **Cached worktree checkouts** (#32927). Upstream clones new worktrees from a cached checkout with
+  macOS `clonefile`, so that half never runs in a Linux workspace. `vcs/gitIndexStat.ts` carries only
+  the index flag scan that checkpoints use (#59340). Not carried: server `vcs/CheckoutCloner.ts` and
+  `worktreeCheckoutCache.ts`, the server's direct `ffi-rs` dependency, and
+  `worktreeCheckoutCacheDir`; server `config.ts`, `GitManager.ts`, `GitVcsDriver.ts`,
+  `GitVcsDriverCore.ts`, and `ProviderReplayHarness.ts` keep their form from before it. The
+  `fastWorktreeCheckout` setting, capability, and Labs row are carried since #56559, which prepares a
+  new thread's worktree while its first message is typed.
 - **Upstream repository tooling and CI-only checks.** Scenarios and e2e proofs (#34007, #34121):
   `.gitignore`, `AGENTS.md`, `package.json`, the app manifests, and `knip.jsonc` keep the fork's
   form. `apps/web/scripts/verify-built-boot.ts`,
@@ -2742,7 +2765,7 @@ them, the file is named here.
     startup switch in contracts `agentTools.ts` and `settings.ts` goes with the excluded MCP
     relay (#64123, `CommandRelay.ts` and `StdioCatalog.ts`). `ClaudeAdapter.ts` releases its agent
     and stops descendant tracking on exit without draining any relay (#63972).
-  - `AddProviderInstanceDialog.tsx` uses client-runtime's `newProvider.ts` for the four workspace
+  - `AddProviderInstanceDialog.tsx` uses client-runtime's `newProvider.ts` for the workspace
     drivers; upstream's `newProvider.test.ts` stays out, as it drives the cut sign-in, ACP registry,
     and secret forms. `providerUpdate.ts` and its tests omit mobile. `serverSettings.ts` and its
     tests keep invalid provider entries across saves (#62067) without managed policy or a CLI report.
@@ -2754,6 +2777,26 @@ them, the file is named here.
     suppresses update checks for every `glab` invocation (#64245), including `GitLabCliMediaFetch.ts`
     through the source control host. The desktop browser page's focus return (#64246) stays out. The
     merged page tests (#63894) use the same mock host as their fixture projects.
+- From the f6e88cec57 sync:
+  - Bitbucket Data Center, T3 Code Wrapped (server, web, and shared halves, and the `/wrapped`
+    command in `composer-logic.ts`; `t3WordmarkPath.ts` and `logoPaths.ts` stay), the GitHub
+    workflow Artifacts tab with its links
+    (`pullRequestAnchor.ts`, `PullRequestSummaryTab.tsx`), and the client-runtime modules only the
+    mobile app or a cut settings page reads.
+  - Provider settings: upstream's redesign is carried without its environment variables section
+    (`ProviderEnvironmentSection.tsx`), sign-in, or setup steps.
+  - Sharing and access: `SettingsScopeSentence.tsx` has no sentence for the access page.
+  - Read-aloud's "Read from here" in `AssistantSelectionMenu.tsx`.
+  - Trimmed to what the web imports: client-runtime `providerModels.ts`, `providerAdvanced.ts`,
+    `providerUpdateAll.ts`, and `reviewGuideTour.ts`, whose other halves serve the mobile pages.
+  - Desktop fallbacks: `useNotificationMode.ts` offers no desktop app, `useFileDownload.ts` reads
+    the file URL itself (upstream's `useFileUrl` also serves **Copy file**) and always shows progress,
+    and `markdownUrlTransform.ts` keeps no local editor links. `ui/open-popups.tsx` tells Android from
+    the user agent, as `clientMetadata.ts` is not carried.
+  - Binary project file transfer (`base64FileTransfer`, #65094), which only Add to another machine
+    sends.
+  - The ACP adapter's late end of a settled turn's tools (#64911), which only Antigravity turns on:
+    `AcpRegistryAdapter.test.ts` drops its case.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and

@@ -185,7 +185,7 @@ While the pipeline of a watched merge request runs, T3 Coder also checks it ever
 Watching wakes the agent when a check fails, required checks pass, someone else comments or reviews,
 a conflict appears, or the merge request merges or closes.
 
-No MCP setup is needed: Codex, Claude, Pi, and Kilo Code run T3 tools through a workspace command that T3 supplies
+No MCP setup is needed: Codex, Claude, GitHub Copilot, Pi, and Kilo Code run T3 tools through a workspace command that T3 supplies
 to each provider session and removes when the session stops. URLs must identify a GitLab host
 known to workspace project metadata, including when linking an MR from another repository.
 

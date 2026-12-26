@@ -8,7 +8,7 @@ Run the [Pi](https://pi.dev) coding agent installed in your Coder workspace in T
 2. Run Pi once in a workspace terminal and finish the API-key setup you normally use. Pi keeps it in the workspace's `~/.pi/agent`.
 3. Open **Settings → Providers**, enable **Pi**, and refresh. Set **Command** if `pi` isn't on the workspace's `PATH`.
 
-A workspace can connect with Pi alone; Claude Code and Codex are optional.
+A workspace can connect with Pi alone; the other providers are optional.
 
 - In **Launch arguments**, `--provider` must be paired with `--model`. Flags that alter Pi's execution mode or session selection are rejected because T3 Coder manages them.
 - Update installer-managed Pi in the workspace with `pi update`, or via your package manager (e.g. `nix profile upgrade pi`).

@@ -10,8 +10,9 @@ the update here.
 New to T3 Coder? Start with the **[user guide and index](./user/README.md)**.
 
 - [Install and first run](./user/getting-started.md)
-- [Codex, Claude Code, Pi, and Kilo Code](./user/providers.md)
+- [Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code](./user/providers.md)
 - [Pi](./user/providers-pi.md)
+- [GitHub Copilot](./user/providers-copilot.md)
 - [Kilo Code](./user/providers-kilo.md)
 - [Coder workspaces](./user/workspaces.md)
 - [Projects and threads](./user/projects-and-threads.md)
