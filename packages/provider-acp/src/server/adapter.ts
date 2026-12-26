@@ -1165,18 +1165,10 @@ interface AcpDeliveredInstructions {
 const instructionDigest = (text: string) =>
   NodeCrypto.createHash("sha256").update(text).digest("base64url");
 
-// Few states exist, so each block is built and hashed once per process instead of on every send.
-const instructionStateDigests = new Map<string, string>();
-// Coder: with the bridge text it sends, which names the thread's own tool command.
-const instructionStateDigest = (state: T3AcpInstructionState, t3ToolInstructions?: string) => {
-  const key = JSON.stringify([state, t3ToolInstructions]);
-  let digest = instructionStateDigests.get(key);
-  if (digest === undefined) {
-    digest = instructionDigest(t3AcpInstructions(state, t3ToolInstructions));
-    instructionStateDigests.set(key, digest);
-  }
-  return digest;
-};
+// Coder: hashed on each send, without upstream's per-process cache: the bridge text names the
+// thread's own tool command, so an entry would stay for every thread.
+const instructionStateDigest = (state: T3AcpInstructionState, t3ToolInstructions?: string) =>
+  instructionDigest(t3AcpInstructions(state, t3ToolInstructions));
 
 function nativeThreadId(
   driver: ProviderDriverKind,

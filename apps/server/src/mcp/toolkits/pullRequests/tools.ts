@@ -217,7 +217,7 @@ export const CHILD_PULL_REQUEST_REPORT_NEXT =
 
 /** Small models link despite the standing instructions, but act on what a call just returned. */
 export const OPENED_PULL_REQUEST_NEXT =
-  "T3 linked this PR to the thread, so do not call link_pull_request. If the user wants this thread open after merges, make both calls before merging: unlink_pull_request, then t3_thread_organize unsettle. If they want no PR links, call unlink_pull_request.";
+  "T3 linked this MR to the thread, so do not call link_pull_request. If the user wants this thread open after merges, make both calls before merging: unlink_pull_request, then t3_thread_organize unsettle. If they want no MR links, call unlink_pull_request.";
 
 export const LinkPullRequestResult = Schema.Struct({
   ...PullRequestIdentity,

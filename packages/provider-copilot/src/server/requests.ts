@@ -26,7 +26,11 @@ const STDIN_CALL = /^[a-z0-9_]+ - <<'([A-Za-z0-9_]+)'\n([\s\S]*)\n\1$/u;
  */
 export function isT3ToolCommand(command: string, toolCommand: string | undefined): boolean {
   if (toolCommand === undefined || !command.startsWith(`${toolCommand} `)) return false;
-  const call = command.slice(toolCommand.length + 1).trim();
+  // A line break before the call would end the bridge command and start another.
+  const call = command
+    .slice(toolCommand.length + 1)
+    .replace(/^[ \t]+/u, "")
+    .trimEnd();
   if (INLINE_CALL.test(call)) return true;
   const [, delimiter, body] = STDIN_CALL.exec(call) ?? [];
   return delimiter !== undefined && body !== undefined && !body.split("\n").includes(delimiter);

@@ -265,7 +265,7 @@ available (the preflight accepts any Node.js 24, below the root `engines.node` f
 development suite needs: the server never binds a raw ArrayBuffer, and the SQLite checkpoint
 worker falls back to the writer on an older SQLite, so an older 24 is sound in the workspace),
 and checks Git, the transfer tools (`tar`, `sha256sum`, `head`), at least one of
-Claude Code, Codex, Pi, or Kilo Code, and the workspace state directory. A failed check prints a `T3_CODER_PREFLIGHT_FAILED:` line, which the gateway reports.
+Claude Code, Codex, GitHub Copilot, Pi, or Kilo Code, and the workspace state directory. A failed check prints a `T3_CODER_PREFLIGHT_FAILED:` line, which the gateway reports.
 The preflight has its own five-minute budget; helper negotiation starts its 60-second budget only
 after the launch prints the ready sentinel. As upstream, server settings keep sensitive provider
 environment values out of `settings.json` in a `0700` secrets directory in that state directory;
@@ -809,6 +809,8 @@ checks that every name here still exists and that every modified upstream file i
   `scripts/acp-mock-agent.ts` keeps `T3_ACP_COMMAND_ADVERTISEMENT_DELAY_MS` for the adapter test.
   The user guide is the fork's `docs/user/providers-kilo.md`, adapted from upstream's
   `providers-acp.md` (not carried).
+  `instructionStateDigest` hashes on each send, without upstream's per-process cache: the bridge text
+  names the thread's own command.
 - GitHub Copilot is upstream's SDK driver (`@t3tools/provider-copilot`, kind `githubCopilot`), carried
   since the f6e88cec57 sync. `driver.ts` starts the workspace's own `copilot` command over stdio.
   Its seams:
