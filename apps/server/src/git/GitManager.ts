@@ -176,6 +176,8 @@ export interface GitCreatePullRequestResult {
   readonly headBranch: string;
   readonly title: string;
   readonly isDraft?: boolean;
+  /** Whether a created PR's base is the repository's default branch; absent when unknown. */
+  readonly intoDefaultBranch?: boolean;
   /** False when labels were asked for and could not be added; the pull request is open anyway. */
   readonly labelsAdded?: boolean;
   /** Why an open pull request asked for as a draft was not made one. */
@@ -3130,21 +3132,32 @@ export const make = Effect.gen(function* () {
           )
         : Effect.succeed({ baseBranch: requestedBase, baseRef: requestedBase });
     // A head can have open PRs into several bases; only one into the requested base is this PR.
-    const existing = yield* findOpenPr(cwd, headContext, undefined, requestedBase);
-    if (existing) {
-      return {
-        status: "opened_existing" as const,
-        url: existing.url,
-        number: existing.number,
-        baseBranch: existing.baseRefName,
-        headBranch: existing.headRefName,
-        title: existing.title,
-      };
-    }
-
+    const findExisting = findOpenPr(cwd, headContext, undefined, requestedBase).pipe(
+      Effect.map((existing) =>
+        existing === null
+          ? null
+          : {
+              status: "opened_existing" as const,
+              url: existing.url,
+              number: existing.number,
+              baseBranch: existing.baseRefName,
+              headBranch: existing.headRefName,
+              title: existing.title,
+            },
+      ),
+    );
     // A PR opened from the remote branch would leave out commits not pushed yet. The ahead
     // count is against the upstream, which a push to a separate push remote leaves behind.
-    if (details.hasUpstream && !pushRemoteRef && details.aheadCount > 0) {
+    const hasUnpushedCommits = details.hasUpstream && !pushRemoteRef && details.aheadCount > 0;
+    // The host refuses a duplicate only for the same base, and only where it holds the head.
+    const hostRefusesDuplicate =
+      provider.refusesDuplicateChangeRequests === true &&
+      requestedBase !== undefined &&
+      !hasUnpushedCommits;
+    const existing = hostRefusesDuplicate ? null : yield* findExisting;
+    if (existing) return existing;
+
+    if (hasUnpushedCommits) {
       return yield* new GitManagerError({
         operation: "runPrStep",
         cwd,
@@ -3180,7 +3193,7 @@ export const make = Effect.gen(function* () {
       phase: "pr",
       label: `Creating ${terms.singular}...`,
     });
-    const answered = yield* provider
+    const creating = provider
       .createChangeRequest({
         cwd,
         baseRefName: baseBranch,
@@ -3200,6 +3213,22 @@ export const make = Effect.gen(function* () {
         ...(draft ? { draft: true } : {}),
       })
       .pipe(Effect.ensuring(fileSystem.remove(bodyFile).pipe(Effect.ignore)));
+    const { answered, found } = yield* creating.pipe(
+      Effect.map((answered) => ({ answered, found: null })),
+      Effect.catch((refusal) =>
+        hostRefusesDuplicate
+          ? findExisting.pipe(
+              Effect.orElseSucceed(() => null),
+              Effect.filterOrFail(
+                (found) => found !== null,
+                () => refusal,
+              ),
+              Effect.map((found) => ({ answered: undefined, found })),
+            )
+          : Effect.fail(refusal),
+      ),
+    );
+    if (found) return found;
 
     // The PR already exists at this point, so a failed lookup only loses its metadata.
     const created =
@@ -3230,6 +3259,9 @@ export const make = Effect.gen(function* () {
       headBranch: created.headRefName,
       title: created.title,
       ...(created.isDraft === undefined ? {} : { isDraft: created.isDraft }),
+      ...(answered?.intoDefaultBranch === undefined
+        ? {}
+        : { intoDefaultBranch: answered.intoDefaultBranch }),
     };
   }, Effect.scoped);
 
@@ -3452,18 +3484,18 @@ export const make = Effect.gen(function* () {
         ? request
         : { ...request, cwd: yield* worktreeOfBranch(request.cwd, request.headBranch) };
     // Coder: no private merge requests or push-hook approval, so the push opens it directly.
-    const opened = yield* pushAndOpenPullRequest(input);
+    const opened: GitCreatePullRequestResult = yield* pushAndOpenPullRequest(input);
     const openedAsDraft =
       opened.status === "created" &&
       (yield* sourceControlProvider(input.cwd)).createsDraftChangeRequests === true &&
-      !("isDraft" in opened && opened.isDraft === false);
+      opened.isDraft !== false;
     // The pull request is open either way, so a draft that could not be made is reported with it.
     const notDrafted =
       input.draft === true && !openedAsDraft ? yield* draftOpened(input, opened) : undefined;
     const result =
       notDrafted !== undefined
         ? { ...opened, notDrafted }
-        : input.draft === true && "isDraft" in opened && opened.isDraft === false
+        : input.draft === true && opened.isDraft === false
           ? { ...opened, isDraft: true }
           : opened;
     if (input.labels === undefined) return result;

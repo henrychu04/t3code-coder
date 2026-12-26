@@ -1,3 +1,4 @@
+import { backgroundActivityOverrideSettings } from "@t3tools/client-runtime/provider-advanced";
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import { SettingsIcon } from "lucide-react";
 import { msg, plural, T, useGT, useMessages, type Msg } from "gt-react";
@@ -27,7 +28,6 @@ import {
 } from "../ui/dialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import {
-  backgroundActivityOverrideSettings,
   backgroundActivitySharedPolicySettings,
   durationToSeconds,
   PROVIDER_HEALTH_INTERVAL_STEP_SECONDS,

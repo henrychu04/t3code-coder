@@ -108,8 +108,8 @@ export function deriveProviderInstanceEntries(
 
 /** Instance ids repeat across environments; lookups must stay scoped. */
 /**
- * Coder: new selections are limited to Codex, Claude, Pi, and Kilo Code instances, built-in or added in
- * Settings → Providers. Keep the broader projection above for decoding historical upstream
+ * Coder: new selections are limited to Codex, Claude, Copilot, Pi, and Kilo Code instances, built-in or
+ * added in Settings → Providers. Keep the broader projection above for decoding historical upstream
  * data, but do not surface other providers in interactive pickers.
  */
 export function deriveCoderProviderInstanceEntries(

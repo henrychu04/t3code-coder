@@ -79,6 +79,9 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   projectMcpServerEdits: true,
   projectWorktreeCleanup: true,
   worktreesDirectory: true,
+  // As upstream on Linux: a worktree is prepared while a new thread's message is typed.
+  fastWorktreeCheckout: true,
+  createWorktreeAhead: true,
   threadRestartContinuation: true,
   projectSettingsOverrides: true,
   projectProviderInstanceOverrides: true,
@@ -146,6 +149,8 @@ export const CODER_OMITTED_CAPABILITIES = {
   ignoredFileListing:
     "No Add to another machine: ignored files such as .env would pass through the laptop browser.",
   ignoredFileSearch: "No Add to another machine, the only reader of ignored-file search.",
+  base64FileTransfer:
+    "No Add to another machine, the only sender of `encoding` on project file reads and writes.",
   serverUpdateStaging: "No server self-update or Update everything.",
   linkThreadStream:
     "Linked threads are read through the gateway hub; no peer-link thread stream (#39406) is served.",

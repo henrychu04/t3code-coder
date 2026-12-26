@@ -63,6 +63,7 @@ export interface SettingsSearchItem {
   readonly wslAvailableOnly?: boolean;
   readonly managedTunnelOnly?: boolean;
   readonly deleteOldToolCallsOnly?: boolean;
+  readonly fastWorktreeCheckoutOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
 }
@@ -77,9 +78,10 @@ export interface SettingsSearchAvailability {
   readonly hasThreadAutoSettlement: boolean;
   readonly managedTunnelActive?: boolean;
   readonly hasDeleteOldToolCallsEnvironment?: boolean;
+  readonly hasFastWorktreeCheckoutEnvironment?: boolean;
 }
 
-export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
+export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg>> = {
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
   "/settings/appearance": msg("Appearance"),
@@ -96,7 +98,9 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/maintenance": msg("Maintenance"),
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
-  "/settings/archived": msg("Archive"),
+  "/settings/archived": msg({
+    context: "noun, settings page of archived threads",
+  })`Archive`,
 };
 
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
@@ -261,6 +265,9 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [
+      // Coder: the artifact rule is titled for saved image artifacts.
+      msg("Delete old saved image artifacts"),
+      msg("Delete old rotated logs"),
       msg(
         "disk storage delete old browser artifacts screenshots captures rotated logs cleanup retention",
       ),
@@ -278,6 +285,8 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Project overview"),
     to: "/settings/projects",
     searchTerms: [
+      msg("Project icon"),
+      msg("Checkouts"),
       msg("Pin"),
       msg("Pinned projects come first in project pickers."),
       msg("name icon emoji image checkout remove delete"),
@@ -408,7 +417,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "code-font",
     title: msg("Code font"),
     to: "/settings/appearance",
-    searchTerms: [msg("typography family size monospace code blocks diffs file previews")],
+    searchTerms: [
+      msg("Typography"),
+      msg("Monospace font"),
+      msg("typography family size monospace code blocks diffs file previews"),
+    ],
   },
   {
     id: "terminal-font",
@@ -608,10 +621,19 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta database size disk storage cleanup retention tool output reasoning")],
   },
   {
+    id: "worktree-fast-checkout",
+    title: msg("Fast worktree checkout"),
+    to: "/settings/labs",
+    scope: "environment",
+    fastWorktreeCheckoutOnly: true,
+    // Coder: workspaces are Linux, so no Mac checkout cache words.
+    searchTerms: [msg("beta fast worktree checkout ahead typing speed")],
+  },
+  {
     id: "auto-settle-inactive-threads",
     title: msg("Auto-settle inactive threads"),
     to: "/settings/threads",
-    searchTerms: [msg("sidebar inactivity days no activity automatically")],
+    searchTerms: [msg("Auto-settle"), msg("sidebar inactivity days no activity automatically")],
     requiresThreadAutoSettlement: true,
     scope: "project-defaults",
   },
@@ -626,7 +648,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "auto-settle-merged-threads",
     title: msg("Auto-settle merged threads"),
     to: "/settings/threads",
-    searchTerms: [msg("merge request mr merge closed automatically sidebar")],
+    searchTerms: [msg("Auto-settle"), msg("merge request mr merge closed automatically sidebar")],
     requiresThreadAutoSettlement: true,
     scope: "project-defaults",
   },
@@ -681,7 +703,12 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "time-format",
     title: msg("Time format"),
     to: "/settings/general",
-    searchTerms: [msg("timestamp clock locale system browser os 12 hour 24 hour")],
+    searchTerms: [
+      msg("timestamp clock locale system browser os 12 hour 24 hour"),
+      msg("System default"),
+      msg("12-hour"),
+      msg("24-hour"),
+    ],
   },
   {
     id: "response-streaming",
@@ -766,6 +793,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Open subagents and side chats in"),
     to: "/settings/chat",
     searchTerms: [
+      msg("Subagents and side chats"),
       msg(
         "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
       ),
@@ -781,7 +809,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "provider-update-checks",
     title: msg("Provider update checks"),
     to: "/settings/maintenance",
-    searchTerms: [msg("installed cli versions newer available codex claude")],
+    searchTerms: [msg("installed cli versions newer available codex claude pi kilo copilot")],
     scope: "environment-defaults",
   },
   {
@@ -879,7 +907,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Text generation model"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("generated thread titles source control content default provider")],
+    searchTerms: [
+      msg("Text generation"),
+      msg("generated thread titles source control content default provider"),
+    ],
   },
   {
     id: "prompt-suggestions",
@@ -923,9 +954,12 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Providers"),
     to: "/settings/providers",
     searchTerms: [
+      msg("Native sessions"),
+      msg({ context: "settings field, the program a provider runs" })`Command`,
+      msg("Display name"),
       // Coder: no ChatGPT account row (#44547); Codex sign-in stays in the workspace.
       msg(
-        "agents cli codex claude install instances authentication models configuration binary path config directory codex_home shadow home arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
+        "agents cli codex claude pi kilo github copilot install instances authentication models configuration binary path config directory codex_home shadow home arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
       ),
     ],
   },
@@ -952,6 +986,7 @@ const SETTINGS_SEARCH_ITEMS = [
     // (#47943), which is cut, as are its sign-ins and the other agents' import sources.
     // One entry: Found in your agents is hidden from connections that can't add servers.
     searchTerms: [
+      msg("Found in your agents"),
       msg("tools mcp server add edit remove connector token"),
       msg("import mcp servers claude codex config"),
     ],
@@ -977,6 +1012,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/source-control",
     scope: "environment-defaults",
     searchTerms: [
+      msg("Source control providers"),
       msg("Version Control"),
       msg("Server environment"),
       `version control git ${SOURCE_CONTROL_HOST_TERMS} hosting integrations credentials scan server environment`,
@@ -998,6 +1034,8 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Worktree branch naming"),
     to: "/settings/worktrees",
     searchTerms: [
+      msg("Branch prefix"),
+      msg("Branch naming instructions"),
       msg("Branches"),
       msg("static semantic prefix custom prompt instructions feat fix refactor chore"),
     ],
@@ -1280,6 +1318,8 @@ export function filterAvailableSettingsSearchItems(
       (!item.wslAvailableOnly || availability.isWslSettingsRowVisible) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
       (!item.managedTunnelOnly || availability.managedTunnelActive === true) &&
+      (!item.fastWorktreeCheckoutOnly ||
+        availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true),
   );
 }
@@ -1323,7 +1363,7 @@ export function searchSettings(
       const displayedNavLabel = translate(navLabel);
       const fields = [
         title,
-        normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),
+        normalizeSearchText(mSource(SETTINGS_SECTION_LABELS[item.to])),
         displayedTitle,
         normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
         normalizeSearchText(displayedNavLabel),

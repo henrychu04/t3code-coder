@@ -13,6 +13,7 @@ import {
   isSecretReference,
 } from "@t3tools/contracts/settingsSecretValue";
 import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
+import { copilotClient } from "@t3tools/provider-copilot/client";
 import { piClient } from "@t3tools/provider-pi/client";
 import {
   readSecretFieldValues,
@@ -27,9 +28,9 @@ const providerSecretFields = new Map([
   ["codex", secretSettingsFields(CodexSettings)],
   ["claudeAgent", secretSettingsFields(ClaudeSettings)],
   ["antigravity", secretSettingsFields(AntigravitySettings)],
-  // Coder: Pi and Kilo Code (ACP Registry) are the only provider packages carried; the other
+  // Coder: Copilot, Pi and Kilo Code (ACP Registry) are the only provider packages carried; the other
   // provider clients are not.
-  ...[piClient, acpRegistryClient].map(
+  ...[copilotClient, piClient, acpRegistryClient].map(
     (definition) =>
       [definition.driverKind, secretSettingsFields(definition.settingsSchema)] as const,
   ),

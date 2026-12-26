@@ -3,7 +3,6 @@ import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
   type ProviderInstanceConfig,
-  type ProviderInstanceEnvironmentVariable,
   ProviderInstanceId,
   type ProviderInstanceMutation,
 } from "@t3tools/contracts/providerInstance";
@@ -31,6 +30,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "./state/runtime.ts";
+import { deriveProviderSettingsFields } from "./providerSettingsForm.ts";
 import { normalizeProviderAccentColor } from "./state/providerInstanceDisplay.ts";
 
 // Coder: a trim of upstream's module. Not carried: managed policy, provider sign-in and account
@@ -246,7 +246,7 @@ export function deriveProviderInstanceRows(
   return [...rows, ...[...byDriver.values()].flat()];
 }
 
-function providerInstanceName(instance: ProviderInstanceConfig): string {
+export function providerInstanceName(instance: ProviderInstanceConfig): string {
   return (
     instance.displayName?.trim() ||
     providerClients.get(instance.driver)?.label ||
@@ -302,15 +302,6 @@ export function withProviderConfig(
 ): ProviderInstanceConfig {
   const { config: _omit, ...rest } = instance;
   return config !== undefined ? { ...rest, config } : rest;
-}
-
-export function withProviderEnvironment(
-  instance: ProviderInstanceConfig,
-  environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>,
-): ProviderInstanceConfig {
-  const { environment: _omit, ...rest } = instance;
-  const named = environment.filter((variable) => variable.name.trim().length > 0);
-  return named.length > 0 ? { ...rest, environment: named } : rest;
 }
 
 /** The enabled, available provider that writes text such as titles: the chosen one, else the first. */
@@ -399,10 +390,10 @@ export function providerInstanceRemovalPrompt(
 ): { readonly question: string; readonly consequence: string } {
   const instance = explicitInstance ?? { driver };
   const provider = providerInstanceName(instance);
-  const removed = msg("Its saved settings, including any custom binary path, will be removed.");
+  const removed = msg("Its saved settings, including any custom command, will be removed.");
   if (!isDefault) {
     return {
-      question: resolve(msg`Remove the ${{ provider }} provider instance?`),
+      question: resolve(msg`Remove the ${{ provider }} provider?`),
       consequence: resolve(removed),
     };
   }
@@ -413,9 +404,38 @@ export function providerInstanceRemovalPrompt(
     consequence: resolve(
       turnsOff
         ? msg(
-            "Its saved settings, including any custom binary path, will be removed. It will also be turned off.",
+            "Its saved settings, including any custom command, will be removed. It will also be turned off.",
           )
         : removed,
     ),
+  };
+}
+
+/**
+ * Why a provider's program didn't start, said next to the field that sets it. Null when that field
+ * can't be the reason, where the environment's own message has to do.
+ */
+export function missingProviderProgram(
+  provider: ServerProvider | undefined,
+  config: unknown,
+  resolve: M = mSource,
+) {
+  if (provider === undefined || provider.installed) return null;
+  const definition = providerClients.get(provider.driver);
+  if (definition === undefined) return null;
+  const usual = deriveProviderSettingsFields(definition, config ?? {}, resolve).find(
+    ({ key }) => key === "binaryPath",
+  )?.placeholder;
+  if (usual === undefined) return null;
+  const configured = readProviderConfigText(config, "binaryPath") ?? usual;
+  const isUsual = configured === usual;
+  const command = `\`${configured}\``;
+  const usualCommand = `\`${usual}\``;
+  return {
+    title: resolve(msg`Can't start ${{ command }}`),
+    detail: isUsual
+      ? resolve(msg`Install ${{ provider: definition.label }}, or enter the full path to it.`)
+      : resolve(msg`Change the command, or clear it to use ${{ command: usualCommand }}.`),
+    installCommand: isUsual ? definition.installCommand : undefined,
   };
 }

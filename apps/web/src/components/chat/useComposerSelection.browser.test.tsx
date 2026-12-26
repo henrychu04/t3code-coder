@@ -47,7 +47,7 @@ function setup() {
 }
 
 const environmentId = EnvironmentId.make("environment-local");
-// Coder: a Claude instance stands in for upstream's Cursor one; the fork lists only its four drivers.
+// Coder: a Claude instance stands in for upstream's Cursor one; the fork lists only its five drivers.
 const cursor = ProviderInstanceId.make("claudeAgent");
 const stored = createModelSelection(cursor, "claude-opus-5-5", [{ id: "effort", value: "medium" }]);
 

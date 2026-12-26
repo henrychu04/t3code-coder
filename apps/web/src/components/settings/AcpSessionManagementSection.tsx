@@ -2,10 +2,15 @@
 // provider configuration are account and provider management; session deletion is not carried
 // because Kilo Code advertises no `session/delete`.
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { AcpRegistryOperationError } from "@t3tools/contracts/acpRegistry";
+import {
+  canImportAcpSession,
+  createAcpSessionList,
+  EMPTY_ACP_SESSION_LIST,
+  needsAcpSessionImport,
+} from "@t3tools/client-runtime/acp-sessions";
+import type { AcpRegistrySession } from "@t3tools/contracts/acpRegistry";
 import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import { useEnvironmentScope, readEnvironmentScope } from "~/state/session";
-import type { AcpRegistrySession } from "@t3tools/contracts/acpRegistry";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -14,8 +19,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import * as Schema from "effect/Schema";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { msg, useGT, useMessages, type M } from "gt-react";
 
 import { serverEnvironment } from "../../state/server";
@@ -32,14 +36,6 @@ interface AcpSessionProject {
   readonly workspaceRoot: string;
 }
 
-const isAcpRegistryOperationError = Schema.is(AcpRegistryOperationError);
-
-type SessionOwnership = Pick<AcpRegistrySession, "importedThreadId" | "nativeHistoryPending">;
-
-function needsImport(session: AcpRegistrySession) {
-  return session.importedThreadId === null || session.nativeHistoryPending === true;
-}
-
 function reportFailure(title: string, result: AtomCommandResult<unknown, unknown>, m: M) {
   if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
   const error = squashAtomCommandFailure(result);
@@ -52,6 +48,9 @@ function reportFailure(title: string, result: AtomCommandResult<unknown, unknown
         : m(msg("The ACP operation failed.")),
   });
 }
+
+const NO_SUBSCRIPTION = () => () => {};
+const NO_SESSIONS = () => EMPTY_ACP_SESSION_LIST;
 
 interface AcpSessionManagementProps {
   readonly environmentId: EnvironmentId;
@@ -92,26 +91,30 @@ function InstanceSessionManagement(
   const { projectId } = props;
   const selectedProject = props.projects.find((project) => project.id === projectId);
   const projectGeneration = useRef(0);
-  const ownershipDuringList = useRef<Map<string, SessionOwnership> | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Late continuations must not act on a replaced project scope.
   useLayoutEffect(() => {
     return () => {
       projectGeneration.current += 1;
-      ownershipDuringList.current = null;
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retiring a project invalidates its pending operations even when the instance stays mounted.
   }, [projectId]);
-  const [sessions, setSessions] = useState<ReadonlyArray<AcpRegistrySession>>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [importingSessionId, setImportingSessionId] = useState<string | null>(null);
+  const createList = () =>
+    projectId === null
+      ? null
+      : createAcpSessionList({
+          environmentId: props.environmentId,
+          instanceId: props.instanceId,
+          projectId,
+        });
+  const [list, setList] = useState(createList);
+  const { sessions, nextCursor, loading, importingId } = useSyncExternalStore(
+    list?.subscribe ?? NO_SUBSCRIPTION,
+    list?.getState ?? NO_SESSIONS,
+  );
   const [previousProjectId, setPreviousProjectId] = useState(projectId);
   if (previousProjectId !== projectId) {
     setPreviousProjectId(projectId);
-    setSessions([]);
-    setNextCursor(null);
-    setLoading(false);
-    setImportingSessionId(null);
+    setList(createList);
   }
   const listSessions = useAtomCommand(serverEnvironment.listAcpRegistrySessions, {
     reportFailure: false,
@@ -120,93 +123,28 @@ function InstanceSessionManagement(
     reportFailure: false,
   });
   const canList = props.provider.nativeSessions?.canList === true;
-  const canImport =
-    props.provider.nativeSessions?.canLoad === true ||
-    props.provider.nativeSessions?.canResume === true;
-  const projectOperationPending = loading || importingSessionId !== null;
+  const canImport = canImportAcpSession(props.provider);
+  const projectOperationPending = loading || importingId !== null;
 
   if (!canList) return null;
 
   const loadSessions = async (cursor?: string) => {
     const generation = projectGeneration.current;
-    if (projectId === null || loading) return;
-    const ownershipUpdates = new Map<string, SessionOwnership>();
-    ownershipDuringList.current = ownershipUpdates;
-    setLoading(true);
-    const result = await listSessions({
-      environmentId: props.environmentId,
-      input: {
-        instanceId: props.instanceId,
-        projectId,
-        ...(cursor === undefined ? {} : { cursor }),
-      },
-    });
-    if (generation !== projectGeneration.current) return;
-    ownershipDuringList.current = null;
-    setLoading(false);
-    if (result._tag === "Success") {
-      // A pending list can return a snapshot taken before an import completed.
-      const listedSessions = result.value.sessions.map((session) => {
-        const ownership = ownershipUpdates.get(session.sessionId);
-        return ownership === undefined ? session : { ...session, ...ownership };
-      });
-      setSessions((current) =>
-        cursor === undefined ? listedSessions : [...current, ...listedSessions],
-      );
-      setNextCursor(result.value.nextCursor ?? result.value.longNextCursor ?? null);
-      return;
+    const result = await list?.load(listSessions, cursor);
+    if (result && generation === projectGeneration.current) {
+      reportFailure(gt`Could not list ACP sessions`, result, m);
     }
-    reportFailure(gt`Could not list ACP sessions`, result, m);
-  };
-
-  const recordOwnership = (sessionId: string, ownership: SessionOwnership) => {
-    ownershipDuringList.current?.set(sessionId, ownership);
-    setSessions((current) =>
-      current.map((candidate) =>
-        candidate.sessionId === sessionId ? { ...candidate, ...ownership } : candidate,
-      ),
-    );
   };
 
   const importNativeSession = async (session: AcpRegistrySession) => {
     const generation = projectGeneration.current;
-    if (
-      !readEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope) ||
-      projectId === null ||
-      importingSessionId !== null
-    )
-      return;
-    setImportingSessionId(session.sessionId);
-    const result = await importSession({
-      environmentId: props.environmentId,
-      input: {
-        instanceId: props.instanceId,
-        projectId,
-        sessionId: session.sessionId,
-        title: session.title,
-        updatedAt: session.updatedAt,
-      },
-    });
-    if (generation !== projectGeneration.current) return;
-    setImportingSessionId(null);
+    if (!readEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope)) return;
+    const result = await list?.importSession(session, importSession);
+    if (!result || generation !== projectGeneration.current) return;
     if (result._tag === "Success") {
-      recordOwnership(session.sessionId, {
-        importedThreadId: result.value.threadId,
-        nativeHistoryPending: false,
-      });
       toastManager.add({
         type: "success",
         title: result.value.imported ? gt`ACP session imported` : gt`ACP session already imported`,
-      });
-      return;
-    }
-    const error = result._tag === "Failure" ? squashAtomCommandFailure(result) : undefined;
-    const threadId = isAcpRegistryOperationError(error) ? error.threadId : undefined;
-    if (threadId !== undefined) {
-      // The thread now owns the native session; only its history copy needs a retry.
-      recordOwnership(session.sessionId, {
-        importedThreadId: threadId,
-        nativeHistoryPending: true,
       });
     }
     reportFailure(gt`Could not import ACP session`, result, m);
@@ -292,14 +230,14 @@ function InstanceSessionManagement(
                         disabled={
                           !canOperate ||
                           !canImport ||
-                          !needsImport(session) ||
-                          importingSessionId !== null
+                          !needsAcpSessionImport(session) ||
+                          importingId !== null
                         }
                         onClick={() => void importNativeSession(session)}
                       >
-                        {!needsImport(session)
+                        {!needsAcpSessionImport(session)
                           ? gt`Imported`
-                          : importingSessionId === session.sessionId
+                          : importingId === session.sessionId
                             ? gt`Importing`
                             : gt({ context: "verb" })`Import`}
                       </Button>

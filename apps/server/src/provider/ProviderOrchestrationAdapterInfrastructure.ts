@@ -7,7 +7,7 @@ import * as CodexAdapterSupport from "../orchestration-v2/Adapters/CodexAdapterS
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 
-// Coder: only the Codex, Claude, and Pi adapters are carried; Pi needs no shared infrastructure.
+// Coder: only the Codex, Claude, Copilot, Pi, and Kilo Code adapters are carried; the last three need no shared infrastructure.
 export type ProviderOrchestrationAdapterInfrastructure =
   | ClaudeAdapterSupport.ClaudeAgentSdkQueryRunner
   | CodexAdapterSupport.CodexAppServerClientFactory
@@ -19,7 +19,7 @@ export const layerIdAllocator = Layer.unwrap(
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql<{ readonly threadId: string }>`
       SELECT thread_id AS "threadId" FROM orchestration_v2_projection_threads
-      WHERE thread_id LIKE 'thread:provider:%'
+      WHERE thread_id GLOB 'thread:provider:*'
     `.pipe(
       Effect.catch((cause) =>
         Effect.logWarning("orchestration-v2.legacy-subagent-thread-ids-unavailable", {

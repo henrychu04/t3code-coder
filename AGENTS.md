@@ -1,9 +1,10 @@
 # T3 Coder
 
 T3 Coder is a Coder-only browser fork of T3 Code: upstream's projects, threads, review, terminals,
-and files for Codex, Claude Code, Pi, and Kilo Code running inside Linux Coder workspaces. The
-local machine is a corporate Windows 11 laptop with endpoint security, so every boundary below is about what runs
-on, listens on, or leaves that machine. Product scope otherwise follows upstream.
+and files for Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code running inside Linux Coder
+workspaces. The local machine is a corporate Windows 11 laptop with endpoint security, so every
+boundary below is about what runs on, listens on, or leaves that machine. Product scope otherwise
+follows upstream.
 
 Use the global `karpathy-guidelines` skill. Read `docs/internals/coder-only.md` before changing the
 runtime boundary or syncing upstream.
@@ -44,11 +45,15 @@ runtime boundary or syncing upstream.
    `CODER_HUB_TRANSFER_CHUNK_BYTES` chunks through gateway memory, at most
    `CODER_HUB_TRANSFER_MAX_BYTES`, only over a link rule, and is refused when the target is not
    connected.
-7. Codex, Claude Code, Pi, and Kilo Code are the only providers; they exist only in the workspace,
-   and T3 never probes for or launches a local provider. Kilo Code runs through upstream's ACP
-   Registry driver from its local `kilo acp` command only: no registry index, installs, or agent
-   sign-in. Carry no other provider driver or package.
-8. No provider binary is bundled on the laptop; the Anthropic Agent SDK stays type-only.
+7. Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code are the only providers; they exist only in
+   the workspace, and T3 never probes for or launches a local provider. GitHub Copilot runs through
+   upstream's SDK driver, which spawns the user's `copilot` command there over stdio: no TCP or
+   in-process runtime, install, or T3-started sign-in. Kilo Code runs through upstream's ACP Registry
+   driver from its local `kilo acp` command only: no registry index, installs, or agent sign-in.
+   Carry no other provider driver or package.
+8. No provider binary is bundled on the laptop; the Anthropic Agent SDK stays type-only. The Copilot
+   SDK's JavaScript runs only in the helper bundle, and its native packages (`koffi` and the
+   per-platform runtimes) are never installed.
 9. Durable application state stays in the workspace, which remains the source of truth. Local
    persistence outside the browser is limited to non-secret deployment URLs, Coder executable
    paths, workspace targets, port-forward rules, workspace link rules, and the last gateway port.
@@ -62,10 +67,12 @@ not carried (work workspaces cannot obtain a browser).
 
 ## Provider scope
 
-Codex, Claude Code, Pi, and Kilo Code with API-backed usage only, configured in the workspace
-(Pi's lives in `~/.pi/agent`; Kilo Code keeps its own configuration there too). Do not add local credential entry, provider sign-in, subscription dashboards, plan
-windows, or account management. Provider readiness, authentication status, context and token usage,
-and rate-limit errors stay.
+Codex, Claude Code, Pi, and Kilo Code with API-backed usage only, configured in the workspace (Pi's
+lives in `~/.pi/agent`; Kilo Code keeps its own configuration there too), and GitHub Copilot with
+the workspace's own Copilot login (saved or `gh`, GitHub Enterprise Cloud included), its
+`COPILOT_GITHUB_TOKEN`, or the user's own models. Do not add local credential entry, provider
+sign-in, subscription dashboards, plan windows, or account management. Provider readiness,
+authentication status, context and token usage, and rate-limit errors stay.
 
 ## Branch policy
 
@@ -83,10 +90,11 @@ and rate-limit errors stay.
 - `packages/coder-cli`: validated non-secret profiles, Coder command construction, helper install
   over `coder ssh` stdin, helper connection lifecycle, and foreground port-forward lifecycle.
 - `apps/coder-helper`: bundled Linux stdio entry point.
-- `apps/server`: workspace-owned orchestration, Codex, Claude, Pi, and Kilo Code adapters,
-  persistence, terminal, filesystem, and repository-local VCS implementation.
+- `apps/server`: workspace-owned orchestration, provider adapters (Codex and Claude here; the others
+  in their packages), persistence, terminal, filesystem, and repository-local VCS implementation.
 - `packages/effect-acp`, `packages/provider-acp`, `packages/provider-acp-registry`: upstream's ACP
   protocol, generic ACP adapter, and ACP Registry driver, limited to Kilo Code's local command.
+- `packages/provider-copilot`: upstream's GitHub Copilot SDK driver for the workspace's own CLI.
 - `apps/web`: browser client and Coder deployment/workspace manager.
 - `packages/contracts`, `packages/client-runtime`, `packages/shared`: typed wire and shared runtime
   logic retained by the web/helper pair, including the named byte limits.
@@ -110,7 +118,7 @@ pnpm --filter @t3tools/contracts typecheck
 pnpm --filter @t3tools/shared typecheck
 pnpm --filter @t3tools/client-runtime typecheck
 pnpm --filter @t3tools/coder-cli typecheck
-pnpm --filter @t3tools/provider-core --filter @t3tools/provider-pi --filter @t3tools/provider-testing typecheck
+pnpm --filter @t3tools/provider-core --filter @t3tools/provider-copilot --filter @t3tools/provider-pi --filter @t3tools/provider-testing typecheck
 pnpm --filter effect-acp --filter @t3tools/provider-acp --filter @t3tools/provider-acp-registry typecheck
 pnpm --filter @t3tools/source-control-core --filter @t3tools/source-control-gitlab --filter @t3tools/source-control-testing typecheck
 pnpm --filter @t3tools/terminal-ghostty typecheck

@@ -277,6 +277,10 @@ vi.mock("../uiStateStore", () => ({
 }));
 vi.mock("./useSettings", () => ({ getClientSettings: () => ({}) }));
 
+import {
+  addPreparingComposerImages,
+  cancelPreparingComposerImages,
+} from "../components/chat/preparingComposerImages";
 import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
 import { resolveDefaultProjectRef, useNewThreadHandler } from "./useHandleNewThread";
 
@@ -320,6 +324,30 @@ describe.each([
       envMode: "worktree",
       startFromOrigin: false,
     });
+  });
+});
+
+describe("useNewThreadHandler", () => {
+  // Coder: without upstream's `prompt` option, which only the cut triage entry points pass.
+  it("leaves a draft with a preparing screenshot on its original machine", async () => {
+    const draftId = "draft-image";
+    testState.reset({
+      draftId,
+      environmentId: "environment-primary",
+      promotedTo: null,
+      threadId: "thread-image",
+    });
+    const file = new File(["image"], "screenshot.png", { type: "image/png" });
+    addPreparingComposerImages(draftId, [{ id: "image", name: file.name, file, hidden: false }]);
+    try {
+      const opened = await useNewThreadHandler()({
+        environmentId: "environment-ssh",
+        projectId: "project-remote",
+      } as never);
+      expect(opened?.draftId).toBe("draft-delayed");
+    } finally {
+      cancelPreparingComposerImages(draftId);
+    }
   });
 });
 

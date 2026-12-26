@@ -1,5 +1,6 @@
 // Coder: the helper's runtime layer. It composes the layers `server.ts` carries from upstream with
 // the Coder provider, orchestration, startup, and RPC wiring that replace upstream's HTTP server.
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ModelManifest from "./provider/ModelManifest.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
@@ -28,6 +29,7 @@ import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as SourceControlDiscovery from "./sourceControl/SourceControlDiscovery.ts";
 import * as Keybindings from "./keybindings.ts";
 import { layerConfig as SqlitePersistenceLayerLive } from "./persistence/Sqlite.ts";
+import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
 import * as T3ProjectFileLoader from "./project/T3ProjectFileLoader.ts";
@@ -57,7 +59,9 @@ import * as T3ToolBridge from "./mcp/bridge/T3ToolBridge.ts";
 import * as T3ToolDispatch from "./mcp/bridge/T3ToolDispatch.ts";
 import * as ProviderAdapterRegistry from "./orchestration-v2/ProviderAdapterRegistry.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
+import * as HostTimeZone from "./scheduling/HostTimeZone.ts";
 import * as RuntimeLayer from "./orchestration-v2/runtimeLayer.ts";
+import * as AgentPullRequestEnds from "./orchestration-v2/AgentPullRequestEnds.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as PullRequestReviewGuides from "./persistence/PullRequestReviewGuides.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
@@ -191,6 +195,7 @@ const PullRequestWatchWorkerLive = Layer.effectDiscard(
   }),
 ).pipe(
   Layer.provide(PullRequestWatchReactor.layer),
+  Layer.provide(AgentPullRequestEnds.layer),
   Layer.provide(layerPullRequestService),
   Layer.provide(ProjectionStoreV2.layer),
 );
@@ -373,6 +378,7 @@ const CoderRuntimeStartupLive = Layer.effect(
     const lifecycleEvents = yield* ServerLifecycleEvents.ServerLifecycleEvents;
     const projectStore = yield* ProjectStore.ProjectStoreV2;
     const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
     const t3Tools = yield* T3ToolDispatch.T3ToolDispatch;
     const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
@@ -418,6 +424,9 @@ const CoderRuntimeStartupLive = Layer.effect(
     // As upstream's routes layer: runs moves that waited for a turn to end, and settles any a
     // restart cut short.
     yield* threadHandoff.start_().pipe(Scope.provide(runtimeScope));
+    // As upstream's startup: recovery can rebind a thread to the folder it was launched with, and
+    // the worker starts turns.
+    yield* managedFolders.relocateScratchProject;
     const effectWorker: Fiber.Fiber<void, never> = yield* EffectWorker.runDaemon.pipe(
       Effect.provide(effectWorkerContext),
       Effect.forkIn(runtimeScope),
@@ -489,10 +498,18 @@ export const makeCoderRuntimeLayer = () => {
   // Coder: storage cleanup starts once workspace startup completes, where upstream parks it
   // until server activation.
   const startedRuntime = Layer.mergeAll(
+    HostTimeZone.layer,
     // As upstream: discards unused forks before runtime shutdown closes the provider connections.
     layerBackgroundCompactionWorker,
     StorageCleanup.layer.pipe(
-      Layer.provide(Layer.merge(ProjectionStoreV2.layer, ThreadCommandExecutor.layer)),
+      Layer.provide(
+        Layer.mergeAll(
+          ProjectionStoreV2.layer,
+          ThreadCommandExecutor.layer,
+          RuntimeLayer.layerEventSink,
+          IdAllocator.layer,
+        ),
+      ),
     ),
     // Background history compaction and space reclaim, as upstream (see DatabaseStorage.ts).
     DatabaseStorage.layer.pipe(

@@ -20,6 +20,8 @@ import {
   isHostPath,
   newProjectFolderName,
 } from "@t3tools/shared/path";
+import { parseUrl } from "@t3tools/shared/url";
+import { parseGitRemoteHost } from "@t3tools/source-control-core/shared/definition";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
@@ -145,10 +147,42 @@ export function githubIncompleteOwnerRepositoryMessage(
   return resolve(msg("Enter the full owner/repository name."));
 }
 
-export function normalizePastedCloneUrl(input: string): string {
+/** What an environment knows about servers whose name does not say which host they run. */
+// Coder: no saved host tokens, so upstream's `settings` source is not carried.
+export interface KnownSourceControlHosts {
+  readonly discovery: SourceControlDiscoveryResult | null;
+  readonly projects: ReadonlyArray<Pick<EnvironmentProject, "repositoryIdentity">>;
+}
+
+function knownProviderKind(
+  url: string,
+  { discovery, projects }: KnownSourceControlHosts,
+): SourceControlProviderKind | undefined {
+  const host = parseUrl(url)?.host;
+  if (!host) return undefined;
+  return (
+    discovery?.sourceControlProviders.find(
+      ({ auth }) =>
+        Option.getOrNull(auth.host) === host || auth.accounts?.some((entry) => entry.host === host),
+    )?.kind ??
+    projects.find(
+      ({ repositoryIdentity: identity }) =>
+        identity?.provider !== undefined &&
+        identity.provider !== "unknown" &&
+        parseGitRemoteHost(identity.locator.remoteUrl)?.host === host,
+    )?.repositoryIdentity?.provider
+  );
+}
+
+export function normalizePastedCloneUrl(input: string, known?: KnownSourceControlHosts): string {
   const trimmed = input.trim();
   if (REPOSITORY_SHORTHAND.test(trimmed)) return defaultHostCloneUrl(trimmed) ?? trimmed;
-  return sourceControlClients.repositoryUrlFromPage(trimmed) ?? trimmed;
+  return (
+    sourceControlClients.repositoryUrlFromPage(
+      trimmed,
+      known && knownProviderKind(trimmed, known),
+    ) ?? trimmed
+  );
 }
 
 export function getDefaultCloneUrl(

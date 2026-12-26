@@ -11,6 +11,8 @@ import { defineConfig, type Plugin } from "vite-plus";
 import * as Hash from "effect/Hash";
 import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
 
+import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit";
+
 const unitTestProject = {
   extends: true,
   resolve: { alias: [{ find: /^gt-react$/, replacement: "gt-react/testing" }] },
@@ -280,5 +282,8 @@ export default defineConfig(({ command }) => ({
     },
   },
   worker: { format: "es", plugins: () => [wholeCjkFontsOnlyPlugin()] },
-  test: { projects: [defineProject(unitTestProject), defineProject(browserTestProject)] },
+  test: {
+    ...testWorkerLimit(),
+    projects: [defineProject(unitTestProject), defineProject(browserTestProject)],
+  },
 }));

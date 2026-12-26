@@ -1,5 +1,5 @@
 /**
- * Coder: Codex, Claude Code, and Pi authenticate inside the Linux workspace through the provider's
+ * Coder: Every provider authenticates inside the Linux workspace through the provider's
  * own configuration. T3 Coder has no provider sign-in, logout, or credential-transfer flows, so
  * every auth operation is unavailable and prompts are never intercepted as auth commands.
  *

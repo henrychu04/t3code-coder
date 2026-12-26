@@ -1,11 +1,12 @@
-# Codex, Claude Code, Pi, and Kilo Code
+# Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code
 
-T3 Coder uses the Codex, Claude Code, Pi, and Kilo Code installations already available in the connected
+T3 Coder uses the Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code installations already available in the connected
 Coder workspace. It does not run a provider on the local computer, install a missing provider in the
 workspace, or copy provider credentials between them.
 
 This fork supports API-backed usage only. Subscription-backed ChatGPT and Claude consumer plans
-are outside the supported product scope. This describes the supported configuration, rather than
+are outside the supported product scope. GitHub Copilot uses the login or token already set up for
+it in the workspace. This describes the supported configuration, rather than
 a runtime check that rejects every other authentication mode.
 
 ## Provider availability
@@ -28,7 +29,7 @@ silently change agent behavior or conversation history.
 
 ## API authentication
 
-Configure API access through the workspace's Codex, Claude Code, Pi, or Kilo Code configuration and your
+Configure API access through the workspace's Codex, Claude Code, GitHub Copilot, Pi, or Kilo Code configuration and your
 organization's credential-management process. Credentials belong in the workspace provider
 configuration, never in T3 Coder's browser or local gateway. T3 Coder does not collect API keys.
 
@@ -40,6 +41,8 @@ The model picker is capability-driven rather than a hard-coded compatibility lis
 
 - Codex models, reasoning choices, and service tiers come from the workspace Codex app server.
 - Claude models and supported access modes come from the workspace Claude Code installation.
+- GitHub Copilot models come from the workspace Copilot CLI and its account, or from your own model
+  providers; see [GitHub Copilot](./providers-copilot.md).
 - Pi models and thinking levels come from the workspace Pi installation; see [Pi](./providers-pi.md).
 - Kilo Code models and options come from the workspace Kilo Code installation; see
   [Kilo Code](./providers-kilo.md).
@@ -58,7 +61,7 @@ See [Access modes](./permission-modes.md) for what each mode means.
 
 Type `/` in the composer to search available commands. Type `$` to search available skills.
 T3 Coder uses the inventory reported by the selected workspace provider and project, so the list
-can differ between Codex, Claude, Pi, and Kilo Code or between workspaces.
+can differ between Codex, Claude, GitHub Copilot, Pi, and Kilo Code or between workspaces.
 
 Codex sub-agent activity includes model and reasoning information when Codex reports it. T3 Coder
 leaves missing metadata blank rather than copying the parent agent's settings.
@@ -90,7 +93,7 @@ an approval request. The Claude browser integration is disabled.
 
 ## T3 tools
 
-Codex, Claude, Pi, and Kilo Code can still use T3 Coder's own tools: delegating work to child agents, reading and
+Codex, Claude, GitHub Copilot, Pi, and Kilo Code can still use T3 Coder's own tools: delegating work to child agents, reading and
 messaging other threads, managing the queue and pending questions, scheduling recurring tasks,
 launching threads in worktrees, managing projects, linking merge requests, and sending workspace
 files and images to other threads in the same workspace. Instead of an MCP
@@ -114,17 +117,17 @@ any time. A stopped or unavailable workspace remains selected and must be starte
 connections before its provider settings can be read or changed.
 
 Provider configuration and text-generation defaults are stored in the selected workspace. Model
-favorites, hidden models, and model ordering are browser preferences shared by every workspace.
+favorites, hidden models, and model ordering are kept there too.
 
-The default Codex, Claude, Pi, and Kilo Code settings use the workspace's standard executables, provider homes,
+The default Codex, Claude, GitHub Copilot, Pi, and Kilo Code settings use the workspace's standard executables, provider homes,
 and existing API authentication. Most users should leave them unchanged. Each provider can be enabled or
 disabled independently.
 
-Additional provider instances let a workspace expose another Codex, Claude, Pi, or Kilo Code installation,
+Additional provider instances let a workspace expose another Codex, Claude, GitHub Copilot, Pi, or Kilo Code installation,
 identity, or configuration without replacing the default. The same settings experience is used
 for every provider, while each provider shows only the choices it supports.
 
-For a second Claude instance, choose **Add provider** and set **CLAUDE_CONFIG_DIR path** to a
+For a second Claude instance, choose **Add provider** and set **Config folder** to a
 separate directory such as `~/.claude_personal`. Leave it empty for the default directory.
 Keep `HOME` unchanged so system keychain paths stay intact.
 
@@ -132,6 +135,8 @@ The Models section also lets you add, edit, and remove custom model IDs, give th
 and configure the controls exposed for those models. Existing custom model IDs remain valid
 without conversion. These definitions are stored in the selected workspace; they do not install
 a model or grant access to one that the workspace provider cannot use.
+
+A mark beside each setting shows when it is saved, or offers **Try again** when it was not.
 
 These settings change how T3 Coder uses software and state already present in the workspace. They
 do not install a provider, perform login, or copy provider state to the local computer.
@@ -162,7 +167,7 @@ identifiable package manager, the workspace helper checks the npm registry (`reg
 for its latest version. Manual installations are not checked. To turn these checks off, disable
 **Settings → Maintenance → Provider update checks** for the workspace.
 
-**Update all** in the sidebar updates outdated Codex, Claude, and Pi installations on connected Coder
+**Update all** in the sidebar updates outdated Codex, Claude, GitHub Copilot, and Pi installations on connected Coder
 workspaces by running each provider’s identified installer inside its workspace. Hover it to see
 which installations will update. Only installations whose updater can be identified are included;
 manual-only installations must be updated in their workspace terminal.

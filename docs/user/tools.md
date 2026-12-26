@@ -10,7 +10,7 @@ receives the rest of each server's entry (its name, command, arguments, address,
 written in the file other than a header) as upstream's settings do, and may keep it in its cache, so
 never type a key or token into the file.
 
-**Found in your agents** in Settings → Tools lists the servers Claude Code and Codex load from their
+**Found in your agents** in Settings → Tools lists the servers Claude Code, Codex, and GitHub Copilot load from their
 own config files in the workspace. **Add** copies one into T3 Coder's list, so your agents get it
 (which agents is below). `${NAME}` references come along; keys and other values written into the
 agent's config don't, so the form asks for them again. T3 Coder never changes those files.
@@ -55,13 +55,13 @@ Set `"enabled": false` on a server to switch it off without removing it. The nam
 the workspace tool bridge, not an MCP server.
 
 These servers come on top of the ones each agent loads from its own config, which T3 Coder never
-edits. Claude Code and Codex get them all. Kilo Code gets only the command ones. Pi isn't supported
+edits. Claude Code, Codex, and GitHub Copilot get them all. Kilo Code gets only the command ones. Pi isn't supported
 yet.
 
 ## Skills
 
 `"disabledSkills": ["grill-me"]` hides those skills from agents on the environment. Use each skill's
-exact name. Only Claude Code and Codex apply it; other agents have no way to hide one skill, so they
+exact name. Only Claude Code, Codex, and GitHub Copilot apply it; other agents have no way to hide one skill, so they
 can still use it.
 
 ## Per project

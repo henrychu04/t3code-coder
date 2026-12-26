@@ -110,8 +110,8 @@ when it is empty, and is discarded otherwise.
 
 ## Quote an assistant response
 
-Select text in an assistant message or an expanded proposed plan and click **Cite** in the toolbar
-next to the selection. Click the pencil on the chip to add or edit a comment. Click the chip to
+Select text in an assistant message, an HTML preview in the chat, or an expanded proposed plan and
+click **Cite** in the toolbar next to the selection. Click the pencil on the chip to add or edit a comment. Click the chip to
 jump back to the source.
 
 Quoted text and comments count toward the message length limit and are preserved when you copy,

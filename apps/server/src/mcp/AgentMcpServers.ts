@@ -91,7 +91,7 @@ function found(
   return Option.isSome(decoded) ? { name, transport: decoded.value, ...rest } : undefined;
 }
 
-// The `mcpServers` shape Claude, Cursor (Grok Build), Kiro, Antigravity and fx share.
+// The `mcpServers` shape Claude, Cursor (Grok Build), GitHub Copilot, Kiro, Antigravity and fx share.
 const JSON_ENTRY_KEYS = new Set([
   "type",
   "command",
@@ -145,6 +145,12 @@ function jsonEntry(name: string, entry: unknown, project?: string): FoundMcpServ
 function jsonServers(servers: unknown, project?: string): ReadonlyArray<FoundMcpServer> {
   if (!isRecord(servers)) return [];
   return Object.entries(servers).flatMap(([name, entry]) => jsonEntry(name, entry, project) ?? []);
+}
+
+/** A JSON (or JSONC) file with a top-level `mcpServers`. */
+function parseMcpServersJson(text: string): ReadonlyArray<FoundMcpServer> {
+  const file: unknown = parseJsonc(text);
+  return isRecord(file) ? jsonServers(file.mcpServers) : [];
 }
 
 /** Claude's `.claude.json`: user servers, then each project's own. */
@@ -248,7 +254,7 @@ const decodeCodexSettings = Schema.decodeUnknownOption(CodexSettings);
 
 const enabledInstances = (
   providerInstances: ProviderInstanceConfigMap,
-  driver: "claudeAgent" | "codex",
+  driver: "claudeAgent" | "codex" | "githubCopilot",
 ) =>
   Object.values(providerInstances).filter(
     (instance) => instance.driver === driver && resolveProviderInstanceEnabled(instance),
@@ -260,6 +266,10 @@ const configFiles = Effect.fn("AgentMcpServers.configFiles")(function* (
   const path = yield* Path.Path;
   const home = yield* HostProcess.HomeDirectory;
   const env = yield* HostProcess.Environment;
+  const dir = (variable: string, fallback: string) => {
+    const value = env[variable]?.trim();
+    return value === undefined || value.length === 0 ? path.join(home, fallback) : value;
+  };
   // An instance's own environment can move its home, as it does when T3 starts the agent.
   const variable = (instance: ProviderInstanceConfig, name: string) => {
     const value = instance.environment?.findLast((entry) => entry.name === name)?.value;
@@ -295,6 +305,13 @@ const configFiles = Effect.fn("AgentMcpServers.configFiles")(function* (
     const layout = yield* resolveCodexHomeLayout(settings);
     codexFiles.push(path.join(layout.sharedHomePath, "config.toml"));
   }
+  const copilotHome = path.join(home, ".copilot");
+  const copilotFiles = [
+    dir("COPILOT_HOME", ".copilot"),
+    ...enabledInstances(providerInstances, "githubCopilot").map(
+      (instance) => variable(instance, "COPILOT_HOME") || copilotHome,
+    ),
+  ].map((folder) => path.join(folder, "mcp-config.json"));
   const unique = (files: Array<string>) => [...new Set(files)];
   // Coder: only the carried providers' files. Grok Build, Kiro, Antigravity and fx are not
   // carried, and upstream reads no file for Pi or Kilo Code.
@@ -310,6 +327,12 @@ const configFiles = Effect.fn("AgentMcpServers.configFiles")(function* (
       driver: ProviderDriverKind.make("codex"),
       path: file,
       parse: parseCodexToml,
+    })),
+    ...unique(copilotFiles).map((file) => ({
+      agent: "GitHub Copilot",
+      driver: ProviderDriverKind.make("githubCopilot"),
+      path: file,
+      parse: parseMcpServersJson,
     })),
   ] satisfies ReadonlyArray<ConfigFile>;
 });

@@ -16,10 +16,10 @@ The Coder workspace needs:
 
 - Linux x86-64
 - Git, Nix, `tar`, `sha256sum`, `head`, and the standard Linux `script` utility
-- Codex, Claude Code, Pi, or Kilo Code on `PATH`
+- Codex, Claude Code, GitHub Copilot, Pi, or Kilo Code on `PATH`
 
 The workspace template is expected to provide the agent CLI. T3 Coder does not install or
-authenticate Codex, Claude Code, Pi, or Kilo Code.
+authenticate Codex, Claude Code, GitHub Copilot, Pi, or Kilo Code.
 
 ## Start the local app
 
@@ -69,11 +69,12 @@ or:
 claude auth login
 ```
 
+For GitHub Copilot, run `copilot login` once; see [GitHub Copilot](./providers-copilot.md).
 For Pi, run `pi` once and finish its API-key setup; see [Pi](./providers-pi.md).
 For Kilo Code, run `kilo` once and finish its sign-in; see [Kilo Code](./providers-kilo.md).
 
 Reconnect to the workspace after authentication so T3 Coder can read the updated provider status.
-A workspace can use any combination of Codex, Claude Code, Pi, and Kilo Code.
+A workspace can use any combination of Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code.
 
 T3 Coder warns when a workspace provider version has known compatibility problems with this
 release. **Settings → Providers** shows the recommended version or range; update the CLI in the
@@ -91,20 +92,22 @@ longer keeps its default. Providers with several phases can take longer than one
 Values must be whole milliseconds no greater than 2147483647; unset or invalid values keep the
 defaults.
 
-| Provider  | Environment variable                   |
-| --------- | -------------------------------------- |
-| Codex     | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
-| Claude    | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Pi        | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
-| Kilo Code | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+| Provider       | Environment variable                   |
+| -------------- | -------------------------------------- |
+| Codex          | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
+| Claude         | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
+| GitHub Copilot | `T3CODE_COPILOT_PROBE_TIMEOUT_MS`      |
+| Pi             | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
+| Kilo Code      | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
 
 Longer deadlines also take longer to report a stalled check. These overrides cover readiness and
 discovery; turn execution and shutdown limits keep their existing behavior.
 
 ## Next steps
 
-- [Codex, Claude Code, Pi, and Kilo Code](./providers.md)
+- [Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code](./providers.md)
 - [Pi](./providers-pi.md)
+- [GitHub Copilot](./providers-copilot.md)
 - [Kilo Code](./providers-kilo.md)
 - [Access modes](./permission-modes.md)
 - [Coder workspaces](./workspaces.md)

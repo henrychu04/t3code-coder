@@ -149,8 +149,8 @@ function McpServerForm({
         <DialogDescription>
           {mode.kind === "import" ? (
             <T>
-              Claude Code and Codex get it from T3 Coder, and Kilo Code too if it runs a command.
-              The agent's own config stays as it is.
+              Claude Code, Codex, and GitHub Copilot get it from T3 Coder, and Kilo Code too if it
+              runs a command. The agent's own config stays as it is.
             </T>
           ) : (
             m(mode.kind === "edit" && mode.projectId ? PROJECT_AGENTS_NOTE : EVERY_AGENT_NOTE)

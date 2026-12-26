@@ -13,7 +13,9 @@ Settings that do not support project overrides become read-only while a project 
 
 Rows show **Mixed** when selected targets disagree. Changing a value applies the edited setting to
 the selected connected targets. When action lists differ, adding an action preserves each workspace’s existing list.
-Failed action saves retain the editor draft for retry.
+Failed action saves retain the editor draft for retry. A model is saved only on the workspaces that
+have it. Where workspaces disagree, the layers menu groups them by value; **Apply to all** copies a
+group's value to every other connected workspace.
 
 Changing a workspace value preserves project overrides. The layers menu lists projects that
 have overrides: select one to open its scope, or choose **Reset all** to make those projects inherit
@@ -98,6 +100,10 @@ Submodules still follow **Submodules** above, also under excluded paths; set it 
 them empty. The first sparse worktree turns on Git's `extensions.worktreeConfig` for the repository.
 This needs Git 2.35 or newer.
 
+To start new threads sooner, turn on **Settings → Labs → Fast worktree checkout** (beta). The
+worktree is then prepared in the workspace while you type the first message, and deleted after five
+minutes if you don't send.
+
 A project folder that sits inside a repository without being committed to it can't start a
 worktree; T3 Coder names that repository's root instead of checking out the whole parent tree. Add
 the repository root as the project, or run `git init` in the folder and create an initial commit.
@@ -126,8 +132,9 @@ Create and edit scheduled tasks in **Settings → Scheduled tasks**. They run in
   compaction, or a queue pause. Both start a turn when the thread is idle.
 - **Quiet runs**: a successful run with no reply, such as a check that found nothing, moves its
   thread to Settled without a completion alert. The thread stays when it is pinned, snoozed, has
-  auto-settle turned off, watches a merge request, or waits on you or on work. A reply, a failure, or
-  a question works as usual.
+  auto-settle turned off, watches a merge request, or waits on you or on work. A thread that stays
+  keeps an earlier result you have not opened marked **Done**. A reply, a failure, or a question
+  works as usual.
 
 ## Scripts
 
@@ -287,6 +294,15 @@ files other than `node_modules`. **Edited tracked files** protects only tracked 
 untracked and ignored files to be deleted. Branches and conversation history stay; resuming a
 thread recreates its worktree. Choose a project to inherit the workspace policy, turn cleanup off,
 or define custom rules.
+
+When a worktree is due but stays for its local changes, cleanup still deletes what can be reinstalled
+or rebuilt: Git-ignored `node_modules` folders, and Git-ignored folders that the tool that made them
+tagged as a cache with `CACHEDIR.TAG`, such as Cargo's `target`. Every other file stays, including
+`.env`. With **Any local files**, only `node_modules` goes. An ignore rule must name the folder
+itself: a rule for its contents, such as `node_modules/*`, does not count. Folders that contain a Git
+repository stay, and so do installs that would free under 50 MB, such as pnpm packages that share
+disk space with the pnpm store. The thread shows a notice. Your setup script does not run again, so
+reinstall before you continue.
 
 The inactive and settled retention periods also apply to the folders of
 [threads without a project](./thread-sidebar.md#start-without-a-project). Those folders are not

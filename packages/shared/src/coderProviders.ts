@@ -3,6 +3,7 @@ import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 const CODER_PROVIDER_DRIVERS: ReadonlySet<string> = new Set([
   "codex",
   "claudeAgent",
+  "githubCopilot",
   "pi",
   // Kilo Code, through upstream's ACP Registry driver.
   "acpRegistry",

@@ -9,6 +9,7 @@ import { __setClientSettingsForTests } from "./hooks/useSettings";
 import { planNextReopen, type ReopenOwnerState, reopenClosedView } from "./reopenClosedView";
 import {
   selectThreadRightPanelState,
+  showPanelOnPage,
   type ThreadRightPanelState,
   useRightPanelStore,
 } from "./rightPanelStore";
@@ -82,6 +83,21 @@ describe("reopenClosedView", () => {
       expect(state.surfaces).toEqual([expected]);
     },
   );
+
+  it("leaves going to the reopened view's thread to its caller, also from a workflow run", async () => {
+    let shown = 0;
+    using _page = {
+      [Symbol.dispose]: showPanelOnPage(threadRef, () => (shown += 1)),
+    };
+    await reopenClosedView(
+      { kind: "panel-tab", threadRef, surface: { id: "diff", kind: "diff" } },
+      { workspaceAvailable: true },
+    );
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef).surfaces,
+    ).toHaveLength(1);
+    expect(shown).toBe(0);
+  });
 
   // Coder: there is no browser preview, so a closed browser tab never reopens.
   it("leaves the panel unchanged for a closed browser tab", async () => {

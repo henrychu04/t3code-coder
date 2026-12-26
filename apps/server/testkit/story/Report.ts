@@ -54,6 +54,8 @@ export const describeStep = (step: Step): string => {
       return `${step.threadId}: [${step.expected.join(", ")}]`;
     case "Absent":
       return `${step.threadId} absent`;
+    case "FailWrites":
+      return step.failing ? "event writes fail" : "event writes work again";
     case "ResumeQueuedRuns":
       return "resumeQueuedRuns";
     case "Advance":

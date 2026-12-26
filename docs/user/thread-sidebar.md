@@ -75,7 +75,7 @@ Threads in a workspace with an older T3 Coder helper cannot join a group until y
 
 ### Group threads by project (beta)
 
-Enable **Settings → Labs → Boring sidebar (group by project)** (per browser) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer still works). Drop a thread on another project's folder to open **Move to project…** with that project chosen.
+Enable **Settings → Labs → Boring sidebar (group by project)** (per browser) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer still works). Drop a thread on another project's folder to open **Move to project…** with that project first.
 
 Set **Settings → General → Project order** to **Manual**, then drag a project heading onto another heading to move the folder and its threads. Pinned projects stay above unpinned projects.
 
@@ -91,7 +91,7 @@ Set **Settings → General → Project order** to **Manual**, then drag a projec
 
 ### Settlement rules and hooks
 
-- **Automatic settlement**: By default, workspaces settle threads after 7 days of inactivity or when [their merge request](#link-a-merge-request) merges or closes (the rules run in the workspace, even while your browser is closed). Active work, pending questions/approvals, and waited-on background work block auto-settlement. Configure rules in **Settings → Threads** (per workspace or **All workspaces**; disconnected workspaces keep their previous values), including **Keep threads with an MR**.
+- **Automatic settlement**: By default, workspaces settle threads after 7 days of inactivity or when [their merge request](#link-a-merge-request) merges or closes (the rules run in the workspace, even while your browser is closed). Active work, pending questions/approvals, and waited-on background work block auto-settlement. Configure rules in **Settings → Threads** (per workspace or **All workspaces**; disconnected workspaces keep their previous values), including **Keep threads with an MR**. When an agent merges an MR or is woken by its merge or close, it can keep the thread open if work or a question for you is left.
 - **Per-thread override**: Click the thread's title above the chat → **Auto-settle behavior → Never** to exempt a single thread.
 - **Drag-to-settle**: Press and drag down/up from a thread's **Settle**, **Un-settle**, or **Wake** button to act on a contiguous range (`Esc` cancels).
 - **Offline settle/snooze**: Queues locally (**Pending**) and syncs when the workspace reconnects; the workspace's state takes precedence if the thread changed in the meantime.
@@ -134,7 +134,7 @@ Subagents and side chats open as a tab in the right panel by default so your mai
 Ask a quick side question about a thread without polluting its history. A side chat starts with the parent thread's context, folder, model, and permissions while the parent keeps working.
 
 - **Start**: Send `/side <question>` or `/btw <question>`, or choose **Side chat** from the right panel's **+** menu.
-- **Ask about a passage**: Select text in an assistant message and click **Ask in side chat**. A new side chat opens with the selection quoted in its composer. Nothing is sent until you send it, and the parent thread's draft stays as it is. The action shows once the thread's worktree is set up.
+- **Ask about a passage**: Select text in an assistant message or an HTML preview in the chat and click **Ask in side chat**. A new side chat opens with the selection quoted in its composer. Nothing is sent until you send it, and the parent thread's draft stays as it is. The action shows once the thread's worktree is set up.
 - Side chats stay in their original project. To continue in another project, choose **Fork from this response** under a reply, then move the new thread. **Context from** links back to the thread that supplied the side chat's context.
 - **Find later**: Listed under **Side chats** in thread details; hidden from the main sidebar.
 - **Bring results back**: Click **Add to chat** in the side chat, or `@`-mention its title in the parent composer.

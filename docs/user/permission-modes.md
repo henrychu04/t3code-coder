@@ -17,7 +17,9 @@ respond without switching threads.
 ## The modes
 
 **Supervised** asks before commands and file changes. Use it when you want to inspect actions before
-they happen. Work outside the workspace remains restricted.
+they happen. Work outside the workspace remains restricted. GitHub Copilot reads workspace files and
+runs commands it considers read-only without asking, in every mode; see
+[GitHub Copilot](./providers-copilot.md#permission-modes).
 
 **Auto-accept edits** applies file changes without prompting while still asking before other
 actions.
@@ -35,7 +37,9 @@ you already allowed commands for the session.
 Claude can still ask in **Full access** when its settings disable bypass permissions or require
 approval for an action. Dangerous-removal safety checks in bypass mode reject the command with
 the original warning. Claude can use a safe rewrite when the warning supplies one; otherwise it
-continues without the removal and tells you what it skipped.
+continues without the removal and tells you what it skipped. PowerShell commands Claude can't check
+because they contain `using module`, `using assembly`, `#requires`, or `Import-DscResource`, which
+can load code, are blocked too.
 While a Claude approval is pending, type a text reply to decline that request and give feedback
 directly to the agent that asked, including a subagent. Other pending requests stay unanswered.
 

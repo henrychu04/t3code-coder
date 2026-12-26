@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Coder: esbuild script that runs outside any Effect runtime.
 import { readBuildVersion } from "../../../scripts/build-info.ts";
-import { build } from "esbuild";
+import { build, type Plugin } from "esbuild";
 import * as NodeFS from "node:fs/promises";
 import { createRequire } from "node:module";
 import * as NodePath from "node:path";
@@ -41,6 +41,20 @@ export function currentHelperNativeTarget(): HelperNativeTarget {
   if (process.platform === "win32" && process.arch === "x64") return "win32-x64";
   throw new Error(`Unsupported helper build host: ${process.platform}/${process.arch}.`);
 }
+
+/**
+ * As upstream's server build does: T3 always launches the user's Copilot CLI. The SDK's in-process
+ * runtime is unused, and it imports koffi, which is not installed.
+ */
+const copilotInProcessRuntimeStub: Plugin = {
+  name: "t3code:copilot-in-process-runtime",
+  setup(builder) {
+    builder.onLoad({ filter: /copilot-sdk[\\/]dist[\\/]ffiRuntimeHost\.js$/ }, () => ({
+      contents: "export const FfiRuntimeHost = undefined;",
+      loader: "js",
+    }));
+  },
+};
 
 /**
  * The engines BetterOffice's document exports load, as each package places them beside its code.
@@ -174,6 +188,7 @@ export async function buildCoderHelper(
     // (upstream's server build aliases it the same way). esbuild resolves an alias from its working
     // directory, so point it at the server's copy.
     alias: { "jsonc-parser": jsoncParserEsmEntry() },
+    plugins: [copilotInProcessRuntimeStub],
     banner: {
       js: [
         "#!/usr/bin/env node",

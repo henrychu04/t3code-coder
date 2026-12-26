@@ -9,7 +9,7 @@ T3 Coder gives the coding agents installed in your Linux Coder workspaces one fa
 ### Core concepts
 
 - **Workspace vs. browser**: The T3 Coder helper runs in each connected [Coder workspace](./workspaces.md), next to your code and provider CLIs. Threads, settings, and history live there. Your browser is the client, connected to one or more workspaces through the local gateway.
-- **T3 Coder is not a harness**: It drives the agents installed in the workspace—Codex, Claude Code, Pi, and Kilo Code. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
+- **T3 Coder is not a harness**: It drives the agents installed in the workspace—Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
 - **Projects**: A project points to a folder in a workspace (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
 - **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
 - **Permission modes**: Control per thread whether an agent asks before acting (**Supervised**), auto-approves file edits (**Auto-accept edits**), uses provider auto-review (**Auto**), or runs without prompts (**Full access**).
@@ -73,8 +73,9 @@ T3 Coder gives the coding agents installed in your Linux Coder workspaces one fa
 
 ### Providers
 
-- [Codex, Claude Code, Pi, and Kilo Code](./providers.md) — Provider setup in the workspace, readiness, and models.
+- [Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code](./providers.md) — Provider setup in the workspace, readiness, and models.
 - [Pi](./providers-pi.md) — Pi in the workspace, extensions, and permissions.
+- [GitHub Copilot](./providers-copilot.md) — Copilot CLI setup, existing and Enterprise logins, and models.
 - [Kilo Code](./providers-kilo.md) — Kilo Code through its local `kilo acp` command.
 
 ### Reference

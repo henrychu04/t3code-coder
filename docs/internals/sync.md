@@ -559,10 +559,18 @@ modules too, such as the project pull loop in `projectAutoPull.ts`.
   starts or a database upgrades, not at build time or in typecheck of a test that fakes the loader.
   After `pnpm build`, check that the helper bundle holds no relative `import("./` and, with the
   built helper, open a thread on each provider and upgrade an old database.
+- **GitHub Copilot's SDK.** After an update of `@microsoft/copilot-sdk`, check in a fresh install
+  that `node_modules/.pnpm` holds no `koffi` or `@microsoft+copilot-sdk-<platform>` package, and that
+  the built helper's `index.mjs` names neither. An old `node_modules` keeps folders the lockfile
+  dropped, so a check there proves nothing. Then run a turn, a bridge tool call, Stop, and resume with
+  the real CLI, signed out, against a local fake model server (`COPILOT_PROVIDER_*`).
 - **Optional services.** Since #57524 client state is keyed Effect services, and some are read with
   `Effect.serviceOption`, so a layer the fork forgets to provide turns a feature off without an
   error. List them with `rg 'serviceOption' packages/client-runtime/src apps/web/src` and compare
   each with what upstream's web provides.
+- **Settings redesigns.** f6e88cec57's #65586 moved each provider page into new files, so the old
+  files' `Coder:` markers vanished with them. List `git show "$PREV:<old file>"`'s fork lines and
+  look for each in the new files; the marker count alone cannot show a lost seam there.
 - **New shared packages.** d39a0b1a31's #58484 moved client code into packages. Move the fork's
   seams with the code, and add a new carried package to `AGENTS.md`'s layout and typecheck list,
   `package.json`'s `test:*` (when it has tests) and `knip:exports`, and the lint overrides in root

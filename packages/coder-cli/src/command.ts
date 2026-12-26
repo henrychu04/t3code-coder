@@ -49,7 +49,7 @@ export const REMOTE_WORKSPACE_PREFLIGHT_COMMAND = [
   'command -v tar >/dev/null 2>&1 || fail "T3 Coder requires tar to install its workspace helper."',
   'command -v sha256sum >/dev/null 2>&1 || fail "T3 Coder requires sha256sum to verify its workspace helper."',
   'command -v head >/dev/null 2>&1 || fail "T3 Coder requires head to receive transfers."',
-  'command -v claude >/dev/null 2>&1 || command -v codex >/dev/null 2>&1 || command -v pi >/dev/null 2>&1 || command -v kilo >/dev/null 2>&1 || fail "T3 Coder requires Claude Code, Codex, Pi, or Kilo Code in the workspace PATH."',
+  'command -v claude >/dev/null 2>&1 || command -v codex >/dev/null 2>&1 || command -v copilot >/dev/null 2>&1 || command -v pi >/dev/null 2>&1 || command -v kilo >/dev/null 2>&1 || fail "T3 Coder requires Claude Code, Codex, GitHub Copilot, Pi, or Kilo Code in the workspace PATH."',
 ].join("; ");
 const REMOTE_RAW_TERMINAL_COMMAND =
   'if [ -t 0 ]; then stty raw -echo 2>/dev/null || fail "The workspace terminal could not be switched to raw mode (stty raw -echo)."; fi';

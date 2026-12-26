@@ -518,8 +518,9 @@ const make = Effect.gen(function* () {
         retryTransientErrors: false,
         retryPolicy: Schedule.recurs(0),
       }).pipe(
-        // Teardown sends an interrupt per open stream, and a write to a closed
-        // socket waits out the client's 1s interrupt timeout before reconnecting.
+        // Teardown sends an interrupt per open stream, and a write to a socket that
+        // is closed or not open yet waits out the client's 1s interrupt timeout
+        // before reconnecting. A request canceled before the open was never sent.
         // Requests still go through, so they fail with the protocol error.
         Effect.map((protocol) => ({
           ...protocol,
@@ -528,7 +529,8 @@ const make = Effect.gen(function* () {
               ? Effect.sync(() => {
                   awaitingReply.openUnsafe();
                 }).pipe(Effect.andThen(protocol.send(clientId, request, transferables)))
-              : Deferred.isDoneUnsafe(disconnected)
+              : Deferred.isDoneUnsafe(disconnected) ||
+                  (request._tag === "Interrupt" && !Deferred.isDoneUnsafe(connected))
                 ? Effect.void
                 : protocol.send(clientId, request, transferables),
         })),
