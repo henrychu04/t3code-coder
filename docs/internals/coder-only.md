@@ -690,7 +690,7 @@ checks that every name here still exists and that every modified upstream file i
   sign-in ones, reads the providers permission from the scope itself, and starts no sign-in after
   an add; `McpServerDialog.tsx`, client-runtime `mcpServerForm.ts`, and its
   `toolsSettings.ts` have no sign-out, OAuth client fields, gateway rows, or **Start with every
-  Claude session** switch (#59040, #64068). Where upstream says every agent gets a server, both name Claude Code and Codex, and
+  session** switch (#59040, #64068, #64123). Where upstream says every agent gets a server, both name Claude Code and Codex, and
   Kilo Code for a command server (Pi gets none), and a command server "Runs in the workspace".
   `CoderWsRpcGroup` carries `tools.agentMcpServers` and `mcpGateway.serverIcons`, which
   `ws.ts` serves from settings' HTTP servers through `McpServerIcons.ts` without a token
@@ -1100,7 +1100,7 @@ checks that every name here still exists and that every modified upstream file i
   `shared/gitLabMedia.ts` also handles direct,
   already-encoded uploads API paths and resolves legacy short `/uploads/` paths under the project.
   The package exports `server/GitLabCli`, which `ws.projects.test.ts` stubs.
-- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream 7b52a9bfdb): merge
+- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream 7278b14c95): merge
   request URLs reach `glab` as `--repo <url> … -- <iid>`. `glab auth status` lines with a token
   label or `glpat-` token are never surfaced; clones accept only GitLab URLs without credentials,
   query, or fragment and pass `--` before the URL; diff output is capped (`DIFF_MAX_OUTPUT_BYTES`)
@@ -1994,8 +1994,9 @@ them, the file is named here.
   but has no preview or mini-player state to clear. `ResourceCleanupService.ts`'s
   `cleanupDevices` (#34175) releases nothing. `Sidebar.logic.ts`'s thread shortcuts read
   `previewFocus` as false; the Files panel's Cmd+F (#34346) works from inside the panel only:
-  the `preview.find` command and its binding are upstream's, but nothing handles it
-  (`FileBrowserPanel.tsx`, `FilePreviewPanel.tsx`); `CommandPalette.tsx`
+  `FileBrowserPanel.tsx` has no browser preview command. In the modal `FilePreviewDialog.tsx`,
+  `preview.find` goes to the file. `ChatView.tsx` checks `previewFocus.ts` for this dialog alone.
+  `CommandPalette.tsx`
   has no find-in-browser action (#22960); `chat/CollapsedComposerPromptPreview.tsx` has no
   preview-annotation chip.
 - **Telemetry, usage, and diagnostics.** No T3 telemetry, analytics, client-origin attribution,
@@ -2731,6 +2732,27 @@ them, the file is named here.
   - `FilePreviewDialog.tsx` (#63563) has no local editors or open-in keybinding.
   - Upstream's per-package Vite+ test tasks (#63523, #63599, #63812); each package keeps its `test`
     script.
+- From the 7278b14c95 sync:
+  - Direct Effect and contracts imports (#64050, #64051) include the gateway and helper. The
+    contracts package exposes `coderGateway` through its types condition alone. `ImageAnnotationOverlay.tsx`
+    and `annotationStroke.ts` read geometry from `preview.ts` without desktop IPC.
+  - Project MCP edits (#64122, #64285) use `projectMcpServerEdits` in `coderEnvironment.ts`.
+    `ToolsSettingsPanel.tsx` keeps workspace icons off project rows and edits the selected project
+    through `mcpServerForm.ts`. The argument rows in `McpServerDialog.tsx` are carried. The
+    startup switch in contracts `agentTools.ts` and `settings.ts` goes with the excluded MCP
+    relay (#64123, `CommandRelay.ts` and `StdioCatalog.ts`). `ClaudeAdapter.ts` releases its agent
+    and stops descendant tracking on exit without draining any relay (#63972).
+  - `AddProviderInstanceDialog.tsx` uses client-runtime's `newProvider.ts` for the four workspace
+    drivers. `providerUpdate.ts` and its tests omit mobile. `serverSettings.ts` and its tests keep
+    invalid provider entries across saves (#62067) without managed policy or a CLI report.
+    `DatabaseStorageNotice.tsx` names the helper that restarts on Reclaim (#64302).
+  - `CodexAdapter.ts` keeps the binary replacement notice (#64133) alongside file bridge tools.
+    Provider ACP keeps Kilo Code's goal behavior. The Antigravity-only driver changes in #62805,
+    sharing and access (#64131), and mobile-only screens stay out.
+  - `pullRequestComposerTrigger.ts` recognizes GitLab merge request references. `VcsProcess.ts`
+    suppresses update checks for every `glab` invocation (#64245), including `GitLabCliMediaFetch.ts`
+    through the source control host. `VcsProcess.test.ts` exercises the token override with those
+    defaults. The merged page tests (#63894) use the same mock host as their fixture projects.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
