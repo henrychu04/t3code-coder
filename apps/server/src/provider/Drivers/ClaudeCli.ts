@@ -593,19 +593,25 @@ class ClaudeCliQuery implements Query {
       }));
     }
     const mcpServers = initializeMcpServers(options);
-    this.initialization = this.request({
-      subtype: "initialize",
-      hooks,
-      ...(options.systemPrompt?.append ? { appendSystemPrompt: options.systemPrompt.append } : {}),
-      ...(options.supportedDialogKinds
-        ? { supportedDialogKinds: options.supportedDialogKinds }
-        : {}),
-      ...(options.title !== undefined ? { title: options.title } : {}),
-      ...(options.promptSuggestions !== undefined
-        ? { promptSuggestions: options.promptSuggestions }
-        : {}),
-      ...(mcpServers === undefined ? {} : { mcpServers }),
-    }).then((response) => {
+    // The SDK puts no deadline on boot either; the caller bounds the wait.
+    this.initialization = this.request(
+      {
+        subtype: "initialize",
+        hooks,
+        ...(options.systemPrompt?.append
+          ? { appendSystemPrompt: options.systemPrompt.append }
+          : {}),
+        ...(options.supportedDialogKinds
+          ? { supportedDialogKinds: options.supportedDialogKinds }
+          : {}),
+        ...(options.title !== undefined ? { title: options.title } : {}),
+        ...(options.promptSuggestions !== undefined
+          ? { promptSuggestions: options.promptSuggestions }
+          : {}),
+        ...(mcpServers === undefined ? {} : { mcpServers }),
+      },
+      null,
+    ).then((response) => {
       // As the SDK does: a CLI too old for this delivery started without the servers.
       if (mcpServers !== undefined && typeof response.mcp_servers_applied !== "boolean") {
         const error = new Error("Claude Code is too old to read MCP servers from initialize.");

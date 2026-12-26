@@ -624,10 +624,10 @@ checks that every name here still exists and that every modified upstream file i
   typed as the full SDK `Query` so a new method fails typecheck until mapped or rejected; it answers
   `supportedCommands`, `supportedModels`, `supportedAgents`, and `accountInfo` from the initialize
   response and rejects every other method. Options the CLI cannot honour fail
-  (`SUPPORTED_QUERY_OPTIONS`); `mcpServers` becomes `--mcp-config` and in-process (`sdk`) servers
-  are rejected; `executableArgs` go before the CLI's arguments; `spawnClaudeCodeProcess` starts the
-  CLI as the SDK does (its stderr is not read). It also provides `getSessionMessages`, which native
-  resume (#36526) reads in `ClaudeAdapter.ts` in place of upstream's history worker, from the
+  (`SUPPORTED_QUERY_OPTIONS`); `mcpServers` becomes `--mcp-config` unless `mcpServersDelivery` is
+  `initialize`, and in-process (`sdk`) servers are rejected; `executableArgs` go before the CLI's
+  arguments; `spawnClaudeCodeProcess` starts the CLI as the SDK does (its stderr is not read). It
+  also provides `getSessionMessages`, which native resume (#36526) reads in `ClaudeAdapter.ts` in place of upstream's history worker, from the
   session transcript the way `getSubagentMessages` reads a subagent's (the session's
   `CLAUDE_CONFIG_DIR`, which an instance's home path sets, else the helper's; `getSubagentMessages`
   takes it as `configDir` since #56984; the SDK's
@@ -675,10 +675,11 @@ checks that every name here still exists and that every modified upstream file i
   cases and the cut MCP OAuth fields.
 - The user's MCP servers and skill switches (#45175, #45306, #45362) are carried and stay in the
   workspace (`settings.json` and its secret store). `ClaudeAdapter.ts`'s `claudeMcpQueryOverrides`
-  passes them as `mcpServers` (the CLI transport's `--mcp-config`) beside the bridge command, which
-  the query options name field by field so the thread's skill settings stay merged with the
-  launch `--settings`; `CLAUDE_T3_MCP_SERVER` is kept for upstream's instructions check, though no
-  session registers it. `CodexAdapter.ts` adds `codexUserMcpServers` as above. provider-acp's
+  passes them as `mcpServers` beside the bridge command, which the query options name field by field
+  so the thread's skill settings stay merged with the launch `--settings`. The query runner sends
+  the servers over stdin as upstream's does, never as arguments: in `mcp_set_servers`, or in
+  `initialize` for one that timed out before; `CLAUDE_T3_MCP_SERVER` is kept for upstream's
+  instructions check, though no session registers it. `CodexAdapter.ts` adds `codexUserMcpServers` as above. provider-acp's
   `acpUserMcpServers` passes only stdio servers (HTTP MCP is cut, as below). #46510's registered
   OAuth client is not carried (MCP sign-in is cut): `claudeUserMcpServers`,
   `codexUserMcpServers`, contracts `agentTools.ts`, `serverSettings.ts`, `mcpServerSecrets.ts`,
@@ -1663,6 +1664,7 @@ checks that every name here still exists and that every modified upstream file i
   keybinding labels; the strings the web shows from client-runtime and shared; and the agent-facing
   server text (`pullRequestWatch.ts`, `PullRequestWatchReactor.ts`, `PullRequestWatchService.ts`
   and `pullRequestTarget.ts` (#33389),
+  `ClaudeAdapter.ts`'s background-move instruction,
   `mcp/toolkits/pullRequests/tools.ts` and its handlers' ambiguous-repository error, the
   orchestrator's unconfirmed-answer error, `GitManager` errors, workflows' `WorkflowForge.ts`
   errors and `WorkflowEngine.ts` trigger text, `RestartBackgroundNote.ts`, and provider-core
