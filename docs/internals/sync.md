@@ -568,6 +568,10 @@ modules too, such as the project pull loop in `projectAutoPull.ts`.
   `Effect.serviceOption`, so a layer the fork forgets to provide turns a feature off without an
   error. List them with `rg 'serviceOption' packages/client-runtime/src apps/web/src` and compare
   each with what upstream's web provides.
+- **Services bridged tools read.** `T3ToolBridge.ts` runs toolkits with `Effect.context<never>()`, so a
+  service a toolkit starts to need (d162f3e2f8's #67080: `LaunchNotices`) is no type error there and
+  fails only when an agent calls the tool. Compare new layers in upstream's `server.ts` with
+  `coderServer.ts`: `git diff "$MB" "$SHA" -- apps/server/src/server.ts | grep '^+.*layer'`.
 - **Settings redesigns.** f6e88cec57's #65586 moved each provider page into new files, so the old
   files' `Coder:` markers vanished with them. List `git show "$PREV:<old file>"`'s fork lines and
   look for each in the new files; the marker count alone cannot show a lost seam there.

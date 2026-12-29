@@ -1001,6 +1001,9 @@ checks that every name here still exists and that every modified upstream file i
   `withLateConfigDiscovery` (no late editors, remote open targets, or direct endpoints).
   `ClaudeAdapter.ts` sends upstream's background-wait text to bridge sessions as is, since #51045
   dropped its ToolSearch sentence.
+- `coderServer.ts` provides `LaunchNotices` (#67080) to the bridged tools. Its restart recovery is
+  upstream's; `LaunchNotices.ts` reads the workspace identity instead of upstream's environment
+  service.
 
 ### HTML renders
 
@@ -1127,7 +1130,7 @@ checks that every name here still exists and that every modified upstream file i
   `shared/gitLabMedia.ts` also handles direct,
   already-encoded uploads API paths and resolves legacy short `/uploads/` paths under the project.
   The package exports `server/GitLabCli`, which `ws.projects.test.ts` stubs.
-- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream 7278b14c95): merge
+- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream d162f3e2f8): merge
   request URLs reach `glab` as `--repo <url> … -- <iid>`. `glab auth status` lines with a token
   label or `glpat-` token are never surfaced; clones accept only GitLab URLs without credentials,
   query, or fragment and pass `--` before the URL; diff output is capped (`DIFF_MAX_OUTPUT_BYTES`)
@@ -2248,8 +2251,9 @@ them, the file is named here.
   `AddProviderInstanceDialog.tsx` takes no `showMoreProviders` (there is no "Show more" fold).
 - **Cached worktree checkouts** (#32927). Upstream clones new worktrees from a cached checkout with
   macOS `clonefile`, so that half never runs in a Linux workspace. `vcs/gitIndexStat.ts` carries only
-  the index flag scan that checkpoints use (#59340). Not carried: server `vcs/CheckoutCloner.ts` and
-  `worktreeCheckoutCache.ts`, the server's direct `ffi-rs` dependency, and
+  the index flag scan that checkpoints use (#59340), and `vcs/worktreeCheckoutCache.ts` only
+  `runPostCheckoutHook`, which worktrees prepared while the user types need (#66141). Not carried:
+  the rest of that file, server `vcs/CheckoutCloner.ts`, the server's direct `ffi-rs` dependency, and
   `worktreeCheckoutCacheDir`; server `config.ts`, `GitManager.ts`, `GitVcsDriver.ts`,
   `GitVcsDriverCore.ts`, and `ProviderReplayHarness.ts` keep their form from before it. The
   `fastWorktreeCheckout` setting, capability, and Labs row are carried since #56559, which prepares a
@@ -2804,6 +2808,31 @@ them, the file is named here.
     sends.
   - The ACP adapter's late end of a settled turn's tools (#64911), which only Antigravity turns on:
     `AcpRegistryAdapter.test.ts` drops its case.
+- From the d162f3e2f8 sync:
+  - Settings' list of shared guest threads (#66787: `SharedThreadsSettings.tsx`,
+    `guestShare.list`, its capability, and `ProjectionStore.ts`'s query).
+  - Refused server updates (#66385: contracts `server.ts`, `ws.ts`, `serverConfigProjection.ts`,
+    `useSystemComposerBanners.tsx`): the helper never updates itself.
+  - Model fallback on a used-up plan stays out where #66374 skips hidden default models
+    (`project/handlers.ts`, `WorkflowAgentThreads.ts`); shared `listedModels.ts` reads no managed
+    policy or provider account switch.
+  - The repair of managed npm agents (#66408: `AcpRegistrySupport.ts`, `probe.ts`,
+    `terminal/Manager.ts`), as Kilo Code is the user's own command.
+  - macOS's search for jobs an agent left running (#66613: `agentScope.ts`, shared
+    `AgentScope.ts`), and commands kept after a model error, which only Antigravity reports
+    (#65747: provider-acp `adapter.ts`).
+  - Plain http links between machines on a LAN (#52416: `PeerLinks.ts`, `PeerMcpClient.ts`) and a
+    move failure's separate text for the agent (#66078: `ThreadHandoff.ts`), as the gateway carries
+    those calls.
+  - Preview annotations in queued message edits (#65359: `queuedMessageEdit.ts`,
+    `useQueuedRunEdit.ts`): a save keeps the records it finds. Terminal and review context is
+    carried.
+  - Desktop state: hidden windows (#66110: `documentActivity.ts`), the running app version (#66152:
+    `AboutVersionTitle.tsx`), the title bar's context menu offset (#66789:
+    `contextMenuFallback.ts`), window zoom in terminals (#66657: `terminal/ghostty/host.ts`), and
+    local file paths in `useComposerAttachmentIntake.ts` (#67083, whose ordering is carried).
+  - #64432 is carried without the desktop's update check and mobile's `providerUpdateFooter`.
+  - The `ws` patch (#66156): the gateway turns compression off, and the helper has no WebSocket.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
