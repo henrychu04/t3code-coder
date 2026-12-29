@@ -980,7 +980,11 @@ const SETTINGS_SEARCH_ITEMS = [
       msg("Native sessions"),
       msg({ context: "settings field, the program a provider runs" })`Command`,
       msg("Display name"),
-      // Coder: no ChatGPT account row (#44547); Codex sign-in stays in the workspace.
+      // Coder: no ChatGPT account or usage row (#44547) or installer; Codex sign-in stays in the
+      // workspace.
+      msg("Launch settings"),
+      msg("Config folder"),
+      msg("Account folder"),
       msg(
         "agents cli codex claude pi kilo github copilot install instances authentication models configuration binary path config directory codex_home shadow home arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
       ),

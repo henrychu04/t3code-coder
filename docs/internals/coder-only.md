@@ -1002,8 +1002,9 @@ checks that every name here still exists and that every modified upstream file i
   `ClaudeAdapter.ts` sends upstream's background-wait text to bridge sessions as is, since #51045
   dropped its ToolSearch sentence.
 - `coderServer.ts` provides `LaunchNotices` (#67080) to the bridged tools. Its restart recovery is
-  upstream's; `LaunchNotices.ts` reads the workspace identity instead of upstream's environment
-  service.
+  upstream's, held until startup recovery ends by a `ServerActivation` that only `LaunchNotices`
+  gets (`CoderRecovered`); `LaunchNotices.ts` reads the workspace identity instead of upstream's
+  environment service.
 
 ### HTML renders
 
@@ -1024,7 +1025,8 @@ checks that every name here still exists and that every modified upstream file i
 - `send_to_user` (#36384) is a bridged tool too: `T3ToolBridge.ts` registers upstream's
   `MessageToolkit`, bridge sessions also get `CLAUDE_SEND_TO_USER_INSTRUCTIONS`, shared
   `toolOutput.ts`'s `sentMessageFromBridgeCommand` and `sentMessageFromTurnItem` recognize a
-  completed `t3.mjs send_to_user` command, `WireProjection` keeps only its `sentMessage`, and
+  completed `t3.mjs send_to_user` command, `ClaudeAdapter.ts`'s `isClaudeBridgeSendToUser` uses it so
+  that such a command does not clear a blocked call (#64565), `WireProjection` keeps only its `sentMessage`, and
   `session-logic.ts` renders it as upstream renders the tool item. `ProjectionStore.ts`'s
   `isInlineWorkOutput` counts only `dynamic_tool` items, so a bridged `send_to_user` (a
   `command_execution`) can fold into a collapsed work group in a run of over 150 work items, as a
@@ -2810,7 +2812,12 @@ them, the file is named here.
     `AcpRegistryAdapter.test.ts` drops its case.
 - From the d162f3e2f8 sync:
   - Settings' list of shared guest threads (#66787: `SharedThreadsSettings.tsx`,
-    `guestShare.list`, its capability, and `ProjectionStore.ts`'s query).
+    `guestShare.list`, its result schema and capability, and `ProjectionStore.ts`'s query).
+  - The browser dialog id of the cut browser tools (#66484: contracts `previewAutomation.ts`).
+  - Parts of client-runtime only mobile calls: `reviewGuideTour.ts`'s `guideDiffFiles` (#65910) and
+    `pullRequestMarkdown.ts`'s `expandGithubEmojiAliasesInMarkdown` (#65400).
+  - The Shift state of popped-out windows (#66669: `shortcutModifierState.ts`), which only the cut
+    editor picker reads.
   - Refused server updates (#66385: contracts `server.ts`, `ws.ts`, `serverConfigProjection.ts`,
     `useSystemComposerBanners.tsx`): the helper never updates itself.
   - Model fallback on a used-up plan stays out where #66374 skips hidden default models

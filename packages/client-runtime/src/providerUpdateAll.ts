@@ -132,7 +132,6 @@ export function getProviderUpdatedDescription(providerCount: number, resolve: M)
 }
 
 export interface ProviderUpdateRun {
-  readonly environmentId: EnvironmentId;
   readonly machineLabel: string;
   readonly driver: ProviderDriverKind;
   readonly instanceId: ProviderInstanceId;
@@ -290,16 +289,11 @@ export async function updateProvidersOn(
       readonly instanceId: ProviderInstanceId;
     };
   }) => Promise<ProviderUpdateRun["result"]>,
-  onMachineFinished?: (
-    environmentId: EnvironmentId,
-    runs: ReadonlyArray<ProviderUpdateRun>,
-  ) => void,
 ): Promise<ReadonlyArray<ProviderUpdateRun>> {
   const batches = await Promise.all(
     machines.map(async ({ environmentId, label, candidates }) => {
       const runs = await Promise.all(
         candidates.map(async ({ driver, instanceId }): Promise<ProviderUpdateRun> => ({
-          environmentId,
           machineLabel: label,
           driver,
           instanceId,
@@ -309,7 +303,6 @@ export async function updateProvidersOn(
           }),
         })),
       );
-      onMachineFinished?.(environmentId, runs);
       return runs;
     }),
   );

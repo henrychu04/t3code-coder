@@ -4,6 +4,7 @@ import {
   compactDynamicToolOutput,
   mcpToolResultOutput,
   readToolOutputImage,
+  sentMessageFromBridgeCommand,
   toolOutputImages,
   SEND_TO_USER_TOOL_NAME,
 } from "@t3tools/shared/toolOutput";
@@ -6718,15 +6719,16 @@ const CLAUDE_BOOKKEEPING_TOOL_NAMES = new Set([
 /** Coder: `send_to_user` over the workspace file bridge, which Claude calls through Bash. */
 function isClaudeBridgeSendToUser(
   call: ActiveClaudeToolCall | undefined,
-  toolCommand: string | undefined,
+  output: ClaudeNativeToolOutput,
 ): boolean {
-  if (call?.toolName !== "Bash" || toolCommand === undefined) return false;
-  const command = Predicate.hasProperty(call.input.value, "command")
-    ? call.input.value.command
-    : undefined;
+  if (call?.toolName !== "Bash" || !Predicate.hasProperty(call.input.value, "command")) {
+    return false;
+  }
+  const { command } = call.input.value;
   return (
     typeof command === "string" &&
-    command.trimStart().startsWith(`${toolCommand} ${SEND_TO_USER_TOOL_NAME} `)
+    sentMessageFromBridgeCommand({ input: command, output: claudeCommandOutputText(output) }) !==
+      undefined
   );
 }
 // A forked skill's or stopped agent's notification summary only repeats its title.
@@ -14896,10 +14898,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 !isClaudeToolResultError(toolResult)) &&
               !CLAUDE_BOOKKEEPING_TOOL_NAMES.has(toolName) &&
               // Coder: telling the user goes through Bash on the file bridge.
-              !isClaudeBridgeSendToUser(
-                knownToolCall,
-                (yield* mcpSessions.read(context.input.threadId))?.toolCommand,
-              )
+              !isClaudeBridgeSendToUser(knownToolCall, output)
             ) {
               passClaudeBlockedCalls(context, batch);
             }

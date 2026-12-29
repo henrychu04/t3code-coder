@@ -1879,9 +1879,14 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
         F.permissionDenied("Bash", "deploy", "Deploys to production"),
         F.toolResult({ toolUseId: "deploy", content: "Denied.", isError: true }),
       ];
-      const call = (name: string, input: Record<string, unknown>, isError = false) => [
+      const call = (
+        name: string,
+        input: Record<string, unknown>,
+        isError = false,
+        content = "Result.",
+      ) => [
         F.assistantToolUse({ id: "next", name, input }),
-        F.toolResult({ toolUseId: "next", content: "Result.", isError }),
+        F.toolResult({ toolUseId: "next", content, isError }),
       ];
       const outcome = Effect.fnUntraced(function* (h: ClaudeHarness, terminals = 1) {
         const terminal = yield* h.awaitTerminal(terminals);
@@ -1901,6 +1906,17 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
       for (const [next, expected] of [
         // Telling the user about the block is not a way past it.
         [call(send, { message: "Blocked." }), "asks: warning"],
+        // Coder: over the file bridge the same call is a shell command.
+        [
+          call(
+            "Bash",
+            { command: `printf %s '{"message":"Blocked."}' | ${TOOL_COMMAND} send_to_user -` },
+            false,
+            JSON.stringify({ sentMessage: "Blocked." }),
+          ),
+          "asks: warning",
+        ],
+        [call("Bash", { command: "ls" }), "done: info"],
         // T3 declines every plan Claude presents, but a plan it captured is a result.
         [call("ExitPlanMode", { plan: "# Plan" }, true), "done: info"],
         [call("ExitPlanMode", {}, true), "asks: warning"],

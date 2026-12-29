@@ -19,8 +19,8 @@ only fork behavior to keep. Commands run from the repository root of the sync wo
    MB=$(git merge-base "$PREV" "$SHA")
    ```
    `$MB` is the previous sync point. The seams doc's "checked against" lines name the upstream
-   commit each carried fix was last compared with. After the 7278b14c95 sync, expect that
-   commit as the next merge base.
+   commit each carried fix was last compared with. Expect `SYNC_BASE` in
+   `scripts/seams-check.mjs` as the merge base.
 4. Create a worktree branch from `origin/coder-only` (in T3 Code, use a worktree workspace
    strategy): `git worktree add -b t3code/sync-upstream-<short sha> <path> origin/coder-only`.
    There, run `pnpm install --frozen-lockfile`.

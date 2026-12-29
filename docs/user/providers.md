@@ -39,8 +39,13 @@ Reconnect after updating authentication so provider status and capabilities are 
 
 The model picker is capability-driven rather than a hard-coded compatibility list:
 
-- Codex models, reasoning choices, and service tiers come from the workspace Codex app server.
-- Claude models and supported access modes come from the workspace Claude Code installation.
+- Codex models, reasoning choices, and service tiers come from the workspace Codex app server. New
+  threads and delegated tasks start at `model_reasoning_effort` from `config.toml` when the model
+  offers that level. Otherwise they use the model's own default. A level you choose or save as a
+  default in T3 Coder wins.
+- Claude models and supported access modes come from the workspace Claude Code installation. When you
+  steer, Claude moves eligible shell commands and subagents to the background so that it can read
+  your message, and the thread keeps waiting for the moved work.
 - GitHub Copilot models come from the workspace Copilot CLI and its account, or from your own model
   providers; see [GitHub Copilot](./providers-copilot.md).
 - Pi models and thinking levels come from the workspace Pi installation; see [Pi](./providers-pi.md).

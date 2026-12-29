@@ -337,14 +337,8 @@ export function useComposerAttachmentIntake(input: {
     };
     // The rest of the selection is already in the draft, so each file goes ahead of what followed
     // it. Files with the same place are stored together.
-    const addLateFiles = (
-      batch: ComposerFileAttachment[],
-      lateOptions: {
-        readonly allowDuplicates?: boolean;
-        readonly selection?: { start: number; end: number } | undefined;
-        readonly insertChips: boolean;
-      },
-    ) => {
+    // Coder: only edited copies arrive late; there are no local path fallbacks (#67083).
+    const addLateFiles = (batch: ComposerFileAttachment[]) => {
       const groups: { later: Set<string>; files: ComposerFileAttachment[] }[] = [];
       for (const file of batch) {
         const index = selectionIndexes.get(file.id) ?? files.length;
@@ -358,12 +352,10 @@ export function useComposerAttachmentIntake(input: {
       }
       return groups.flatMap((group) => {
         const storedFiles = storeFiles(group.files, {
-          ...(lateOptions.allowDuplicates ? { allowDuplicates: true } : {}),
+          allowDuplicates: true,
           addition: { ...addition, later: group.later },
         });
-        if (lateOptions.insertChips) {
-          insertFileReferences(storedFiles, group.later, lateOptions.selection);
-        }
+        insertFileReferences(storedFiles, group.later);
         return storedFiles;
       });
     };
@@ -417,7 +409,7 @@ export function useComposerAttachmentIntake(input: {
           }
           if (drop) continue;
           // Another paste may have taken the last slot during the read.
-          if (addLateFiles([file], { allowDuplicates: true, insertChips: true }).length === 0) {
+          if (addLateFiles([file]).length === 0) {
             setThreadError(threadId, attachmentLimitError);
             storedAll = false;
           }
