@@ -143,6 +143,9 @@ export function composerModelMentionCandidates(
   });
 }
 
+// Coder: upstream's `composerModelMentionSources` and `modelMentionLinkPattern` serve only the cut
+// mobile app.
+
 /** Leaves out mentions in fenced code blocks, where the web composer and sent messages show plain code. */
 export function collectModelMentionsOutsideCodeBlocks(
   text: string,

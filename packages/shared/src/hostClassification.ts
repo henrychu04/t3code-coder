@@ -187,6 +187,8 @@ export const isPublicFaviconHost = (host: string): boolean => {
 export const isWildcardHost = (host: string | undefined): boolean =>
   host === "0.0.0.0" || host === "::" || host === "[::]";
 
+// Coder: upstream's `isMachineLocalUrlHost` serves only cut usage sources.
+
 /** An unset, loopback, or wildcard bind host shares the port that `localhost` clients reach. */
 export const listensOnLoopback = (host: string | undefined): boolean =>
   host === undefined || host === "" || isWildcardHost(host) || isLocalLoopbackHost(host);
