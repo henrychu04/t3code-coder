@@ -558,7 +558,10 @@ checks that every name here still exists and that every modified upstream file i
   payload, its title cut to `SENDER_TITLE_MAX_LENGTH` as upstream's `T3-Sender-Thread` header is,
   and the target sets the linked caller's `senderThread` from it; `McpInvocationContext.ts`
   declares neither header name. The position of the last question the caller saw (#57006) travels
-  the same way, as the optional `questionCursor` of both. `threadShell.test.ts`'s
+  the same way, as the optional `questionCursor` of both. For #67836, `coderHub.ts` takes
+  `receiverLabel` from the receiving helper's own `CoderEnvironment` descriptor. `PeerForwarding.ts`
+  points to workspace link settings. `ThreadHandoff.ts` carries message context (#67681) inside
+  upstream's budgets, named `MAX_HANDOFF_MESSAGES_BYTES` and `MAX_HANDOFF_CONTEXT_BYTES`. `threadShell.test.ts`'s
   linked-task case drops the switched-off parent step. Cut client pieces are under [Cut
   surfaces](#cut-surfaces).
 - `@`-mentioning a machine (#17130) is carried; its machines are the connected workspaces the
@@ -818,7 +821,8 @@ checks that every name here still exists and that every modified upstream file i
     `usageLimits.ts`, and `mcpSignIn.ts` are not carried, `client.ts` has no `signInKey`, `driver.ts`
     reports no `usage`, `setup`, or `auth`, and `sdk.ts`'s client handle has no sign-in or quota calls.
     `status.ts` still names the account and its plan. The texts for a signed-out Copilot name
-    `copilot login`, its `--host` form, and `COPILOT_GITHUB_TOKEN`.
+    `copilot login`, its `--host` form, and `COPILOT_GITHUB_TOKEN`. The resumed Auto session
+    case in `adapter.test.ts` checks this workspace guidance on a failed model switch.
   - `copilotInstanceEnvironment` (`sdk.ts`) keeps an inherited `COPILOT_GITHUB_TOKEN`, which upstream
     drops with `GH_TOKEN` and `GITHUB_TOKEN`: in a workspace it is the user's own Copilot setup. A
     token in the instance's own `environment` wins. `COPILOT_HOME`, `COPILOT_GH_HOST`, and `GH_HOST`
@@ -846,7 +850,8 @@ checks that every name here still exists and that every modified upstream file i
   attribution or progress rows, then the session state from the whole transcript. The copy must exist before the CLI opens it: upstream then detaches a running task's
   notification from it (#55950), and the CLI's own `--fork-session` writes that notification as it
   opens. `compactCopy` drops a live fork's `forkSession` option, so the CLI resumes the copy
-  itself. Everything after the copy is upstream's. Thread forks still use the CLI's fork.
+  itself. The session bounds the streamed copy with `CLAUDE_BACKGROUND_COMPACTION_TIMEOUT`
+  (#67432) and skips large sessions as upstream does (#67915). Everything after the copy is upstream's. Thread forks still use the CLI's fork.
   `claimBackgroundCompaction` (#56224) reads the CLI's `getSettings`, which `ClaudeAgentSdk.ts`
   passes through: T3 prepares no summary when Claude's settings set `precomputeCompactionEnabled`
   to false, and otherwise turns the CLI's own precompute off first.
@@ -1132,7 +1137,7 @@ checks that every name here still exists and that every modified upstream file i
   `shared/gitLabMedia.ts` also handles direct,
   already-encoded uploads API paths and resolves legacy short `/uploads/` paths under the project.
   The package exports `server/GitLabCli`, which `ws.projects.test.ts` stubs.
-- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream d162f3e2f8): merge
+- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream baf86b3537): merge
   request URLs reach `glab` as `--repo <url> … -- <iid>`. `glab auth status` lines with a token
   label or `glpat-` token are never surfaced; clones accept only GitLab URLs without credentials,
   query, or fragment and pass `--` before the URL; diff output is capped (`DIFF_MAX_OUTPUT_BYTES`)
@@ -1750,8 +1755,9 @@ checks that every name here still exists and that every modified upstream file i
   laptop. Peers are not auto-installed, so with upstream's `strictPeerDependencies`
   `peerDependencyRules.ignoreMissing` also lists `@effect/platform-node`'s unused `redis` peer and
   the Agent SDK's `@modelcontextprotocol/sdk` peer (the SDK is type-only, so it is never loaded).
-- The work npm registry lacks `tsrs`, so a pnpm override removes it from `vite-plus`.
-  `patches/vite-plus@1.9.0.patch` lets Vite+ use the linter path supplied by `effect-tsgo`.
+- The work npm registry lacks `tsrs`, so pnpm overrides remove it from `vite-plus`
+  and `@voidzero-dev/vite-plus-core`.
+  `patches/vite-plus@1.12.0.patch` lets Vite+ use the linter path supplied by `effect-tsgo`.
   Both `pnpm check` and `scripts/lint-staged.ts` select the `tsrs` linter already bundled in
   `@effect/tsgo` with `--tsrs-lint`. Bare `vp lint` and `vp check` still require the missing package.
 - The per-package `typecheck` scripts, root `typecheck:*` scripts, and `scripts/sync-check.mjs`
@@ -1792,7 +1798,10 @@ checks that every name here still exists and that every modified upstream file i
   review-guide, guide-tool, T3 tool bridge, sync-key, and linked-thread tests use GitLab projects
   and `refs/merge-requests/<n>/head`; tests of uncarried hosts' behaviour are cut;
   `GitManager.test.ts` is upstream's fake-provider harness with a GitLab default kind;
-  `PullRequestSyncReactor.test.ts` closes with `glab mr merge`/`glab mr close`;
+  `PullRequestSyncReactor.test.ts` checks changed host addresses with GitLab URLs and a simulated
+  port-aware host key, creates with
+  `env -u GITLAB_TOKEN glab mr create`, and closes with `glab mr merge`/`glab mr close`.
+  `PullRequestWatchReactor.test.ts` expects GitLab references when a slow read overlaps a wake.
   `RuntimePolicy.test.ts` drops upstream's Antigravity Auto case (#23698); the fork-only
   `AcpRegistryAdapter.test.ts` bridge case turns on outgoing protocol logging, which the adapter
   no longer enables by default (#29100); client-runtime's `fileMetadata`, `projectCommands`, and
@@ -1995,7 +2004,7 @@ them, the file is named here.
   `hooks/useOpenLocalWorkspace.ts`'s desktop activation is not carried), dragging file pills into
   Finder or Explorer (#37768, #38096: `ComposerPromptEditorTiptap.tsx` and
   `UserMessageContextChips.tsx` have no `useNativeFileDrag`), back/forward swipe
-  navigation (`HistorySwipeNavigation.tsx`, `navigationHistory.ts`), mobile app links
+  navigation (`HistorySwipeNavigation.tsx`), mobile app links
   (`MobileAppSettingsRow`, #29815's `.well-known` files), hosted app, or prompt links
   (`components/promptLinks/`, the "Copy prompt link" actions, the automation row's link). Copied
   thread links (#26290) use the gateway's own origin: `useActiveCopyReferenceTarget.ts`,
@@ -2126,7 +2135,7 @@ them, the file is named here.
   which has no guest names or per-item `editable` flag), the guest-request pill (`Sidebar.logic.ts`,
   `SidebarThreadRow.tsx`), Labs' guest-links row (`LabsSettingsPanel.tsx`), `mainAppLocation.ts`'s
   guest page, the `--guest*` CSS tokens, and guest screenshots (#26323: `HostImageUrlContext`,
-  `hostImageUrl.ts`, `TOP_STATUS_ICONS`' guest entry). `runtimeLayer.ts` provides no
+  `TOP_STATUS_ICONS`' guest entry). `runtimeLayer.ts` provides no
   `GuestShareService`; the contracts, decider, commands, and projection columns stay for the unions.
 - **Triage** (#22753). `apps/server/src/triage/**`, `server.prepareTriage`, the palette entry
   (`CommandPalette.tsx`), the draft hero (`DraftHeroHeadline.tsx`), `useHandleNewThread`'s `prompt`
@@ -2840,6 +2849,28 @@ them, the file is named here.
     local file paths in `useComposerAttachmentIntake.ts` (#67083, whose ordering is carried).
   - #64432 is carried without the desktop's update check and mobile's `providerUpdateFooter`.
   - The `ws` patch (#66156): the gateway turns compression off, and the helper has no WebSocket.
+- From the baf86b3537 sync:
+  - Managed ChatGPT connections and the offer to switch to the Codex CLI (#67562,
+    `codexCliSwitch.ts`, `CodexCliSwitch.tsx`, `codexCliSwitchCopy.ts`, `useCodexCliNotice.tsx`),
+    ChatGPT sharing (#61299), and T3 Connect's device removal (#66790).
+  - Mobile background connections, longer ping timeouts and machine scheduling (#65488, #64536,
+    #66858, `backgroundUse.ts`, `session.ts`), the mobile color picker (`colorPicker.ts`),
+    mobile model favorites (#67261) and template rendering (`codexArtifactTemplatesMarkdown.ts`).
+    `olderSettledThreads.ts` omits the mobile project thread count atom (#67987).
+    `scheduledTaskDraftRebase.ts` keeps the common field and schedule merges without the mobile
+    form (#67800). `processSignal.ts` belongs to diagnostics (#67727).
+  - Desktop file reading in `clientSettingsFile.ts` (#67398). The browser uses the saved settings
+    schema. `navigationHistory.ts` keeps browser navigation without desktop swipe controls.
+    `hostImageUrl.ts` keeps only `AttachedImagesContext` for notebook images (#67053).
+    `PullRequestGuideRunCoordinator.tsx` focuses the browser window without a desktop bridge.
+    `settingsSearch.ts` indexes section headings only for controls this build shows (#67188).
+  - GitHub CLI clone commands (#67682). Client-runtime `operations/projects.ts` accepts pasted
+    Git clone commands. GitLab shorthand keeps its meaning. UTF-16 review expansion (#67678)
+    in `GitVcsDriverCore.ts` retains `MAX_REVIEW_DIFF_FILE_BYTES` and the typed size error.
+  - The Windows server's watcher (#67004, `WatchWorker.ts`, `WatchWorker.test.ts`,
+    `watch.raw.cjs`, worker readiness in `watchDirectoryReplacements.ts`). The Linux helper
+    uses the native watcher. Upstream test sharding
+    (#67642) does not change the fork's `vite.coder.config.ts` or package test selection.
 - Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
