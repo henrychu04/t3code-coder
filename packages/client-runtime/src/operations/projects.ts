@@ -30,6 +30,7 @@ import {
   appendBrowsePathSegment,
   ensureBrowseDirectoryPath,
   findProjectByPath,
+  hasUnrepresentableProjectPathWhitespace,
   inferProjectTitleFromPath,
   isExplicitRelativeProjectPath,
   isUnsupportedWindowsProjectPath,
@@ -175,7 +176,11 @@ function knownProviderKind(
 }
 
 export function normalizePastedCloneUrl(input: string, known?: KnownSourceControlHosts): string {
-  const trimmed = input.trim();
+  // Coder: never interpret a GitHub CLI command as a GitLab repository.
+  // Commands with options, a target folder or a local path stay as typed.
+  const trimmed = input
+    .trim()
+    .replace(/^git\s+clone\s+(?=(?:https?:\/\/|ssh:\/\/|git@)[^\s"'&;|]+$)/, "");
   if (REPOSITORY_SHORTHAND.test(trimmed)) return defaultHostCloneUrl(trimmed) ?? trimmed;
   return (
     sourceControlClients.repositoryUrlFromPage(
@@ -262,8 +267,9 @@ export function buildAddProjectRemoteSourceReadiness(
 export function getAddProjectInitialQuery(baseDirectory: string | null | undefined): string {
   const trimmed = baseDirectory?.trim() ?? "";
   if (trimmed.length === 0) return "~/";
-  // A bare relative setting such as `Desktop/dev` means a folder under home. The browser
-  // navigates `~/` but not `~\` home paths.
+  // The browser navigates `~/` but not `~\` home paths.
+  if (trimmed.startsWith("~\\")) return ensureBrowseDirectoryPath(trimmed.replaceAll("\\", "/"));
+  // A bare relative setting such as `Desktop/dev` means a folder under home.
   const isAnchored =
     trimmed === "~" ||
     isAbsolutePath(trimmed) ||
@@ -305,12 +311,16 @@ export function getCloneDirectoryName(repositoryOrRemoteUrl: string | null | und
     return "";
   }
 
-  const lastSegment = segments.at(-1)?.trim() ?? "";
-  if (hasHost && segments.length === 2 && /^\d+$/.test(lastSegment)) {
+  // Git names a clone of `app/.git` after the checkout, `app`.
+  const checkout = /(?:^|[/\\:])([^/\\:]+)[/\\]+\.git[/\\]*$/.exec(
+    schemeIndex >= 0 ? pathPart.replace(/^[^/\\]*/, "") : pathPart,
+  )?.[1];
+  const lastSegment = (checkout ?? segments.at(-1) ?? "").trim();
+  if (!checkout && hasHost && segments.length === 2 && /^\d+$/.test(lastSegment)) {
     return "";
   }
   const name = lastSegment.endsWith(".git") ? lastSegment.slice(0, -".git".length) : lastSegment;
-  return name === "." || name === ".." ? "" : name;
+  return name === "." || name === ".." || checkout === "~" ? "" : name;
 }
 
 /** The folder a clone gets below its base: `<repo>`, or `<host>/<owner>/<repo>` like ghq. */
@@ -407,6 +417,10 @@ export function getCloneDestinationBrowsePath(input: {
 
 // Coder: no getCloneDestinationForPickedFolder (#22226); there is no native folder picker.
 
+export const projectPathWhitespaceMessage = msg(
+  "This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.",
+);
+
 export function resolveAddProjectPath(
   input: {
     readonly rawPath: string;
@@ -418,6 +432,9 @@ export function resolveAddProjectPath(
   const rawPath = input.rawPath.trim();
   if (rawPath.length === 0) {
     return { ok: false, error: resolve(msg("Enter a project path.")) };
+  }
+  if (hasUnrepresentableProjectPathWhitespace(rawPath, input.platform, input.currentProjectCwd)) {
+    return { ok: false, error: resolve(projectPathWhitespaceMessage) };
   }
   if (isUnsupportedWindowsProjectPath(rawPath, input.platform)) {
     return {

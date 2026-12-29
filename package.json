@@ -34,7 +34,7 @@
     "sync:resolve-deleted": "node scripts/sync-resolve-deleted.mjs"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.76.2",
+    "@effect/tsgo": "0.80.0",
     "@types/node": "catalog:",
     "knip": "6.53.0",
     "typescript": "7.1.2",

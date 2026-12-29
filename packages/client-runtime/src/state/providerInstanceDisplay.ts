@@ -189,6 +189,8 @@ export function shouldShowInstanceBadge(
   return false;
 }
 
+// Coder: upstream's `createProviderInstanceBadgeResolver` serves only the cut mobile app.
+
 type ProviderReadinessSnapshot = Pick<
   ServerProvider,
   "status" | "installed" | "auth" | "models" | "subProviders" | "modelsRetained"

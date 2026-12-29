@@ -28,6 +28,7 @@ export function useSettingsPolling<A>({
     let generation = 0;
     let controller: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // oxlint-disable-next-line react/set-state-in-effect -- Coder: reset the status when replacing the polling session.
     setState({ identity, data: null, error: null, pending: enabled });
     const refresh = async () => {
       if (!active || !enabled) return;

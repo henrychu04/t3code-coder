@@ -152,6 +152,8 @@ export function secretRequestLink(item: Pick<SecretRequestItem, "url" | "reason"
   return requestLink(item.url, item.url === undefined ? reasonLinks(item.reason) : []);
 }
 
+// Coder: upstream's `secretRequestReasonLinks` serves only the cut mobile app.
+
 /** Match normalized destinations, but split at the original spelling in the reason. */
 export function secretRequestReasonParts(item: Pick<SecretRequestItem, "url" | "reason">) {
   const reason = item.reason.trim();

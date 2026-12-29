@@ -9,7 +9,7 @@ import {
   type CoderHubReceiveOutcome,
   type CoderHubRequest,
 } from "@t3tools/coder-cli/rpc";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -21,7 +21,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as AssetSigner from "./assets/AssetSigner.ts";
 import * as PendingUploadOwners from "./assets/PendingUploadOwners.ts";
 import * as CoderHub from "./coderHub.ts";
-import { ServerEnvironmentIdentity } from "./coderEnvironment.ts";
+import { CODER_ENVIRONMENT_CAPABILITIES, CoderEnvironment } from "./coderEnvironment.ts";
 import * as ServerConfig from "./config.ts";
 import { FileBridgeToolFailure } from "./mcp/bridge/FileBridge.ts";
 import * as T3ToolDispatch from "./mcp/bridge/T3ToolDispatch.ts";
@@ -273,6 +273,11 @@ const invokeWith = (options: {
       link: { id: "laptop-to-box", label: "laptop", access: "approval-required" },
       tool: "t3_thread_read",
       arguments: { threadId: "thread-1" },
+      sender: {
+        environmentId: EnvironmentId.make("environment:laptop"),
+        threadId: ThreadId.make("caller"),
+        title: "Caller",
+      },
       limits,
     });
     return { outcome, scopes, receive };
@@ -288,8 +293,16 @@ const invokeWith = (options: {
         ),
         ServerSettings.layerTest({}),
         Layer.succeed(
-          ServerEnvironmentIdentity,
-          ServerEnvironmentIdentity.of({ getEnvironmentId: Effect.succeed(here) }),
+          CoderEnvironment,
+          CoderEnvironment.of({
+            descriptor: {
+              environmentId: here,
+              label: "Box",
+              platform: { os: "linux", arch: "x64" },
+              serverVersion: "0.0.0",
+              capabilities: CODER_ENVIRONMENT_CAPABILITIES,
+            },
+          }),
         ),
       ),
     ),
@@ -312,6 +325,12 @@ it.effect("runs an invoked tool as the link's caller, capped by the calling agen
       access: "approval-required",
       linked: true,
       narrowedTo: limits,
+      senderThread: {
+        environmentId: EnvironmentId.make("environment:laptop"),
+        threadId: ThreadId.make("caller"),
+        title: "Caller",
+        receiverLabel: "Box",
+      },
     });
     assert.deepStrictEqual(
       [...(scope?.capabilities ?? [])],

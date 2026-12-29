@@ -396,7 +396,8 @@ modules too, such as the project pull loop in `projectAutoPull.ts`.
   it twice. JSON parsing silently keeps the last copy, so check changed manifests for duplicate
   keys (`vp fmt` drops them, as does a `json.load(..., object_pairs_hook=...)` check).
 - `vite-plus` bumps: rebase the fork's `patches/vite-plus@*.patch` onto the new version, and check
-  that `pnpm-lock.yaml` has no `tsrs@` package. Keep the fork's stable `typescript` pin and
+  that `pnpm-lock.yaml` has no `tsrs@` package. As of 1.12, both `vite-plus` and
+  `@voidzero-dev/vite-plus-core` need the override. Keep the fork's stable `typescript` pin and
   confirm `pnpm exec tsc --version` matches it.
 - Patch files under `patches/`: when upstream bumps a patched package, the fork's patch for the
   old version arrives as modify/delete. Check whether the new version still needs the fork's

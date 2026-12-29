@@ -100,6 +100,10 @@ provider, Resume sends that request again.
 Sending a new message also resumes the queue, unless it steers a turn that is already running. You
 can edit or remove held messages without starting them.
 
+If a restart interrupts `/compact` and **Continue threads after restarts** is on, T3 Coder retries
+the compaction. Once it succeeds, messages that were waiting for it send in order. Messages you
+had already paused stay paused.
+
 The pencil on a queued message opens it in the composer for editing. The original message stays
 in the queue until you save, and it is highlighted while you edit. The message's images appear
 above the text with a remove control, and new images can be added the usual way. The checkmark

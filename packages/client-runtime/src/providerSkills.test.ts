@@ -97,6 +97,19 @@ describe("getProviderSlashCommandsForSlashMenu", () => {
       ),
     ).toEqual([{ name: "compact" }]);
   });
+
+  it("keeps the first of two commands with one name, which Pi runs", () => {
+    const extension = { name: "review", description: "from an extension" };
+    const template = { name: "review", description: "from a prompt template" };
+
+    expect(
+      getProviderSlashCommandsForSlashMenu(
+        [extension, template],
+        [],
+        ProviderDriverKind.make("pi"),
+      ),
+    ).toEqual([extension]);
+  });
 });
 
 describe("workspace provider snapshots", () => {

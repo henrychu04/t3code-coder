@@ -38,6 +38,8 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as TestClock from "effect/testing/TestClock";
 
+import { vi } from "vite-plus/test";
+import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerActivation from "../serverActivation.ts";
@@ -782,6 +784,59 @@ describe("PullRequestSyncReactor", () => {
   // Coder: upstream's "auto-links missing native stack layers on active threads only" is not
   // carried; native stacks are GitHub's, which has no carried definition to build layer URLs.
 
+  it.effect("saves a merged link once when the host reports another address", () =>
+    Effect.gen(function* () {
+      // Coder: use GitLab routes and simulate Forgejo's port-aware keys for this case.
+      const parse = sourceControlDefinitions.parseChangeRequestUrl;
+      using _parser = vi
+        .spyOn(sourceControlDefinitions, "parseChangeRequestUrl")
+        .mockImplementation((url) => {
+          const parsed = parse(url);
+          return parsed && { ...parsed, link: { ...parsed.link, authority: new URL(url).host } };
+        });
+      const linkUrl = (number: number) =>
+        `http://127.0.0.1:3000/owner/repository/-/merge_requests/${number}`;
+      const subpathUrl = "http://127.0.0.1:3000/gitlab/owner/repository/-/merge_requests/6";
+      const linkedThread = (id: string, number: number) =>
+        makeSyncThread(id, {
+          pullRequests: [makeLink(number, null, { host: "127.0.0.1:3000", url: linkUrl(number) })],
+        });
+      const fixture = yield* makeHarness({
+        threads: [linkedThread("other-host", 5), linkedThread("subpath", 6)],
+        summary: (input) =>
+          Effect.succeed(
+            makeSummary(input, {
+              provider: SourceControlProviderKind.make("gitlab"),
+              url:
+                input.number === 5
+                  ? "http://gitlab:3000/owner/repository/-/merge_requests/5"
+                  : subpathUrl,
+              state: "merged",
+              mergedAt: "2026-08-27T00:00:00.000Z",
+            }),
+          ),
+      });
+
+      yield* Effect.gen(function* () {
+        const reactor = yield* startAndSweep(fixture);
+        yield* sweepAgain(fixture, reactor);
+
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const savedLink = (id: string) =>
+          projections
+            .getThread(ThreadId.make(id))
+            .pipe(
+              Effect.map(({ pullRequests }) =>
+                pullRequests?.map((link) => [link.url, link.snapshot?.state]),
+              ),
+            );
+        assert.deepStrictEqual(yield* savedLink("other-host"), [[linkUrl(5), "merged"]]);
+        assert.deepStrictEqual(yield* savedLink("subpath"), [[subpathUrl, "merged"]]);
+        assert.strictEqual((yield* Ref.get(fixture.summaryCalls)).length, 2);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
   it.effect("keeps existing snapshots and continues when the host fails", () =>
     Effect.gen(function* () {
       const fixture = yield* makeHarness({
@@ -1025,6 +1080,12 @@ describe("PullRequestSyncReactor", () => {
       linked: [3],
     },
     // Coder: the remaining cases run GitLab's commands and URLs, as it is the only host definition.
+    {
+      name: "a create that unsets a token for the command",
+      input: "env -u GITLAB_TOKEN glab mr create --fill",
+      output: "https://gitlab.com/owner/repository/-/merge_requests/124",
+      linked: [124],
+    },
     {
       name: "a create whose quoted heredoc body has a lone quote and mentions a listing command",
       input:

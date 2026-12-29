@@ -118,7 +118,8 @@ If the thread's branch is already checked out in
 the other workspace, that checkout is left alone and the new worktree starts without a branch, on the
 thread's commit. The project has to exist in the other workspace already. Ignored files such as `.env` stay
 behind, and a move larger than 50 MB asks you to push the branch first. A long conversation arrives
-with its most recent messages. Outside **No project**, the thread's folder must be a Git repository
+with its most recent messages. Review comments and terminal excerpts come along
+when both workspaces have up-to-date helpers. Outside **No project**, the thread's folder must be a Git repository
 with at least one commit. If the other workspace's branch is not checked out there and has commits this one lacks,
 the move is refused and nothing changes on either side.
 

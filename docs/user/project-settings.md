@@ -291,8 +291,10 @@ changes** defaults to **Uncommitted changes**, which protects tracked edits and 
 deletes ignored files such as `.env` and build output. **Any local files** also protects ignored
 files other than `node_modules`. **Edited tracked files** protects only tracked edits and allows
 untracked and ignored files to be deleted. Branches and conversation history stay; resuming a
-thread recreates its worktree. Choose a project to inherit the workspace policy, turn cleanup off,
-or define custom rules.
+thread recreates each worktree on the branch or commit it had checked out. A
+[custom worktree layout](./multi-repo-projects.md#custom-worktree-layout) rebuilds them all on the
+thread's branch. Choose a project to inherit the workspace policy, turn cleanup off, or define custom
+rules.
 
 When a worktree is due but stays for its local changes, cleanup still deletes what can be reinstalled
 or rebuilt: Git-ignored `node_modules` folders, and Git-ignored folders that the tool that made them
