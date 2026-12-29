@@ -2812,7 +2812,7 @@ them, the file is named here.
     `AcpRegistryAdapter.test.ts` drops its case.
 - From the d162f3e2f8 sync:
   - Settings' list of shared guest threads (#66787: `SharedThreadsSettings.tsx`,
-    `guestShare.list`, its result schema and capability, and `ProjectionStore.ts`'s query).
+    `guestShare.list`, its result schema (contracts `guestShare.ts`) and capability, and `ProjectionStore.ts`'s query).
   - The browser dialog id of the cut browser tools (#66484: contracts `previewAutomation.ts`).
   - Parts of client-runtime only mobile calls: `reviewGuideTour.ts`'s `guideDiffFiles` (#65910) and
     `pullRequestMarkdown.ts`'s `expandGithubEmojiAliasesInMarkdown` (#65400).
