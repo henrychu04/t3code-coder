@@ -12,6 +12,7 @@ import { getMessages, onLocaleChange } from "gt-react";
 
 import { applyAppearanceContrast } from "./appearanceContrast";
 import { applyAppearanceFontVariables, TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "./appearanceFonts";
+import { startFollowingWorkspaceDefaults } from "./lib/followWorkspaceDefaults";
 import {
   dismissChatOverlays,
   retainThreadOverlaysForThread,
@@ -273,6 +274,7 @@ export function startAppServices(): AppRouter {
   startThemeBackground();
   startBrowserChromeThemeSync(router);
   startModelPreferencesMigration();
+  startFollowingWorkspaceDefaults();
   startThreadOverlayRetention(router);
   // Drafts promote as their server threads arrive, wherever the user is.
   subscribeDraftThreadPromotion({

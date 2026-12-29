@@ -77,6 +77,7 @@ import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
+import * as LaunchNotices from "./mcp/LaunchNotices.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
 import * as ProviderRuntimeRecovery from "./orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
@@ -226,6 +227,8 @@ const PullRequestReviewGuideLive = PullRequestReviewGuideService.layer.pipe(
 // instead of HTTP `/mcp` (`coderHub.ts`, `peer/PeerMcpClient.ts`, `peer/PeerLinks.ts`).
 const CoderLinkedWorkspacesLive = Layer.mergeAll(
   RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+  // As upstream: what t3_thread_launch owes its caller when the launch ends.
+  LaunchNotices.layer,
   // As upstream: moving a thread to a linked workspace, from Settings, menus and agents, and
   // applying one moved here (t3_thread_import). Its bundle goes through the hub's transfer.
   Layer.merge(

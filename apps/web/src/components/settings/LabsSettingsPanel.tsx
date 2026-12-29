@@ -42,6 +42,7 @@ export function LabsSettingsPanel() {
         <ThreadGroupTintRow />
         <BroadcastModeRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
+        <FoldBackgroundUpdatesRow />
         {/* Coder: no guest links row; guest links need T3 Connect, which is not carried. */}
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
@@ -217,6 +218,27 @@ function ThreadPopoutWindowsRow() {
             updateSettings({ threadPopoutWindowsEnabled: Boolean(checked) })
           }
           aria-label={gt`Thread pop-out windows`}
+        />
+      }
+    />
+  );
+}
+
+function FoldBackgroundUpdatesRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("fold-background-updates")}
+      devicePreference
+      description={gt`Fold short subagent and merge request updates once a newer reply replaces them. Expand the work duration to see them again.`}
+      control={
+        <Switch
+          checked={settings.foldBackgroundUpdates}
+          onCheckedChange={(checked) => updateSettings({ foldBackgroundUpdates: Boolean(checked) })}
+          aria-label={gt`Fold background updates`}
         />
       }
     />

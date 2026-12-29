@@ -110,6 +110,8 @@ export function createNewThreadHandler(router: AnyRouter) {
       envMode?: DraftThreadEnvMode;
       startFromOrigin?: boolean;
       replace?: boolean;
+      /** Keeps the draft on the workspace `projectRef` names. */
+      environmentSelection?: "manual";
       /**
        * Opens the project's draft for this thread group, which joins the group when sent. It is
        * never the project's ordinary draft, and an ordinary call never opens or changes it.
@@ -249,6 +251,9 @@ export function createNewThreadHandler(router: AnyRouter) {
     const hasEnvModeOption = options?.envMode !== undefined;
     const hasStartFromOriginOption = options?.startFromOrigin !== undefined;
     const group = options?.group;
+    const environmentOverride = options?.environmentSelection
+      ? { environmentSelection: options.environmentSelection }
+      : {};
     const storedDraftThread = getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id);
     const storedDraftThreadRef = storedDraftThread
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)
@@ -323,6 +328,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           {
             threadId: emptyStoredDraftThread.threadId,
             ...workspaceContext,
+            ...environmentOverride,
             ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode } : {}),
             ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
             // Also takes the group's current name.
@@ -372,6 +378,7 @@ export function createNewThreadHandler(router: AnyRouter) {
         createdAt: latestActiveDraftThread.createdAt,
         runtimeMode: latestActiveDraftThread.runtimeMode,
         interactionMode: latestActiveDraftThread.interactionMode,
+        ...environmentOverride,
         ...pickExplicitWorkspaceOptions(options),
       });
       return Promise.resolve({
@@ -397,6 +404,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           ? { workspaceExplicit: true }
           : {}),
         runtimeMode: defaultRuntimeMode,
+        ...environmentOverride,
         ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
         ...(group ? { group } : {}),
       });

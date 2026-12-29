@@ -287,6 +287,8 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [
       msg("Project icon"),
       msg("Checkouts"),
+      msg("Archive"),
+      msg({ context: "verb, archives a project" })`Archive`,
       msg("Pin"),
       msg("Pinned projects come first in project pickers."),
       msg("name icon emoji image checkout remove delete"),
@@ -496,7 +498,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "auto-resume-limited-threads",
     title: msg("Resume after usage limits"),
     to: "/settings/threads",
-    searchTerms: [msg("usage quota rate limit reset recover continue")],
+    searchTerms: [msg("Usage limits"), msg("usage quota rate limit reset recover continue")],
   },
   {
     id: "working-shelf",
@@ -547,6 +549,14 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/labs",
     searchTerms: [msg("beta popout pop out detach floating standalone thread window")],
     desktopOnly: true,
+  },
+  {
+    id: "fold-background-updates",
+    title: msg("Fold background updates"),
+    to: "/settings/labs",
+    searchTerms: [
+      msg("beta collapse hide subagent review merge request watch status replies chat"),
+    ],
   },
 
   {
@@ -680,7 +690,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "notifications-only-when-needed",
     title: msg("Only when a thread needs you"),
     to: "/settings/general",
-    searchTerms: [msg("notification sound quiet completion finished approval input failure")],
+    searchTerms: [
+      msg("Notifications"),
+      msg("notification sound quiet completion finished approval input failure"),
+    ],
   },
   {
     id: "in-app-notifications",
@@ -693,6 +706,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Language"),
     to: "/settings/general",
     searchTerms: [
+      msg("Display"),
       msg(
         "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
       ),
@@ -704,6 +718,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Time format"),
     to: "/settings/general",
     searchTerms: [
+      msg("Display"),
       msg("timestamp clock locale system browser os 12 hour 24 hour"),
       msg("System default"),
       msg("12-hour"),
@@ -715,7 +730,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Response streaming"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("output token paragraph buffered wait turn legacy")],
+    searchTerms: [msg("Text generation"), msg("output token paragraph buffered wait turn legacy")],
   },
   {
     id: "hide-whitespace-changes",
@@ -809,7 +824,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "provider-update-checks",
     title: msg("Provider update checks"),
     to: "/settings/maintenance",
-    searchTerms: [msg("installed cli versions newer available codex claude pi kilo copilot")],
+    searchTerms: [
+      msg("Updates"),
+      msg("installed cli versions newer available codex claude pi kilo copilot"),
+    ],
     scope: "environment-defaults",
   },
   {
@@ -818,6 +836,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "project-defaults",
     searchTerms: [
+      msg("Updates"),
       msg(
         "resume running active interrupted work restart reboot machine crash desktop update automatically",
       ),
@@ -918,6 +937,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/threads",
     scope: "environment-defaults",
     searchTerms: [
+      msg("Text generation"),
       msg(
         "tab complete autocomplete completion predict next prompt message claude codex ghost text",
       ),
@@ -928,7 +948,10 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Thread title instructions"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("generated thread titles prompt custom style naming rename regenerate")],
+    searchTerms: [
+      msg("Text generation"),
+      msg("generated thread titles prompt custom style naming rename regenerate"),
+    ],
   },
   {
     id: "app-version",

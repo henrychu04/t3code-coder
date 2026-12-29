@@ -415,8 +415,8 @@ describe("ChatMarkdown streaming", () => {
 
   it("preserves code controls and details without highlighting an unchanged fence again", async () => {
     const highlighter = await getSyntaxHighlighterPromise("text");
-    // Streaming fences tokenize through a stream tokenizer, which an edit replaces.
-    const highlight = vi.spyOn(highlighter, "createStreamTokenizer");
+    // A closed fence is highlighted in one pass even while its reply streams (#65892).
+    const highlight = vi.spyOn(highlighter, "codeToHtml");
     const writeText = vi.fn(async (_text: string) => {});
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

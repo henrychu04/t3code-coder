@@ -91,8 +91,8 @@ Each shows its text and any attached images. **Send now** sends a message right 
 running turn if there is one. While a turn runs, a slash command moves to the front of the queue
 instead. You can also edit or remove it.
 
-If you stop the agent or the workspace helper restarts, queued messages keep their order and are
-held. Press **Resume** in an empty composer to continue. For stopped runs and usage limits, this
+If you stop the agent, the workspace helper restarts, or you use **Edit from here** on a turn that
+hit a usage limit, queued messages keep their order and are held. Press **Resume** in an empty composer to continue. For stopped runs and usage limits, this
 uses the provider's native continuation without sending a new prompt. If the provider does not
 support it, send a message to continue instead. If the original request never reached the
 provider, Resume sends that request again.
@@ -285,9 +285,11 @@ Add a custom model entry with the built-in model ID and a new name under that pr
 
 ## Model defaults
 
-T3 Coder remembers your provider, model, and model options for new threads. A project’s configured
-model takes precedence; resetting that project setting returns to the remembered selection.
-Creating a project does not set a project model default.
+New threads use the project's default model, or the workspace's if the project has none or its
+provider is turned off. Set either in **Settings → Threads**. With no default set, new threads
+reuse the current thread's model or your last pick. If there is nothing to reuse, T3 Coder chooses
+a model automatically. T3 Coder also remembers the options you last used with a model. Creating a
+project does not set a project model default.
 
 Only explicitly chosen model options are sent. Leaving reasoning level or service tier unset uses
 the provider’s own configuration in the workspace.

@@ -40,6 +40,11 @@ the original warning. Claude can use a safe rewrite when the warning supplies on
 continues without the removal and tells you what it skipped. PowerShell commands Claude can't check
 because they contain `using module`, `using assembly`, `#requires`, or `Import-DscResource`, which
 can load code, are blocked too.
+In **Auto**, if Claude's review or a command rule blocks an action without asking, the thread shows
+what was blocked and why. When Claude stops there instead of finding another way, the thread is
+marked **Needs you** and does not settle automatically until you open it (a delegated thread still
+settles; its parent gets the reason). An action refused by your own hook or a file path rule shows
+only as a failed tool call.
 While a Claude approval is pending, type a text reply to decline that request and give feedback
 directly to the agent that asked, including a subagent. Other pending requests stay unanswered.
 

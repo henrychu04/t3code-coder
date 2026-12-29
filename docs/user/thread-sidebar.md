@@ -12,7 +12,7 @@ The app remembers your choices on this device. New environments appear by defaul
 
 - **New thread** opens the project picker when you have multiple open projects (unless the sidebar is filtered to one project). `Shift`-click to start in the current project. To reuse an existing worktree, choose **New thread in this worktree** from the branch toolbar.
 - When you change a new thread's project, T3 Coder stays in the current workspace if that project exists there; otherwise it selects a workspace that has it.
-- **Defaults**: New threads inherit your last model and mode unless the project sets its own model default.
+- **Defaults**: New threads inherit your last mode. See [how T3 Coder chooses the model](composer.md#model-defaults).
 
 ### Start without a project
 

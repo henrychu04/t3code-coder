@@ -11,6 +11,7 @@ import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -30,9 +31,18 @@ import * as ConnectionWakeups from "../connection/wakeups.ts";
 import * as Persistence from "../platform/persistence.ts";
 import * as RpcSession from "../rpc/session.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
-import { type EnvironmentShellState, makeEnvironmentShellState } from "./environmentShells.ts";
+import * as EnvironmentShells from "./environmentShells.ts";
+import type { EnvironmentShellState } from "./environmentShells.ts";
+import * as EnvironmentThreads from "./environmentThreads.ts";
 import * as ShellSnapshotLoader from "./shellSnapshotHttp.ts";
 import { v2Project, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
+
+const makeEnvironmentShellState = () =>
+  EnvironmentShells.makeEnvironmentShellState().pipe(
+    Effect.provide(
+      Layer.mock(EnvironmentThreads.EnvironmentThreads)({ forget: () => Effect.void }),
+    ),
+  );
 
 const TARGET = new ConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),

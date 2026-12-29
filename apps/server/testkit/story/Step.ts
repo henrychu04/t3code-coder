@@ -67,7 +67,7 @@ export type Step =
   | { readonly _tag: "Absent"; readonly threadId: ThreadId }
   // Coder: no "BrowserFocus" step; the server browser is not carried.
   | { readonly _tag: "ResumeQueuedRuns" }
-  | { readonly _tag: "FailWrites"; readonly failing: boolean }
+  | { readonly _tag: "FailWrites"; readonly failing: boolean | "refused" }
   | { readonly _tag: "Advance"; readonly by: Duration.Input }
   | {
       readonly _tag: "Reconcile";
@@ -165,8 +165,8 @@ export const absent = (threadId: ThreadId): Step => ({ _tag: "Absent", threadId 
 
 export const resumeQueuedRuns = (): Step => ({ _tag: "ResumeQueuedRuns" });
 
-/** While `failing`, every event write fails with SQLITE_FULL. */
-export const failWrites = (failing: boolean): Step => ({ _tag: "FailWrites", failing });
+/** While `failing`, every event write fails with SQLITE_FULL, or with a constraint when "refused". */
+export const failWrites = (failing: boolean | "refused"): Step => ({ _tag: "FailWrites", failing });
 
 export const advance = (by: Duration.Input): Step => ({ _tag: "Advance", by });
 
