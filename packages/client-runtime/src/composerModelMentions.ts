@@ -143,34 +143,6 @@ export function composerModelMentionCandidates(
   });
 }
 
-/** The sorted sources of every model `text` may name, for looking them up in a catalog. */
-export function composerModelMentionSources(text: string): ReadonlyArray<string> {
-  return [
-    ...new Set(
-      collectComposerModelMentions(text).flatMap((mention) =>
-        composerModelMentionCandidates(mention).map((candidate) => candidate.source),
-      ),
-    ),
-  ].sort();
-}
-
-const LINK_TAIL = "(?:’s|[.;:!?\\)\\]”’])";
-
-/**
- * Regex source matching the known mention `sources` where `collectComposerModelMentions` and its
- * candidates find them. Native text views run it, so it keeps to syntax ICU and java.util.regex share.
- */
-export function modelMentionLinkPattern(sources: ReadonlyArray<string>): string {
-  const known = [...sources]
-    .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp)
-    .join("|");
-  const closed = (open: string, close: string) =>
-    `${LINK_TAIL}*(?<=${open}model:[^\\s,"'${open}${close}]{1,256})${close}`;
-  // LRM and RLM can open a paragraph whose first word runs against the text direction.
-  return `(?<![^\\s,(\\["'“‘\\u200E\\u200F])(?:${known})(?=$|[\\s,"']|${LINK_TAIL}+(?=$|[\\s,"'])|${closed("“", "”")}|${closed("‘", "’")})`;
-}
-
 /** Leaves out mentions in fenced code blocks, where the web composer and sent messages show plain code. */
 export function collectModelMentionsOutsideCodeBlocks(
   text: string,

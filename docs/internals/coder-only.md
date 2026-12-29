@@ -2854,8 +2854,9 @@ them, the file is named here.
     `codexCliSwitch.ts`, `CodexCliSwitch.tsx`, `codexCliSwitchCopy.ts`, `useCodexCliNotice.tsx`),
     ChatGPT sharing (#61299), and T3 Connect's device removal (#66790).
   - Mobile background connections, longer ping timeouts and machine scheduling (#65488, #64536,
-    #66858, `backgroundUse.ts`, `session.ts`), the mobile color picker (`colorPicker.ts`),
-    mobile model favorites (#67261) and template rendering (`codexArtifactTemplatesMarkdown.ts`).
+    #66858, `backgroundUse.ts`, and the session options and longer ping deadline in
+    client-runtime `rpc/session.ts`), the mobile color picker (`colorPicker.ts`), mobile model
+    favorites (#67261) and template rendering (`codexArtifactTemplatesMarkdown.ts`).
     `olderSettledThreads.ts` omits the mobile project thread count atom (#67987).
     `scheduledTaskDraftRebase.ts` keeps the common field and schedule merges without the mobile
     form (#67800). `processSignal.ts` belongs to diagnostics (#67727).
@@ -2871,7 +2872,11 @@ them, the file is named here.
     `watch.raw.cjs`, worker readiness in `watchDirectoryReplacements.ts`). The Linux helper
     uses the native watcher. Upstream test sharding
     (#67642) does not change the fork's `vite.coder.config.ts` or package test selection.
-- Shared helpers only cut surfaces used: `shared/t3ProjectFile.ts` drops
+- Shared helpers only cut surfaces used: client-runtime `providerInstanceDisplay.ts` drops
+  `createProviderInstanceBadgeResolver`, `composerModelMentions.ts` drops
+  `composerModelMentionSources` and `modelMentionLinkPattern`, `secretRequest.ts` drops
+  `secretRequestReasonLinks` (each with its test cases), and shared `hostClassification.ts` drops
+  `isMachineLocalUrlHost`; `shared/t3ProjectFile.ts` drops
   `buildT3ProjectFileJsonSchema`, shared `AgentScope.ts` drops `agentScopeLauncherScript`, shared
   `shell.ts` drops the desktop's `applyShellEnvironment` (#28556), and
   `PullRequestsPage.tsx` and `issue/IssuesPage.tsx` drop their preview-session placeholders.

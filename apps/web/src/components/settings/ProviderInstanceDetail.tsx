@@ -310,7 +310,8 @@ export function ProviderInstanceDetail({
         {projectOverride ? (
           <p className="text-xs text-muted-foreground">
             <T>
-              The switch applies to this project. Everything below applies to the whole environment.
+              Turning it on or off applies to this project. Everything below applies to the whole
+              environment.
             </T>
           </p>
         ) : null}

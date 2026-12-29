@@ -1085,7 +1085,7 @@ const SETTINGS_ROWS = [
     id: "review-guides",
     title: msg("Review guides (beta)"),
     to: "/settings/source-control",
-    searchTerms: [msg("merge request mr guided review guide tour beta experimental")],
+    searchTerms: [msg("pull request pr guided review guide tour beta experimental")],
     environmentOnly: true,
   },
   {

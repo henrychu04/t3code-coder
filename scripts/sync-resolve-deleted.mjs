@@ -427,7 +427,6 @@ const DELETED_PATHS = {
     "apps/server/src/mcp/McpToolAccess.test.ts",
     "apps/server/src/mcp/McpToolAccess.race.test.ts",
     "apps/server/src/provider/userInputAttachments.test.ts",
-    "packages/source-control-core/src/server/SourceControlProvider.test.ts",
     // Upstream tests built on cut surfaces: the fake environment harness, upstream's HTTP peer
     // MCP client, and host credential secret references.
     "apps/web/src/components/ChatView.browser.test.tsx",
