@@ -24,6 +24,7 @@ import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocati
 import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
 import { resolveServerBackedAppDisplayName, resolveWindowTitle } from "./branding.logic";
 import { isElectron } from "./env";
+import { skipEmbeddedPages } from "./navigationHistory";
 import {
   subscribeComposerDraftModelReconciliation,
   subscribeDraftThreadPromotion,
@@ -260,7 +261,7 @@ export function startAppServices(): AppRouter {
   // Electron shell or desktop paste-as-text, default-theme adoption, agent-opened browser preview,
   // preview title recording or browser profile reporting, Open in editor command, SSH password
   // prompt, host-freeze toast, pairing-permission notice, or desktop update notice.
-  const router = getRouter(createBrowserHistory());
+  const router = getRouter(skipEmbeddedPages(createBrowserHistory()));
 
   syncDocumentPinchZoomAttribute();
   guardDomAgainstPageTranslation();

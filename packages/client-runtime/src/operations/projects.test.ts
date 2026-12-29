@@ -12,6 +12,7 @@ import {
   getNewProjectPublishTarget,
   getNewProjectPublishTargets,
   normalizePastedCloneUrl,
+  resolveAddProjectPath,
 } from "./projects.ts";
 import type { EnvironmentProject } from "../state/models.ts";
 
@@ -43,6 +44,20 @@ describe("add project shared logic", () => {
       "https://forgejo.example.test/a/b/src/branch/mount/team/repo.git",
     ]) {
       expect(normalizePastedCloneUrl(gitlabProject)).toBe(gitlabProject);
+    }
+  });
+
+  it("clones the repository when given a git clone command", () => {
+    const url = "https://github.com/octocat/Hello-World.git";
+    expect(normalizePastedCloneUrl(`git clone ${url}`)).toBe(url);
+    // Coder: GitHub shorthand must not send the user to a GitLab repository.
+    for (const unchanged of [
+      `git clone --depth 1 ${url}`,
+      "git clone demo.git",
+      "gh repo clone octocat/Hello-World",
+      "gh repo clone my_org/repo",
+    ]) {
+      expect(normalizePastedCloneUrl(unchanged)).toBe(unchanged);
     }
   });
 
@@ -129,6 +144,13 @@ describe("add project shared logic", () => {
         getCloneDirectoryPath("git@github.com:owner/repo.git", true),
       ),
     ).toBe("C:\\Users\\me\\ghq\\github.com\\owner\\repo");
+  });
+
+  it("ignores a stray space after a typed path but not one inside its last folder name", () => {
+    const resolve = (rawPath: string) => resolveAddProjectPath({ rawPath, platform: "Linux" });
+    expect(resolve("/srv/demo ")).toEqual({ ok: true, path: "/srv/demo" });
+    expect(resolve("/srv/demo/ ")).toEqual({ ok: true, path: "/srv/demo" });
+    expect(resolve("/srv/demo / ").ok).toBe(false);
   });
 
   it("finds existing projects by normalized path in the target environment", () => {

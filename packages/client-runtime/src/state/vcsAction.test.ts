@@ -5,6 +5,7 @@ import type {
   GitActionProgressEvent,
   GitRunStackedActionInput,
   GitRunStackedActionResult,
+  VcsListRefsInput,
 } from "@t3tools/contracts/git";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { describe, expect, it } from "@effect/vitest";
@@ -30,6 +31,7 @@ import * as Persistence from "../platform/persistence.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import { runAtomCommand, type AtomCommandResult } from "./runtime.ts";
+import { readRefExists } from "./vcs.ts";
 import {
   applyVcsActionProgressEvent,
   beginVcsActionState,
@@ -564,3 +566,36 @@ const grantedSessions = Atom.family((_id: EnvironmentId) =>
     }),
   ),
 );
+
+describe("readRefExists", () => {
+  it.each([
+    { listed: ["main", "release"], exists: true },
+    { listed: ["main"], exists: false },
+    { listed: [], exists: null },
+  ])("answers $exists for release when the machine lists $listed", async ({ listed, exists }) => {
+    const readRefs = {
+      label: "readRefs",
+      run: (_registry: AtomRegistry.AtomRegistry, { input }: { input: VcsListRefsInput }) => {
+        const refs = listed
+          .filter((name) => name.includes(input.query ?? ""))
+          .map((name) => ({
+            name,
+            current: name === "main",
+            isDefault: name === "main",
+            worktreePath: null,
+          }));
+        return Effect.succeed({
+          refs,
+          isRepo: true,
+          hasPrimaryRemote: false,
+          nextCursor: null,
+          totalCount: refs.length,
+        });
+      },
+    };
+    const registry = AtomRegistry.make();
+    expect(await readRefExists(registry, readRefs, { environmentId, cwd, name: "release" })).toBe(
+      exists,
+    );
+  });
+});

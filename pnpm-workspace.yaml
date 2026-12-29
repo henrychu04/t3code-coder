@@ -55,8 +55,8 @@ catalog:
   lightningcss: 1.33.0
   tailwindcss: 4.3.3
   tldts: 7.4.2
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
-  vite-plus: 1.9.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
   yaml: 2.9.0
   # Markdown pipeline: the server counts find matches with the same parser the
   # web renders with, so both must resolve to one version.
@@ -116,6 +116,7 @@ overrides:
   "@effect/platform-node>undici": "-"
   # Coder: the work npm registry lacks tsrs. Type-aware lint uses the copy bundled in @effect/tsgo.
   "vite-plus>tsrs": "-"
+  "@voidzero-dev/vite-plus-core>tsrs": "-"
   # Resolve below remark-math so Vite, Metro and Node use the same tokenizer.
   "remark-math>micromark-extension-math": npm:micromark-extension-llm-math@3.1.0
   micromark-extension-gfm-table: 2.1.1
@@ -130,6 +131,8 @@ overrides:
   tailwindcss: "catalog:"
   vite: "catalog:"
   vite-plus: "catalog:"
+  # Oxfmt 0.84 reformats every Astro page. Drop this to take it in a change of its own.
+  "vite-plus>oxfmt": 0.81.0
   yaml: "catalog:"
 
 packageExtensions:
@@ -173,7 +176,7 @@ patchedDependencies:
   # https://github.com/vitest-dev/vitest/issues/10166
   "@vitest/browser@5.1.2": patches/@vitest__browser@5.1.2.patch
   # Coder: lint takes the linter path `effect-tsgo` sets before resolving the dropped tsrs package.
-  vite-plus@1.9.0: patches/vite-plus@1.9.0.patch
+  vite-plus@1.12.0: patches/vite-plus@1.12.0.patch
   # The SDK spawns the CLI itself. The hook reports that process, so an agent scope can hold and reap it.
   "@microsoft/copilot-sdk@2.0.16": patches/@microsoft__copilot-sdk@2.0.16.patch
   # Clamps the caret to the live DOM: dictation can shorten the text before ProseMirror reads the edit,
@@ -217,14 +220,14 @@ supportedArchitectures:
 
 minimumReleaseAgeExclude:
   - "@legendapp/list@3.9.0"
-  - "@effect/tsgo-darwin-arm64@0.76.2"
-  - "@effect/tsgo-darwin-x64@0.76.2"
-  - "@effect/tsgo-linux-arm64@0.76.2"
-  - "@effect/tsgo-linux-arm@0.76.2"
-  - "@effect/tsgo-linux-x64@0.76.2"
-  - "@effect/tsgo-win32-arm64@0.76.2"
-  - "@effect/tsgo-win32-x64@0.76.2"
-  - "@effect/tsgo@0.76.2"
+  - "@effect/tsgo-darwin-arm64@0.80.0"
+  - "@effect/tsgo-darwin-x64@0.80.0"
+  - "@effect/tsgo-linux-arm64@0.80.0"
+  - "@effect/tsgo-linux-arm@0.80.0"
+  - "@effect/tsgo-linux-x64@0.80.0"
+  - "@effect/tsgo-win32-arm64@0.80.0"
+  - "@effect/tsgo-win32-x64@0.80.0"
+  - "@effect/tsgo@0.80.0"
   - "@anthropic-ai/claude-agent-sdk@0.3.326"
   - "@pierre/diffs@1.7.0-beta.4"
   - "@pierre/highlights@0.5.0"
@@ -234,16 +237,16 @@ minimumReleaseAgeExclude:
   - "@effect/platform-node@4.2.0"
   - "@effect/vitest@4.2.0"
   - effect@4.2.2
-  - "@voidzero-dev/vite-plus-core@8.4.0"
-  - "@voidzero-dev/vite-plus-darwin-arm64@1.9.0"
-  - "@voidzero-dev/vite-plus-darwin-x64@1.9.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.9.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.9.0"
-  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.9.0"
-  - "@voidzero-dev/vite-plus-linux-x64-musl@1.9.0"
-  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.9.0"
-  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.9.0"
-  - vite-plus@1.9.0
+  - "@voidzero-dev/vite-plus-core@8.4.5000"
+  - "@voidzero-dev/vite-plus-darwin-arm64@1.12.0"
+  - "@voidzero-dev/vite-plus-darwin-x64@1.12.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.12.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.12.0"
+  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.12.0"
+  - "@voidzero-dev/vite-plus-linux-x64-musl@1.12.0"
+  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.12.0"
+  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.12.0"
+  - vite-plus@1.12.0
   - "@generaltranslation/api@12.0.0"
   - "@generaltranslation/compiler@12.0.0"
   - "@generaltranslation/format@12.0.0"

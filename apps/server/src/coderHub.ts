@@ -47,7 +47,7 @@ import * as AssetSigner from "./assets/AssetSigner.ts";
 import { issueAttachmentUploadUrl } from "./assets/AttachmentUpload.ts";
 import * as PendingUploadOwners from "./assets/PendingUploadOwners.ts";
 import * as ServerConfig from "./config.ts";
-import { ServerEnvironmentIdentity } from "./coderEnvironment.ts";
+import { CoderEnvironment } from "./coderEnvironment.ts";
 import { T3ToolDispatch } from "./mcp/bridge/T3ToolDispatch.ts";
 import type * as McpInvocationContext from "./mcp/McpInvocationContext.ts";
 
@@ -318,9 +318,7 @@ const linkSessionId = (linkId: string) => `coder-link:${linkId}`;
 export const makeHandlers = Effect.gen(function* () {
   const hub = yield* CoderHub;
   const tools = yield* T3ToolDispatch;
-  const environmentId = yield* ServerEnvironmentIdentity.pipe(
-    Effect.flatMap((identity) => identity.getEnvironmentId),
-  );
+  const { environmentId, label: receiverLabel } = (yield* CoderEnvironment).descriptor;
   const uploadServices = yield* Effect.context<
     ServerConfig.ServerConfig | AssetSigner.AssetSigner
   >();
@@ -357,7 +355,7 @@ export const makeHandlers = Effect.gen(function* () {
         linked: true,
         narrowedTo: input.limits,
         // As upstream's `T3-Sender-Thread` header: read only from a linked caller.
-        ...(input.sender === undefined ? {} : { senderThread: input.sender }),
+        ...(input.sender === undefined ? {} : { senderThread: { ...input.sender, receiverLabel } }),
       },
       // As upstream's `T3-Question-Cursor` header.
       questionCursor: input.questionCursor,

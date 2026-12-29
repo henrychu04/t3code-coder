@@ -154,6 +154,7 @@ function watchGuideRun(
       notification.addEventListener("click", () => {
         notification.close();
         window.focus();
+        // Coder: browser notifications focus the window without a desktop bridge.
         open();
       });
     } catch {

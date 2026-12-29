@@ -212,7 +212,7 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
   .flatMap((definition) => [definition.label, ...(definition.searchKeywords ?? [])])
   .join(" ");
 
-const SETTINGS_SEARCH_ITEMS = [
+const SETTINGS_ROWS = [
   {
     id: "storage-worktree-keep-when",
     targetId: "storage-worktrees",
@@ -291,6 +291,7 @@ const SETTINGS_SEARCH_ITEMS = [
       msg({ context: "verb, archives a project" })`Archive`,
       msg("Pin"),
       msg("Pinned projects come first in project pickers."),
+      msg("Remove project"),
       msg("name icon emoji image checkout remove delete"),
     ],
   },
@@ -322,7 +323,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "theme",
     title: msg("Themes"),
     to: "/settings/appearance",
-    searchTerms: [msg("Colors & themes"), msg("appearance colors palette custom import")],
+    searchTerms: [msg("appearance colors palette custom import")],
     targetId: "appearance",
   },
   {
@@ -420,7 +421,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Code font"),
     to: "/settings/appearance",
     searchTerms: [
-      msg("Typography"),
       msg("Monospace font"),
       msg("typography family size monospace code blocks diffs file previews"),
     ],
@@ -498,7 +498,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "auto-resume-limited-threads",
     title: msg("Resume after usage limits"),
     to: "/settings/threads",
-    searchTerms: [msg("Usage limits"), msg("usage quota rate limit reset recover continue")],
+    searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
     id: "working-shelf",
@@ -643,7 +643,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "auto-settle-inactive-threads",
     title: msg("Auto-settle inactive threads"),
     to: "/settings/threads",
-    searchTerms: [msg("Auto-settle"), msg("sidebar inactivity days no activity automatically")],
+    searchTerms: [msg("sidebar inactivity days no activity automatically")],
     requiresThreadAutoSettlement: true,
     scope: "project-defaults",
   },
@@ -658,7 +658,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "auto-settle-merged-threads",
     title: msg("Auto-settle merged threads"),
     to: "/settings/threads",
-    searchTerms: [msg("Auto-settle"), msg("merge request mr merge closed automatically sidebar")],
+    searchTerms: [msg("merge request mr merge closed automatically sidebar")],
     requiresThreadAutoSettlement: true,
     scope: "project-defaults",
   },
@@ -690,10 +690,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "notifications-only-when-needed",
     title: msg("Only when a thread needs you"),
     to: "/settings/general",
-    searchTerms: [
-      msg("Notifications"),
-      msg("notification sound quiet completion finished approval input failure"),
-    ],
+    searchTerms: [msg("notification sound quiet completion finished approval input failure")],
   },
   {
     id: "in-app-notifications",
@@ -706,7 +703,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Language"),
     to: "/settings/general",
     searchTerms: [
-      msg("Display"),
       msg(
         "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
       ),
@@ -718,7 +714,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Time format"),
     to: "/settings/general",
     searchTerms: [
-      msg("Display"),
       msg("timestamp clock locale system browser os 12 hour 24 hour"),
       msg("System default"),
       msg("12-hour"),
@@ -730,7 +725,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Response streaming"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [msg("Text generation"), msg("output token paragraph buffered wait turn legacy")],
+    searchTerms: [msg("output token paragraph buffered wait turn legacy")],
   },
   {
     id: "hide-whitespace-changes",
@@ -824,10 +819,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "provider-update-checks",
     title: msg("Provider update checks"),
     to: "/settings/maintenance",
-    searchTerms: [
-      msg("Updates"),
-      msg("installed cli versions newer available codex claude pi kilo copilot"),
-    ],
+    searchTerms: [msg("installed cli versions newer available codex claude pi kilo copilot")],
     scope: "environment-defaults",
   },
   {
@@ -836,7 +828,6 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     scope: "project-defaults",
     searchTerms: [
-      msg("Updates"),
       msg(
         "resume running active interrupted work restart reboot machine crash desktop update automatically",
       ),
@@ -885,51 +876,45 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Add project starts in"),
     to: "/settings/threads",
     scope: "environment-defaults",
-    searchTerms: [msg("New projects"), msg("base directory folder browser path home")],
+    searchTerms: [msg("base directory folder browser path home")],
   },
   {
     id: "ghq-clone-layout",
     title: msg("Clone into host folders"),
     to: "/settings/threads",
     scope: "environment-defaults",
-    searchTerms: [
-      msg("New projects"),
-      msg("ghq clone destination host owner repository root layout"),
-    ],
+    searchTerms: [msg("ghq clone destination host owner repository root layout")],
   },
   {
     id: "unpin-confirmation",
     title: msg("Unpin confirmation"),
     to: "/settings/general",
-    searchTerms: [msg("Confirmations"), msg("ask before thread pinned section")],
+    searchTerms: [msg("ask before thread pinned section")],
   },
   {
     id: "archive-confirmation",
     title: msg("Archive confirmation"),
     to: "/settings/general",
-    searchTerms: [msg("Confirmations"), msg("ask before thread second click inline action")],
+    searchTerms: [msg("ask before thread second click inline action")],
   },
   {
     id: "delete-confirmation",
     title: msg("Delete confirmation"),
     to: "/settings/general",
-    searchTerms: [msg("Confirmations"), msg("ask before thread chat history")],
+    searchTerms: [msg("ask before thread chat history")],
   },
   {
     id: "terminal-close-confirmation",
     title: msg("Terminal close confirmation"),
     to: "/settings/general",
-    searchTerms: [msg("Confirmations"), "ask before delete stop process shell console history"],
+    searchTerms: ["ask before delete stop process shell console history"],
   },
   {
     id: "text-generation-model",
     title: msg("Text generation model"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [
-      msg("Text generation"),
-      msg("generated thread titles source control content default provider"),
-    ],
+    searchTerms: [msg("generated thread titles source control content default provider")],
   },
   {
     id: "prompt-suggestions",
@@ -937,7 +922,6 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/threads",
     scope: "environment-defaults",
     searchTerms: [
-      msg("Text generation"),
       msg(
         "tab complete autocomplete completion predict next prompt message claude codex ghost text",
       ),
@@ -948,10 +932,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Thread title instructions"),
     to: "/settings/threads",
     scope: "project-defaults",
-    searchTerms: [
-      msg("Text generation"),
-      msg("generated thread titles prompt custom style naming rename regenerate"),
-    ],
+    searchTerms: [msg("generated thread titles prompt custom style naming rename regenerate")],
   },
   {
     id: "app-version",
@@ -1075,7 +1056,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Commit and merge request writing"),
     to: "/settings/source-control",
     searchTerms: [
-      msg("Commits & merge requests"),
       msg(
         "repository conventions conventional commits custom instructions commit messages change mr merge request titles descriptions body style prompt write my own",
       ),
@@ -1087,10 +1067,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "follow-change-request-templates",
     title: msg("Follow merge request templates"),
     to: "/settings/source-control",
-    searchTerms: [
-      msg("Commits & merge requests"),
-      msg("repository mr merge request change request description structure"),
-    ],
+    searchTerms: [msg("repository mr merge request change request description structure")],
     environmentOnly: true,
     scope: "project-defaults",
   },
@@ -1099,7 +1076,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Source control writer model"),
     to: "/settings/source-control",
     searchTerms: [
-      msg("Commits & merge requests"),
       msg("override generated commit change request mr titles descriptions branch bookmark"),
     ],
     environmentOnly: true,
@@ -1109,10 +1085,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "review-guides",
     title: msg("Review guides (beta)"),
     to: "/settings/source-control",
-    searchTerms: [
-      msg("Commits & merge requests"),
-      msg("pull request pr guided review guide tour beta experimental"),
-    ],
+    searchTerms: [msg("merge request mr guided review guide tour beta experimental")],
     environmentOnly: true,
   },
   {
@@ -1194,7 +1167,172 @@ const SETTINGS_SEARCH_ITEMS = [
   },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;
 
-export type SettingsSearchItemId = (typeof SETTINGS_SEARCH_ITEMS)[number]["id"];
+export type SettingsSearchItemId = (typeof SETTINGS_ROWS)[number]["id"];
+
+// Panels take their section headings from here, so search finds each row by the heading shown above it.
+// Coder: only group settings available in the browser and workspace.
+const SETTINGS_SUBSECTIONS = {
+  notifications: {
+    title: msg("Notifications"),
+    rows: ["thread-notifications", "notifications-only-when-needed", "in-app-notifications"],
+  },
+  sidebar: {
+    title: msg("Sidebar"),
+    rows: ["navigation-entries", "project-grouping", "project-order", "working-shelf"],
+  },
+  confirmations: {
+    title: msg("Confirmations"),
+    rows: [
+      "unpin-confirmation",
+      "archive-confirmation",
+      "delete-confirmation",
+      "terminal-close-confirmation",
+    ],
+  },
+  display: { title: msg("Display"), rows: ["language", "time-format"] },
+  composer: {
+    title: msg("Composer"),
+    rows: [
+      "composer-rich-text",
+      "send-shortcut",
+      "resize-image-attachments",
+      "skills-in-slash-menu",
+    ],
+  },
+  "file-links": { title: msg("File links"), rows: ["file-link-open-target"] },
+  activity: { title: msg("Activity"), rows: ["tool-call-visibility"] },
+  "screen-reader": {
+    title: msg("Screen reader"),
+    rows: ["screen-reader-announcements", "screen-reader-window-title"],
+  },
+  "new-projects": {
+    title: msg("New projects"),
+    rows: ["add-project-starts-in", "ghq-clone-layout"],
+  },
+  "usage-limits": {
+    title: msg("Usage limits"),
+    rows: ["auto-resume-limited-threads", "snooze-limited-threads"],
+  },
+  "auto-settle": {
+    title: msg("Auto-settle"),
+    rows: [
+      "auto-settle-merged-threads",
+      "auto-settle-inactive-threads",
+      "days-before-auto-settle",
+      "keep-threads-with-pull-requests",
+    ],
+  },
+  "text-generation": {
+    title: msg("Text generation"),
+    rows: [
+      "text-generation-model",
+      "prompt-suggestions",
+      "thread-title-instructions",
+      "response-streaming",
+    ],
+  },
+  updates: {
+    title: msg("Updates"),
+    rows: ["provider-update-checks", "continue-threads-after-server-update"],
+  },
+  background: {
+    title: msg("Background activity"),
+    rows: ["background-activity", "git-fetch-interval"],
+  },
+  "source-control-text-generation": {
+    title: msg("Commits & merge requests"),
+    rows: [
+      "source-control-writing-style",
+      "review-guides",
+      "review-guide-model",
+      "review-guide-instructions",
+      "follow-change-request-templates",
+      "source-control-writer-model",
+    ],
+  },
+  "source-control-defaults": {
+    title: msg("Repositories"),
+    rows: ["automatic-pull", "pull-request-merge-method"],
+  },
+  "project-defaults": {
+    title: msg("New threads"),
+    rows: ["project-defaults", "default-model", "new-threads", "default-permissions"],
+  },
+  "providers-advanced": {
+    title: msg("Advanced"),
+    rows: ["provider-health-check-interval", "compact-idle-threads"],
+  },
+  appearance: { title: msg("Colors & themes"), rows: ["color-scheme", "theme"] },
+  "appearance-interface": {
+    title: msg("Interface"),
+    rows: [
+      "setting-appearance-contrast",
+      "setting-glass-opacity",
+      "shared-panel-width",
+      "chat-width",
+      "html-preview-width",
+      "thread-details-items",
+      "sidebar-row-layout",
+      "effort-display",
+      "math-rendering",
+      "panel-animations",
+      "environment-identification",
+      "composer-context",
+    ],
+  },
+  typography: {
+    title: msg("Typography"),
+    rows: [
+      "interface-font",
+      "prompt-font",
+      "code-font",
+      "terminal-font",
+      "word-wrap",
+      "separate-fonts",
+      "font-smoothing",
+    ],
+  },
+  beta: {
+    title: msg("Beta"),
+    rows: [
+      "boring-sidebar",
+      "boring-sidebar-multiline",
+      "thread-groups",
+      "thread-group-tint",
+      "broadcast-mode",
+      "thread-popout-windows",
+      "fold-background-updates",
+      "workflows-beta",
+      "workflow-skipped-runs",
+      "background-compaction-beta",
+      "worktree-fast-checkout",
+      "delete-old-tool-calls",
+    ],
+  },
+  about: {
+    title: msg("App"),
+    rows: ["app-version"],
+  },
+} satisfies Record<string, { title: string | Msg; rows: SettingsSearchItemId[] }>;
+
+export function useSettingsSubsection() {
+  const m = useMessages();
+  return (id: keyof typeof SETTINGS_SUBSECTIONS) => ({
+    id,
+    title: m(SETTINGS_SUBSECTIONS[id].title),
+  });
+}
+
+const headingByRow = new Map<string, string | Msg>(
+  Object.values(SETTINGS_SUBSECTIONS).flatMap(({ title, rows }) =>
+    rows.map((id) => [id, title] as const),
+  ),
+);
+
+const SETTINGS_SEARCH_ITEMS = SETTINGS_ROWS.map((item: SettingsSearchItem) => {
+  const heading = headingByRow.get(item.id);
+  return heading ? { ...item, searchTerms: [heading, ...(item.searchTerms ?? [])] } : item;
+});
 
 const SEARCH_ITEMS_BY_ID = new Map(SETTINGS_SEARCH_ITEMS.map((item) => [item.id, item] as const));
 

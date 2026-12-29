@@ -13,6 +13,18 @@ import * as NodePath from "node:path";
 // and its siblings that share the stem (`project/http.ts` also covers `project/http.test.ts`). Derived from
 // `git diff --name-status <merge-base> origin/coder-only | grep ^D`.
 const DELETED_PATHS = {
+  "baf86b3537 sync": [
+    "apps/server/src/process/WatchWorker.ts",
+    "apps/server/src/process/watch.raw.cjs",
+    "apps/web/src/components/chat/useCodexCliNotice.tsx",
+    "apps/web/src/components/settings/CodexCliSwitch.tsx",
+    "apps/web/src/components/settings/codexCliSwitchCopy.ts",
+    "packages/client-runtime/src/codexCliSwitch.ts",
+    "packages/client-runtime/src/colorPicker.ts",
+    "packages/client-runtime/src/connection/backgroundUse.ts",
+    "packages/client-runtime/src/processSignal.ts",
+    "packages/shared/src/codexArtifactTemplatesMarkdown.ts",
+  ],
   "f6e88cec57 sync": [
     "packages/source-control-bitbucket-data-center/",
     // T3 Code Wrapped.
@@ -619,7 +631,6 @@ const DELETED_PATHS = {
   // screenshot URLs (#26323; workspace images load through the workspace asset route).
   "other web surfaces": [
     "apps/web/src/components/GitHubStarPrompt.tsx",
-    "apps/web/src/components/chat/hostImageUrl.ts",
     // Add to another machine (#22180), which copies ignored files between workspaces.
     "apps/web/src/components/AddProjectToMachineDialog.tsx",
   ],
@@ -1326,7 +1337,6 @@ const DELETED_PATHS = {
     "packages/client-runtime/stories/",
     "packages/client-runtime/testkit/",
     "packages/contracts/src/homeWidget.ts",
-    "packages/shared/src/clientSettingsFile.ts",
     "packages/shared/src/readAloud.test.ts",
     "packages/shared/src/socketFrameParts.test.ts",
     "patches/expo-camera@58.0.14.patch",
