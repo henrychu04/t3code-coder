@@ -56,12 +56,14 @@ import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import { isUnreachableFolder } from "../workspace/WorkspacePaths.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   EMPTY_MCP_PROVIDER_SESSION_TOOLS,
   type McpProviderSessionTools,
 } from "@t3tools/provider-core/server/mcpSession";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isNetworkPath } from "@t3tools/shared/path";
 import { agentTools, resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import {
   environmentReferenceNames,
@@ -644,6 +646,7 @@ export const layerWithOptions = (
                   settings.projectSettingsOverrides[thread.projectId]?.mcpServers ?? {},
                 ).flatMap(([name, config]) => (config.transport ? [name] : [])),
               ),
+              toolOverrides: thread.toolOverrides,
             };
             const entries = Object.values(settings.projectSettingsOverrides);
             const browserOverridden = entries.some(
@@ -3933,7 +3936,14 @@ export const layerWithOptions = (
               if (cwd !== null) {
                 const workspaceIsDirectory = yield* fileSystem.stat(cwd).pipe(
                   Effect.map((stat) => stat.type === "Directory"),
-                  Effect.catch((error) => Effect.succeed(error.reason._tag !== "NotFound")),
+                  // The recovery's "Check again" never stats a UNC path, so an outage there must not pause sending.
+                  Effect.catch((error) =>
+                    Effect.succeed(
+                      isNetworkPath(cwd)
+                        ? error.reason._tag !== "NotFound"
+                        : !isUnreachableFolder(error),
+                    ),
+                  ),
                 );
                 if (!workspaceIsDirectory) {
                   return yield* new ProviderWorkspaceMissingError({
@@ -4385,10 +4395,11 @@ export const layerWithOptions = (
             let detachedProviderThreads: ReadonlyArray<OrchestrationV2ProviderThread> = [];
             if (currentEntry?.supportsMultipleProviderThreads === true) {
               const projection = yield* Effect.option(
-                projectionStore.getThreadRecords(input.threadId, [
-                  "providerThreads",
-                  "providerTurns",
-                ]),
+                projectionStore.getThreadRecords(
+                  input.threadId,
+                  ["providerThreads", "providerTurns"],
+                  { runningProviderTurnsOnly: true },
+                ),
               );
               if (Option.isSome(projection)) {
                 const providerThreads = new Map(

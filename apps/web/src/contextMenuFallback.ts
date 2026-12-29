@@ -481,8 +481,7 @@ export function showContextMenuFallback<T extends string>(
       menu.tabIndex = -1;
 
       const inner = document.createElement("div");
-      inner.className =
-        "max-h-[calc(100vh-0.5rem)] min-w-0 max-w-sm overflow-y-auto overflow-x-hidden p-1";
+      inner.className = "min-w-0 max-w-sm overflow-y-auto overflow-x-hidden p-1";
       inner.style.cssText =
         "max-height:calc(100vh - 0.5rem);min-width:0;max-width:24rem;overflow-x:hidden;overflow-y:auto;padding:0.25rem;";
 
@@ -517,7 +516,7 @@ export function showContextMenuFallback<T extends string>(
         button.setAttribute("role", "menuitem");
         button.setAttribute("aria-disabled", String(isDisabled));
         const rowBase =
-          "flex w-full cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 text-left outline-none transition-colors sm:min-h-7 sm:text-sm min-h-8 text-base";
+          "flex w-full cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 text-left outline-none transition-colors sm:min-h-7 sm:text-sm min-h-8 text-base forced-colors:focus:outline-2 forced-colors:focus:outline-solid forced-colors:focus:-outline-offset-2";
         button.className = isDisabled
           ? `${rowBase} pointer-events-none cursor-not-allowed text-muted-foreground opacity-64`
           : isLeafDestructive
@@ -632,7 +631,10 @@ export function showContextMenuFallback<T extends string>(
               closeMenusFromLevel(level + 1);
             }
           };
-          button.addEventListener("mouseenter", () => {
+          // Not mouseenter: Chromium also sends that when a menu opens under a still pointer, and
+          // taking focus then would let Enter run an item the user never chose.
+          button.addEventListener("mousemove", () => {
+            if (isHovered && isFocused) return;
             const guard = safePolygonByLevel[level];
             if (guard) {
               if (guard.trigger === button) {

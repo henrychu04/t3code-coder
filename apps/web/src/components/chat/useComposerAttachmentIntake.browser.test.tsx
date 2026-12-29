@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
+import { inlineContextReferenceReplacement } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { makeThreadRequestsResolvedAnnouncer } from "@t3tools/client-runtime/state/thread-requests";
 import { PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES } from "@t3tools/client-runtime/text-paste";
@@ -523,6 +525,68 @@ it("gives the last attachment slot to a valid image when another is too large to
     threadId,
     "'huge.png' is too large to attach, even after compression.",
   );
+});
+
+// Coder: upstream's other case has a local path that cannot be used (#67083).
+it("keeps an edited copy of a held file ahead of a file added after it", async () => {
+  const name = "notes.txt";
+  const target = DraftId.make(`intake-order-${name}`);
+  const store = useComposerDraftStore.getState();
+  using _draft = { [Symbol.dispose]: () => store.clearComposerContent(target) };
+  const promptRef = { current: "" };
+  let intake!: Intake;
+  await using _screen = await render(
+    <Harness
+      input={{
+        activeThreadId: ThreadId.make("thread"),
+        activePendingProgress: null,
+        activePendingIsResponding: false,
+        pendingUserInputs: [],
+        supportsQuestionAttachments: false,
+        isLiteralPendingAnswer: false,
+        projectSelectionRequired: false,
+        questionAttachmentTarget: null,
+        attachmentTargetKey: target,
+        attachmentDraftTarget: target,
+        fileStagingLimit: 1024 * 1024,
+        promptRef,
+        composerImagesRef: { current: [] },
+        composerFilesRef: { current: [] },
+        composerEditorRef: { current: null },
+        isRevertingCheckpointRef: { current: false },
+        setThreadError: () => {},
+        countReservedAttachments: () => 0,
+        addComposerImage: (image) => [image.id],
+        addComposerImagesToDraft: () => [],
+        addComposerFilesToDraft: (files, options) => store.addFiles(target, files, options),
+        removeComposerImageFromDraft: () => {},
+        insertAttachmentReferences: (references, selection) => {
+          const prompt = promptRef.current;
+          const end = { start: prompt.length, end: prompt.length };
+          const edit = inlineContextReferenceReplacement(prompt, selection ?? end, references);
+          promptRef.current = prompt.slice(0, edit.start) + edit.text + prompt.slice(edit.end);
+          return true;
+        },
+      }}
+      ready={(value) => {
+        intake = value;
+      }}
+    />,
+  );
+  const text = (fileName: string, content: string) =>
+    new File([content], fileName, { type: "text/plain" });
+  const later = text("later.txt", "later");
+  await act(() => intake.addComposerAttachments([text(name, "old!")]));
+  const held = store.getComposerDraft(target)!.files[0]!;
+  await act(() => intake.addComposerAttachments([text(name, "new!"), later]));
+  store.removeFile(target, held.id);
+
+  expect(store.getComposerDraft(target)?.files.map((file) => file.name)).toEqual([
+    name,
+    "later.txt",
+  ]);
+  const chips = collectComposerContextReferences(promptRef.current).map(({ label }) => label);
+  expect(chips.slice(-2)).toEqual([name, "later.txt"]);
 });
 
 // Coder: no local path fallback can race a repeated paste.

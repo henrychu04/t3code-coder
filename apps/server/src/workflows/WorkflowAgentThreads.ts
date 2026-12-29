@@ -13,6 +13,7 @@ import {
   subagentResultForRun,
 } from "@t3tools/provider-core/server/subagentProjection";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
+import { replaceHiddenModel } from "@t3tools/shared/listedModels";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
@@ -27,6 +28,7 @@ import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 // Coder: the helper declares the environment identity in `coderEnvironment.ts`.
 import * as ServerEnvironment from "../coderEnvironment.ts";
@@ -68,6 +70,7 @@ const make = Effect.gen(function* () {
   const launches = yield* ThreadLaunch.ThreadLaunchService;
   const projects = yield* ProjectService.ProjectService;
   const settings = yield* ServerSettings.ServerSettingsService;
+  const providers = yield* ProviderRegistry.ProviderRegistry;
   const linked = yield* WorkflowAgentLinks.make;
   const forge = yield* WorkflowForge;
   const threadIssues = yield* ThreadIssueService.ThreadIssueService;
@@ -202,10 +205,11 @@ const make = Effect.gen(function* () {
       }
       const projectId = yield* projectIdOf(input.project);
       const defaults = yield* projectDefaults(projectId);
+      const models = { settings: defaults, providers: yield* providers.getProviders };
       const modelSelection: ModelSelection | undefined =
         input.model === undefined
           ? // Coder: no out-of-usage fallback (#26164), so a step starts on the project's default.
-            (defaults.defaultModelSelection ?? undefined)
+            (replaceHiddenModel(models, projectId, defaults.defaultModelSelection) ?? undefined)
           : {
               instanceId: ProviderInstanceId.make(input.model.instanceId),
               model: input.model.model,
@@ -361,7 +365,7 @@ const make = Effect.gen(function* () {
           commandId: CommandId.make(
             `workflow:interrupt:${thread}:${target.turnId ?? ""}:${yield* Clock.currentTimeMillis}`,
           ),
-          reason: "Its workflow run was cancelled",
+          reason: options?.reason ?? "Its workflow run was cancelled",
           ...(target.turnId === undefined
             ? {}
             : { runId: target.turnId as RunId, followRestart: true }),

@@ -3823,7 +3823,6 @@ it.effect(
         settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
         providerStatusDeltas: true,
         checkStampDeltas: true,
-        discoveryDeltas: true,
       };
       const subscribe = (id: RpcMessage.RequestId, knownConfigDigest?: string) =>
         server.write(0, {

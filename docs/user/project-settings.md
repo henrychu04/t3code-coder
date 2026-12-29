@@ -232,10 +232,9 @@ to every selected connected checkout. Select one checkout to import from that sp
 commands are omitted from the import menu. Invalid configuration shows a warning; after fixing
 it in the workspace, use **Refresh t3.json**.
 
-For new threads, an explicit project override wins, followed by `defaultThreadEnvMode` in
-`t3.json`, followed by the workspace default. General shows the repository default when one is
-available. Supported modes are `local` and `worktree`. The configuration is read again when new
-threads need the default. Preview URLs and file-based icons are not supported.
+For new threads, an explicit project override wins, followed by the workspace setting, followed by
+`defaultThreadEnvMode` in `t3.json`, followed by the built-in default. Supported modes are `local`
+and `worktree`. The configuration is read again when new threads need the default. Preview URLs and file-based icons are not supported.
 
 ## Workspace themes
 

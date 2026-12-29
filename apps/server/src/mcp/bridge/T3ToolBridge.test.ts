@@ -25,6 +25,8 @@ import * as ThreadLaunchService from "../../orchestration-v2/ThreadLaunchService
 import * as PullRequestSyncReactor from "../../orchestration-v2/PullRequestSyncReactor.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
+import * as LaunchNotices from "../LaunchNotices.ts";
+import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as RemoteDelegation from "../../peer/RemoteDelegation.ts";
 import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "../../secrets/SecretRequests.ts";
@@ -143,6 +145,8 @@ const harness = (options: {
       Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({}),
       Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({}),
       Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+      Layer.mock(LaunchNotices.LaunchNotices)({}),
+      SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer)),
       Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
       Layer.mock(SecretRequests.SecretRequests)({}),
       Layer.mock(AssetSigner.AssetSigner)({}),

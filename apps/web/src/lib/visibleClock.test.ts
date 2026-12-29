@@ -1,5 +1,5 @@
 import type { ClockStore } from "@t3tools/client-runtime/clock";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { visibleClock } from "./visibleClock";
 
@@ -9,7 +9,8 @@ function fakeWindow(visibilityState: DocumentVisibilityState) {
     document.visibilityState = next;
     document.dispatchEvent(new Event("visibilitychange"));
   };
-  return { view: { document } as unknown as Window, setVisibility };
+  const view = Object.assign(new EventTarget(), { document }) as unknown as Window;
+  return { view, setVisibility };
 }
 
 function fakeClock() {
@@ -23,6 +24,10 @@ function fakeClock() {
   };
   return { clock, listeners };
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("visibleClock", () => {
   it("drops the clock while the window is hidden and notifies on return", () => {

@@ -12,8 +12,10 @@ import * as VcsStatuses from "./vcsStatuses.ts";
 /** The client's sync engines, one per environment or thread, shared by every atom over them. */
 // Coder: a constant, since the gateway takes no server config subscription options.
 export const layer = Layer.mergeAll(
-  ThreadCommandQueue.layer.pipe(Layer.provideMerge(EnvironmentShells.layer)),
-  EnvironmentThreads.layer,
+  ThreadCommandQueue.layer.pipe(
+    Layer.provideMerge(EnvironmentShells.layer),
+    Layer.provideMerge(EnvironmentThreads.layer),
+  ),
   EnvironmentServers.layer,
   VcsStatuses.layer,
   PullRequestRefreshes.layer,

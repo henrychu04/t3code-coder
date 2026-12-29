@@ -3685,6 +3685,8 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
 
     let ptyProcess: PtyAdapter.PtyProcess | null = null;
     let startedShell: string | null = null;
+    // Holds the managed installs on this terminal's PATH until its process exits.
+    const managedInstallScope = yield* Scope.make();
 
     const startResult = yield* Effect.result(
       Effect.gen(function* () {
@@ -3765,6 +3767,8 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       const message = error.message;
       if (ptyProcess) {
         yield* startKillEscalation(ptyProcess, session.threadId, session.terminalId);
+      } else {
+        yield* Scope.close(managedInstallScope, Exit.void);
       }
 
       yield* modifyManagerState((state) => {

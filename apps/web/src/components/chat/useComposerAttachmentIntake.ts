@@ -44,6 +44,10 @@ import {
   fileAttachmentTooLargeMessage,
   formatAttachmentSize,
 } from "@t3tools/client-runtime/state/attachments";
+import {
+  collectComposerContextReferences,
+  toKindScopedComposerContextId,
+} from "@t3tools/shared/composerContextReferences";
 import { fileContextReference, imageContextReference } from "~/lib/composerContextRecords";
 import { isMacPlatform, randomUUID } from "~/lib/utils";
 import {
@@ -114,7 +118,7 @@ export function useComposerAttachmentIntake(input: {
   readonly removeComposerImageFromDraft: (imageId: string) => void;
   readonly insertAttachmentReferences: (
     references: ReadonlyArray<ComposerContextReference>,
-    selection?: { start: number; end: number },
+    selection?: { start: number; end: number; keepsCaret?: boolean },
     pendingInsertion?: ComposerAttachmentInsertion,
     focus?: boolean,
   ) => boolean;
@@ -200,15 +204,19 @@ export function useComposerAttachmentIntake(input: {
     const attachmentLimitError = m(
       msg`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`,
     );
+    // Where each attachment sat in the selection, by id.
+    const selectionIndexes = new Map<string, number>();
     const fileAttachment = (file: File): ComposerFileAttachment => {
       const mimeType = composerFileAttachmentMimeType(file);
       const attachmentFile =
         file.type === mimeType
           ? file
           : new File([file], file.name, { type: mimeType, lastModified: file.lastModified });
+      const id = randomUUID();
+      selectionIndexes.set(id, files.indexOf(file));
       return {
         type: "file",
-        id: randomUUID(),
+        id,
         name: attachmentFile.name.trim() ? attachmentFile.name : "file",
         mimeType,
         sizeBytes: attachmentFile.size,
@@ -286,28 +294,74 @@ export function useComposerAttachmentIntake(input: {
     setThreadError(threadId, error);
     let insertedAny = false;
     let stagedCount = 0;
-    const addFilesToDraft = (
-      files: ComposerFileAttachment[],
-      selection: { start: number; end: number } | undefined,
-      addOptions?: { readonly allowDuplicates?: boolean; readonly addition?: AttachmentAddition },
+    const selectionAddedIds: string[] = [];
+    const storeFiles = (
+      batch: ComposerFileAttachment[],
+      addOptions: { readonly allowDuplicates?: boolean; readonly addition: AttachmentAddition },
     ) => {
-      const { addedIds, committedIds } = addComposerFilesToDraft(files, addOptions);
-      const storedIds = new Set(addedIds);
-      const storedFiles = files.filter((file) => storedIds.has(file.id));
+      const { addedIds, committedIds } = addComposerFilesToDraft(batch, addOptions);
       stagedCount += committedIds.length;
+      selectionAddedIds.push(...addedIds);
+      const storedIds = new Set(addedIds);
+      return batch.filter((file) => storedIds.has(file.id));
+    };
+    // Inserting a chip through the prompt resets the editor's document, so no captured position
+    // survives a later attachment. Its chip in the prompt marks the place instead.
+    const beforeFirstChip = (ids: ReadonlySet<string>) => {
+      if (ids.size === 0) return undefined;
+      const contextIds = new Set(
+        [...ids].flatMap((id) => [
+          toKindScopedComposerContextId("file", id),
+          toKindScopedComposerContextId("image", id),
+        ]),
+      );
+      const chip = collectComposerContextReferences(promptRef.current).find(({ contextId }) =>
+        contextIds.has(contextId),
+      );
+      return chip && { start: chip.start, end: chip.start, keepsCaret: true };
+    };
+    const insertFileReferences = (
+      storedFiles: ComposerFileAttachment[],
+      later: ReadonlySet<string>,
+      selection?: { start: number; end: number },
+    ) => {
       if (storedFiles.length > 0) {
         insertedAny =
           insertAttachmentReferences(
             storedFiles.map(fileContextReference),
-            selection,
+            beforeFirstChip(later) ?? selection,
             undefined,
             options?.focus,
           ) || insertedAny;
       }
-      return storedFiles;
+    };
+    // The rest of the selection is already in the draft, so each file goes ahead of what followed
+    // it. Files with the same place are stored together.
+    // Coder: only edited copies arrive late; there are no local path fallbacks (#67083).
+    const addLateFiles = (batch: ComposerFileAttachment[]) => {
+      const groups: { later: Set<string>; files: ComposerFileAttachment[] }[] = [];
+      for (const file of batch) {
+        const index = selectionIndexes.get(file.id) ?? files.length;
+        const following = selectionAddedIds.filter(
+          (id) => (selectionIndexes.get(id) ?? files.length) > index,
+        );
+        const later = new Set([...addition.later, ...following]);
+        const group = groups.at(-1);
+        if (group?.later.size === later.size) group.files.push(file);
+        else groups.push({ later, files: [file] });
+      }
+      return groups.flatMap((group) => {
+        const storedFiles = storeFiles(group.files, {
+          allowDuplicates: true,
+          addition: { ...addition, later: group.later },
+        });
+        insertFileReferences(storedFiles, group.later);
+        return storedFiles;
+      });
     };
     if (acceptedFiles.length > 0) {
-      const storedFiles = addFilesToDraft(acceptedFiles, options?.selection, { addition });
+      const storedFiles = storeFiles(acceptedFiles, { addition });
+      insertFileReferences(storedFiles, addition.later, options?.selection);
       if (options?.source?._tag === "pasted-text" && storedFiles.length > 0) {
         const attached = storedFiles[0]!;
         toastManager.add({
@@ -355,9 +409,7 @@ export function useComposerAttachmentIntake(input: {
           }
           if (drop) continue;
           // Another paste may have taken the last slot during the read.
-          if (
-            addFilesToDraft([file], undefined, { allowDuplicates: true, addition }).length === 0
-          ) {
+          if (addLateFiles([file]).length === 0) {
             setThreadError(threadId, attachmentLimitError);
             storedAll = false;
           }

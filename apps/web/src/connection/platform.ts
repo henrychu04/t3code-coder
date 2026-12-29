@@ -21,6 +21,7 @@ import {
   subscribeCoderWorkspaceEnvironmentRemovals,
   subscribeCoderWorkspaceEnvironments,
 } from "../coder/environmentStore";
+import { subscribePageReturn } from "../lib/documentActivity";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import * as ConnectionStorage from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
@@ -33,19 +34,12 @@ const connectivityLayer = Connectivity.layer({
 const wakeupsLayer = Wakeups.layer({
   changes: Stream.callback<"application-active">((queue) =>
     Effect.acquireRelease(
-      Effect.sync(() => {
-        const listener = () => {
-          if (document.visibilityState === "visible") {
-            Queue.offerUnsafe(queue, "application-active");
-          }
-        };
-        document.addEventListener("visibilitychange", listener);
-        return listener;
-      }),
-      (listener) =>
-        Effect.sync(() => {
-          document.removeEventListener("visibilitychange", listener);
+      Effect.sync(() =>
+        subscribePageReturn(() => {
+          Queue.offerUnsafe(queue, "application-active");
         }),
+      ),
+      (unsubscribe) => Effect.sync(() => unsubscribe()),
     ).pipe(Effect.asVoid),
   ),
 });

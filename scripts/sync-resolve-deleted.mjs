@@ -640,8 +640,8 @@ const DELETED_PATHS = {
     "apps/web/src/onboarding/welcomeState.ts",
     "docs/user/welcome-page.md",
     "apps/server/src/vcs/CheckoutCloner.ts",
-    "apps/server/src/vcs/worktreeCheckoutCache.ts",
-    "apps/server/src/vcs/worktreeCheckoutCache.test.ts",
+    // The same-named module is carried for its post-checkout hook runner only.
+    /^apps\/server\/src\/vcs\/worktreeCheckoutCache\.test\.ts$/,
   ],
   // Features cut in the c0b67b7631 sync: T3 Connect agent sign-in approval (#33600, #33632,
   // #33645), GitHub watched-PR host events (#33548), usage hubs (#33800), scenarios/e2e (#34007,
@@ -1407,6 +1407,24 @@ const DELETED_PATHS = {
     /^packages\/(?:contracts|provider-core|shared|source-control-gitlab)\/vite\.config\.ts$/,
     "packages/shared/src/telemetryScrub.ts",
     /^patches\/(?:dbus-next|expo-image-manipulator)@/,
+  ],
+  // d162f3e2f8 sync: the list of shared guest threads (#66787), prose file links read only by
+  // mobile (#66256), the auto-balance banner's server update offer (#66385), Antigravity's argument
+  // keys (#66538), the ws patch (the gateway turns compression off and the helper has no ws),
+  // more per-package Vite+ test tasks, and tests of the desktop About page, desktop update pill,
+  // connection routes, and the install script.
+  "d162f3e2f8 sync": [
+    "apps/server/src/mcp/antigravityToolCall.ts",
+    "apps/web/src/components/chat/useAutoBalanceUpdateBanner.tsx",
+    "apps/web/src/components/settings/AboutSettingsPanel.browser.test.tsx",
+    "apps/web/src/components/settings/SharedThreadsSettings.tsx",
+    "apps/web/src/components/sidebar/SidebarUpdatePill.browser.test.tsx",
+    "docs/user/guest-links.md",
+    /^packages\/client-runtime\/src\/connection\/supervisor\.test\.ts$/,
+    /^packages\/(?:effect-codex-app-server|provider-acp-registry|source-control-core)\/vite\.config\.ts$/,
+    "packages/shared/src/markdownProseFileLinks.ts",
+    /^patches\/ws@/,
+    "scripts/install.test.ts",
   ],
 };
 

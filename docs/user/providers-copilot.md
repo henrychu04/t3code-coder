@@ -100,6 +100,9 @@ before running commands.
   new message leaves background commands and agents running.
 - **Skills and commands**: Copilot's own skills appear in the composer's `$` menu. `/review`,
   `/security-review`, `/research`, `/rubber-duck`, and `/init` work as they do in the Copilot CLI.
+- **`/init suppress`**: Turns off `/init` suggestions in the current folder. The command itself
+  sends no prompt to the model. If you press **Stop** before Copilot replies, the change may still
+  take effect; it is safe to send the command again to confirm.
 - **T3 tools**: Copilot can use T3 tools, such as delegated tasks and scheduled work, through the
   thread's T3 tool command. No MCP server is involved, so a policy that blocks MCP servers does not
   affect them.

@@ -4,12 +4,17 @@ import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { useRef, useState } from "react";
 import { T, useMessages } from "gt-react";
 
-import { useEnvironments, useProviderUpdateCandidates } from "~/state/environments";
+import {
+  useEnvironments,
+  useProviderUpdateCandidates,
+  useUncheckedProviders,
+} from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentsWithScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import {
   getProviderUpdateRunToastView,
+  uncheckedProvidersNote,
   updateProvidersOn,
 } from "@t3tools/client-runtime/provider-update-all";
 import { Button } from "./ui/button";
@@ -49,12 +54,34 @@ export function useProviderUpdates() {
         stackedThreadToast({
           ...view,
           description: <span className="whitespace-pre-line">{view.description}</span>,
+          data: { copyText: view.description },
         }),
       );
     }
   };
 
   return { machines, updateAll };
+}
+
+/** Names the machines whose provider versions could not be checked, or null. */
+export function useUncheckedProvidersNote() {
+  const m = useMessages();
+  const { environments } = useEnvironments();
+  const manageableIds = useEnvironmentsWithScope(environments, AuthProvidersManageScope);
+  const uncheckedByEnvironment = useUncheckedProviders();
+  return uncheckedProvidersNote(
+    environments.flatMap(({ environmentId, label, connection }) =>
+      connection.phase === "connected" && manageableIds.has(environmentId)
+        ? [{ label, names: uncheckedByEnvironment.get(environmentId) ?? "" }]
+        : [],
+    ),
+    m,
+  );
+}
+
+export function UncheckedProvidersNote() {
+  const note = useUncheckedProvidersNote();
+  return note === null ? null : <span className="wrap-anywhere">{note}</span>;
 }
 
 export function ProviderUpdatesAction() {

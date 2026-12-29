@@ -11,7 +11,11 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import { type M, mSource, msg, part, plural } from "gt-i18n";
 
 import { thrownErrorMessage } from "./errors/translatable.ts";
-import { getProviderRestartNotice, isProviderUpdateActive } from "./providerUpdate.ts";
+import {
+  getProviderRestartNotice,
+  isProviderUpdateActive,
+  providerUpdateCheckFailed,
+} from "./providerUpdate.ts";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -128,7 +132,6 @@ export function getProviderUpdatedDescription(providerCount: number, resolve: M)
 }
 
 export interface ProviderUpdateRun {
-  readonly environmentId: EnvironmentId;
   readonly machineLabel: string;
   readonly driver: ProviderDriverKind;
   readonly instanceId: ProviderInstanceId;
@@ -252,6 +255,30 @@ export interface ProviderUpdateMachine {
   readonly candidates: ReadonlyArray<Pick<ServerProvider, "driver" | "instanceId">>;
 }
 
+/** Names the providers T3 Code could update here, but whose latest version it could not look up. */
+export const uncheckedProviderNames = (providers: ReadonlyArray<ServerProvider>): string => {
+  const names = providers
+    .filter(
+      (provider) =>
+        provider.enabled &&
+        provider.versionAdvisory?.canUpdate === true &&
+        providerUpdateCheckFailed(provider.versionAdvisory, provider.compatibilityAdvisory),
+    )
+    .map((provider) => PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver);
+  return Array.from(new Set(names)).join(", ");
+};
+
+/** Says which machines "Update all" may leave out because it could not check them, or null. */
+export function uncheckedProvidersNote(
+  machines: ReadonlyArray<{ readonly label: string; readonly names: string }>,
+  resolve: M = mSource,
+): string | null {
+  const unchecked = machines.filter(({ names }) => names !== "");
+  if (unchecked.length === 0) return null;
+  const list = unchecked.map(({ label, names }) => `${label} (${names})`).join(", ");
+  return resolve(msg`Could not check for provider updates: ${{ machines: list }}`);
+}
+
 /** Updates every machine's providers at once. */
 export async function updateProvidersOn(
   machines: ReadonlyArray<ProviderUpdateMachine>,
@@ -262,16 +289,11 @@ export async function updateProvidersOn(
       readonly instanceId: ProviderInstanceId;
     };
   }) => Promise<ProviderUpdateRun["result"]>,
-  onMachineFinished?: (
-    environmentId: EnvironmentId,
-    runs: ReadonlyArray<ProviderUpdateRun>,
-  ) => void,
 ): Promise<ReadonlyArray<ProviderUpdateRun>> {
   const batches = await Promise.all(
     machines.map(async ({ environmentId, label, candidates }) => {
       const runs = await Promise.all(
         candidates.map(async ({ driver, instanceId }): Promise<ProviderUpdateRun> => ({
-          environmentId,
           machineLabel: label,
           driver,
           instanceId,
@@ -281,7 +303,6 @@ export async function updateProvidersOn(
           }),
         })),
       );
-      onMachineFinished?.(environmentId, runs);
       return runs;
     }),
   );

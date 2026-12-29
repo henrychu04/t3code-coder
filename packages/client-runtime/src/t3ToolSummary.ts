@@ -75,8 +75,10 @@ export function t3ToolOutcomeLabel(
   action: T3McpToolSummaryAction,
   call: T3ToolSummaryCall,
   resolve: M = mSource,
+  changeRequest?: { readonly label: string; readonly number: number },
 ): string | undefined {
   if (
+    action !== "watch-pr" &&
     action !== "create-pr" &&
     action !== "merge-pr" &&
     action !== "write-pr-guides" &&
@@ -85,19 +87,32 @@ export function t3ToolOutcomeLabel(
     return undefined;
   }
   const output = readResult(call.output).data;
+  if (action === "watch-pr" && output?.watching === false && changeRequest !== undefined) {
+    const { label } = changeRequest;
+    const number = String(changeRequest.number);
+    // Coder: GitLab references merge requests as `!123`.
+    if (output.state === "merged") {
+      return resolve(msg`${{ changeRequest: label }} !${{ number }} already merged`);
+    }
+    if (output.state === "closed") {
+      return resolve(msg`${{ changeRequest: label }} !${{ number }} already closed`);
+    }
+  }
   const contradicted =
-    action === "create-pr"
-      ? output?.created === false
-      : action === "merge-pr"
-        ? output?.state === undefined
-          ? readInput(call.input)?.auto === true
-          : output.state !== "merged"
-        : action === "write-pr-guides"
-          ? Array.isArray(output?.guides) &&
-            output.guides.some((guide) => asRecord(guide)?.outcome === "failed")
-          : Array.isArray(output?.checks) &&
-            (output.checks.length === 0 ||
-              output.checks.some((check) => asRecord(check)?.rerun !== true));
+    action === "watch-pr"
+      ? output?.watching === false
+      : action === "create-pr"
+        ? output?.created === false
+        : action === "merge-pr"
+          ? output?.state === undefined
+            ? readInput(call.input)?.auto === true
+            : output.state !== "merged"
+          : action === "write-pr-guides"
+            ? Array.isArray(output?.guides) &&
+              output.guides.some((guide) => asRecord(guide)?.outcome === "failed")
+            : Array.isArray(output?.checks) &&
+              (output.checks.length === 0 ||
+                output.checks.some((check) => asRecord(check)?.rerun !== true));
   return contradicted ? summarizeT3ToolCalls(action, [call], resolve).label : undefined;
 }
 
@@ -786,26 +801,48 @@ export function summarizeT3ToolCalls(
       break;
     }
     case "watch-pr": {
-      const count = selected.length;
-      label = done
+      // No watch starts on a pull request that already merged or closed.
+      const unwatched = selected.filter((call) => call.output?.watching === false).length;
+      const watching = selected.length - unwatched;
+      label = !done
         ? resolve(
             msg`${plural(
-              { count },
+              { count: selected.length },
               {
-                one: part`Watching ${{ count }} merge request`,
-                other: part`Watching ${{ count }} merge requests`,
+                one: part`Tried to watch ${{ count: selected.length }} merge request`,
+                other: part`Tried to watch ${{ count: selected.length }} merge requests`,
               },
             )}`,
           )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to watch ${{ count }} merge request`,
-                other: part`Tried to watch ${{ count }} merge requests`,
-              },
-            )}`,
-          );
+        : watching === 0
+          ? resolve(
+              msg`${plural(
+                { count: unwatched },
+                {
+                  one: part`Did not watch ${{ count: unwatched }} merge request`,
+                  other: part`Did not watch ${{ count: unwatched }} merge requests`,
+                },
+              )}`,
+            )
+          : unwatched === 0
+            ? resolve(
+                msg`${plural(
+                  { count: watching },
+                  {
+                    one: part`Watching ${{ count: watching }} merge request`,
+                    other: part`Watching ${{ count: watching }} merge requests`,
+                  },
+                )}`,
+              )
+            : resolve(
+                msg`${plural(
+                  { watching },
+                  {
+                    one: part`Watching ${{ watching }} merge request, ${{ unwatched }} not watched`,
+                    other: part`Watching ${{ watching }} merge requests, ${{ unwatched }} not watched`,
+                  },
+                )}`,
+              );
       break;
     }
     case "unwatch-pr": {

@@ -16,6 +16,8 @@ import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReact
 import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@t3tools/contracts/settings";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import * as Duration from "effect/Duration";
+import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -49,6 +51,7 @@ import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ProjectAutoPull from "./vcs/projectAutoPull.ts";
 import * as VcsAutomaticFetchInterval from "./vcs/VcsAutomaticFetchInterval.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
+import { ServerActivation } from "./serverActivation.ts";
 import * as CoderRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as CoderWs from "./ws.ts";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
@@ -77,6 +80,7 @@ import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
+import * as LaunchNotices from "./mcp/LaunchNotices.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
 import * as ProviderRuntimeRecovery from "./orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
@@ -222,10 +226,21 @@ const PullRequestReviewGuideLive = PullRequestReviewGuideService.layer.pipe(
   Layer.provide(layerPullRequestService),
 );
 
+/** Coder: resolved once startup recovery ends, as upstream's server activation is. */
+class CoderRecovered extends Context.Service<CoderRecovered, Deferred.Deferred<void>>()(
+  "t3/coderServer/CoderRecovered",
+) {}
+const layerCoderRecovered = Layer.effect(CoderRecovered, Deferred.make<void>());
+
 // Coder: upstream's linked-environment forwarding and delegated tasks, over the gateway hub
 // instead of HTTP `/mcp` (`coderHub.ts`, `peer/PeerMcpClient.ts`, `peer/PeerLinks.ts`).
 const CoderLinkedWorkspacesLive = Layer.mergeAll(
   RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+  // As upstream: what t3_thread_launch owes its caller when the launch ends. Stored notices wait
+  // for recovery, which would cancel the run a notice starts after its row is gone.
+  LaunchNotices.layer.pipe(
+    Layer.provide(Layer.effect(ServerActivation, Effect.map(CoderRecovered, Deferred.await))),
+  ),
   // As upstream: moving a thread to a linked workspace, from Settings, menus and agents, and
   // applying one moved here (t3_thread_import). Its bundle goes through the hub's transfer.
   Layer.merge(
@@ -237,6 +252,7 @@ const CoderLinkedWorkspacesLive = Layer.mergeAll(
   Layer.provideMerge(PeerMcpClient.layer),
   Layer.provideMerge(PeerLinks.layer),
   Layer.provideMerge(CoderHub.layer),
+  Layer.provideMerge(layerCoderRecovered),
 );
 
 const CoderRuntimeCoreLive = Layer.mergeAll(
@@ -418,6 +434,7 @@ const CoderRuntimeStartupLive = Layer.effect(
     yield* providerRuntimeRecovery.recover;
     // Settles delegated tasks whose runs recovery just terminalized, as upstream's startup does.
     yield* orchestrator.recoverDelegatedTasks;
+    yield* Deferred.succeed(yield* CoderRecovered, undefined);
     // Follows delegated tasks running in linked workspaces, including after a restart, as
     // upstream's routes layer does.
     yield* remoteDelegation.start().pipe(Scope.provide(runtimeScope));

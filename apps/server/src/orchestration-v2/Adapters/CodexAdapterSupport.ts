@@ -25,6 +25,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as Scope from "effect/Scope";
 
 import type { ServerConfig } from "../../config.ts";
+import type * as ServerSettings from "../../serverSettings.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 
 export const CODEX_DRIVER_KIND = ProviderDriverKind.make("codex");
@@ -166,6 +167,7 @@ export type CodexAdapterDriverEnv =
   | McpProviderSessions.McpProviderSessions
   | Path.Path
   | PortScanner.PortDiscovery
+  | ServerSettings.ServerSettingsService
   | ServerConfig;
 
 export const layerAppServerClientFactory: Layer.Layer<
