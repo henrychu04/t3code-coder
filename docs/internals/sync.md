@@ -221,6 +221,9 @@ points as well as both bundles. Keep the contracts `coderGateway` export type-on
   text for pages it owns (`install.md`, `permission-modes.md`, `source-control.md`,
   `project-settings.md`, `composer.md`) and port only carried features into them. Then check
   every relative link and `#anchor` under `docs/user` resolves.
+  The next rewrite (2962e95827's #69380) deleted pages by merging them into others. For each deleted
+  page, find where its text went before deleting the fork's copy, and update links to it. Keep a
+  page whose new home is cut (`thread-migration.md` moved into `updating.md`).
 - A file the fork changed in many small places (99582d429f: `PullRequestDetailPanel.tsx`, 11
   hunks against a large upstream refactor) is quicker to rebuild than to resolve: take upstream's
   version, then apply the fork's patch from the last sync with
@@ -249,6 +252,14 @@ points as well as both bundles. Keep the contracts `coderGateway` export type-on
 - `apps/coder-helper/src/build.ts` bundles server entry points by path. When upstream removes or
   renames one (72d700a78c's #44095 replaced `process-launcher.ts` with Effect's proxy process),
   only `pnpm build` fails; follow upstream's `apps/server/vite.config.ts` entries.
+- Upstream code that recognizes a T3 tool by its MCP tool call never fires here, because agents call
+  tools as a shell command on the file bridge, and nothing fails (2962e95827: `ClaudeAdapter.ts`'s
+  `t3_background_wait`, #52647). Search each range for new checks on T3 tool names in provider
+  adapters and match the bridge command there.
+- Client-runtime modules extracted for upstream's mobile settings pages (2962e95827) arrive in
+  large numbers. Carry one only when a carried file imports it, and trim it to what is imported.
+- New upstream test fixtures can hold bytes a fork check refuses. 2962e95827's queued-edit test
+  wrote a three-byte PNG, the fork's image check rejected it, and the test hung instead of failing.
 - Fork wording changes inside upstream code (GitLab's "merge request !N") break the new test cases
   upstream adds for that code (48a292364a's #26395). `pnpm test:coder` stops at the first failing
   package, so read its log for the failing package and rerun until every package has run.
@@ -490,6 +501,9 @@ modules too, such as the project pull loop in `projectAutoPull.ts`.
   upstream toolkit over the bridge and cut any new path that hands a provider T3's MCP endpoint.
   Listeners inside the workspace are otherwise allowed. Search the range:
   `git diff "$MB" "$SHA" -- apps/server/src packages ':!*.test.*' | rg '^\+.*(mcp_servers|mcpServers|McpHttpServer)'`.
+  Upstream's cut `McpHttpServer.ts` also sets call-scope hooks that carried tools read as optional,
+  so typecheck and tests miss one the bridge lacks (2962e95827: `afterResponseSent`). Read its diff,
+  and set each hook a bridged tool uses in `T3ToolBridge.ts`.
 - **Child processes of the entry point.** Upstream code can re-run its own `bin.ts` with a hidden
   argument; the fork's entry point is `apps/coder-helper/src/bin.ts`, so an undispatched argument
   starts a second helper instead. 447c4291c4's #52154 added `__remove-worktree-contents`, and only

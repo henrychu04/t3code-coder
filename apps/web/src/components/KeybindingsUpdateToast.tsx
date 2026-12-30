@@ -1,24 +1,62 @@
+import type { ServerConfigIssue } from "@t3tools/contracts/server";
 import { getMessages, msg } from "gt-react";
 
-import { subscribeAtomChanges } from "../rpc/atomRegistry";
+import type { AppRouter } from "../router";
+import { appAtomRegistry, subscribeAtomChanges } from "../rpc/atomRegistry";
+import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { primaryServerConfigEventAtom } from "../state/server";
-import { createKeybindingsUpdateToastController } from "./KeybindingsUpdateToast.logic";
+import { KeybindingsConfigWarning } from "./KeybindingsConfigWarning";
+import {
+  createKeybindingsUpdateToastController,
+  KEYBINDING_ISSUES_ANCHOR_ID,
+} from "./KeybindingsUpdateToast.logic";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 
-export function startKeybindingsUpdateToasts(): () => void {
-  const controller = createKeybindingsUpdateToastController({});
+export function startKeybindingsUpdateToasts(router: AppRouter): () => void {
+  const controller = createKeybindingsUpdateToastController();
+  let toastId: string | null = null;
+  let latest: ReadonlyArray<ServerConfigIssue> = [];
+  const close = () => {
+    if (toastId !== null) toastManager.close(toastId);
+    toastId = null;
+  };
+
   return subscribeAtomChanges(primaryServerConfigEventAtom, async (event) => {
     const decision = controller.handle(event);
     if (!decision) return;
+    if (decision._tag === "Close") {
+      latest = [];
+      close();
+      return;
+    }
 
-    if (decision._tag === "Success") return;
-
-    // Coder: there are no local editors to open the config in, so the warning is its message.
-    toastManager.add(
+    const { issues } = decision;
+    latest = issues;
+    const m = await getMessages();
+    if (latest !== issues) return;
+    close();
+    const environmentId = appAtomRegistry.get(primaryEnvironmentIdAtom);
+    toastId = toastManager.add(
       stackedThreadToast({
         type: "warning",
-        title: (await getMessages())(msg("Invalid keybindings configuration")),
-        description: decision.message,
+        timeout: 0,
+        data: { dismissAfterVisibleMs: 15_000 },
+        title: issues.some((issue) => issue.kind === "keybindings.malformed-config")
+          ? m(msg("Couldn’t read your keybindings"))
+          : m(msg("Some keybindings were ignored")),
+        description: (
+          <KeybindingsConfigWarning
+            issues={issues}
+            onShowInSettings={() => {
+              close();
+              void router.navigate({
+                to: "/settings/keybindings",
+                search: environmentId ? { machine: environmentId } : {},
+                hash: KEYBINDING_ISSUES_ANCHOR_ID,
+              });
+            }}
+          />
+        ),
       }),
     );
   });

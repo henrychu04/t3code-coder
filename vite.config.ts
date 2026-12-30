@@ -1,16 +1,6 @@
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
-import * as NodeURL from "node:url";
-import { testWorkerLimit } from "./packages/shared/src/testing/workerLimit.ts";
-
-const TEST_EXCLUDE = [
-  "**/.repos/**",
-  "**/.t3/**",
-  "**/node_modules/**",
-  "**/dist/**",
-  "**/dist-electron/**",
-  "**/.{idea,git,cache,output,temp}/**",
-];
+import packageConfig from "./vite.package.config.ts";
 
 // Coder: no per-package test projects. Packages run their own suites (apps/server through
 // vite.coder.config.ts, which replaces upstream's apps/server/vite.config.ts), and desktop and
@@ -247,53 +237,9 @@ const EFFECT_RULES = {
 } as const;
 
 export default defineConfig({
-  resolve: {
-    alias: {
-      "~": NodeURL.fileURLToPath(new URL("./apps/web/src", import.meta.url)),
-    },
-  },
+  resolve: packageConfig.resolve!,
   test: {
-    ...testWorkerLimit(),
-    environment: "node",
-    // Fixture subprocesses must not inherit the outer task runner’s cache policy.
-    env: { VP_REMOTE_CACHE: "off", VP_REMOTE_CACHE_URL: "" },
-    include: ["**/*.{test,spec,story}.?(c|m)[jt]s?(x)"],
-    exclude: TEST_EXCLUDE,
-    hookTimeout: 60_000,
-    testTimeout: 60_000,
-    allowOnly: !process.env.CI,
-    // Flaky tests are fixed, not retried.
-    retry: 0,
-    fakeTimers: {
-      toFake: [
-        "setTimeout",
-        "clearTimeout",
-        "setInterval",
-        "clearInterval",
-        "setImmediate",
-        "clearImmediate",
-        "Date",
-        "performance",
-        "requestAnimationFrame",
-        "cancelAnimationFrame",
-        "requestIdleCallback",
-        "cancelIdleCallback",
-      ],
-    },
-    setupFiles: [
-      // Coder: upstream's apps/server/vite.config.ts loads this; vite.coder.config.ts extends this file.
-      NodeURL.fileURLToPath(
-        new URL("./apps/server/src/testUtils/gitConfig.setup.ts", import.meta.url),
-      ),
-      NodeURL.fileURLToPath(
-        new URL("./packages/shared/src/testing/longTempDir.ts", import.meta.url),
-      ),
-      NodeURL.fileURLToPath(
-        new URL("./packages/shared/src/testing/providerEnv.ts", import.meta.url),
-      ),
-      NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/gitEnv.ts", import.meta.url)),
-      NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/i18n.ts", import.meta.url)),
-    ],
+    ...packageConfig.test,
   },
   staged: {
     // In order, so lint reads the formatted file. CI lint failures cost a full round trip.

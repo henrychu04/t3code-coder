@@ -3984,6 +3984,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                     ? ensureInlineContextReferences(
                         prompt,
                         [...accepted, ...replacements.values()].map(fileContextReference),
+                        options.addition?.later,
                       )
                     : prompt,
                   files: insertInAddedOrder(retained, accepted, options?.addition),

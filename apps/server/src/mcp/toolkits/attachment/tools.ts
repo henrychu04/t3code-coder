@@ -42,7 +42,7 @@ const AttachmentUploadTool = Tool.make("t3_attachment_prepare_upload", {
   ...shared,
   dependencies: [...shared.dependencies, Path.Path, DocumentText.DocumentText],
   description:
-    "Upload a workspace file: `path` is its absolute path and `upload.sizeBytes` its exact size. Then send via `t3_thread_send_attachments` with the returned `attachmentId`.",
+    "Upload a workspace file: `path` is its absolute path and `upload.sizeBytes` its exact size. Then send or launch with `attachmentId`.",
   parameters: Schema.Struct({
     upload: AgentAttachmentCreateUploadUrlInput,
     path: TrimmedNonEmptyString.check(Schema.isMaxLength(1024)),
@@ -59,7 +59,7 @@ const AttachmentSendTool = Tool.make("t3_thread_send_attachments", {
   ...shared,
   dependencies: [...shared.dependencies, DocumentText.DocumentText, Digest.Digest],
   description:
-    "Send attachments to a thread within your mode limits. Retry with the same `clientRequestId`. Success confirms T3 accepted it.",
+    "Send attachments within your mode limits. Retry with the same `clientRequestId`. Success: T3 accepted it.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),

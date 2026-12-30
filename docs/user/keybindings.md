@@ -6,6 +6,12 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 
 > Note: `mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux. These shortcuts run inside the focused browser tab. The browser may claim some shortcuts before T3 Coder sees them; choose another binding in Settings if one does not reach the app.
 
+## Keyboard focus
+
+`F6` and `Shift+F6` cycle workspace or Settings areas. Add `mod` if your browser takes F6. Use arrows to browse, `Enter` to open, `Tab` for actions, `F2` to rename and `Shift+F10` for the menu.
+
+While the command palette or model picker is open, number shortcuts select its entries instead of switching threads.
+
 ## Common composer shortcuts
 
 | Action                      | Default         | Notes                                                                                                                                    |
@@ -49,7 +55,7 @@ Keybindings are stored in the Coder workspace at `~/.t3-coder/userdata/keybindin
 ]
 ```
 
-New default bindings are added on startup without overwriting customized commands. Invalid rules are ignored; an unparseable file falls back to defaults.
+New default bindings are added on startup without overwriting customized commands. Invalid rules are ignored and listed at the top of **Settings → Keybindings**, where you can see what is wrong and remove them. An unparseable file falls back to defaults.
 
 ### Rule shape and key syntax
 
@@ -83,12 +89,10 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `chat.citeSelection`: Cites the text selected in an assistant message, like clicking **Cite** (unbound by default).
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
 - To switch by visit history, assign shortcuts to `thread.recent.next` and `thread.recent.previous` in **Settings → Keybindings**. With a Ctrl shortcut, hold Ctrl to see the list, press Tab to move, then release Ctrl to open the selected thread. Press Escape to cancel.
-- `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./projects-and-threads.md#new-threads) or [without a project](./projects-and-threads.md#start-without-a-project).
+- `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./projects-and-threads.md#new-threads) or [without a project](./thread-sidebar.md#start-without-a-project).
 
 ## Reserved shortcuts
 
 - In a browser, `mod+w` closes the browser tab. Rebind `rightPanel.close` and `terminal.close` to a shortcut such as `alt+w`.
 - `mod+shift+t`: Reopens the last closed panel tab (files, diffs, merge requests) in order. Rebind it if your browser intercepts it.
 - Keep `!terminalFocus` when remapping shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS).
-
-See [Keyboard focus](./keyboard-focus.md) for how focus moves between workspace areas (`F6`) and through the sidebar.

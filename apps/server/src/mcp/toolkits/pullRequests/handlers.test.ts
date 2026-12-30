@@ -592,7 +592,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "t3tools/t3code",
           number: 5,
           wasLinked: true,
-          next: expect.stringContaining("t3_thread_organize unsettle"),
+          next: expect.stringContaining("settleThread:false"),
         });
         const missing = yield* harness.call("unlink_pull_request", {
           url: "https://gitlab.com/t3tools/t3code/-/merge_requests/9",
@@ -612,7 +612,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "t3tools/t3code",
           number: 5,
           wasLinked: true,
-          next: expect.stringContaining("t3_thread_organize unsettle"),
+          next: expect.stringContaining("settleThread:false"),
         });
         expect(
           yield* harness
@@ -1024,6 +1024,41 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       }),
     );
 
+    it.effect("keeps a bot's open details blocks and shortens the collapsed ones in them", () =>
+      Effect.gen(function* () {
+        const collapsed = `<details class="open" open-x="1" title= open><summary>Log</summary>${"x".repeat(500)}</details>`;
+        const body = ['<details class="files" open>', '<details title="1 < 2 > 0" open>']
+          .map((tag) => `${tag}\nNeeds approval: **pkg/proxy/OWNERS**\n\n${collapsed}\n</details>`)
+          .join("\n\n");
+        const harness = yield* makeHarness({
+          thread: branchThread,
+          pullRequests: {
+            detail: () => Effect.succeed(detail),
+            activity: () =>
+              Effect.succeed({
+                ...activity,
+                comments: [
+                  {
+                    id: "status",
+                    kind: "issue-comment",
+                    author: { login: "prow", name: null, avatarUrl: null, isBot: true },
+                    body,
+                    createdAt: "2026-07-01T00:00:00Z",
+                    url: null,
+                    path: null,
+                    reviewState: null,
+                  },
+                ],
+                commentCount: 1,
+              }),
+          },
+        });
+        const read = yield* harness.call("pull_request_read", { include: ["comments"] });
+        const marker = `[Log: ${collapsed.length} characters left out, read with fullTextCursor]`;
+        expect(read.conversation?.comments?.[0]?.body).toBe(body.replaceAll(collapsed, marker));
+      }),
+    );
+
     it.effect("reads a linked PR by number, keeping a recognised project host", () =>
       Effect.gen(function* () {
         const asked: Array<PullRequestRef> = [];
@@ -1330,6 +1365,27 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       }),
     );
 
+    it.effect("a settlement write defect never turns an accepted merge into a failed merge", () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          thread: branchThread,
+          pullRequests: {
+            runAction: () => Effect.succeed(makeSummary({ state: "merged" })),
+          },
+          reject: () => {
+            throw new Error("Settlement write failed");
+          },
+        });
+        const result = yield* harness.call("pull_request_merge", {
+          expectedHeadSha: "abc123",
+          settleThread: true,
+        });
+        expect(result.state).toBe("merged");
+        expect(result.next).toContain("Do not merge again");
+        expect(result.next).not.toContain("unsettle");
+      }),
+    );
+
     it.effect("re-running checks reopens a watch that saw its checks finish", () =>
       Effect.gen(function* () {
         const watch = {
@@ -1538,7 +1594,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const small =
-          "diff --git a/old.sql b/new.sql\nsimilarity index 90%\nrename from old.sql\nrename to new.sql\n--- a/old.sql\n+++ b/new.sql\n@@ -1,2 +1,2 @@\n kept\n--- a comment\n+++ b\n";
+          "diff --git a/old.sql b/new.sql\nsimilarity index 90%\nrename from old.sql\nrename to new.sql\n--- a/old.sql\n+++ b/new.sql\n@@ -1,2 +1,2 @@\n kept\r+50%\r-10%\n--- a comment\n+++ b\n";
         const large = `${small}diff --git a/gen.ts b/gen.ts\n--- a/gen.ts\n+++ b/gen.ts\n@@ -0,0 +1,900 @@\n${"+export const generated = 1;\n".repeat(900)}`;
         // GitHub keeps a file's header when it withholds the hunks.
         const firstPatch =

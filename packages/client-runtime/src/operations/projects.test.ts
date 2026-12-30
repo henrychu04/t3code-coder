@@ -50,9 +50,11 @@ describe("add project shared logic", () => {
   it("clones the repository when given a git clone command", () => {
     const url = "https://github.com/octocat/Hello-World.git";
     expect(normalizePastedCloneUrl(`git clone ${url}`)).toBe(url);
+    expect(normalizePastedCloneUrl(`gh repo clone ${url}`)).toBe(url);
     // Coder: GitHub shorthand must not send the user to a GitLab repository.
     for (const unchanged of [
       `git clone --depth 1 ${url}`,
+      `gh repo clone ${url} folder`,
       "git clone demo.git",
       "gh repo clone octocat/Hello-World",
       "gh repo clone my_org/repo",

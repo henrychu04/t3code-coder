@@ -147,8 +147,8 @@ the provider can read it.
 Attach other files, including videos, the same way, up to 50 MiB each. They upload unchanged to a
 generated path in the workspace, and the agent receives that path rather than the file's contents;
 attaching a video does not enable native video input. A message holds at most 100 attachments,
-with at most 80 MiB of images. You can also attach files to a question answer; see
-[Files in question answers](./question-attachments.md).
+with at most 80 MiB of images. You can also attach files to a
+[question answer](#files-in-question-answers).
 
 Thumbnails appear above the input with queue and upload percentage indicators. You can keep editing
 and pasting images during uploads; Send waits until all images are ready. Retry or remove failed
@@ -158,12 +158,21 @@ copy still in browser memory, so a draft restored after a reload offers none. A 
 message previews the workspace's copy; select **Load anyway** when it exceeds the preview download
 limit. Transfers stay with the originating draft when you switch threads.
 
+Right-click media for save options. Pause a video to choose **Copy video frame**.
+
 When a preview asks for a file password, enter it and select **Unlock**. T3 Coder uses the password
 in your browser only. Supported PDF, ZIP, Office, and OpenDocument files can be unlocked. Ebooks
 protected by DRM need a compatible reader.
 
 See [Images and screenshots](./images-and-screenshots.md) for the other direction — viewing
 screenshots Codex or Claude produces during a turn.
+
+### Files in question answers
+
+When a question accepts a custom answer, choose **Attach files** or paste an image alongside or
+instead of typing. The 100-file limit covers the entire set of answers. Each question keeps its own
+attachments while you move between questions. Wait for uploads to finish before submitting. The agent
+gets the saved paths. Reverting or deleting the thread does not remove the files.
 
 ## Pasted API keys
 
@@ -336,6 +345,28 @@ after the cache expires. **Never** turns this off.
 
 The cache lasts about an hour on a Claude subscription and 5 minutes with an API key, Bedrock, or
 Vertex.
+
+## Switch providers
+
+When you switch providers mid-thread, continue after a portable restart, or fork a thread the
+provider cannot resume natively, the new session gets selected history that prioritizes the original
+request and recent turns, with line comments and terminal excerpts. It can retrieve older messages.
+Attachments and reasoning traces don't transfer. Repeat essential constraints and reattach files.
+
+If the history does not fit the new model, T3 Coder starts a fresh session with less of it. If your
+request and attachments alone exceed the model's window, shorten the message or choose a
+larger-context model. Set `T3CODE_CONTEXT_HANDOFF_TOKEN_CAP` in the workspace to change the initial
+allowance (default 16,000 tokens, range 1,024–64,000).
+
+## Activity log
+
+Expand a step to inspect commands and output or **Open diff**. Under **Settings → Chat → Tool calls
+in chat**, hide successful calls or all calls, or select **Zen** to hide intermediate messages too.
+Approvals, questions and errors remain visible, and opening Find shows hidden messages for a while.
+
+**Settings → Chat → Screen reader announcements** reads progress: status only, status and messages,
+or everything. Reasoning text is never read. **Screen reader window title** puts the thread's status,
+title and project in the window title, which is visible on shared screens.
 
 ## Response streaming
 

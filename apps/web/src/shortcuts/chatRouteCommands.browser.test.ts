@@ -8,6 +8,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { installChatRouteCommands } from "./chatRouteCommands";
+import { hasCommandForKeyDown } from "./dispatcher";
 
 vi.mock(import("../lib/chatThreadActions"), { spy: true });
 
@@ -93,8 +94,12 @@ describe("chat route commands", () => {
     stack.defer(() => panel.remove());
     pullRequestTab.focus();
 
-    for (const key of ["r", "l", "=", "+", "-", "0"])
-      expect(pressMod(key).defaultPrevented).toBe(false);
+    for (const key of ["r", "l", "=", "+", "-", "0"]) {
+      const event = pressMod(key);
+      expect(event.defaultPrevented).toBe(false);
+      // A widget that asks first, such as the terminal, must not give up a key nothing will run.
+      expect(hasCommandForKeyDown(event)).toBe(false);
+    }
     // Coder: no in-app browser preview, so no panel claims the zoom keys (#39207's browser case).
   });
 

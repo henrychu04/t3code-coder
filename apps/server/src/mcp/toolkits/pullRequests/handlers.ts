@@ -1413,7 +1413,9 @@ const make = Effect.gen(function* () {
     ),
     pull_request_merge: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
-        const { target, ref } = yield* locate(input);
+        const { thread, target, ref } = yield* locate(input);
+        // Coder: GitLab has no native stacks, so a merge settles only its own request.
+        const layers = [target];
         const summary = yield* pullRequests
           .runAction({
             replyWithSummary: true,
@@ -1423,10 +1425,50 @@ const make = Effect.gen(function* () {
             ...(input.method === undefined ? {} : { mergeMethod: input.method }),
           })
           .pipe(Effect.mapError(forgeFailure));
-        const mergeResult = (state: PullRequestState) => ({
+        // Save the choice even when the host queued the merge or its read-back fails.
+        // A local error after acceptance must never invite another merge.
+        const { settleThread } = input;
+        const saved = yield* commandId("merge-settlement", thread.id).pipe(
+          Effect.flatMap((id) =>
+            engine.dispatch({
+              type: "thread.pull-request.merge-settlement",
+              commandId: id,
+              threadId: thread.id,
+              pullRequests: layers.map(({ number }) => ({
+                host: target.host,
+                repository: target.repository,
+                number,
+              })),
+              settleThread: settleThread ?? null,
+            }),
+          ),
+          Effect.as(true),
+          Effect.catchCause((cause) =>
+            Effect.logWarning(
+              "Failed to save the thread preference after the host accepted the merge request",
+              { threadId: thread.id, ...identityOf(target), settleThread },
+              cause,
+            ).pipe(Effect.as(settleThread === undefined)),
+          ),
+        );
+        const identity = {
           ...identityOf(target),
+          ...(!saved
+            ? {
+                next:
+                  "The host accepted the merge request but the thread preference was not saved. Do not merge again. " +
+                  (settleThread === false
+                    ? "Use t3_thread_organize unsettle to keep the thread open."
+                    : "This thread may stay open."),
+              }
+            : {}),
+        };
+        const mergeResult = (state: PullRequestState) => ({
+          ...identity,
           state,
-          ...(state === "merged" ? { next: PULL_REQUEST_ENDED_CLOSING } : {}),
+          ...(saved && settleThread !== false && state === "merged"
+            ? { next: PULL_REQUEST_ENDED_CLOSING }
+            : {}),
         });
         if (summary?.state === "merged") return mergeResult(summary.state);
         // The host has acted by now, so a failed read is not a failed merge: an error here
@@ -1435,7 +1477,7 @@ const make = Effect.gen(function* () {
           Effect.match({
             onSuccess: ({ state }) => mergeResult(state),
             onFailure: (error) => ({
-              ...identityOf(target),
+              ...identity,
               state: null,
               note: `${input.auto === true ? "Auto-merge is on" : "The host accepted the merge"}, but reading the MR afterwards failed: ${error.message} Do not ${input.auto === true ? "enable it" : "merge"} again. pull_request_read shows its state.`,
             }),

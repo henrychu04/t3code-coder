@@ -1068,7 +1068,8 @@ const make = Effect.gen(function* () {
     });
 
   const withSharedProjectReads = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    Effect.suspend(() => {
+    Effect.flatMap(sharedProjectReads, (outer) => {
+      if (outer?.open) return effect;
       const shared = { open: true, reads: new Map() };
       return effect.pipe(
         Effect.provideService(sharedProjectReads, shared),
@@ -4921,7 +4922,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const ref = yield* canonicalRef(input);
         return yield* read(ref, ...args);
-      });
+      }).pipe(withSharedProjectReads);
 
   // Cache small filename lists even when patches exceed limits, avoiding diff refetches on file expansion.
   const diffFiles = (() => {
@@ -5060,7 +5061,7 @@ const make = Effect.gen(function* () {
         canonicalRef(ref).pipe(Effect.option),
       );
       return yield* listStats({ ...input, refs: refs.flatMap(Option.toArray) });
-    }),
+    }, withSharedProjectReads),
     summary: canonicalized(summary),
     batchesReads,
     stack: canonicalized(stack),

@@ -51,6 +51,7 @@ import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventStore from "./EventStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectStore from "./ProjectStore.ts";
+import { makeStreamingTextLinker } from "./streamingText.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 
 export class EventSinkWriteError extends Schema.TaggedError<EventSinkWriteError>()(
@@ -444,8 +445,16 @@ const layerBase: Layer.Layer<
         );
       });
     // Coder: upstream's run outcome metrics (RunMetrics, #22094) are not carried; no metrics export.
+    const linkStreamingText = makeStreamingTextLinker();
     const publishStoredEvents = (events: ReadonlyArray<OrchestrationV2StoredEvent>) =>
-      eventStore.publishCommitted(events).pipe(Effect.andThen(publishLiveEvents(events)));
+      Effect.sync(() => {
+        // Links hold on to text, so a thread nobody is subscribed to gets none.
+        for (const { event } of events)
+          if (threadChannelCounts.has(event.threadId)) linkStreamingText(event);
+      }).pipe(
+        Effect.andThen(eventStore.publishCommitted(events)),
+        Effect.andThen(publishLiveEvents(events)),
+      );
 
     // Serialize commit and publish; reordered publication makes clients drop earlier sequences.
     const publishLane = yield* Semaphore.make(1);

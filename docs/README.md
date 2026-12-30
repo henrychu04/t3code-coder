@@ -22,7 +22,6 @@ New to T3 Coder? Start with the **[user guide and index](./user/README.md)**.
 - [Project configuration (`t3.json`)](./user/t3-json.md)
 - [Permission modes](./user/permission-modes.md)
 - [Message composer](./user/composer.md)
-- [Diffs and workspace files](./user/diffs.md)
 - [Subagents and delegation](./user/subagents.md)
 - [Files and search](./user/files-and-search.md)
 - [Images and screenshots](./user/images-and-screenshots.md)
@@ -33,7 +32,6 @@ New to T3 Coder? Start with the **[user guide and index](./user/README.md)**.
 - [MCP servers and skills](./user/tools.md)
 - [Appearance and themes](./user/appearance.md)
 - [Keyboard shortcuts](./user/keybindings.md)
-- [Open source licenses](./user/open-source-licenses.md)
 - [Product decisions and upstream differences](./product-differences.md)
 
 ## Working on T3 Coder

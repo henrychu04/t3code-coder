@@ -1087,6 +1087,44 @@ describe("PullRequestSyncReactor", () => {
       linked: [124],
     },
     {
+      name: "a token read by a command",
+      input: "GITLAB_TOKEN=$(glab auth token --user work) glab mr create --fill",
+      output: "https://gitlab.com/owner/repository/-/merge_requests/124",
+      linked: [124],
+    },
+    {
+      name: "a create that runs every command by its full path",
+      input:
+        "/opt/homebrew/bin/gh api user && /usr/bin/env /opt/homebrew/bin/glab mr create --fill",
+      output: "https://gitlab.com/owner/repository/-/merge_requests/124",
+      linked: [124],
+    },
+    {
+      name: "a create after reading the signed-in user",
+      input: "gh api user -q .login && glab mr create --fill",
+      output: "octocat\nhttps://gitlab.com/owner/repository/-/merge_requests/124",
+      linked: [124],
+    },
+    {
+      name: "a hidden create after printing the signed-in user's website",
+      input: "gh api user --jq .blog && glab mr create --fill >/dev/null",
+      output: "https://gitlab.com/owner/repository/-/merge_requests/124",
+      linked: [],
+    },
+    {
+      name: "a hidden create after filtering a captured account response",
+      input:
+        'profile=$(\n  gh api user\n)\njq -r .blog <<< "$profile" && glab mr create --fill >/dev/null',
+      output: "https://gitlab.com/owner/repository/-/merge_requests/124",
+      linked: [],
+    },
+    {
+      name: "a create alongside a gh api endpoint under user",
+      input: "gh api user/repos && glab mr create --fill",
+      output: "https://gitlab.com/owner/repository/-/merge_requests/124",
+      linked: [],
+    },
+    {
       name: "a create whose quoted heredoc body has a lone quote and mentions a listing command",
       input:
         'glab mr create --title "x" --body "$(cat <<\'EOF\'\nA 5" margin; see glab mr list\nuses glab api\nEOF\n)"',

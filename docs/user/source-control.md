@@ -32,6 +32,10 @@ whole. Reviews are built for large changes: big files stay usable, and a file th
 render shows a clear notice instead of an error. File contents load as you expand context and stay
 cached while you keep reading.
 
+In the source picker choose **Turn changes** for one turn, **Uncommitted** for working-tree changes,
+**Changes** for a comparison against the base branch, or **Commits**. `mod+f` inside a diff searches
+its loaded files.
+
 Use the file-tree toggle in a thread's **Diff** panel or a merge request's **Code** tab to browse
 changed files as folders and jump directly to a file. T3 Coder remembers the toggle setting.
 
@@ -65,6 +69,13 @@ A commit link from GitLab opens in the Diff pane when the thread's repository ha
 locally, on any branch. Otherwise T3 Coder shows an **Open link** button that opens the commit in
 your browser. Command/Ctrl+Click always opens the link in your browser. Commit links follow
 the **Open merge requests in T3 Coder** setting in **Settings → Diffs**.
+
+### Workspace files
+
+Open a file from a diff, an agent's link, or the [Files panel](./files-and-search.md). A file link in
+the chat opens in a dialog; **Open in panel** keeps the file beside the conversation. Change the
+default in **Settings → Chat → Open file links in**. Edits save on their own, and files outside the
+workspace are read-only. Select lines in a file to comment on them, as in a diff.
 
 ## Show Git actions
 
@@ -210,7 +221,9 @@ submodules produce a warning.
 
 **Settings → Diffs → Default diff file state** chooses whether files start expanded or
 collapsed in review diffs and a merge request's Code tab. Files start expanded by default; you can
-still toggle individual files or all files in the toolbar.
+still toggle individual files or all files in the toolbar. The same page sets the layout (unified or
+split), colorblind-friendly colors, whitespace handling, and whether merge requests and their panels
+open in T3 Coder.
 
 The merge-request comment button floats at the bottom right across its tabs. Where GitLab grants
 the required permissions, it also offers **Close with comment** or **Reopen with comment**. If the

@@ -168,7 +168,7 @@ const BackgroundWaitTool = Tool.make("t3_background_wait", {
 const ScheduleTaskTool = Tool.make("schedule_task", {
   description:
     // Coder: no webhook route, so no `webhookUrl` to report.
-    "Only if the user asks to schedule; to watch and report back, wait in this session. Needs `prompt`, object `schedule`. A run waits for a busy turn; `sendMode=auto` steers. `scheduledTaskId` updates only given fields; `enabled=false` pauses. Report next run. Webhook schedules never run here.",
+    "Schedule only if asked; to watch, wait here. Needs `prompt`, object `schedule`. Waits if busy; `sendMode=auto` steers. `scheduledTaskId` updates given fields; `enabled=false` pauses. Report next run. Webhook schedules never run here.",
   parameters: OrchestratorMcpSaveScheduledTaskInput,
   success: OrchestratorMcpScheduleTaskResult,
   failure: OrchestratorMcpFailure,

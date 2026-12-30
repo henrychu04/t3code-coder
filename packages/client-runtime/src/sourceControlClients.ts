@@ -15,6 +15,17 @@ export {
 
 export const sourceControlClients = builtInSourceControlDefinitions;
 
+/**
+ * What a forge is called where someone chooses or sets it up. Older servers report "Bitbucket" for
+ * one of its two products; a sentence about a repository keeps the definition's `label`.
+ */
+export function sourceControlProviderName(kind: string, reported?: string): string {
+  const definition = sourceControlClients.find(kind);
+  return definition?.edition === undefined
+    ? (reported ?? sourceControlClients.get(kind).label)
+    : definition.pickerLabel;
+}
+
 /** A host's change request term where it opens a sentence: "Merge request merged". */
 export function capitalizeTerm(term: string): string {
   return term.charAt(0).toUpperCase() + term.slice(1);

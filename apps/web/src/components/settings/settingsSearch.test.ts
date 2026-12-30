@@ -5,6 +5,7 @@ import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
   isSettingsSearchScopeAvailable,
+  movedSettingsPath,
   searchSettings,
   SETTINGS_NAV_GROUPS,
   SETTINGS_NAV_LABELS,
@@ -156,6 +157,7 @@ describe("searchSettings", () => {
       "auto-settle-inactive-threads",
       "auto-settle-merged-threads",
       "days-before-auto-settle",
+      "fold-background-updates",
     ]);
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
   });
@@ -188,9 +190,34 @@ describe("searchSettings", () => {
       )
       .map((item) => item.id);
 
-    // Coder: fast worktree checkout is not carried, so every Labs row opens under All environments.
+    // Coder: no guest links, so assert there are Labs rows at all.
     expect(labsItems.length).toBeGreaterThan(0);
     expect(blockedInAllScope).toEqual([]);
+  });
+
+  it("follows settings that left Labs and lists its hidden one only while shown", () => {
+    expect(movedSettingsPath("/settings/labs", "boring-sidebar")).toBe("/settings/general");
+    expect(movedSettingsPath("/settings/labs", "worktree-fast-checkout")).toBe(
+      "/settings/worktrees",
+    );
+    expect(movedSettingsPath("/settings/labs", "")).toBeNull();
+    expect(movedSettingsPath("/settings/labs", "guest-links")).toBeNull();
+
+    const found = (hiddenSettingsVisible: boolean) =>
+      searchSettings(
+        "fold background updates",
+        filterAvailableSettingsSearchItems({
+          hasCloudPublicConfig: false,
+          hasEnvironment: false,
+          hasProviderSettingsEnvironment: false,
+          canManageLocalBackend: false,
+          isWslSettingsRowVisible: false,
+          hasThreadAutoSettlement: false,
+          hiddenSettingsVisible,
+        }),
+      ).map((item) => item.id);
+    expect(found(false)).toEqual([]);
+    expect(found(true)).toEqual(["fold-background-updates"]);
   });
 
   it("opens commit and pull request writing targets from project and checkout scopes", () => {

@@ -12,7 +12,7 @@
     "./TestProviderHost": "./src/TestProviderHost.ts"
   },
   "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir .",
+    "test": "vp test run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

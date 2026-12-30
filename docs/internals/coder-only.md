@@ -371,7 +371,8 @@ Media, documents, and attachments load from upstream's signed asset URLs: `asset
 carries only that route; `auth/utils.ts` carries only upstream's token signing helpers, because
 upstream's HTTP session auth is not carried). Native app icons (upstream's resolver answers only on macOS) are
 not carried, so that resource kind is cut from `contracts/assets.ts`, and chat links to `.app`
-bundles (a11ad7424d) show no app icon and open no app: `AssetAccess.ts`, web `assetUrls.ts`,
+bundles (a11ad7424d) show no app icon and open no app, and `.exe`, `.AppImage` and `.desktop` links
+get no generic app icon (3f1100405c): `AssetAccess.ts`, web `assetUrls.ts`,
 `ChatMarkdown.tsx`, `FileTagChip.tsx`, `MarkdownFileLink.tsx`, `state/primaryEnvironment.ts`, and
 client-runtime `state/assets.ts` keep their form from before it. Client-runtime
 `state/assetUrlMinter.ts` (#57524) joins a signed URL to the workspace's gateway path. Upstream's source control
@@ -672,7 +673,8 @@ checks that every name here still exists and that every modified upstream file i
   handlers by name with the credential's `McpInvocationContext`, refuses non-read-only tools in plan
   mode (and any call when the thread cannot be read), turns slow calls into `bridge-job:` tasks
   (the per-thread cap counts running tasks and is checked before a call starts; a finished result
-  stays until its reply is published), and prints `advertisedJsonSchema` for `--schema`.
+  stays until its reply is published), runs what a tool deferred with `afterResponseSent` once its
+  result is published (#68661: `task_status` marks a finished task as read), and prints `advertisedJsonSchema` for `--schema`.
 - `toolkits/environment/` reads the `CoderEnvironment` descriptor in place of `ServerEnvironment`;
   its `handlers.test.ts` provides that descriptor and drops the cut host-pressure and agent-feedback
   cases and the cut MCP OAuth fields.
@@ -760,6 +762,8 @@ checks that every name here still exists and that every modified upstream file i
   extensions (no `--no-extensions`), since one may register the only reachable model providers.
   For the same reason `status.ts` runs no extension-free model listing (#24110), so no Pi model
   and not Pi itself is marked unusable for text generation; its timeout test is not carried.
+  `driver.ts` therefore clears a model's rejection after every status check, where upstream waits
+  for that listing (`onExtensionFreeModels`).
 - `textGeneration/ClaudeTextGeneration.ts` drops plain-text stdout lines before the first JSON
   line, as `ClaudeCli.ts` does.
 - Kilo Code is upstream's ACP Registry driver (`@t3tools/provider-acp-registry`, kind
@@ -842,6 +846,16 @@ checks that every name here still exists and that every modified upstream file i
     sync that updates `@microsoft/copilot-sdk`, check that a fresh install holds neither.
   - `adapter.test.ts` and `fakeCopilotSdk.ts` drop the cut cases and test the token and the bridge.
   - The user guide is the fork's `docs/user/providers-copilot.md`, adapted from upstream's.
+- Waiting on background work (#52647): upstream recognizes a `t3_background_wait` MCP tool call in
+  Claude's stream. `ClaudeAdapter.ts` recognizes the Bash call of the thread's bridge command
+  instead (`CLAUDE_BRIDGE_BACKGROUND_WAIT_COMMAND`, `isBackgroundWaitCommandFor`): a command that
+  names `taskIds` must name the waiting task, one that passes its input another way matches any,
+  and `"waiting": false` never does.
+- A listener's owner (#68930) reaches agents as `T3CODE_LISTENER_OWNER` in each driver's own
+  environment, Claude's through `ClaudeCli.ts`; `PortScanner.ts` reads it from `/proc`.
+  `CodexAdapter.ts` reloads a session whose tools changed by `toolsFingerprint`, without upstream's
+  MCP gateway refresh.
+- Claude thread forks have no `forkInOwnHome` (#68387, #68406): the CLI makes the fork itself.
 - Background compaction (#53029 Claude, #52992 Codex, each behind its Labs switch) runs upstream's
   `BackgroundCompactionService.ts`; `coderServer.ts` provides `server.ts`'s
   `layerBackgroundCompactionWorker`. The CLI transport has no SDK `forkSession`, so
@@ -850,7 +864,7 @@ checks that every name here still exists and that every modified upstream file i
   attribution or progress rows, then the session state from the whole transcript. The copy must exist before the CLI opens it: upstream then detaches a running task's
   notification from it (#55950), and the CLI's own `--fork-session` writes that notification as it
   opens. `compactCopy` drops a live fork's `forkSession` option, so the CLI resumes the copy
-  itself. The session bounds the streamed copy with `CLAUDE_BACKGROUND_COMPACTION_TIMEOUT`
+  itself. The session bounds the streamed copy with `CLAUDE_SESSION_COPY_TIMEOUT`
   (#67432) and skips large sessions as upstream does (#67915). Everything after the copy is upstream's. Thread forks still use the CLI's fork.
   `claimBackgroundCompaction` (#56224) reads the CLI's `getSettings`, which `ClaudeAgentSdk.ts`
   passes through: T3 prepares no summary when Claude's settings set `precomputeCompactionEnabled`
@@ -1137,7 +1151,7 @@ checks that every name here still exists and that every modified upstream file i
   `shared/gitLabMedia.ts` also handles direct,
   already-encoded uploads API paths and resolves legacy short `/uploads/` paths under the project.
   The package exports `server/GitLabCli`, which `ws.projects.test.ts` stubs.
-- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream baf86b3537): merge
+- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream 2962e95827): merge
   request URLs reach `glab` as `--repo <url> … -- <iid>`. `glab auth status` lines with a token
   label or `glpat-` token are never surfaced; clones accept only GitLab URLs without credentials,
   query, or fragment and pass `--` before the URL; diff output is capped (`DIFF_MAX_OUTPUT_BYTES`)
@@ -1350,8 +1364,8 @@ checks that every name here still exists and that every modified upstream file i
   or desktop paste-as-text; `AppRoot.tsx` mounts no `ElectronBrowserHost` or `QuitHoldOverlay`;
   `__root.tsx` keeps the fork's minimal shell; `_chat.tsx`'s `beforeLoad` has no auth gate or
   prompt-link card; `shortcuts/dispatcher.ts` registers no desktop menu actions or preview focus;
-  `shortcuts/chatRouteCommands.ts` has no preview commands; `KeybindingsUpdateToast.tsx` shows no
-  config-warning actions; client-runtime `state/presentation.ts` shows an available placeholder as
+  `shortcuts/chatRouteCommands.ts` has no preview commands; `KeybindingsUpdateToast.tsx` has no
+  button that opens the config file; client-runtime `state/presentation.ts` shows an available placeholder as
   connecting (no `entry.enabled` or `unsupportedReason`); `lib/bootError.ts` keeps reload and error
   details only.
 - `AppSidebarLayout.tsx`: `readUsagePageOpen` is always false; no desktop menu-action
@@ -1635,8 +1649,8 @@ checks that every name here still exists and that every modified upstream file i
   Coder deployments, workspaces, port forwards, and workspace links. `SettingsSidebarNav.tsx` and
   `useAvailableSettingsSearchItems.ts` take no settings scope search and have no T3 Connect sign-in,
   local backend, cloud, or WSL entries; `movedSettingsPath` never points at a cut page; Labs' Beta
-  section has no guest links or Simlock row, and its Fast worktree checkout row describes only the
-  prepared worktree, the half that runs on Linux; About has no
+  section has no guest links or Simlock row; `WorktreesSettings.tsx`'s Fast worktree checkout row (moved
+  from Labs in #69000) describes only the prepared worktree, the half that runs on Linux; About has no
   mobile app row, Welcome page row (#33209), privacy link, or update track switch.
 - Search carries `sourceControlHostSearchItems` but not `SOURCE_CONTROL_HOST_LABELS`; the MR link
   target row lives on Diffs with GitLab search terms. Agent-credit removal applies only to GitHub
@@ -1736,9 +1750,12 @@ checks that every name here still exists and that every modified upstream file i
 - `apps/web/vite.config.ts` carries upstream's office/pdf asset handling, route splitting and
   build manifest (the gateway reads `.vite/manifest.json` to cache hashed assets) but not the render
   scenarios project, `VITE_RELEASE_CHANNEL`, `bootstrapTitlePlugin`, or source maps.
-- Root `vite.config.ts` is upstream's without the remote task cache and cached test tasks (`infra/`
-  is cut), the per-package test projects (`vite.coder.config.ts` replaces upstream's
-  `apps/server/vite.config.ts` and extends this file, which therefore loads `gitConfig.setup.ts`),
+- Packages carry upstream's one-line `vite.config.ts`, which re-exports the root
+  `vite.package.config.ts` (#68871), and run their tests with `vp test run`. The fork's
+  `vite.package.config.ts` defines no cached test task.
+- Root `vite.config.ts` is upstream's without the remote task cache (`infra/` is cut), the
+  per-package test projects (`vite.coder.config.ts` replaces upstream's
+  `apps/server/vite.config.ts`, extends the root file, and loads `gitConfig.setup.ts`),
   and the `oxlint-plugin-t3code` and `@shadcn/lint` rules. Upstream's suppressions of `t3code/*`
   rules stay verbatim, so the fork turns `reportUnusedDisableDirectives` off.
   `vite.coder.config.ts` runs the server's Story suites (`*.story.ts`, #53201) with its tests.
@@ -1769,8 +1786,8 @@ checks that every name here still exists and that every modified upstream file i
   `patches/knip@6.34.0.patch` for `knip --cache`, and the preprocessor's verdict cache, which
   needs `scripts/package.json`'s Effect packages) is not carried; `knip:check` stays the fork's two
   uncached passes. `.vscode/` is not carried, including its `tsdk/tsgo`
-  launcher, a tracked shell script (see "No tracked shell scripts"). Root `engines.node` stays
-  `^24.13.1`.
+  launcher, a tracked shell script (see "No tracked shell scripts"). Root and
+  `apps/server` `engines.node` stay `^24.13.1`; upstream's server requires 24.24 (#68529).
 - Package manifests (`package.json`) and `tsconfig.json` files drop dependencies, scripts, exports,
   and includes for cut surfaces and uncarried tooling; `routeTree.gen.ts` is regenerated without cut
   routes; `third-party-licenses.config.json` lists no desktop bundle or desktop-only assets;
@@ -2267,7 +2284,7 @@ them, the file is named here.
   the rest of that file, server `vcs/CheckoutCloner.ts`, the server's direct `ffi-rs` dependency, and
   `worktreeCheckoutCacheDir`; server `config.ts`, `GitManager.ts`, `GitVcsDriver.ts`,
   `GitVcsDriverCore.ts`, and `ProviderReplayHarness.ts` keep their form from before it. The
-  `fastWorktreeCheckout` setting, capability, and Labs row are carried since #56559, which prepares a
+  `fastWorktreeCheckout` setting, capability, and row are carried since #56559, which prepares a
   new thread's worktree while its first message is typed.
 - **Upstream repository tooling and CI-only checks.** Scenarios and e2e proofs (#34007, #34121):
   `.gitignore`, `AGENTS.md`, `package.json`, the app manifests, and `knip.jsonc` keep the fork's
@@ -2570,7 +2587,7 @@ them, the file is named here.
     browser preview), #50503's trace upload pacing, the wire benchmark environment names in shared
     `testing/providerEnv.ts`, the doctor-only `directory` of `DatabaseMaintenance.ts`'s space
     shortfall (#49774), #50492's `desktopBridge` image copy in `MediaActions.tsx`, the MCP sign-in rekey
-    in `ClaudeAdapter.ts`, and the Labs fast-checkout row (`settingsSearch.test.ts`).
+    in `ClaudeAdapter.ts`, and the fast-checkout row's clone wording (`settingsSearch.test.ts`).
 - From the 48308f146c sync:
   - The Windows reveal worker (#51623) and custom desktop frontends (#51214, with
     `docs/user/custom-frontends.md`), as local reveal and the desktop app are cut.
@@ -2872,6 +2889,36 @@ them, the file is named here.
     `watch.raw.cjs`, worker readiness in `watchDirectoryReplacements.ts`). The Linux helper
     uses the native watcher. Upstream test sharding
     (#67642) does not change the fork's `vite.coder.config.ts` or package test selection.
+- From the 2962e95827 sync:
+  - Tool failure and wait analytics (#68952, #68960) and the text generation, usage access
+    (`usageAccessDenied`), and `t3` command's error message changes that serve cut surfaces
+    (`UnsupportedMigrationHistoryError` has no class of its own).
+  - T3 Connect session renewal (`ConnectRenewal.ts`, `AccountSignIn.ts`, the
+    `connectSessionRenewal` capability), and sockets opened with a header or ticket, in
+    client-runtime `connection/` and `rpc/session.ts`. Guest shares carry no `expiresAt`.
+  - Desktop: native app icons, Windows notifications, agent-opened previews, the preview address
+    bar's searches (`browserAddressEdit.ts`), the Mac modifier-pair helper, and the
+    `INLINE_CODE_MAC_APP` links. `KeybindingsConfigWarning.tsx` has no button that opens
+    `keybindings.json`. The voice half of `ComposerBannerStack.tsx`, `discardComposerDraft.ts`, and
+    composer attachments (`attachStoredVoiceRecording.ts`) stays out.
+  - macOS and Windows reads of another process's environment, and Windows' live `PATH`
+    (`PortScanner.ts`, provider-core).
+  - GitHub's stacks when a merge settles its thread (pull request toolkit `handlers.ts`,
+    `settleThread`), and GitHub issue summaries (`coderEnvironment.ts` omits
+    `gitHubIssueSummaries`).
+  - `SharedAcpProcess.ts` (#68880): only Antigravity shares an agent between sessions, so
+    `AcpSessionRuntime.ts`'s `spawnAcpAgent` always starts its own.
+  - Client-runtime modules only upstream's mobile settings pages read. Trimmed to what the web
+    imports: `settingsModels.ts`, `sourceControlWriting.ts`, `settingsSaveQueue.ts`,
+    `environmentIdentity.ts`, `themeEditor.ts`, and `state/threadSelection.ts`. `knip.jsonc` excuses the
+    exports only mobile reads in `hexColor`, `pullRequestEditing`, `queuedRunEdit`,
+    `scopedSettings`, `state/threadTagFilter`, and `worktreeCleanupSettings`.
+  - `scripts/vite.config.ts` (upstream's cached script tests) and the web build's `MIMALLOC_*`
+    prefix, which Windows' shell cannot run.
+  - User guide: upstream's rewrite (#69380) merges the activity log, diffs, keyboard focus,
+    open-source licenses, portable handoffs, and question attachments pages into others, as the
+    fork does. `thread-migration.md` stays the fork's own page, since upstream moved it into the
+    uncarried `updating.md`.
 - Shared helpers only cut surfaces used: client-runtime `providerInstanceDisplay.ts` drops
   `createProviderInstanceBadgeResolver`, `composerModelMentions.ts` drops
   `composerModelMentionSources` and `modelMentionLinkPattern`, `secretRequest.ts` drops
