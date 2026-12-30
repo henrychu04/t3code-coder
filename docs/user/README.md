@@ -35,49 +35,40 @@ T3 Coder gives the coding agents installed in your Linux Coder workspaces one fa
 
 ### Getting started
 
-- [Install and first run](./getting-started.md) — Installing T3 Coder, starting the gateway, and connecting.
-- [Coder workspaces](./workspaces.md) — Deployments, workspaces, port forwarding, and linked workspaces.
-- [Projects and threads](./projects-and-threads.md) — Projects, new threads, and thread states.
-- [Threads from older T3 Coder versions](./thread-migration.md) — Database migration and recovery copies.
+- [Install and first run](./getting-started.md)
+- [Coder workspaces](./workspaces.md)
+- [Projects and threads](./projects-and-threads.md)
+- [Threads from older T3 Coder versions](./thread-migration.md)
 
 ### Everyday workflow
 
-- [Working with threads](./thread-sidebar.md) — Starting threads, scratch threads, pinning, settling, snoozing, archiving, and side chats.
-- [Messages and context](./composer.md) — Composer formatting, attachments, queueing/steering, `@` threads/models, `#` merge requests, stash, and rewind.
-- [Permission modes](./permission-modes.md) — Supervised, Auto-accept edits, Auto, Full access, and provider differences.
-- [Diffs and workspace files](./diffs.md) — Turn diffs, branch comparisons, commits view, file editor, and inline review comments.
-- [Files and search](./files-and-search.md) — Browsing and searching workspace files.
-- [Source control](./source-control.md) — Git in the workspace, GitLab merge requests, issues, review guides, and linked items.
-- [Activity log](./activity-log.md) — Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.
-- [Subagents and delegation](./subagents.md) — Parallel T3-delegated and provider-native subagents.
-- [Context in portable handoffs](./portable-handoffs.md) — How conversation context transfers across provider switches and forks.
-- [Files in question answers](./question-attachments.md) — Attaching files and images when answering agent questions.
-- [Terminal](./terminal.md) — Workspace terminals, scrollback limits, custom shells, and fish config.
+- [Start, move, group or snooze threads](./thread-sidebar.md)
+- [Messages, attachments, activity log and rewind](./composer.md)
+- [Permission modes](./permission-modes.md)
+- [Git, diffs, merge requests and issues](./source-control.md)
+- [Files and search](./files-and-search.md)
+- [Subagents and delegation](./subagents.md)
+- [Terminal](./terminal.md)
 
 ### Media
 
-- [Images and screenshots](./images-and-screenshots.md) — Viewing images and screenshots agents produce.
-- [Visual replies and MCP apps](./html-renders.md) — Inline HTML charts/diagrams/mockups and interactive MCP Apps.
+- [Images and screenshots](./images-and-screenshots.md)
+- [Visual replies and MCP apps](./html-renders.md)
 
 ### Projects, automation & customization
 
-- [Settings](./settings.md) — Composer, background activity, restart recovery, notifications, and provider presentation.
-- [Settings and project overrides](./project-settings.md) — Scope inheritance, worktree cleanup, and scheduled tasks.
-- [Project configuration (`t3.json`) and actions](./t3-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
-- [Projects with several repositories](./multi-repo-projects.md) — Multi-repo folders, external folders, submodules, and custom worktree layouts.
-- [Workflows](./workflows.md) — Durable multi-stage TypeScript workflows (Labs) with schedules, GitLab triggers, and approvals.
-- [MCP servers and skills](./tools.md) — Adding MCP servers to agent sessions and hiding skills, in the workspace's `settings.json`.
-- [Appearance and themes](./appearance.md) — Built-in themes, custom palettes/CSS, background images, LaTeX math, and workspace themes.
-- [Keybindings](./keybindings.md) — Shortcuts, `keybindings.json` syntax, and `when` conditions.
-- [Keyboard focus](./keyboard-focus.md) — Full keyboard workspace navigation (`F6`, sidebar, and settings).
+- [Settings and open source licenses](./settings.md)
+- [Project settings, cleanup and scheduled tasks](./project-settings.md)
+- [Project configuration (`t3.json`) and actions](./t3-json.md)
+- [Projects with several repositories](./multi-repo-projects.md)
+- [Workflows](./workflows.md)
+- [MCP servers and skills](./tools.md)
+- [Appearance and themes](./appearance.md)
+- [Shortcuts and keyboard focus](./keybindings.md)
 
 ### Providers
 
-- [Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code](./providers.md) — Provider setup in the workspace, readiness, and models.
-- [Pi](./providers-pi.md) — Pi in the workspace, extensions, and permissions.
-- [GitHub Copilot](./providers-copilot.md) — Copilot CLI setup, existing and Enterprise logins, and models.
-- [Kilo Code](./providers-kilo.md) — Kilo Code through its local `kilo acp` command.
-
-### Reference
-
-- [Open source licenses](./open-source-licenses.md) — Third-party license and attribution notices.
+- [Codex, Claude Code, GitHub Copilot, Pi, and Kilo Code](./providers.md)
+- [Pi](./providers-pi.md)
+- [GitHub Copilot](./providers-copilot.md)
+- [Kilo Code](./providers-kilo.md)

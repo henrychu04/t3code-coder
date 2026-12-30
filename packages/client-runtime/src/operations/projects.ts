@@ -37,7 +37,7 @@ import {
   resolveProjectPathForDispatch,
 } from "../state/projects.ts";
 import type { EnvironmentProject } from "../state/models.ts";
-import { sourceControlClients } from "../sourceControlClients.ts";
+import { sourceControlClients, sourceControlProviderName } from "../sourceControlClients.ts";
 import type { SourceControlDefinition } from "../sourceControlClients.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -115,7 +115,9 @@ export function parseAddProjectRemoteSource(
   return (value ? sourceControlClients.find(value)?.kind : undefined) ?? "url";
 }
 
-const REPOSITORY_SHORTHAND = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]+(?:\.git)?$/;
+// A GitHub Enterprise managed user's login holds an underscore (octocat_acme).
+const REPOSITORY_SHORTHAND =
+  /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,37}[A-Za-z0-9-])?\/[A-Za-z0-9._-]+(?:\.git)?$/;
 
 /**
  * The clone URL of `owner/name` on the public host of the host a repository reads as before it
@@ -180,7 +182,7 @@ export function normalizePastedCloneUrl(input: string, known?: KnownSourceContro
   // Commands with options, a target folder or a local path stay as typed.
   const trimmed = input
     .trim()
-    .replace(/^git\s+clone\s+(?=(?:https?:\/\/|ssh:\/\/|git@)[^\s"'&;|]+$)/, "");
+    .replace(/^(?:git|gh\s+repo)\s+clone\s+(?=(?:https?:\/\/|ssh:\/\/|git@)[^\s"'&;|]+$)/, "");
   if (REPOSITORY_SHORTHAND.test(trimmed)) return defaultHostCloneUrl(trimmed) ?? trimmed;
   return (
     sourceControlClients.repositoryUrlFromPage(
@@ -256,7 +258,7 @@ export function buildAddProjectRemoteSourceReadiness(
         hint:
           Option.getOrNull(provider.auth.detail) ??
           resolve(
-            msg`${{ provider: provider.label }} is not authenticated. Open Source Control settings for setup guidance.`,
+            msg`${{ provider: sourceControlProviderName(provider.kind, provider.label) }} is not authenticated. Open Source Control settings for setup guidance.`,
           ),
       };
     }

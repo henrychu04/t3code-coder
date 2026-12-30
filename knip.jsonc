@@ -8,6 +8,15 @@
   // the GitLab files); a delta must not add an unused export here. Drop an entry once its file no
   // longer reports unused exports.
   "ignoreIssues": {
+    // 2962e95827 sync: only mobile (cut) reads canBecomeHexColor, isPullRequestEditValueValid,
+    // pinnedQueuedEditModel, visibleThreadRefs, the worktree cleanup sheet's helpers, and (through
+    // its settings save queue) replanScopedWrite.
+    "packages/client-runtime/src/hexColor.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/pullRequestEditing.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/queuedRunEdit.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/scopedSettings.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadTagFilter.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/worktreeCleanupSettings.ts": ["exports", "nsExports"],
     // Upstream helpers for mobile, shared settings and streaming views outside this build.
     "packages/client-runtime/src/relativeTime.ts": ["exports", "nsExports"],
     "packages/client-runtime/src/secretRequest.ts": ["exports", "nsExports"],

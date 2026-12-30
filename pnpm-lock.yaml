@@ -318,7 +318,7 @@ patchedDependencies:
   '@effect/platform-node-shared@4.2.2': 86ed89e6729a3b0bcd7ac4a2deb6ba3739ec4e91679e739172824a53db3a0957
   '@effect/vitest@4.2.0': ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0
   '@ff-labs/fff-node@0.11.0': 3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6
-  '@legendapp/list@3.9.0': c95e6a5a78cea3a091d7f8045fec483993f5868e2329a49612c625cacffeaada
+  '@legendapp/list@3.9.0': 3946145f1f8b4abedf27b95d68b0859ecdb8c3633df7495f83052855781748ba
   '@microsoft/copilot-sdk@2.0.16': 574004af7bf5ac3f41b5f6fec93d45c670e6415c02dcbbb0e31fb6a80e8288bc
   '@pierre/diffs@1.7.0-beta.4': df5ba818610702d9f56b2d647c5a61d84fb99dc42e964bbad696ce417f4d9740
   '@pierre/trees@1.0.0': 0c01b47b4b1c43f5e2b22b87bc709cf1c84794ff5739a159c87d7857f1644ce8
@@ -414,14 +414,14 @@ importers:
   apps/server:
     dependencies:
       '@betteroffice/docx':
-        specifier: 0.7.1
-        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
+        specifier: 0.8.0
+        version: 0.8.0(@betteroffice/fonts-cjk@0.6.1)
       '@betteroffice/pptx':
-        specifier: 0.7.1
-        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
+        specifier: 0.8.0
+        version: 0.8.0(@betteroffice/fonts-cjk@0.6.1)
       '@betteroffice/xlsx':
-        specifier: 0.7.1
-        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
+        specifier: 0.8.0
+        version: 0.8.0(@betteroffice/fonts-cjk@0.6.1)
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.2)
@@ -547,20 +547,20 @@ importers:
         specifier: 1.9.0
         version: 1.9.0(patch_hash=e830e9a15424f8f82054d6e1a60a297f7a2b855b7d9f9d2637e71327f33a552e)(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@betteroffice/docx':
-        specifier: 0.7.1
-        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
+        specifier: 0.8.0
+        version: 0.8.0(@betteroffice/fonts-cjk@0.6.1)
       '@betteroffice/fonts':
-        specifier: 0.6.0
-        version: 0.6.0(@betteroffice/fonts-cjk@0.6.0)
+        specifier: 0.6.1
+        version: 0.6.1(@betteroffice/fonts-cjk@0.6.1)
       '@betteroffice/fonts-cjk':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.6.1
+        version: 0.6.1
       '@betteroffice/pptx':
-        specifier: 0.7.1
-        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
+        specifier: 0.8.0
+        version: 0.8.0(@betteroffice/fonts-cjk@0.6.1)
       '@betteroffice/xlsx':
-        specifier: 0.7.1
-        version: 0.7.1(@betteroffice/fonts-cjk@0.6.0)
+        specifier: 0.8.0
+        version: 0.8.0(@betteroffice/fonts-cjk@0.6.1)
       '@daypicker/react':
         specifier: ^10.0.1
         version: 10.0.1(@types/react@19.3.0)(react@19.3.0)
@@ -584,7 +584,7 @@ importers:
         version: 5.3.0
       '@legendapp/list':
         specifier: 3.9.0
-        version: 3.9.0(patch_hash=c95e6a5a78cea3a091d7f8045fec483993f5868e2329a49612c625cacffeaada)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 3.9.0(patch_hash=3946145f1f8b4abedf27b95d68b0859ecdb8c3633df7495f83052855781748ba)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@noble/ciphers':
         specifier: 2.4.0
         version: 2.4.0
@@ -598,8 +598,8 @@ importers:
         specifier: 1.0.0
         version: 1.0.0(patch_hash=0c01b47b4b1c43f5e2b22b87bc709cf1c84794ff5739a159c87d7857f1644ce8)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
       '@pierre/words':
-        specifier: file:deps/pierre-words-0.2.2-t3.9-95a24f16.tgz
-        version: file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz(@pierre/highlights@0.5.1)(react@19.3.0)
+        specifier: file:deps/pierre-words-0.2.2-t3.9-5c6a57ed.tgz
+        version: file:apps/web/deps/pierre-words-0.2.2-t3.9-5c6a57ed.tgz(@pierre/highlights@0.5.1)(react@19.3.0)
       '@t3tools/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime
@@ -853,6 +853,9 @@ importers:
       '@zip.js/zip.js':
         specifier: 2.25.0
         version: 2.25.0
+      diff:
+        specifier: 8.0.3
+        version: 8.0.3
       effect:
         specifier: 4.2.2
         version: 4.2.2
@@ -1161,6 +1164,9 @@ importers:
 
   packages/shared:
     dependencies:
+      '@lezer/markdown':
+        specifier: 1.8.3
+        version: 1.8.3
       '@noble/hashes':
         specifier: 'catalog:'
         version: 1.8.0
@@ -1179,9 +1185,6 @@ importers:
       hast-util-sanitize:
         specifier: ^5.0.2
         version: 5.0.2
-      jsonc-parser:
-        specifier: 'catalog:'
-        version: 3.3.1
       mdast-util-directive:
         specifier: 'catalog:'
         version: 3.1.0
@@ -1628,17 +1631,17 @@ packages:
       '@types/react':
         optional: true
 
-  '@betteroffice/docx@0.7.1':
-    resolution: {integrity: sha512-FudlzEIaxTW/4o21+sN7x9t89m1G/yiNzr8Q6SGzI/4sSOwOFxC+/KlpGiMzAzxV0gCsEn1eN7dOFEpmMiE2BA==}
+  '@betteroffice/docx@0.8.0':
+    resolution: {integrity: sha512-TAqTFaitSy7I42t9GCbZANJQ8KPTWM0rJwsHtdwEOhUOzLphRRlXggCLONFvicS4lOZts1pYE9eULlK8Z2tKLg==}
 
-  '@betteroffice/fonts-cjk@0.6.0':
-    resolution: {integrity: sha512-2yRb2rW5KgCA76FLVoBTgna+VRJ42vVZXrBca9pICDFm4cm9kUZw/isP90hUyIi4lOAC/AvEzXRKsH+WqEsnkw==}
+  '@betteroffice/fonts-cjk@0.6.1':
+    resolution: {integrity: sha512-q5UHD34nsmiwF2Di2U+CYxw0PBUtYh5otV+6nlvVmJ0fxArc5O45kQcq8qNNzvDsWpekgtv8ZPutpXYgPtVQoA==}
 
-  '@betteroffice/fonts-latin@0.6.0':
-    resolution: {integrity: sha512-UYjd2sZ7ntJLgkD8TPOxjZlzckBImEzl7gHzat+sbOpzveVVSrPyTCM5y9FUGYunQRqcrapdHHWMdHOh3DJcMg==}
+  '@betteroffice/fonts-latin@0.6.1':
+    resolution: {integrity: sha512-/L9qijzwi9l3OOlFbBqLZKCkGiFMY0B6IiRVcELBk6I/qU8fqAAJVrp/+Ppb4RY4GTTouNKBv6Fi3hh+dIDG+g==}
 
-  '@betteroffice/fonts@0.6.0':
-    resolution: {integrity: sha512-BhSo1j8uvR8P8BRhzUVA6mdZVT0YlKeX1dgAvHlH9+5J26QEq/zQJcb3p1RdXY5MNO2edx5RBGK7WIxa3k5P5Q==}
+  '@betteroffice/fonts@0.6.1':
+    resolution: {integrity: sha512-daJwJGq5zL27HvKSzTv6BVbSu1SW0u7TzHvwtDw4RMsXyr/F33BBjWMNuJ04JYrBlhQ6XdHvWX7Y6EDcXhpVKQ==}
     peerDependencies:
       '@betteroffice/fonts-cjk': ^0
       '@betteroffice/fonts-intl': ^0
@@ -1648,11 +1651,11 @@ packages:
       '@betteroffice/fonts-intl':
         optional: true
 
-  '@betteroffice/pptx@0.7.1':
-    resolution: {integrity: sha512-URWRz8+dL4GeuaRkCDX9ptbrZkChP/qFS6X/QjWCxFruA/Xz0eRMuO+/MPltg9Ey2vkqKL5ikN2LaMOb6t9XiQ==}
+  '@betteroffice/pptx@0.8.0':
+    resolution: {integrity: sha512-VP5EPYWsOyfkmoN4jNdPRXbFOqOU3/m5mjTS/6KoNfPwNGGaO/2BUZ8Rt5q/CTXMkFjvCIfR1/g22Tw9SMxO8w==}
 
-  '@betteroffice/xlsx@0.7.1':
-    resolution: {integrity: sha512-S2L6JoYQJ1o6vX0ubgM/a2SDMNwj2FKZ9wiH0VFfkzM948ybiJBQ1zyA2aQaVJ86dPtBMf1vIqAZ+VZZFSQhyQ==}
+  '@betteroffice/xlsx@0.8.0':
+    resolution: {integrity: sha512-zUKvvCgdJnunH3BlDwQOa/GIt31naqHGoqAf6Gh/4/FiTCBIxHyXDM5QW72xl/B52QDDjeOdI4SieTLSgTU+YQ==}
 
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
@@ -2179,6 +2182,15 @@ packages:
         optional: true
       react-native:
         optional: true
+
+  '@lezer/common@1.5.7':
+    resolution: {integrity: sha512-3+3PN+M/3xSjrlQz8/wBPOl+JYGJ+G37ZszHfnhphFwj41qPUPxsz4WEic3ZyVpL23rX1qefaGqz0lA7jGUqwg==}
+
+  '@lezer/highlight@1.2.5':
+    resolution: {integrity: sha512-O1GMVKgtf5YspFaRzpmqkVgMtIk2HG9uMAbH6wdAIdNh3TVzCsch/+cRi+6l2//UGDKe6NB9BW3cvuR5ezMQ0w==}
+
+  '@lezer/markdown@1.8.3':
+    resolution: {integrity: sha512-rI5BN6IpWmigtUPwvWvFck8/nptMhyYshEKCnyponMu8B+lBlt1d9rMbwHm4ejS+wd1fwd6P7hgAWZirfZ1lYg==}
 
   '@microsoft/copilot-sdk@2.0.16':
     resolution: {integrity: sha512-VykrSWFI4f9QJ+u8zR5MD5s4KRxMSz9VQvV9Hs6kBZu1GP+wFXbWEOC5h3qgp8pK6NGFlPHMGUYzeA7oTonxeQ==}
@@ -2863,8 +2875,8 @@ packages:
       react-dom:
         optional: true
 
-  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz':
-    resolution: {integrity: sha512-97/OQao25nKhsWDp2W25giyeK3mdyJj4icRFchYF9BkXg8oHKe3h9kS2C4NJz0fNxQmyfaTf99GhfFeIE4dbxQ==, tarball: file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz}
+  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-t3.9-5c6a57ed.tgz':
+    resolution: {integrity: sha512-CpmYlnqDMysF1lJXiwA8liyTVxIl+SYBjAbmQiLTGSIeuMR1bWwS9B8CyzV6DfBB8F+T3ccZQa+Axw8Ilfgntg==, tarball: file:apps/web/deps/pierre-words-0.2.2-t3.9-5c6a57ed.tgz}
     version: 0.2.2-t3.9
     peerDependencies:
       '@pierre/highlights': '>=0.5.1'
@@ -6139,33 +6151,33 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@betteroffice/docx@0.7.1(@betteroffice/fonts-cjk@0.6.0)':
+  '@betteroffice/docx@0.8.0(@betteroffice/fonts-cjk@0.6.1)':
     dependencies:
-      '@betteroffice/fonts': 0.6.0(@betteroffice/fonts-cjk@0.6.0)
+      '@betteroffice/fonts': 0.6.1(@betteroffice/fonts-cjk@0.6.1)
     transitivePeerDependencies:
       - '@betteroffice/fonts-cjk'
       - '@betteroffice/fonts-intl'
 
-  '@betteroffice/fonts-cjk@0.6.0': {}
+  '@betteroffice/fonts-cjk@0.6.1': {}
 
-  '@betteroffice/fonts-latin@0.6.0': {}
+  '@betteroffice/fonts-latin@0.6.1': {}
 
-  '@betteroffice/fonts@0.6.0(@betteroffice/fonts-cjk@0.6.0)':
+  '@betteroffice/fonts@0.6.1(@betteroffice/fonts-cjk@0.6.1)':
     dependencies:
-      '@betteroffice/fonts-latin': 0.6.0
+      '@betteroffice/fonts-latin': 0.6.1
     optionalDependencies:
-      '@betteroffice/fonts-cjk': 0.6.0
+      '@betteroffice/fonts-cjk': 0.6.1
 
-  '@betteroffice/pptx@0.7.1(@betteroffice/fonts-cjk@0.6.0)':
+  '@betteroffice/pptx@0.8.0(@betteroffice/fonts-cjk@0.6.1)':
     dependencies:
-      '@betteroffice/fonts': 0.6.0(@betteroffice/fonts-cjk@0.6.0)
+      '@betteroffice/fonts': 0.6.1(@betteroffice/fonts-cjk@0.6.1)
     transitivePeerDependencies:
       - '@betteroffice/fonts-cjk'
       - '@betteroffice/fonts-intl'
 
-  '@betteroffice/xlsx@0.7.1(@betteroffice/fonts-cjk@0.6.0)':
+  '@betteroffice/xlsx@0.8.0(@betteroffice/fonts-cjk@0.6.1)':
     dependencies:
-      '@betteroffice/fonts': 0.6.0(@betteroffice/fonts-cjk@0.6.0)
+      '@betteroffice/fonts': 0.6.1(@betteroffice/fonts-cjk@0.6.1)
     transitivePeerDependencies:
       - '@betteroffice/fonts-cjk'
       - '@betteroffice/fonts-intl'
@@ -6706,12 +6718,23 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@legendapp/list@3.9.0(patch_hash=c95e6a5a78cea3a091d7f8045fec483993f5868e2329a49612c625cacffeaada)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@legendapp/list@3.9.0(patch_hash=3946145f1f8b4abedf27b95d68b0859ecdb8c3633df7495f83052855781748ba)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       react: 19.3.0
       use-sync-external-store: 1.6.0(react@19.3.0)
     optionalDependencies:
       react-dom: 19.3.0(react@19.3.0)
+
+  '@lezer/common@1.5.7': {}
+
+  '@lezer/highlight@1.2.5':
+    dependencies:
+      '@lezer/common': 1.5.7
+
+  '@lezer/markdown@1.8.3':
+    dependencies:
+      '@lezer/common': 1.5.7
+      '@lezer/highlight': 1.2.5
 
   '@microsoft/copilot-sdk@2.0.16(patch_hash=574004af7bf5ac3f41b5f6fec93d45c670e6415c02dcbbb0e31fb6a80e8288bc)':
     dependencies:
@@ -7074,7 +7097,7 @@ snapshots:
       - '@shikijs/themes'
       - shiki
 
-  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz(@pierre/highlights@0.5.1)(react@19.3.0)':
+  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-t3.9-5c6a57ed.tgz(@pierre/highlights@0.5.1)(react@19.3.0)':
     optionalDependencies:
       '@pierre/highlights': 0.5.1
       react: 19.3.0

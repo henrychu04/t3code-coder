@@ -92,16 +92,15 @@ export function PullRequestStackMenu({
     mergeLayers.some((layer) => layer.isDraft);
   const staleReason = notice ?? gt`Checking the stack with the host…`;
   const rebaseDisabled = pending || stale || hasUnknownHead || hasClosed || unmerged.length === 0;
+  const confirmTarget = confirmation === "update-branch" ? top : selectedLayer;
+  // False without a confirmation, so the button does not dim while the dialog closes.
+  const confirmDisabled =
+    confirmation !== null &&
+    (!confirmTarget?.headSha ||
+      (confirmation === "merge" ? !canMerge || mergeDisabled : !canRebase || rebaseDisabled));
   const run = async () => {
-    if (
-      pending ||
-      !confirmation ||
-      (confirmation === "merge" ? !canMerge || mergeDisabled : !canRebase || rebaseDisabled)
-    )
-      return;
+    if (!confirmation || !confirmTarget || confirmDisabled) return;
     const action = confirmation;
-    const target = action === "merge" ? selectedLayer : top;
-    if (!target?.headSha) return;
     const actionHeads = (action === "merge" ? mergeLayers : unmerged).flatMap((layer) =>
       layer.headSha ? [{ number: layer.number, headSha: layer.headSha }] : [],
     );
@@ -115,7 +114,7 @@ export function PullRequestStackMenu({
       environmentId,
       input: {
         ...reference,
-        number: target.number,
+        number: confirmTarget.number,
         stackNumber: stack.number,
         expectedStackHeads: actionHeads,
         ...mergeHeadPin(action, shownHeadSha),
@@ -359,7 +358,7 @@ export function PullRequestStackMenu({
             <Button variant="outline" onClick={() => setConfirmation(null)}>
               <T>Cancel</T>
             </Button>
-            <Button onClick={() => void run()}>
+            <Button disabled={confirmDisabled} onClick={() => void run()}>
               {confirmation === "merge" ? gt`Merge stack` : gt`Rebase stack`}
             </Button>
           </DialogFooter>

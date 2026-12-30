@@ -22,6 +22,9 @@ export default defineConfig({
     setupFiles: [
       ...(base.test?.setupFiles ?? []),
       NodeURL.fileURLToPath(
+        new URL("./apps/server/src/testUtils/gitConfig.setup.ts", import.meta.url),
+      ),
+      NodeURL.fileURLToPath(
         new URL("./apps/server/src/testUtils/darwinTempDir.setup.ts", import.meta.url),
       ),
     ],

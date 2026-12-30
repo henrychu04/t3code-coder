@@ -65,6 +65,7 @@ import {
 import { MCP_APP_OUTPUT_KEY, readMcpAppReference } from "@t3tools/shared/mcpApp";
 
 import { resolveAttachmentPath, resolveAttachmentPathById } from "../../attachmentStore.ts";
+import { agentTools } from "../../mcp/resolveAgentTools.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import { isCodexAudio } from "../../provider/CodexAudio.ts";
 import soundWire from "../../provider/testFixtures/codexSoundWire.json" with { type: "json" };
@@ -1832,6 +1833,8 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         };
         const config = startParams?.config ?? {};
         assert.equal(config[T3_THREAD_ENV_KEY], `thread-${scenario}`);
+        // Codex finds a server's saved tools by its env, so one that changes per load loses them.
+        assert.notProperty(config, "mcp_servers.envprobe.env.T3CODE_LISTENER_OWNER");
         // A gateway that only gets a browser server's package as an argument is another server.
         for (const name of ["envprobe", "gateway", "wrapped"])
           assert.equal(config[`mcp_servers.${name}.env.T3CODE_THREAD_ID`], `thread-${scenario}`);
@@ -1884,6 +1887,93 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         // Coder: T3's own tools reach Codex over the file bridge, never as a `t3-code` server.
         assert.isUndefined(config["mcp_servers.t3-code"]);
         assert.isUndefined(config["mcp_servers.t3-code-direct"]);
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
+    "reloads a changed MCP command on the same Codex thread once background work ends",
+    () =>
+      Effect.gen(function* () {
+        const scenario = "changed-mcp-command";
+        const sessions = yield* McpProviderSessions.McpProviderSessions;
+        const tools = (role: string) =>
+          agentTools(
+            [
+              {
+                name: "notes",
+                transport: { type: "stdio", command: "notes", args: [role], env: [] },
+              },
+            ],
+            [],
+          );
+        // Coder: no MCP gateway, so the session itself gets the changed tools.
+        const configure = (role: string) =>
+          sessions.set({
+            environmentId: EnvironmentId.make("environment-codex-mcp"),
+            threadId: ThreadId.make(`thread-${scenario}`),
+            providerSessionId: `provider-session-${scenario}`,
+            providerInstanceId: CODEX_DEFAULT_INSTANCE_ID,
+            endpoint: "http://127.0.0.1:43123/mcp",
+            authorizationHeader: "Bearer test",
+            browserToolsAvailable: true,
+            tools: tools(role),
+          });
+        yield* configure("reader");
+        const command = { id: "bg-cmd", command: "sleep 60", processId: "4242" };
+        const { thread, controller, nativeThreadId } = yield* openCodexHarness({
+          scenario,
+          client: {
+            onTurnStart: ({ threadId, turnId, controller }) =>
+              Effect.gen(function* () {
+                if (turnId === "fake-codex-turn-1")
+                  yield* controller.emitCommand({
+                    ...command,
+                    threadId,
+                    turnId,
+                    status: "inProgress",
+                  });
+                yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+              }),
+            onRequest: (method, _params, _ctrl, fallback) =>
+              method === "thread/backgroundTerminals/list"
+                ? Effect.succeed({ data: [{ processId: "4242" }], nextCursor: null })
+                : fallback(),
+          },
+        });
+        const id = nativeThreadId();
+        yield* thread.turn("Read.");
+        yield* configure("sender");
+        yield* thread.turn("Wait.");
+        yield* controller.emitCommand({
+          ...command,
+          threadId: id,
+          turnId: "fake-codex-turn-1",
+          status: "completed",
+        });
+        yield* thread.turn("Write.");
+        yield* thread.turn("Continue.");
+        const requests = controller
+          .requests()
+          .filter(({ method }) =>
+            ["thread/unsubscribe", "thread/resume", "turn/start"].includes(method),
+          );
+        assert.deepEqual(
+          requests.map(({ method }) => method),
+          [
+            "turn/start",
+            "turn/start",
+            "thread/unsubscribe",
+            "thread/resume",
+            "turn/start",
+            "turn/start",
+          ],
+        );
+        assert.include(requests[3]?.params, { threadId: id });
+        assert.nestedPropertyVal(
+          requests[3]?.params,
+          "config.mcp_servers\\.notes.args[0]",
+          "sender",
+        );
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
@@ -3289,7 +3379,20 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
               : fallback(),
         },
       });
+      const load = harness.session.listenerLoadId?.(thread.currentProviderThread());
+      assert.isString(load);
       const resumed = yield* thread.resume();
+      assert.equal(harness.session.listenerLoadId?.(resumed), load);
+      const ownerKey = "shell_environment_policy.set.T3CODE_LISTENER_OWNER";
+      const owner = `${encodeURIComponent(harness.session.providerSessionId)}/${load}`;
+      for (const request of controller.requests()) {
+        if (request.method === "thread/start" || request.method === "thread/resume") {
+          assert.equal(
+            (request.params as { config: Record<string, unknown> }).config[ownerKey],
+            owner,
+          );
+        }
+      }
       yield* harness.session.resumeThread({
         providerThread: { ...thread.currentProviderThread(), appThreadId: null },
         modelSelection: CODEX_TEST_MODEL_SELECTION,
@@ -5498,6 +5601,61 @@ describe("CodexAdapter background commands, Stop containment & MCP apps", () => 
       assert.isFalse(yield* hasPendingBackgroundWork);
       assert.lengthOf(continuationRequests, 1);
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each(["released", "kept by a persistent monitor"] as const)(
+    "ignores a cancelled command's late completion after its native thread closes (turn %s)",
+    (turn) =>
+      Effect.gen(function* () {
+        const { harness, thread, controller, nativeThreadId, continuationRequests } =
+          yield* openCodexHarness({
+            scenario: "codex-bg-cancelled-thread-closed",
+            client: {
+              onTurnStart: ({ threadId, turnId, controller }) =>
+                Effect.gen(function* () {
+                  yield* controller.emitCommand({
+                    threadId,
+                    turnId,
+                    id: "bg-cmd",
+                    command: BG_COMMAND,
+                    processId: "4242",
+                    status: "inProgress",
+                  });
+                  if (turn === "kept by a persistent monitor") {
+                    yield* controller.emitItem({
+                      phase: "started",
+                      threadId,
+                      turnId,
+                      item: {
+                        type: "dynamicToolCall",
+                        id: "persistent-monitor",
+                        namespace: "grok",
+                        tool: "monitor",
+                        status: "inProgress",
+                        arguments: { persistent: true, command: "tail -f" },
+                      },
+                    });
+                  }
+                  yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+                }),
+            },
+          });
+        yield* thread.turn("Start bg.");
+        yield* harness.awaitEventOf(
+          "turn_item.updated",
+          (e) => e.turnItem.type === "command_execution" && e.turnItem.status === "cancelled",
+        );
+        yield* controller.emitNotification("thread/closed", { threadId: nativeThreadId() });
+        yield* controller.emitCommand({
+          threadId: nativeThreadId(),
+          turnId: "fake-codex-turn-1",
+          id: "bg-cmd",
+          command: BG_COMMAND,
+          processId: "4242",
+          status: "completed",
+        });
+        assert.isEmpty(continuationRequests);
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   it.effect("keeps commands interrupted after native thread closure and waits on awaitClosed", () =>

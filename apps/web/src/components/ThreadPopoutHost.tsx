@@ -72,6 +72,8 @@ const MAIN_WINDOW_COMMANDS = [
   "chat.newLocal",
   "chat.newWithoutProject",
   "usage.open",
+  "theme.select",
+  "themeEditor.toggle",
 ] as const satisfies ReadonlyArray<KeybindingCommand>;
 
 /**
@@ -85,7 +87,9 @@ function startPopoutWindow(view: Window): () => void {
       if (!runMainWindowCommand(command, event)) return false;
     };
   }
-  // Coder: no `preview.toggle`; the browser preview panel is not carried.
+  // Runs in place without revealing the main window; mirrored styles and toasts update this pop-out.
+  commands["appearance.cycle"] = (event) => runMainWindowCommand("appearance.cycle", event);
+  // Coder: no preview commands; the browser preview panel is not carried.
   const moveFocus = (direction: 1 | -1) => (event: KeyboardEvent) => {
     if (event.isComposing) return false;
     event.preventDefault();

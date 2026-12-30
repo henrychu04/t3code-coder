@@ -19,6 +19,7 @@
     "./server/instanceEnvironment": "./src/server/instanceEnvironment.ts",
     "./server/instanceIdentity": "./src/server/instanceIdentity.ts",
     "./server/lazyAdapter": "./src/server/lazyAdapter.ts",
+    "./server/listenerOwner": "./src/server/listenerOwner.ts",
     "./server/maintenance": "./src/server/maintenance.ts",
     "./server/maintenanceResolver": "./src/server/maintenanceResolver.ts",
     "./server/managedProvider": "./src/server/managedProvider.ts",
@@ -53,7 +54,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vp test run --config ../../vite.config.ts --dir ."
+    "test": "vp test run"
   },
   "dependencies": {
     "@t3tools/contracts": "workspace:*",

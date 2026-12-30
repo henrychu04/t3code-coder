@@ -83,6 +83,7 @@ import { useClientSettings } from "../hooks/useSettings";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { attachedTerminalSessionAtom } from "../state/terminalSessions";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { hasCommandForKeyDown } from "../shortcuts/dispatcher";
 import { terminalEnvironment } from "../state/terminal";
 import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
 import { isLegacyPlainWriteAbort, terminalInputWriter } from "./terminal/terminalInputWriter";
@@ -1105,7 +1106,8 @@ function TerminalSessionViewport({
           isTerminalCycleShortcut(event, currentKeybindings, options) ||
           isDiffToggleShortcut(event, currentKeybindings, options) ||
           // Match Sidebar's context, or a key it will reject skips the shell.
-          isThreadNavigationShortcut(event, currentKeybindings, options)
+          isThreadNavigationShortcut(event, currentKeybindings, options) ||
+          hasCommandForKeyDown(event)
         ) {
           return false;
         }

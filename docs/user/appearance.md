@@ -1,29 +1,10 @@
 # Appearance and themes
 
-Customize T3 Coder's theme, light/dark appearance, math rendering, motion, and custom CSS. Appearance settings are saved in each browser.
+In **Settings → Appearance** choose light, dark or system mode and a theme for each. Each browser keeps its own choice. Change them from anywhere with `Cmd+Option+A` (macOS) or `Ctrl+Alt+A`, and cycle System / Light / Dark by adding `Shift`.
 
-## Switch themes and appearance
-
-Open **Settings → Appearance** to choose a theme and light, dark, or system mode. Select the light or dark preview on a theme card to pair different themes with each mode.
-
-- Open theme picker from anywhere: `Cmd+Option+A` (macOS) or `Ctrl+Alt+A` (Windows/Linux), or **Change theme** in the command palette.
-- Cycle System / Light / Dark: `Cmd+Option+Shift+A` (macOS) or `Ctrl+Alt+Shift+A` (Windows/Linux), or **Change appearance** in the command palette.
-
-## Composer context
-
-Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** to keep those controls visible after the thread starts.
-
-## Math
-
-Turn on **Settings → Appearance → Render math** (per browser) to render LaTeX in agent replies and Markdown previews.
-
-- Supports `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and fenced `math` blocks outside of code.
-- Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
-- Copying a formula or exporting a table preserves the raw TeX. The composer and sent prompts do not typeset math.
-
-## Motion
-
-Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
+- Enable **Composer context** to keep branch controls after the first message.
+- Enable **Render math** for LaTeX in replies and Markdown previews. Escape literal dollar signs with `\$`.
+- Raise **Panel animations** above zero to animate the sidebars, right panel and terminal drawer.
 
 ## Custom themes
 

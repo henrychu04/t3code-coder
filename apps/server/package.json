@@ -8,9 +8,9 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@betteroffice/docx": "0.7.1",
-    "@betteroffice/pptx": "0.7.1",
-    "@betteroffice/xlsx": "0.7.1",
+    "@betteroffice/docx": "0.8.0",
+    "@betteroffice/pptx": "0.8.0",
+    "@betteroffice/xlsx": "0.8.0",
     "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@ff-labs/fff-node": "0.11.0",
@@ -54,6 +54,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": "^22.16 || ^23.11 || >=24.10"
+    "node": "^24.13.1"
   }
 }

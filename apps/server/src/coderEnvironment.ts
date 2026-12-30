@@ -161,6 +161,7 @@ export const CODER_OMITTED_CAPABILITIES = {
     "No /mcp HTTP server; the gateway hub carries a linked call's mode limits with the call.",
   modelCatalogRefresh:
     "The model catalog is bundled (`ModelManifest.layerBundled`), so an opened picker has nothing new to fetch.",
+  gitHubIssueSummaries: "GitLab is the only hosted provider.",
   triage: "No in-app triage: it clones upstream T3 Code to help file upstream issues.",
   shellThreadFamilies:
     "The browser reads no descriptor before the gateway socket opens, so it never loads the shell over HTTP first (#35071); the shell config carries these flags.",

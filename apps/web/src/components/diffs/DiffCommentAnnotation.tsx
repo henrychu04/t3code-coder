@@ -11,7 +11,7 @@ import {
 } from "~/components/pullRequest/PullRequestMarkdownTextarea";
 import { markdownProseDirection } from "~/textDirection";
 
-import { isCommentSubmitShortcut } from "./commentSubmitShortcut";
+import { isCommentCancelShortcut, isCommentSubmitShortcut } from "./commentSubmitShortcut";
 
 interface DiffCommentSecondaryAction {
   readonly label: string;
@@ -81,7 +81,7 @@ export function DiffCommentAnnotation({
       >
         <MessageCircle className="size-3.5 h-5 shrink-0 text-primary/70" aria-hidden="true" />
         <p
-          className="min-w-0 flex-1 whitespace-pre-wrap text-sm leading-5"
+          className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap text-sm leading-5"
           dir={markdownProseDirection(displayedText)}
         >
           {displayedText}
@@ -122,6 +122,7 @@ export function DiffCommentAnnotation({
         }
         event.preventDefault();
         event.stopPropagation();
+        if (!isCommentCancelShortcut(event)) return;
         onCancel();
       }}
     >
@@ -145,9 +146,10 @@ export function DiffCommentAnnotation({
             event.stopPropagation();
             return;
           }
-          if (isCommentSubmitShortcut(event, trimmedText, pending)) {
+          if (isCommentSubmitShortcut(event)) {
             event.preventDefault();
-            onComment(trimmedText);
+            event.stopPropagation();
+            if (!event.repeat && !pending && trimmedText) onComment(trimmedText);
           }
         }}
       />

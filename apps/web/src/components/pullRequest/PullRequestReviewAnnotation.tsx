@@ -27,7 +27,7 @@ import { markdownProseDirection } from "~/textDirection";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { PullRequestEditButton } from "./PullRequestEditButton";
-import { isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
+import { isCommentCancelShortcut, isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
 import {
   editPullRequestThreadComment,
   mergePullRequestThreadComments,
@@ -71,26 +71,22 @@ const keepOpenEditors = (key: string, change: Partial<OpenEditors>) => {
 const CARD_CLASS =
   "mx-3 my-2 rounded-xl border border-border/70 bg-background p-3 text-sm shadow-sm";
 
-function submitKeys(input: {
-  readonly value: string;
-  readonly pending: boolean;
-  readonly onSubmit: () => void;
-  readonly onCancel?: (() => void) | undefined;
-}) {
+function submitKeys(input: { readonly onSubmit: () => void; readonly onCancel: () => void }) {
   return (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Unclaimed, an IME Escape would reach the pull requests page and leave it.
     if (event.nativeEvent.isComposing || event.keyCode === 229) {
       event.stopPropagation();
       return;
     }
-    if (event.key === "Escape" && input.onCancel) {
+    if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      input.onCancel();
+      if (isCommentCancelShortcut(event)) input.onCancel();
     }
-    if (isCommentSubmitShortcut(event, input.value, input.pending)) {
+    if (isCommentSubmitShortcut(event)) {
       event.preventDefault();
-      input.onSubmit();
+      event.stopPropagation();
+      if (!event.repeat) input.onSubmit();
     }
   };
 }
@@ -153,7 +149,7 @@ export function PendingReviewCommentCard({
         </Button>
       </div>
       <p
-        className="mt-2 whitespace-pre-wrap leading-relaxed"
+        className="mt-2 wrap-anywhere whitespace-pre-wrap leading-relaxed"
         dir={markdownProseDirection(comment.body)}
       >
         {comment.body}
@@ -515,8 +511,6 @@ export function ReviewThreadCard({
                   onValueChange={setReply}
                   onKeyDown={(event) =>
                     submitKeys({
-                      value: reply,
-                      pending,
                       onSubmit: () => void send(),
                       onCancel: () => setReplying(false),
                     })(event)

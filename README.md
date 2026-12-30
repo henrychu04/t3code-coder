@@ -86,7 +86,7 @@ Full walkthrough: [Install and first run](./docs/user/getting-started.md).
 | [Working with threads](./docs/user/thread-sidebar.md)                             | Starting, ordering, settling, and finding threads            |
 | [Permission modes](./docs/user/permission-modes.md)                               | How much the selected agent does on its own                  |
 | [Message composer](./docs/user/composer.md)                                       | Images, files, skills, commands, stash, context              |
-| [Files in question answers](./docs/user/question-attachments.md)                  | Attaching files when an agent asks a question                |
+| [Files in question answers](./docs/user/composer.md#files-in-question-answers)    | Attaching files when an agent asks a question                |
 | [Files and search](./docs/user/files-and-search.md)                               | Browsing, editing, and searching project files               |
 | [Images and screenshots](./docs/user/images-and-screenshots.md)                   | Pasting images and viewing agent screenshots                 |
 | [Visual replies and MCP apps](./docs/user/html-renders.md)                        | Pages agents publish and interactive MCP apps                |

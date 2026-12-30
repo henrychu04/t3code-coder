@@ -1,3 +1,6 @@
+import { hiddenSettingsVisible } from "@t3tools/client-runtime/hidden-settings";
+
+import { useClientSettings } from "~/hooks/useSettings";
 import { useEnvironments } from "~/state/environments";
 import {
   filterAvailableSettingsSearchItems,
@@ -31,6 +34,7 @@ export function useAvailableSettingsSearchItems() {
         environment.connection.phase === "connected" &&
         environment.serverConfig?.environment.capabilities.deleteOldToolCalls === true,
     ) === true;
+  const showsHiddenSettings = useClientSettings(hiddenSettingsVisible);
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
 
@@ -46,5 +50,6 @@ export function useAvailableSettingsSearchItems() {
     hasDeleteOldToolCallsEnvironment,
     // Coder: there is no T3 Connect managed tunnel.
     managedTunnelActive: false,
+    hiddenSettingsVisible: showsHiddenSettings,
   });
 }

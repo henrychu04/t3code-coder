@@ -269,7 +269,7 @@ export function startAppServices(): AppRouter {
   startClientAppearance();
   startI18n();
   void whenLocaleReady().then(() => startDocumentTitle(router));
-  startKeybindingsUpdateToasts();
+  startKeybindingsUpdateToasts(router);
   startThreadNotifications(appAtomRegistry, router);
   startEnvironmentThemeRepaint();
   startThemeBackground();

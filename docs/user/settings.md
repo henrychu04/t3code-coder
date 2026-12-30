@@ -81,3 +81,8 @@ Saved project actions appear as `script.{id}.run` commands. Assign a shortcut to
 in a new terminal in the active thread's checkout. For example, a Test action can run the project's
 test command without typing it into a terminal. Actions use the active project's effective command,
 including project overrides. Their default condition leaves focused terminal input alone.
+
+## Open source licenses
+
+**About → Legal → Open source licenses → View licenses** lists third-party license and attribution
+notices. Search by package name, version, license, or component.
