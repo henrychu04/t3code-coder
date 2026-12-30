@@ -501,6 +501,9 @@ modules too, such as the project pull loop in `projectAutoPull.ts`.
   upstream toolkit over the bridge and cut any new path that hands a provider T3's MCP endpoint.
   Listeners inside the workspace are otherwise allowed. Search the range:
   `git diff "$MB" "$SHA" -- apps/server/src packages ':!*.test.*' | rg '^\+.*(mcp_servers|mcpServers|McpHttpServer)'`.
+  Upstream's cut `McpHttpServer.ts` also sets call-scope hooks that carried tools read as optional,
+  so typecheck and tests miss one the bridge lacks (2962e95827: `afterResponseSent`). Read its diff,
+  and set each hook a bridged tool uses in `T3ToolBridge.ts`.
 - **Child processes of the entry point.** Upstream code can re-run its own `bin.ts` with a hidden
   argument; the fork's entry point is `apps/coder-helper/src/bin.ts`, so an undispatched argument
   starts a second helper instead. 447c4291c4's #52154 added `__remove-worktree-contents`, and only

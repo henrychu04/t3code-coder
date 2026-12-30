@@ -144,6 +144,8 @@ const toolFailure = (cause: unknown) =>
 
 interface BridgeJob {
   readonly threadId: ThreadId;
+  /** The bridge call that started it. */
+  readonly callId: string;
   readonly startedAt: number;
   readonly fiber: Fiber.Fiber<unknown, FileBridgeToolFailure>;
 }
@@ -191,6 +193,11 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
   // become jobs, so concurrent calls cannot all pass the check.
   const inlineCalls = new Map<string, number>();
   let abandonedCalls = 0;
+  // What a tool deferred with `afterResponseSent`, by bridge call, until its result is published.
+  const deferredWork = new Map<
+    string,
+    { readonly deferredAt: number; readonly work: Effect.Effect<void> }
+  >();
 
   const run = (
     scope: McpInvocationContext.McpInvocationScope,
@@ -265,7 +272,8 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
   });
 
   const published: NonNullable<T3ToolBinding["published"]> = (scope, request) =>
-    Effect.sync(() => {
+    Effect.suspend(() => {
+      let callId = request.id;
       const taskId = jobTaskId(request);
       const job = taskId === undefined ? undefined : jobs.get(taskId);
       if (
@@ -274,7 +282,16 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
         job.fiber.pollUnsafe() !== undefined
       ) {
         jobs.delete(taskId);
+        callId = job.callId;
       }
+      // A call that became a job published only its task id, so its work waits for the job's result.
+      if ([...jobs.values()].some((running) => running.callId === callId)) return Effect.void;
+      const deferred = deferredWork.get(callId);
+      deferredWork.delete(callId);
+      // Forked: the bridge calls this synchronously.
+      return deferred === undefined
+        ? Effect.void
+        : deferred.work.pipe(Effect.forkIn(jobScope), Effect.asVoid);
     });
 
   const dispatch: T3ToolBinding["dispatch"] = Effect.fn("dispatch")(function* (scope, request) {
@@ -301,6 +318,10 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
         yield* Fiber.interrupt(job.fiber);
       }
     }
+    // A reply that was never published leaves its work behind.
+    for (const [callId, deferred] of deferredWork) {
+      if (now - deferred.deferredAt > JOB_RETENTION_MS) deferredWork.delete(callId);
+    }
     // Refuse before the tool starts, so a refused call never half-applies. The count and the
     // reservation below run without yielding, so concurrent calls see each other.
     const threadId = scope.thread.threadId;
@@ -323,7 +344,20 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
       else inlineCalls.delete(threadId);
     });
     const outcome = yield* Effect.gen(function* () {
-      const fiber = yield* run(scope, request).pipe(Effect.forkIn(jobScope));
+      const fiber = yield* run(
+        {
+          ...scope,
+          // As upstream's `/mcp` transport: only a successful call's work runs, after its reply.
+          afterResponseSent: (work) =>
+            Effect.map(Clock.currentTimeMillis, (deferredAt) => {
+              deferredWork.set(request.id, { deferredAt, work });
+            }),
+        },
+        request,
+      ).pipe(
+        Effect.onError(() => Effect.sync(() => deferredWork.delete(request.id))),
+        Effect.forkIn(jobScope),
+      );
       const exit = yield* Fiber.await(fiber).pipe(
         Effect.timeoutOption(options.inlineBudgetMs ?? INLINE_BUDGET_MS),
         // A caller that leaves mid-call does not stop the tool, which could half-apply it;
@@ -333,6 +367,7 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
             abandonedCalls += 1;
             jobs.set(`${BRIDGE_JOB_PREFIX}abandoned-${abandonedCalls}`, {
               threadId,
+              callId: request.id,
               startedAt: now,
               fiber,
             });
@@ -342,7 +377,7 @@ export const makeBindingWith = Effect.fn("makeBindingWith")(function* (
       if (Option.isSome(exit)) return { _tag: "Done" as const, exit: exit.value };
       const taskId = `${BRIDGE_JOB_PREFIX}${yield* random.uuidV4()}`;
       // Registered before the inline slot is released, so the call is counted throughout.
-      jobs.set(taskId, { threadId, startedAt: now, fiber });
+      jobs.set(taskId, { threadId, callId: request.id, startedAt: now, fiber });
       return { _tag: "Job" as const, taskId };
     }).pipe(Effect.ensuring(releaseInline));
     if (outcome._tag === "Done") return yield* outcome.exit;

@@ -618,14 +618,6 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("beta compact compaction context window summarize pause codex claude pi")],
   },
   {
-    id: "delete-old-tool-calls",
-    title: msg("Delete old tool calls"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    deleteOldToolCallsOnly: true,
-    searchTerms: [msg("beta database size disk storage cleanup retention tool output reasoning")],
-  },
-  {
     id: "worktree-fast-checkout",
     title: msg("Fast worktree checkout"),
     to: "/settings/worktrees",
@@ -636,6 +628,14 @@ const SETTINGS_ROWS = [
       msg({ context: "settings section about creating worktrees" })`Creation`,
       msg("fast worktree checkout ahead typing speed"),
     ],
+  },
+  {
+    id: "delete-old-tool-calls",
+    title: msg("Delete old tool calls"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    deleteOldToolCallsOnly: true,
+    searchTerms: [msg("beta database size disk storage cleanup retention tool output reasoning")],
   },
   {
     id: "auto-settle-inactive-threads",

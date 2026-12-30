@@ -371,7 +371,8 @@ Media, documents, and attachments load from upstream's signed asset URLs: `asset
 carries only that route; `auth/utils.ts` carries only upstream's token signing helpers, because
 upstream's HTTP session auth is not carried). Native app icons (upstream's resolver answers only on macOS) are
 not carried, so that resource kind is cut from `contracts/assets.ts`, and chat links to `.app`
-bundles (a11ad7424d) show no app icon and open no app: `AssetAccess.ts`, web `assetUrls.ts`,
+bundles (a11ad7424d) show no app icon and open no app, and `.exe`, `.AppImage` and `.desktop` links
+get no generic app icon (3f1100405c): `AssetAccess.ts`, web `assetUrls.ts`,
 `ChatMarkdown.tsx`, `FileTagChip.tsx`, `MarkdownFileLink.tsx`, `state/primaryEnvironment.ts`, and
 client-runtime `state/assets.ts` keep their form from before it. Client-runtime
 `state/assetUrlMinter.ts` (#57524) joins a signed URL to the workspace's gateway path. Upstream's source control
@@ -672,7 +673,8 @@ checks that every name here still exists and that every modified upstream file i
   handlers by name with the credential's `McpInvocationContext`, refuses non-read-only tools in plan
   mode (and any call when the thread cannot be read), turns slow calls into `bridge-job:` tasks
   (the per-thread cap counts running tasks and is checked before a call starts; a finished result
-  stays until its reply is published), and prints `advertisedJsonSchema` for `--schema`.
+  stays until its reply is published), runs what a tool deferred with `afterResponseSent` once its
+  result is published (#68661: `task_status` marks a finished task as read), and prints `advertisedJsonSchema` for `--schema`.
 - `toolkits/environment/` reads the `CoderEnvironment` descriptor in place of `ServerEnvironment`;
   its `handlers.test.ts` provides that descriptor and drops the cut host-pressure and agent-feedback
   cases and the cut MCP OAuth fields.
@@ -1362,8 +1364,8 @@ checks that every name here still exists and that every modified upstream file i
   or desktop paste-as-text; `AppRoot.tsx` mounts no `ElectronBrowserHost` or `QuitHoldOverlay`;
   `__root.tsx` keeps the fork's minimal shell; `_chat.tsx`'s `beforeLoad` has no auth gate or
   prompt-link card; `shortcuts/dispatcher.ts` registers no desktop menu actions or preview focus;
-  `shortcuts/chatRouteCommands.ts` has no preview commands; `KeybindingsUpdateToast.tsx` shows no
-  config-warning actions; client-runtime `state/presentation.ts` shows an available placeholder as
+  `shortcuts/chatRouteCommands.ts` has no preview commands; `KeybindingsUpdateToast.tsx` has no
+  button that opens the config file; client-runtime `state/presentation.ts` shows an available placeholder as
   connecting (no `entry.enabled` or `unsupportedReason`); `lib/bootError.ts` keeps reload and error
   details only.
 - `AppSidebarLayout.tsx`: `readUsagePageOpen` is always false; no desktop menu-action
