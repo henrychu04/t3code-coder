@@ -8,7 +8,12 @@
  * @module peer/PeerLinks
  */
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { type PeerLink, PeerLinkError, type PeerLinkSummary } from "@t3tools/contracts/peerLink";
+import {
+  type PeerLink,
+  PeerLinkError,
+  type PeerLinkName,
+  type PeerLinkSummary,
+} from "@t3tools/contracts/peerLink";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -28,6 +33,12 @@ export class PeerLinks extends Context.Service<
     /** Never set: upstream's managed policy is not carried, and link rules decide in the gateway. */
     readonly disabled?: string | undefined;
     readonly list: Effect.Effect<ReadonlyArray<PeerLinkSummary>, PeerLinkError>;
+    /** One link as `list` shows it. */
+    readonly summary: (
+      environmentId: EnvironmentId,
+    ) => Effect.Effect<Option.Option<PeerLinkSummary>, PeerLinkError>;
+    /** The links' names, without asking whether they answer. */
+    readonly names: Effect.Effect<ReadonlyArray<PeerLinkName>, PeerLinkError>;
     /** The link rule to `environmentId`, without asking whether it answers. */
     readonly get: (
       environmentId: EnvironmentId,
@@ -57,16 +68,26 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const get: PeerLinks["Service"]["get"] = (environmentId) =>
+  const summary: PeerLinks["Service"]["summary"] = (environmentId) =>
     list.pipe(
       Effect.map((links) =>
         Option.fromNullishOr(links.find((link) => link.environmentId === environmentId)),
       ),
+    );
+
+  const names = list.pipe(
+    Effect.map((links) => links.map(({ environmentId, label }) => ({ environmentId, label }))),
+  );
+
+  const get: PeerLinks["Service"]["get"] = (environmentId) =>
+    summary(environmentId).pipe(
       Effect.map(Option.map(({ status: _status, ...link }): PeerLink => link)),
     );
 
   return PeerLinks.of({
     list,
+    summary,
+    names,
     get,
   });
 });

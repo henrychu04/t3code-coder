@@ -96,6 +96,8 @@ overrides:
   "@vitest/browser": 5.1.2
   # Keep jsdom's optional peer consistent so Vite+ has one test-runner instance.
   "@exodus/bytes>@noble/hashes": "1.8.0"
+  # gt-react pulls this in, and its optional Vite peer would put Vite's version in the folder names.
+  "@generaltranslation/web>vite": "-"
   # The SDK always launches the user's Copilot executable, so its bundled runtimes are unused.
   "@microsoft/copilot-sdk>@microsoft/copilot-sdk-darwin-arm64": "-"
   "@microsoft/copilot-sdk>@microsoft/copilot-sdk-darwin-x64": "-"

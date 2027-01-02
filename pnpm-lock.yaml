@@ -280,6 +280,7 @@ overrides:
   prosemirror-view: 1.42.3
   '@vitest/browser': 5.1.2
   '@exodus/bytes>@noble/hashes': 1.8.0
+  '@generaltranslation/web>vite': '-'
   '@microsoft/copilot-sdk>@microsoft/copilot-sdk-darwin-arm64': '-'
   '@microsoft/copilot-sdk>@microsoft/copilot-sdk-darwin-x64': '-'
   '@microsoft/copilot-sdk>@microsoft/copilot-sdk-linux-arm64': '-'
@@ -315,12 +316,12 @@ packageExtensionsChecksum: sha256-uRNSOmZGMbxiey/el3j86YmdH2m8/ap2Y34J3dVkBNY=
 
 patchedDependencies:
   '@base-ui/react@1.9.0': e830e9a15424f8f82054d6e1a60a297f7a2b855b7d9f9d2637e71327f33a552e
-  '@effect/platform-node-shared@4.2.2': 86ed89e6729a3b0bcd7ac4a2deb6ba3739ec4e91679e739172824a53db3a0957
+  '@effect/platform-node-shared@4.2.2': 8a6de5f484f36b6bd9fe709c9fcec69fd6b239a6b50c7d7805b266e7e3d3db12
   '@effect/vitest@4.2.0': ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0
   '@ff-labs/fff-node@0.11.0': 3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6
-  '@legendapp/list@3.9.0': 3946145f1f8b4abedf27b95d68b0859ecdb8c3633df7495f83052855781748ba
+  '@legendapp/list@3.9.0': b95fea5d0924182e1c1720a7b897c92ab80bdb1bad6d1278805e0c7482bd5fa9
   '@microsoft/copilot-sdk@2.0.16': 574004af7bf5ac3f41b5f6fec93d45c670e6415c02dcbbb0e31fb6a80e8288bc
-  '@pierre/diffs@1.7.0-beta.4': df5ba818610702d9f56b2d647c5a61d84fb99dc42e964bbad696ce417f4d9740
+  '@pierre/diffs@1.7.0-beta.4': f628cb5b66a52c017e21c9c12b45208c84245f5474535368d2cedcbdc681e356
   '@pierre/trees@1.0.0': 0c01b47b4b1c43f5e2b22b87bc709cf1c84794ff5739a159c87d7857f1644ce8
   '@vitest/browser@5.1.2': 92f36cbf5b1f90691fa696db358eaaf7be96c34fb051b218348437998005cf36
   mdast-util-math@3.0.0: afe6b2c89e1eaddfd3c90cf2723f12c9a17d513e65beff51653781486013251c
@@ -427,7 +428,7 @@ importers:
         version: 4.2.0(effect@4.2.2)
       '@effect/platform-node-shared':
         specifier: 4.2.2
-        version: 4.2.2(patch_hash=86ed89e6729a3b0bcd7ac4a2deb6ba3739ec4e91679e739172824a53db3a0957)(effect@4.2.2)
+        version: 4.2.2(patch_hash=8a6de5f484f36b6bd9fe709c9fcec69fd6b239a6b50c7d7805b266e7e3d3db12)(effect@4.2.2)
       '@ff-labs/fff-node':
         specifier: 0.11.0
         version: 0.11.0(patch_hash=3e762042c860b018f81125e9b956f2f5296c6aa559e62333d0c448eec01caae6)
@@ -584,7 +585,7 @@ importers:
         version: 5.3.0
       '@legendapp/list':
         specifier: 3.9.0
-        version: 3.9.0(patch_hash=3946145f1f8b4abedf27b95d68b0859ecdb8c3633df7495f83052855781748ba)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 3.9.0(patch_hash=b95fea5d0924182e1c1720a7b897c92ab80bdb1bad6d1278805e0c7482bd5fa9)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@noble/ciphers':
         specifier: 2.4.0
         version: 2.4.0
@@ -593,7 +594,7 @@ importers:
         version: 1.8.0
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
-        version: 1.7.0-beta.4(patch_hash=df5ba818610702d9f56b2d647c5a61d84fb99dc42e964bbad696ce417f4d9740)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 1.7.0-beta.4(patch_hash=f628cb5b66a52c017e21c9c12b45208c84245f5474535368d2cedcbdc681e356)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@pierre/trees':
         specifier: 1.0.0
         version: 1.0.0(patch_hash=0c01b47b4b1c43f5e2b22b87bc709cf1c84794ff5739a159c87d7857f1644ce8)(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
@@ -726,7 +727,7 @@ importers:
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0))(effect@4.2.2)(esbuild@0.28.1)(happy-dom@20.11.6)(jiti@2.7.0)(jsdom@30.1.3(@noble/hashes@1.8.0))(playwright@1.64.1)(typescript@7.1.2)(vitest@5.1.2)(yaml@2.9.0)
       '@generaltranslation/compiler':
         specifier: 12.0.0
-        version: 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0))(typescript@7.1.2)
+        version: 12.0.0(typescript@7.1.2)
       '@tailwindcss/vite':
         specifier: 4.3.3
         version: 4.3.3(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0))
@@ -786,7 +787,7 @@ importers:
     dependencies:
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
-        version: 1.7.0-beta.4(patch_hash=df5ba818610702d9f56b2d647c5a61d84fb99dc42e964bbad696ce417f4d9740)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 1.7.0-beta.4(patch_hash=f628cb5b66a52c017e21c9c12b45208c84245f5474535368d2cedcbdc681e356)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@t3tools/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -1319,6 +1320,9 @@ importers:
       effect:
         specifier: 4.2.2
         version: 4.2.2
+      yaml:
+        specifier: 2.9.0
+        version: 2.9.0
     devDependencies:
       '@effect/platform-node':
         specifier: 4.2.0
@@ -2133,11 +2137,6 @@ packages:
 
   '@generaltranslation/web@12.0.0':
     resolution: {integrity: sha512-0qAq46atElK3CpfPBcKeqSBzzOaZdKpp4oaYzU/B3xY0zgt/V6YhlXI9hB6FieWRJKnM2WMwGZ0Rdt20n91Q7Q==}
-    peerDependencies:
-      vite: '>=6.0.0'
-    peerDependenciesMeta:
-      vite:
-        optional: true
 
   '@google/genai@3.6.1':
     resolution: {integrity: sha512-DQIkZkl+VoZc+RUSaJ41vRuywjQDpP0t/oUf5/ddQhNW6JsPjVULW2EgHmuJ1mrr6ACtrmUdPlqtNXF1yfKySg==}
@@ -6366,7 +6365,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@effect/platform-node-shared@4.2.2(patch_hash=86ed89e6729a3b0bcd7ac4a2deb6ba3739ec4e91679e739172824a53db3a0957)(effect@4.2.2)':
+  '@effect/platform-node-shared@4.2.2(patch_hash=8a6de5f484f36b6bd9fe709c9fcec69fd6b239a6b50c7d7805b266e7e3d3db12)(effect@4.2.2)':
     dependencies:
       '@types/ws': 8.18.2
       effect: 4.2.2
@@ -6377,7 +6376,7 @@ snapshots:
 
   '@effect/platform-node@4.2.0(effect@4.2.2)':
     dependencies:
-      '@effect/platform-node-shared': 4.2.2(patch_hash=86ed89e6729a3b0bcd7ac4a2deb6ba3739ec4e91679e739172824a53db3a0957)(effect@4.2.2)
+      '@effect/platform-node-shared': 4.2.2(patch_hash=8a6de5f484f36b6bd9fe709c9fcec69fd6b239a6b50c7d7805b266e7e3d3db12)(effect@4.2.2)
       effect: 4.2.2
     transitivePeerDependencies:
       - bufferutil
@@ -6636,7 +6635,7 @@ snapshots:
 
   '@generaltranslation/api@12.0.0': {}
 
-  '@generaltranslation/compiler@12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0))(typescript@7.1.2)':
+  '@generaltranslation/compiler@12.0.0(typescript@7.1.2)':
     dependencies:
       '@babel/generator': 7.29.21
       '@babel/parser': 7.29.21
@@ -6644,7 +6643,7 @@ snapshots:
       '@babel/types': 7.29.20
       '@generaltranslation/format': 12.0.0
       '@generaltranslation/icu': 12.0.0
-      '@generaltranslation/web': 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0))(typescript@7.1.2)
+      '@generaltranslation/web': 12.0.0(typescript@7.1.2)
       '@jridgewell/sourcemap-codec': 1.6.0
       generaltranslation: 12.0.0(typescript@7.1.2)
       magic-string: 0.30.21
@@ -6652,7 +6651,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
       - typescript
-      - vite
 
   '@generaltranslation/format@12.0.0':
     dependencies:
@@ -6660,10 +6658,10 @@ snapshots:
 
   '@generaltranslation/icu@12.0.0': {}
 
-  '@generaltranslation/react-core@12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0))(react@19.3.0)(typescript@7.1.2)':
+  '@generaltranslation/react-core@12.0.0(@types/react@19.3.0)(react@19.3.0)(typescript@7.1.2)':
     dependencies:
       '@generaltranslation/format': 12.0.0
-      '@generaltranslation/web': 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0))(typescript@7.1.2)
+      '@generaltranslation/web': 12.0.0(typescript@7.1.2)
       generaltranslation: 12.0.0(typescript@7.1.2)
       gt-i18n: 12.0.0(typescript@7.1.2)
       react: 19.3.0
@@ -6671,14 +6669,11 @@ snapshots:
       '@types/react': 19.3.0
     transitivePeerDependencies:
       - typescript
-      - vite
 
-  '@generaltranslation/web@12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0))(typescript@7.1.2)':
+  '@generaltranslation/web@12.0.0(typescript@7.1.2)':
     dependencies:
       generaltranslation: 12.0.0(typescript@7.1.2)
       gt-i18n: 12.0.0(typescript@7.1.2)
-    optionalDependencies:
-      vite: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0)'
     transitivePeerDependencies:
       - typescript
 
@@ -6718,7 +6713,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@legendapp/list@3.9.0(patch_hash=3946145f1f8b4abedf27b95d68b0859ecdb8c3633df7495f83052855781748ba)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@legendapp/list@3.9.0(patch_hash=b95fea5d0924182e1c1720a7b897c92ab80bdb1bad6d1278805e0c7482bd5fa9)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       react: 19.3.0
       use-sync-external-store: 1.6.0(react@19.3.0)
@@ -7054,7 +7049,7 @@ snapshots:
 
   '@oxlint/plugins@1.99.0': {}
 
-  '@pierre/diffs@1.7.0-beta.4(patch_hash=df5ba818610702d9f56b2d647c5a61d84fb99dc42e964bbad696ce417f4d9740)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@pierre/diffs@1.7.0-beta.4(patch_hash=f628cb5b66a52c017e21c9c12b45208c84245f5474535368d2cedcbdc681e356)(@shikijs/themes@4.2.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@pierre/highlights': 0.5.1
       '@pierre/patches': 0.0.1
@@ -8316,8 +8311,8 @@ snapshots:
   gt-react@12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0))(react@19.3.0)(typescript@7.1.2):
     dependencies:
       '@generaltranslation/format': 12.0.0
-      '@generaltranslation/react-core': 12.0.0(@types/react@19.3.0)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0))(react@19.3.0)(typescript@7.1.2)
-      '@generaltranslation/web': 12.0.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@24.12.4)(esbuild@0.28.1)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.0))(typescript@7.1.2)
+      '@generaltranslation/react-core': 12.0.0(@types/react@19.3.0)(react@19.3.0)(typescript@7.1.2)
+      '@generaltranslation/web': 12.0.0(typescript@7.1.2)
       generaltranslation: 12.0.0(typescript@7.1.2)
       gt-i18n: 12.0.0(typescript@7.1.2)
       react: 19.3.0

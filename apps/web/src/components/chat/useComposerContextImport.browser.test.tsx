@@ -160,8 +160,10 @@ it.each([
     pendingUserInputs: isQuestion ? [request] : [],
     composerContextRecords: new Map(),
     pendingThreadImportsRef: { current: new Map() },
-    addComposerFilesToDraft: (files: Parameters<typeof store.addFiles>[1]) =>
-      store.addFiles(target, files, { appendReference: !isQuestion }),
+    addComposerFilesToDraft: (
+      files: Parameters<typeof store.addFiles>[1],
+      options?: { readonly appendReference?: boolean },
+    ) => store.addFiles(target, files, { appendReference: !isQuestion, ...options }),
   } satisfies ImportInput;
   let importer!: Importer;
   await using screen = await render(
@@ -212,6 +214,8 @@ it.each([
   let pastedContextId: string | undefined;
   await act(async () => {
     const remapped = importer.importContextRecords([attachment], sourceEnvironmentId);
+    // The pasted text carries its own chip, so the import must not write one.
+    if (edit === "cached") expect(store.getComposerDraft(target)?.prompt ?? "").toBe("");
     pastedContextId = remapped.get(contextId);
     pastedPrompt = formatInlineContextReference({
       kind,

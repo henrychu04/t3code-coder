@@ -507,6 +507,9 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  // Coder: no sign-in controllers, so no credential binding groups instances by login: a usage
+  // limit holds delegates per instance, and upstream's shared-token case is not carried.
+
   // Coder: upstream's organization-scoped fallback test, without the organization change the
   // fork does not read, against the CLI transport.
   it.effect("reuses the last good Claude capabilities once after a failed probe", () =>

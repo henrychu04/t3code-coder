@@ -213,11 +213,10 @@ const DelegatedTaskQuestionWorkerLive = Layer.effectDiscard(
 ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer));
 
 // Thread, guest, and merge request watch milestones, as upstream; durable workflows read them.
-const OrchestrationMilestonesWorkerLive = Layer.effectDiscard(
-  Effect.gen(function* () {
-    yield* (yield* OrchestrationMilestones.OrchestrationMilestones).start();
-  }),
-).pipe(Layer.provide(OrchestrationMilestones.layer), Layer.provide(ProjectionStoreV2.layer));
+// Startup starts them after recovery.
+const OrchestrationMilestonesLive = OrchestrationMilestones.layer.pipe(
+  Layer.provide(ProjectionStoreV2.layer),
+);
 
 // Review guides read through the same merge-request service as every other surface, and are
 // shared by the RPC handlers and the T3 tools.
@@ -262,7 +261,7 @@ const CoderRuntimeCoreLive = Layer.mergeAll(
   PullRequestSyncWorkerLive,
   PullRequestWatchWorkerLive,
   DelegatedTaskQuestionWorkerLive,
-  OrchestrationMilestonesWorkerLive,
+  OrchestrationMilestonesLive,
   layerPullRequestService,
   PullRequestReviewGuideLive,
   // As upstream's routes: one issue service for the RPC handlers and the bridged issue tools,
@@ -394,6 +393,7 @@ const CoderRuntimeStartupLive = Layer.effect(
     const lifecycleEvents = yield* ServerLifecycleEvents.ServerLifecycleEvents;
     const projectStore = yield* ProjectStore.ProjectStoreV2;
     const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const milestones = yield* OrchestrationMilestones.OrchestrationMilestones;
     const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
     const t3Tools = yield* T3ToolDispatch.T3ToolDispatch;
     const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
@@ -434,6 +434,8 @@ const CoderRuntimeStartupLive = Layer.effect(
     yield* providerRuntimeRecovery.recover;
     // Settles delegated tasks whose runs recovery just terminalized, as upstream's startup does.
     yield* orchestrator.recoverDelegatedTasks;
+    // As upstream's startup: recovery's events are not news, and no command is accepted yet.
+    yield* milestones.start().pipe(Scope.provide(runtimeScope));
     yield* Deferred.succeed(yield* CoderRecovered, undefined);
     // Follows delegated tasks running in linked workspaces, including after a restart, as
     // upstream's routes layer does.

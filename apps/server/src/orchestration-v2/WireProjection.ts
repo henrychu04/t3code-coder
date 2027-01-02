@@ -487,7 +487,7 @@ function projectTurnItemForWireBase(item: OrchestrationV2TurnItem): Orchestratio
     case "command_execution": {
       const { output, savedOutputPath: _savedOutputPath, ...projected } = item;
       // A successful search can print "ENOENT" or "exit code 2", so output text
-      // decides only when the provider reported no exit code.
+      // decides only when the provider reported neither an exit code nor a result.
       const failed = commandIndicatesFailure(item);
       // Coder: an `html_render` call over the T3 tool bridge is a shell command. Keep only its
       // compact page reference, as the dynamic-tool output keeps upstream's, so the page shows.

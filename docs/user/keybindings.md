@@ -12,6 +12,8 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 
 While the command palette or model picker is open, number shortcuts select its entries instead of switching threads.
 
+In the command palette, `mod+c` copies the highlighted thread link and closes the palette. If you select any search text, `mod+c` copies just that text and leaves the palette open.
+
 ## Common composer shortcuts
 
 | Action                      | Default         | Notes                                                                                                                                    |

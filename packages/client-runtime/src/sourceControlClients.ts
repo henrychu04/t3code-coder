@@ -1,3 +1,4 @@
+import type { PullRequestReferenceSigil } from "@t3tools/contracts/pullRequest";
 import { builtInSourceControlDefinitions } from "@t3tools/source-control-definitions/registry";
 
 // Coder: no hosted account or token settings (Coder and the workspace own credentials), so
@@ -14,6 +15,12 @@ export {
 } from "@t3tools/source-control-core/shared/definition";
 
 export const sourceControlClients = builtInSourceControlDefinitions;
+
+/** What a host writes before a change request's number, as GitLab's `!12`. */
+export function changeRequestSigil(kind: string | null | undefined): PullRequestReferenceSigil {
+  // Coder: GitLab is the only host, so a request whose host is not known yet reads `!12` too.
+  return sourceControlClients.get(kind).changeRequestSigil ?? "!";
+}
 
 /**
  * What a forge is called where someone chooses or sets it up. Older servers report "Bitbucket" for
