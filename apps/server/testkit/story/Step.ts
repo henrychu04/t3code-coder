@@ -67,13 +67,15 @@ export type Step =
   | { readonly _tag: "Absent"; readonly threadId: ThreadId }
   // Coder: no "BrowserFocus" step; the server browser is not carried.
   | { readonly _tag: "ResumeQueuedRuns" }
+  | { readonly _tag: "CloseSession"; readonly threadId: ThreadId }
   | { readonly _tag: "FailWrites"; readonly failing: boolean | "refused" }
   | { readonly _tag: "Advance"; readonly by: Duration.Input }
   | {
       readonly _tag: "Reconcile";
       readonly trigger: "startup" | "shutdown";
       readonly abortInFlightCalls: boolean;
-    };
+    }
+  | { readonly _tag: "RestartWhileLocked"; readonly events: ReadonlyArray<ProviderEventBuilder> };
 
 /** Story steps may be grouped; the runner flattens groups so reports point at the inner step. */
 export type Steps = Step | ReadonlyArray<Step>;
@@ -165,6 +167,9 @@ export const absent = (threadId: ThreadId): Step => ({ _tag: "Absent", threadId 
 
 export const resumeQueuedRuns = (): Step => ({ _tag: "ResumeQueuedRuns" });
 
+/** T3 Code closes the thread's provider session, as a sign-out or an instance replacement does. */
+export const closeSession = (threadId: ThreadId): Step => ({ _tag: "CloseSession", threadId });
+
 /** While `failing`, every event write fails with SQLITE_FULL, or with a constraint when "refused". */
 export const failWrites = (failing: boolean | "refused"): Step => ({ _tag: "FailWrites", failing });
 
@@ -178,6 +183,12 @@ export const reconcile = (
   _tag: "Reconcile",
   trigger,
   abortInFlightCalls: options.abortInFlightCalls === true,
+});
+
+/** Another transaction holds the database while `events` arrive and the server shuts down; then it starts again. */
+export const restartWhileLocked = (...events: ReadonlyArray<ProviderEventBuilder>): Step => ({
+  _tag: "RestartWhileLocked",
+  events,
 });
 
 /** The provider receives a turn on `threadId`, accepts it, and reports it running. */

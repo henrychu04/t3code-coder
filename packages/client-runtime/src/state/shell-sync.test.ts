@@ -34,6 +34,7 @@ import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import * as EnvironmentShells from "./environmentShells.ts";
 import type { EnvironmentShellState } from "./environmentShells.ts";
 import * as EnvironmentThreads from "./environmentThreads.ts";
+import { SAVE_AFTER_LAUNCH } from "./cachePersistence.ts";
 import * as ShellSnapshotLoader from "./shellSnapshotHttp.ts";
 import { v2Project, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 
@@ -73,6 +74,7 @@ function session(client: WsRpcProtocolClient): RpcSession.RpcSession {
     } as never),
     subscribeServerConfig: (input = {}) => client.subscribeServerConfig(input),
     ready: Effect.void,
+    socketOpened: Effect.void,
     probe: Effect.void,
     inboundFrames: Effect.succeed(0),
     awaitingReply: Effect.succeed(false),
@@ -336,7 +338,7 @@ describe("environment shell synchronization", () => {
           const h = yield* makePersistenceHarness((_id, snapshot) =>
             SubscriptionRef.update(saved, (values) => [...values, snapshot]),
           );
-          yield* TestClock.adjust("500 millis");
+          yield* TestClock.adjust(SAVE_AFTER_LAUNCH);
           yield* h.send(
             { kind: "thread.updated", sequence: 10, location: "active", thread: v2ThreadShell },
             (snapshot) => snapshot.snapshotSequence === 10,
@@ -758,7 +760,7 @@ describe("environment shell cold start", () => {
       clear: () => Effect.void,
     });
     const snapshotLoader = ShellSnapshotLoader.ShellSnapshotLoader.of({
-      load: (_prepared, options = {}) =>
+      load: (_prepared, { onResponse: _onResponse, ...options } = {}) =>
         Queue.offer(loadOptions, options).pipe(
           Effect.andThen(holdLoad),
           Effect.andThen(Ref.updateAndGet(httpLoads, (count) => count + 1)),
@@ -865,7 +867,7 @@ describe("environment shell cold start", () => {
 
       if (!resumes) {
         // The next cold start may resume from this snapshot.
-        yield* TestClock.adjust("500 millis");
+        yield* TestClock.adjust(SAVE_AFTER_LAUNCH);
         expect(yield* Queue.take(h.saved)).toMatchObject({
           snapshot: { snapshotSequence: HTTP_SEQUENCE },
           origin: { ...CURRENT_ORIGIN, snapshotAt: NOW },
@@ -960,7 +962,7 @@ describe("environment shell cold start", () => {
         yield* Queue.offer(first.events, { kind: "synchronized" });
         yield* h.liveAt(subscribes.afterSequence);
         if (loads.length > 1) {
-          yield* TestClock.adjust("500 millis");
+          yield* TestClock.adjust(SAVE_AFTER_LAUNCH);
           const saves = yield* Queue.takeAll(h.saved);
           expect(saves.at(-1)).toMatchObject({
             snapshot: { snapshotSequence: subscribes.afterSequence },
@@ -1017,7 +1019,7 @@ describe("environment shell cold start", () => {
       // Rows waiting for the fill are never saved, so the first save comes either from a
       // socket snapshot free of fill targets or after the fill has written its links.
       yield* Deferred.succeed(linksReady, undefined);
-      yield* TestClock.adjust("500 millis");
+      yield* TestClock.adjust(SAVE_AFTER_LAUNCH);
       const { snapshot } = yield* Queue.take(h.saved);
       expect(snapshot.snapshotSequence).toBe(HTTP_SEQUENCE + 1);
       expect(snapshot.threads[0]?.pullRequests).toEqual([]);
@@ -1301,7 +1303,7 @@ describe("environment shell cold start", () => {
             environmentId: EnvironmentId.make("environment-other"),
           },
         } as never);
-        yield* TestClock.adjust("500 millis");
+        yield* TestClock.adjust(SAVE_AFTER_LAUNCH);
         expect((yield* SubscriptionRef.get(wrong.shellState)).snapshot).toEqual(Option.none());
         expect(yield* Queue.size(wrong.saved)).toBe(0);
 

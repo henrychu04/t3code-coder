@@ -13,6 +13,23 @@ import * as NodePath from "node:path";
 // and its siblings that share the stem (`project/http.ts` also covers `project/http.test.ts`). Derived from
 // `git diff --name-status <merge-base> origin/coder-only | grep ^D`.
 const DELETED_PATHS = {
+  "7a598f56cb sync": [
+    "apps/server/src/provider/managedRelease.ts",
+    "apps/server/src/rpcFrameSocket.ts",
+    "apps/web/src/components/settings/PhoneAlertHoldSetting.tsx",
+    "apps/web/src/lib/ipcError.ts",
+    "packages/client-runtime/src/appCommit.ts",
+    "packages/client-runtime/src/connection/headerAddressStore.ts",
+    "packages/client-runtime/src/environment/endpoint.ts",
+    "packages/client-runtime/src/phoneAlertHold.ts",
+    "packages/client-runtime/src/platform/homeShellRow.ts",
+    "packages/client-runtime/src/platform/launchQuiet.ts",
+    "packages/client-runtime/src/platform/runEach.ts",
+    "packages/client-runtime/src/settingsSaveQueue.test.ts",
+    "packages/client-runtime/src/sourceControlWriting.test.ts",
+    "packages/client-runtime/src/state/groupedUpdates.ts",
+    "packages/client-runtime/src/state/shell.test.ts",
+  ],
   "2962e95827 sync": [
     "apps/web/src/components/chat/attachStoredVoiceRecording.ts",
     "packages/client-runtime/src/appLinks.ts",

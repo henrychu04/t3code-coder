@@ -14,6 +14,8 @@ export interface ShellSnapshotOptions {
   readonly eventLogId?: string;
   readonly compactShell?: boolean;
   readonly compactIds?: boolean;
+  /** Runs once HTTP 200 response headers arrive, before the response body finishes reading. */
+  readonly onResponse?: Effect.Effect<void>;
 }
 
 /** `projectIdentities` names the repository identities the snapshot carried. */

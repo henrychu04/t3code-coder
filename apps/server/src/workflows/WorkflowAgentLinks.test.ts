@@ -33,6 +33,9 @@ const peerLinksLayer = (disabled?: string) =>
       disabled,
       list: Effect.die(new Error("Unexpected call to PeerLinks.list")),
       get: unexpectedPeerLink("get"),
+      // Coder: the members `RemoteDelegation`'s claim recovery reads.
+      summary: unexpectedPeerLink("summary"),
+      names: Effect.die(new Error("Unexpected call to PeerLinks.names")),
     }),
   );
 

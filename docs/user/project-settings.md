@@ -119,7 +119,8 @@ Japanese, or Korean character uses only that character, so `健康顾问` become
 
 Enable **Automatically pull** to keep the default-branch checkout up to date with its configured
 upstream. T3 Coder only pulls when it can fast-forward and the checkout has no changed files,
-untracked files, or local commits. It skips checkouts on another branch or without an upstream.
+untracked files, or local commits. An ignored file that the new commits would replace also blocks
+it. It skips checkouts on another branch or without an upstream.
 Resolve local work yourself before automatic pulls can resume.
 
 ## Scheduled tasks

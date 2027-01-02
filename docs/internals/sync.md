@@ -260,6 +260,17 @@ points as well as both bundles. Keep the contracts `coderGateway` export type-on
   large numbers. Carry one only when a carried file imports it, and trim it to what is imported.
 - New upstream test fixtures can hold bytes a fork check refuses. 2962e95827's queued-edit test
   wrote a three-byte PNG, the fork's image check rejected it, and the test hung instead of failing.
+- Node 26's SQLite binds `undefined` as NULL and Node 24's throws "Provided value cannot be bound"
+  (7a598f56cb: a fork marker with no `providerThreadId` in `ProjectionStore.test.ts`). For such a
+  failure, check whether production writes the value too before changing only the fixture.
+- Cutting awaited work (run metrics, voice titles) can lose a race an upstream test wins by a
+  millisecond (7a598f56cb: `runtimeLayer.test.ts`'s failed checkpoint capture). Run the test in a
+  worktree at `$SHA`, copy the fork's files in until it fails, and fix the test only when the
+  product still does the right thing.
+- A scripted conflict resolution can put a new upstream test inside the test before it, and Vitest
+  then fails only that outer test ("Calling the test function inside another test function",
+  7a598f56cb: `GitVcsDriverCore.test.ts`). When a hunk ends a test, compare
+  `git diff "$PREV" HEAD -- <file>` with `git diff "$MB" "$SHA" -- <file>`.
 - Fork wording changes inside upstream code (GitLab's "merge request !N") break the new test cases
   upstream adds for that code (48a292364a's #26395). `pnpm test:coder` stops at the first failing
   package, so read its log for the failing package and rerun until every package has run.

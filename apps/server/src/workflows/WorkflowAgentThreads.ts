@@ -15,7 +15,7 @@ import {
   subagentResultForRun,
 } from "@t3tools/provider-core/server/subagentProjection";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
-import { replaceHiddenModel } from "@t3tools/shared/listedModels";
+import { firstListedModel, replaceHiddenModel } from "@t3tools/shared/listedModels";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
@@ -32,6 +32,7 @@ import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import { ServerActivation } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 // Coder: the helper declares the environment identity in `coderEnvironment.ts`.
 import * as ServerEnvironment from "../coderEnvironment.ts";
@@ -75,6 +76,7 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const settings = yield* ServerSettings.ServerSettingsService;
   const providers = yield* ProviderRegistry.ProviderRegistry;
+  const activated = (yield* ServerActivation) ?? Effect.void;
   const linked = yield* WorkflowAgentLinks.make;
   const forge = yield* WorkflowForge;
   const threadIssues = yield* ThreadIssueService.ThreadIssueService;
@@ -235,7 +237,9 @@ const make = Effect.gen(function* () {
       const modelSelection: ModelSelection | undefined =
         input.model === undefined
           ? // Coder: no out-of-usage fallback (#26164), so a step starts on the project's default.
-            (replaceHiddenModel(models, projectId, defaults.defaultModelSelection) ?? undefined)
+            (replaceHiddenModel(models, projectId, defaults.defaultModelSelection) ??
+            firstListedModel(models, projectId, null) ??
+            undefined)
           : namedSelection(
               input.model,
               models,
@@ -288,6 +292,14 @@ const make = Effect.gen(function* () {
           reason: `Thread ${turn.threadId} no longer exists.`,
         });
       }
+      // A restart can cut the launch's workspace setup. Does nothing while that setup still runs.
+      // Startup recovery decides first, or a setup that crashes the server is never counted.
+      yield* activated;
+      yield* launches.prepareRun({
+        commandId: CommandId.make(turn.threadId),
+        threadId,
+        runId: turn.turnId as RunId,
+      });
       // The newest turn already seen to end without the result, so quiet is not restarted by it.
       let quietSince = -1;
       while (true) {

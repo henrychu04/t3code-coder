@@ -7,6 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
+import { sweepStaleAtomicWriteDirectories } from "@t3tools/shared/atomicWrite";
 import { sweepStalePendingAttachments } from "./attachmentStore.ts";
 import { markNoCopyOnWrite } from "./noCopyOnWrite.ts";
 
@@ -96,6 +97,13 @@ export const ensureServerDirectories = Effect.fn(function* (paths: ServerDerived
     attachmentsDir: paths.attachmentsDir,
     nowMs: yield* Clock.currentTimeMillis,
   });
+
+  for (const directory of [paths.stateDir, paths.providerStatusCacheDir]) {
+    const { deleted } = yield* sweepStaleAtomicWriteDirectories(directory);
+    if (deleted > 0) {
+      yield* Effect.logInfo("Removed abandoned atomic-write folders.", { directory, deleted });
+    }
+  }
 });
 
 /** @public Service construction is part of the canonical Effect module API. */

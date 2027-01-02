@@ -8,6 +8,14 @@
   // the GitLab files); a delta must not add an unused export here. Drop an entry once its file no
   // longer reports unused exports.
   "ignoreIssues": {
+    // 7a598f56cb sync: dictation (cut) reads richTextAppendBoundary; mobile (cut)
+    // makeSharedServerConfigs and createThreadActiveAgentCountAtom; the cut saved connection
+    // routes readPlainHttpUrl; and the cut usage access usesOauthToken.
+    "apps/server/src/provider/ClaudeProvider.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/composerEditor/richTextDoc.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/platform/serverConfigReuse.ts": ["exports", "nsExports"],
+    "packages/client-runtime/src/state/threadFamilies.ts": ["exports", "nsExports"],
+    "packages/shared/src/url.ts": ["exports", "nsExports"],
     // 2962e95827 sync: only mobile (cut) reads canBecomeHexColor, isPullRequestEditValueValid,
     // pinnedQueuedEditModel, visibleThreadRefs, the worktree cleanup sheet's helpers, and (through
     // its settings save queue) replanScopedWrite.

@@ -1,5 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ChangeRequestTerminology } from "@t3tools/client-runtime/source-control-clients";
+import {
+  changeRequestSigil,
+  type ChangeRequestTerminology,
+} from "@t3tools/client-runtime/source-control-clients";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
@@ -97,7 +100,10 @@ export function PullRequestActionsMenu({
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   pullRequestKey: string;
-  detail: Pick<PullRequestDetail, "url" | "state" | "isDraft" | "headBranch" | "mergeQueue">;
+  detail: Pick<
+    PullRequestDetail,
+    "provider" | "url" | "state" | "isDraft" | "headBranch" | "mergeQueue"
+  >;
   terminology: ChangeRequestTerminology;
   threadRef: ScopedThreadRef | null;
   linkThreadRef: ScopedThreadRef | null;
@@ -396,7 +402,7 @@ export function PullRequestActionsMenu({
           // Coder: GitLab references merge requests as `!123`.
           onClick={() =>
             copyReference(
-              `!${reference.number}`,
+              `${changeRequestSigil(detail.provider)}${reference.number}`,
               resolve(
                 msg`Failed to copy ${select(
                   { term: changeRequestTermKind(terminology) },

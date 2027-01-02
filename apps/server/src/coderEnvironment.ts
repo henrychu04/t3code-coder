@@ -127,6 +127,8 @@ export const CODER_ENVIRONMENT_CAPABILITIES = {
   linkFence: true,
   // A handoff's bundle arrives through the gateway hub's transfer (`coderHub.ts`).
   threadImport: true,
+  scratchHandoffGzip: true,
+  delegationClaims: true,
   // `t3_thread_wait` names the waited run's own answer (#50798), also for a call through the hub.
   runScopedThreadWait: true,
 } satisfies ExecutionEnvironmentCapabilities;
@@ -142,6 +144,7 @@ export const CODER_OMITTED_CAPABILITIES = {
   serverInstallation: "No server self-update.",
   serverSelfUpdateProgress: "No server self-update.",
   serverUpdateThreadContinuation: "No server self-update.",
+  phoneAlertHold: "No relay or phone alerts to hold.",
   agentActivityPublishing: "No relay, push notifications, or Live Activities.",
   desktopAppUpdate: "No desktop app.",
   desktopAppChannelSwitch: "No desktop app.",

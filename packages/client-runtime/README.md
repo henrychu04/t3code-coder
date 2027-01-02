@@ -1,4 +1,4 @@
-# Client Runtime
+# Client runtime
 
 Shared browser-client behavior for the Coder-only web application. Public APIs are organized by
 package subpath. The package intentionally has no root export.

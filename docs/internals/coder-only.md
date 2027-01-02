@@ -577,8 +577,8 @@ checks that every name here still exists and that every modified upstream file i
   the other server's signed upload route. `ThreadHandoff.ts`'s `upload` calls `CoderHub.transfer`
   (and reads its environment id from `coderEnvironment.ts`). Helper protocol v5 adds the hub's
   `Transfer` request and reply and two gateway-only methods in `packages/coder-cli/src/rpc.ts`:
-  `CoderHubTransferUpload` accepts only those two MIME types, so a transfer can carry nothing
-  else; the target's `coder.hub.receive` refuses a read-only link, then mints
+  `CoderHubTransferUpload` accepts only a git bundle, a tar archive, and its gzip form (#69830),
+  so a transfer can carry nothing else; the target's `coder.hub.receive` refuses a read-only link, then mints
   upstream's attachment upload URL and records it in `PendingUploadOwners` under the link's
   request namespace (`client:coder-link:<link id>`, the owner `t3_thread_import` checks over the
   same link, #49264), and the source's `coder.hub.transferRead` streams the bytes it
@@ -602,6 +602,15 @@ checks that every name here still exists and that every modified upstream file i
   connection to that workspace (no linked-thread view). `useHandoffProject.tsx`,
   `ThreadHandoffDialog.tsx`, and `HandoffRequestCard.tsx` have no "Add project and move" (Add to
   another machine is cut). `state/threadHandoff.ts` inlines upstream's `offersLinkedEnvironments`.
+- From the 7a598f56cb sync: `coderEnvironment.ts` advertises `delegationClaims` (#70432) and
+  `scratchHandoffGzip` (#69830). `ThreadHandoff.ts` gzips a No project folder and
+  `RemoteDelegation.ts` calls `t3_thread_delegation_claims` without asking the peer for either:
+  every workspace the hub reaches runs the helper bundle this gateway installed. The unpacked size
+  keeps upstream's `MAX_HANDOFF_BUNDLE_BYTES`. The claims call has no "keep link expiry" header or
+  access check of its own, since a link is a gateway rule that never expires and the hub checks its
+  access. `PeerLinks.ts` gains upstream's `summary` and `names` over the hub's links. Parameters
+  upstream marks `linkOnly` are accepted from a linked call and not advertised
+  (`mcp/bridge/advertisedArguments.ts`).
 - The `@` picker lists no threads on linked machines (#26201): `composerThreadItems.ts`, shared
   `composerContextReferences.ts` (`threadContextsOutsideEnvironment`), and the composer hooks keep
   the same-server rules.
@@ -749,8 +758,7 @@ checks that every name here still exists and that every modified upstream file i
   usage driver list; `settingsSecrets.ts` reads secret fields from Copilot's, Pi's, and the ACP
   Registry's client definitions only; `ProviderOrchestrationAdapterInfrastructure.ts` provides only the Claude query
   runner and the Codex app-server factory; `ProviderInstanceRegistryHydration.ts` seeds no replay
-  instance and needs no `Crypto`; `testkit/DormantProviderCapabilities.ts` keeps
-  Cursor's capabilities for `CommandPolicy.test.ts`.
+  instance and needs no `Crypto`.
 - Pi: `buildPiRpcLaunch` hands upstream's T3 extension the file bridge (`T3_TOOL_COMMAND`,
   `T3_TOOL_CATALOG`); it registers the catalog's tools under upstream's names, runs each through the
   bridge with arguments on stdin, returns the printed JSON as `structuredContent`, and maps
@@ -810,7 +818,8 @@ checks that every name here still exists and that every modified upstream file i
   `afterUpdate` and `ProviderRegistry.ts` runs none; the `beforeUpdate` hook and its
   `prepareUpdate` are upstream's, since Codex stops its warm helper through them. Antigravity's native-goal flavor hook (#35409:
   `supportsNativeGoals`, `readCapabilities`, and the `drainEvents` before capability negotiation)
-  is cut from `adapter.ts`, with #44462's `/goal` display that reads it; the orchestrator's generic native-goal checks are upstream's. HTTP MCP servers
+  is cut from `adapter.ts`, with #44462's `/goal` display that reads it, and so is keeping commands
+  running after a failed prompt outcome (#62805, #70231: `keepsBackgroundWork`), which only its flavor reports; the orchestrator's generic native-goal checks are upstream's. HTTP MCP servers
   (#26968) are cut: the adapter's flavors have no `mcpOverHttp` (only Copilot's uncarried flavor set
   it) and `AcpSessionRuntime.ts` takes no `httpMcpServers`.
   `scripts/acp-mock-agent.ts` keeps `T3_ACP_COMMAND_ADVERTISEMENT_DELAY_MS` for the adapter test.
@@ -818,6 +827,19 @@ checks that every name here still exists and that every modified upstream file i
   `providers-acp.md` (not carried).
   `instructionStateDigest` hashes on each send, without upstream's per-process cache: the bridge text
   names the thread's own command.
+- From the 7a598f56cb sync:
+  - A usage limit holds delegated tasks (#69051) per provider instance in `DelegateLaunches.ts`:
+    the fork has no sign-in controllers to name a shared account, and no usage hub whose refill
+    would release a hold early. `ClaudeDriver.ts` keys a token login's limit by a digest of the
+    token, as upstream, computed in the workspace and never logged or stored. Provider-core
+    `snapshot.ts` keeps `ProviderUsageLimitsReport` as the limits and their `checkedAt`, and
+    `managedProvider.ts` no `usageAuthLabel` or `endpointUnknown`.
+  - T3 tools that start a thread without a model (project toolkit `handlers.ts`,
+    `WorkflowAgentThreads.ts`) take the workspace default or the first listed model, without
+    upstream's out-of-usage fallback (#26164).
+  - `ClaudeAdapter.ts` opens its SDK hooks for `onPreToolUse` (#70573) as for the other hooks, with
+    no device instructions beside them; `ClaudeCli.ts` passes `PreToolUse` callbacks as it does
+    the rest.
 - GitHub Copilot is upstream's SDK driver (`@t3tools/provider-copilot`, kind `githubCopilot`), carried
   since the f6e88cec57 sync. `driver.ts` starts the workspace's own `copilot` command over stdio.
   Its seams:
@@ -1151,7 +1173,7 @@ checks that every name here still exists and that every modified upstream file i
   `shared/gitLabMedia.ts` also handles direct,
   already-encoded uploads API paths and resolves legacy short `/uploads/` paths under the project.
   The package exports `server/GitLabCli`, which `ws.projects.test.ts` stubs.
-- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream 2962e95827): merge
+- `GitLabCli.ts` fixes bugs still in upstream (checked against upstream 7a598f56cb): merge
   request URLs reach `glab` as `--repo <url> … -- <iid>`. `glab auth status` lines with a token
   label or `glpat-` token are never surfaced; clones accept only GitLab URLs without credentials,
   query, or fragment and pass `--` before the URL; diff output is capped (`DIFF_MAX_OUTPUT_BYTES`)
@@ -1193,6 +1215,9 @@ checks that every name here still exists and that every modified upstream file i
 - `SettingsPanels.tsx`'s Diffs page defines the "Open merge requests in T3 Coder" row, because
   upstream's Integrations page is not carried.
 - `pullRequestList.logic.ts`'s filter haystack also matches `!123`.
+- Client-runtime `sourceControlClients.ts`'s `changeRequestSigil` (#63955) is upstream's, with `!`
+  for a provider it does not know; the merge request menu and panel read it.
+  `ThreadRepositorySections.tsx` shows `!N`.
 - From the 99582d429f sync: `PullRequestMarkdown.tsx`'s attachment link names the segment's
   `hostLabel` (GitLab or a self-hosted install), and #44042's media-kind probe runs only on the
   signed loopback asset URL. `PullRequestDetailPanel.tsx` is upstream's with the fork's earlier
@@ -1298,6 +1323,10 @@ checks that every name here still exists and that every modified upstream file i
 - client-runtime's `rpc/session.ts` opens the socket without upstream's socket frame parts
   (#23758) and `shared/socketFrameParts.ts` is not carried: the gateway forwards whole helper stdio
   frames, and the split lives on upstream's uncarried `/ws` upgrade.
+- From the 7a598f56cb sync, client-runtime's `connection/` and `state/` keep the fork's form where
+  upstream's mobile launch work (#70499's `hostAnswered`, placeholder rows, and first list read)
+  changed them. `rpc/session.ts` carries the known-config digest and `socketOpened`. `state/savedDrafts.ts`
+  keeps only the save reporter, and `platform/serverConfigDigest.ts` names no host pressure field.
 - client-runtime's `rpc/protocol.ts` builds its client from `CoderWsRpcGroup`, and `rpc/index.ts`
   exports it without the HTTP client; `client-runtime/environment/index.ts` and
   `client-runtime/platform/index.ts` export no endpoint, descriptor, or storage document modules;
@@ -2004,6 +2033,17 @@ checks that every name here still exists and that every modified upstream file i
   credentials, standalone trackers, secret providers, managed Codex accounts, reset credits, usage
   fallback and sample usage, managed ACP binaries, Windows process reads, the machine's links in
   auto balance, closing a stopped device's tab, TanStack Source, and the browser focus story steps.
+  From 7a598f56cb: dropped are the cases for a usage hub's refill (`EffectWorker.test.ts`), a limit
+  shared by one Claude token (`ProviderInstanceRegistry.test.ts`), HTTP history (`threads-sync.test.ts`),
+  usage pace (`claudeUsageLimits.test.ts`), load balancing (`projectGrouping.test.ts`), a Forgejo port
+  (`pullRequestLinkInput.test.ts`), host pressure and usage access (environment `handlers.test.ts`,
+  `ProviderRegistry.test.ts`), a guest's request after a restart (`GuestShare.test.ts`), and
+  mobile's list (`presentation.test.ts`). `PullRequestWatchReactor.test.ts` sweeps where upstream
+  waits on the cut pull request change feed, `ProjectionStore.test.ts` names the provider thread of a
+  stored fork marker, since Node 24's SQLite refuses an undefined value, and
+  `serverConfigDecoding.test.ts` stores no config fields the fork lacks. `runtimeLayer.test.ts`'s
+  failed-capture case reads the event sequence before it subscribes, since the cut run metrics and
+  voice titles had delayed the next run past the subscription.
 
 ## Cut surfaces
 
@@ -2919,6 +2959,19 @@ them, the file is named here.
     open-source licenses, portable handoffs, and question attachments pages into others, as the
     fork does. `thread-migration.md` stays the fork's own page, since upstream moved it into the
     uncarried `updating.md`.
+- From the 7a598f56cb sync:
+  - Relay phone alerts: the alert hold (#70434: `PhoneAlertHoldSetting.tsx`, `phoneAlertHold.ts`,
+    the `phoneAlertHold` capability) and `threadAlertKinds.ts`'s `liveActivityEnvironmentId`.
+  - Mobile's launch and list work in client-runtime: `homeShellRow.ts`, `launchQuiet.ts`,
+    `runEach.ts`, `groupedUpdates.ts`, `headerAddressStore.ts`, and placeholder rows.
+  - The server's own WebSocket: `rpcFrameSocket.ts` and the compression queue (#69969, #70370). The
+    gateway bridges stdio without compression.
+  - Release and commit links from the version (`appCommit.ts`, #70380, #63733): the fork's version
+    is not an upstream release.
+  - The guest page's preload switch in `router.ts`, its expiry notice after a restart, and live
+    dictation in `draftHasUnsentWork.ts`.
+  - SSH connection errors from Electron (`ipcError.ts`, #69509), managed Codex releases
+    (`managedRelease.ts`), and a saved connection's replacement (#61061) in `connection/`.
 - Shared helpers only cut surfaces used: client-runtime `providerInstanceDisplay.ts` drops
   `createProviderInstanceBadgeResolver`, `composerModelMentions.ts` drops
   `composerModelMentionSources` and `modelMentionLinkPattern`, `secretRequest.ts` drops

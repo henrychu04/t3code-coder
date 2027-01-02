@@ -1,7 +1,8 @@
 # Ghostty web terminal
 
-This package is the browser adapter for the same official `libghostty-vt` C ABI used by Android.
-It is intentionally not an xterm compatibility layer.
+Share compiled WebAssembly modules, but give each terminal its own [instance](runtime.ts).
+WASM memory cannot shrink. Release the instance when the terminal closes so its memory
+can be reclaimed. Keep React state out of the render loop and transport in client-runtime.
 
 - `runtime.ts` compiles the WebAssembly modules once and gives each terminal its own instance.
   WebAssembly memory never shrinks, so only dropping the instance frees a closed terminal.
